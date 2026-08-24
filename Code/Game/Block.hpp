@@ -7,5 +7,5 @@ public:
 	~Block();
 
 public:
-	unsigned uint8_t m_blockData = 1;
+	unsigned char m_blockData = 1;
 };

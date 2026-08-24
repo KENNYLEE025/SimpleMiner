@@ -1,0 +1,51 @@
+#include "Game/BlockDefinition.hpp"
+
+#include "Engine/Core/ErrorWarningAssert.hpp"
+#include "Engine/Core/XmlUtils.hpp"
+
+std::vector<BlockDefinition*> BlockDefinition::s_definitions;
+
+//-------------------------------------------------------------------------
+BlockDefinition::BlockDefinition(XmlElement const& element)
+{
+	m_name					= ParseXmlAttribute(element, "name", m_name);
+
+	m_isVisible				= ParseXmlAttribute(element, "isVisible", m_isVisible);
+	m_isSolid				= ParseXmlAttribute(element, "isSolid", m_isSolid);
+	m_isOpaque				= ParseXmlAttribute(element, "isOpaque", m_isOpaque);
+
+	m_topSpriteCoords		= ParseXmlAttribute(element, "topSpriteCoords", m_topSpriteCoords);
+	m_bottomSpriteCoords	= ParseXmlAttribute(element, "bottomSpriteCoords", m_bottomSpriteCoords);
+	m_sideSpriteCoords		= ParseXmlAttribute(element, "sideSpriteCoords", m_sideSpriteCoords);
+}
+
+//-------------------------------------------------------------------------
+void BlockDefinition::InitializeDefinitions(char const* xmlFilePath)
+{
+	XmlDocument doc;
+	doc.LoadFile(xmlFilePath);
+
+	XmlElement const* root = doc.RootElement();
+	GUARANTEE_OR_DIE(root != nullptr, Stringf("Unable to load file: %s", xmlFilePath));
+
+	XmlElement const* element = root->FirstChildElement("BlockDefinition");
+	while (element != nullptr)
+	{
+		BlockDefinition* definition = new BlockDefinition(*element);
+		s_definitions.push_back(definition);
+		element = element->NextSiblingElement("BlockDefinition");
+	}
+}
+
+//-------------------------------------------------------------------------
+BlockDefinition* BlockDefinition::GetByName(std::string const name)
+{
+	for (BlockDefinition* definition : s_definitions)
+	{
+		if (definition->m_name == name)
+		{
+			return definition;
+		}
+	}
+	return nullptr;
+}
