@@ -1,0 +1,178 @@
+#include "Game/App.hpp"
+
+#include "Game/Game.hpp"
+#include "Engine/Core/Engine.hpp"
+#include "Engine/Core/Time.hpp"
+#include "Engine/Input/InputSystem.hpp"
+#include "Engine/Math/MathUtils.hpp"
+#include "Engine/Core/EngineCommon.hpp"
+#include "Engine/Core/FileUtils.hpp"
+
+#include <vector>
+#include <string>
+
+//-------------------------------------------------------------------------
+App*					g_app = nullptr;
+RandomNumberGenerator*	g_rng = new RandomNumberGenerator;
+bool					g_debugDraw = false;
+
+//-------------------------------------------------------------------------
+App::App()
+{
+	EngineConfig config;
+	config.m_windowConfig.m_clientAspect = 2.f;
+	config.m_windowConfig.m_windowTitle = "ProtoGame 3D";
+
+	config.m_renderConfig.m_renderType = RenderingType::DIRECTX11;
+	config.m_imguiConfig.m_isEnabled = true;
+
+	g_engine = new Engine(config);
+	m_game = new Game();
+
+	SubscribeEventCallbackFunction("quit", App::OnEventQuit);
+	AddTextToDevConsole();
+
+	g_engine->m_input->m_cursorState.m_cursorMode = CursorMode::FPS;
+	TestNewFunction();
+}
+
+//-------------------------------------------------------------------------
+App::~App()
+{
+	delete m_game;
+	m_game = nullptr;
+
+	delete g_engine;
+	g_engine = nullptr;
+}
+
+//-------------------------------------------------------------------------
+void App::AddTextToDevConsole()
+{
+	Rgba8 headerColor = g_engine->m_console->COLOR_INFO_MINOR;
+	Rgba8 commandLineColor = g_engine->m_console->COLOR_INFO_MAJOR;
+	g_engine->m_console->AddLine("Type help for a list of commands", headerColor);
+	g_engine->m_console->AddLine("Mouse x - axis: Right stick x-axis:	Yaw", commandLineColor);
+	g_engine->m_console->AddLine("Mouse y - axis: Right stick y-axis:	Pitch", commandLineColor);
+	g_engine->m_console->AddLine("Q / E	/ Left trigger / right trigger: 	Roll", commandLineColor);
+	g_engine->m_console->AddLine("A / D	/ Left stick x - axis: Move left or right, relative to player orientation", commandLineColor);
+	g_engine->m_console->AddLine("W / S	/ Left stick y - axis: Move forward or back, relative to player orientation", commandLineColor);
+	g_engine->m_console->AddLine("Z / C	/ Left shoulder / right shoulder: Move down or up, relative to the world", commandLineColor);
+	g_engine->m_console->AddLine("H	Start button: Reset position and orientation to zero", commandLineColor);
+	g_engine->m_console->AddLine("Shift	A button: Increase speed by a factor of 10 while held", commandLineColor);
+
+	EventArgs args;
+	g_engine->m_events->FireEvent("help", args);
+
+	g_engine->m_console->AddLine("Debug Renderer Commands", headerColor);
+	g_engine->m_console->AddLine("DebugRenderClear - clears debug objects", commandLineColor);
+	g_engine->m_console->AddLine("DebugRenderToggle - toggles debug objects", commandLineColor);
+}
+
+//-------------------------------------------------------------------------
+bool App::OnEventQuit(EventArgs& args)
+{
+	UNUSED(args);
+	if (g_app != nullptr)
+	{
+		g_app->SetIsQuitting();
+	}
+	return true;
+}
+
+//-------------------------------------------------------------------------
+void App::SetIsQuitting()
+{
+	m_isQuitting = true;
+}
+
+//-------------------------------------------------------------------------
+void App::RunFrame()
+{
+	float timeNow = (float)GetCurrentTimeSeconds();
+	float deltaSeconds = timeNow - m_timeLastFrame;
+	deltaSeconds = GetClamped(deltaSeconds, timeNow - m_timeLastFrame, 0.1f);
+	m_timeLastFrame = timeNow;
+
+	g_engine->BeginFrame();
+	Update();
+	Render();
+	g_engine->EndFrame();
+}
+
+//-------------------------------------------------------------------------
+bool App::IsQuitting() const
+{
+	return m_isQuitting;
+}
+
+//-------------------------------------------------------------------------
+void App::Update()
+{
+	if (g_engine->IsGameKeyboardInputAllowed())
+	{
+		UpdateInputFromKeyboard();
+	}
+	m_game->Update();
+}
+
+//-------------------------------------------------------------------------
+void App::Render() const
+{
+	Rgba8 clearColor{0, 0, 0, 255};				
+	g_engine->m_renderer->ClearScreen(clearColor);
+	m_game->Render();
+}
+
+//-------------------------------------------------------------------------
+void App::TestNewFunction()
+{
+	std::vector<uint8_t> t;
+	std::string n = "Data/TestFile.txt";
+	FileUtils f;
+	int x = f.FileReadToBuffer(t, n);
+	x;
+ }
+
+//-------------------------------------------------------------------------
+void App::UpdateInputFromKeyboard()
+{
+	if (g_engine->m_input->IsKeyDown('T'))
+	{
+		m_game->m_gameClock.SetTimeScale(0.1);
+	}
+	else
+	{
+		m_game->m_gameClock.SetTimeScale(1.0);
+	}
+
+	if (g_engine->m_input->WasKeyJustPressed('P'))
+	{
+		m_game->m_gameClock.TogglePause();
+		if (m_game->m_gameClock.GetIsPaused() == false)
+		{
+			m_game->m_gameClock.SetTimeScale(1.0);
+		}
+		else
+		{
+			m_game->m_gameClock.SetTimeScale(0.0);
+		}
+
+	}
+	if (g_engine->m_input->WasKeyJustPressed('O'))
+	{
+		m_game->m_gameClock.SingleStepFrame();
+		
+	}
+	if (g_engine->m_input->WasKeyJustPressed(119))			
+	{
+		delete m_game;
+		m_game = nullptr;
+		m_game = new Game();
+	}
+
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC) && m_game->m_gameState == ATTRACT)
+	{
+		FireEvent("quit");
+	}
+} 

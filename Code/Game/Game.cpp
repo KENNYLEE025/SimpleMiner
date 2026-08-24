@@ -1,0 +1,592 @@
+﻿#include "Game/Game.hpp"
+
+#include "Game/App.hpp"
+#include "Engine/Core/Engine.hpp"
+#include "Engine/Core/StringUtils.hpp"
+#include "Engine/Core/VertexUtils.hpp"
+#include "Engine/Input/InputSystem.hpp"
+#include "Engine/Math/Vec2.hpp"
+#include "Engine/Renderer/Camera.hpp"
+#include "Game/Player.hpp"
+#include "Engine/Math/AABB3.hpp"
+#include "Engine/Math/MathUtils.hpp"
+#include "Engine/Renderer/SimpleTriangleFont.hpp"
+#include "Engine/Renderer/BitmapFont.hpp"
+#include "Engine/Core/ObjLoader.hpp"
+#include "Engine/Core/ErrorWarningAssert.hpp"
+
+#include "ThirdParty/ImGui/imgui.h"
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+Game::Game()
+	: m_gameClock(Clock::GetSystemClock())
+{
+	Startup();
+}
+
+//-------------------------------------------------------------------------------------------------------------------------------------------------- 
+Game::~Game()
+{
+	Shutdown();
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::Startup()
+{
+	m_gameState = ATTRACT;
+	
+	m_bitmapFont = g_engine->m_renderer->CreateOrGetBitmapFont("Data/Fonts/SquirrelFixedFont");
+	StartupCameras();
+	InitializeGrid();
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::Shutdown()
+{
+	DeletePlayerFromScene();
+	ShutdownCameras();
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::StartGame()
+{
+	AddPlayerToScene();
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::ShutdownGame()
+{
+	DeletePlayerFromScene();
+}
+
+//---------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::InitializeGrid()
+{
+	const Rgba8 majorGridXColor = Rgba8::LIME;
+	const Rgba8 majorGridYColor = Rgba8::RED;
+	const Rgba8 minorGridColor = Rgba8::GRAY;
+
+	const int MAX_GRID_COUNT = 100;
+
+	for (int gridIndex = 0; gridIndex < MAX_GRID_COUNT; gridIndex++)
+	{
+		AddVertsForAABB3D(m_gridVerts, AABB3(-50.f, -50.01f + gridIndex, -0.005f, 50.f, -49.99f + gridIndex, 0.005f), Rgba8::GRAY);
+		AddVertsForAABB3D(m_gridVerts, AABB3(-50.01f + gridIndex, -50.0f, -0.005f, -49.99f + gridIndex, 50.f, 0.005f), Rgba8::GRAY);
+	}
+
+	for (int x = 0; x < 105; x += 5)
+	{
+		if (x == 50)
+		{
+			AddVertsForAABB3D(m_gridVerts, AABB3(-50.05f + x, -50.f, -0.05f, -49.95f + x, 50.f, 0.05f), Rgba8::LIME);
+		}
+		else
+		{
+			AddVertsForAABB3D(m_gridVerts, AABB3(-50.05f + x, -50.f, -0.05f, -49.97f + x, 50.f, 0.05f), Rgba8::GREEN);
+		}
+	}
+
+	// X axis
+	for (int y = 0; y < 105; y += 5)
+	{
+		if (y == 50)
+		{
+			AddVertsForAABB3D(m_gridVerts, AABB3(-50.f, -50.05f + y, -0.05f, 50.f, -49.95f + y, 0.05f), Rgba8::RED);
+		}
+		else
+		{
+			AddVertsForAABB3D(m_gridVerts, AABB3(-50.f, -50.05f + y, -0.05f, 50.f, -49.95f + y, 0.05f), Rgba8::DARK_RED);
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::AddPlayerToScene()
+{
+	m_player = new Player(this);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::DeletePlayerFromScene()
+{
+	delete m_player;
+	m_player = nullptr;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::StartupCameras()
+{
+	m_screenCamera = new Camera();
+	m_screenCamera->SetOrthoView(Vec2(0.f, 0.f), Vec2(SCREEN_SIZE_X, SCREEN_SIZE_Y));
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::ShutdownCameras()
+{
+	delete m_screenCamera;
+	m_screenCamera = nullptr;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::Update()
+{
+	Update_CursorState();
+	Update_DebugKeyboard();
+	if (m_gameState == GAME)
+	{
+		Update_GameState();
+	}
+
+	if (!m_canInteractWithImGUI && g_engine->IsGameKeyboardInputAllowed())
+	{
+		UpdateGameStateFromKeyboard();
+
+		if (m_gameState == GAME)
+		{
+			CreateDebugObjectFromKeyboard();
+		}
+
+		if (g_engine->m_input->WasKeyJustPressed('G'))
+		{
+			m_canToggleGrid = !m_canToggleGrid;
+		}
+
+		if (g_engine->m_input->WasKeyJustPressed('B'))
+		{
+			m_canRenderBasis = !m_canRenderBasis;
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::Update_GameState()
+{
+	float deltaSeconds = (float)m_gameClock.GetDeltaSeconds();
+	float playerDeltaSeconds = (float)g_engine->m_systemClock.GetDeltaSeconds();
+
+	m_colorTimer += deltaSeconds;
+
+	if (m_player)
+	{
+		if (!m_isCursorVisible &&
+			!m_canInteractWithImGUI &&
+			g_engine->IsGameKeyboardInputAllowed() &&
+			g_engine->IsGameMouseInputAllowed())
+		{
+			m_player->Update(playerDeltaSeconds);
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::Update_DebugKeyboard()
+{
+	if (!g_engine->IsDevConsoleTakingInput())
+	{
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F3))
+		{
+			m_canInteractWithImGUI = !m_canInteractWithImGUI;
+
+			if (m_canInteractWithImGUI)
+			{
+				m_isCursorVisible = true;
+			}
+		}
+
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F4))
+		{
+			m_isCursorVisible = !m_isCursorVisible;
+
+			if (!m_isCursorVisible)
+			{
+				m_canInteractWithImGUI = false;
+			}
+		}
+
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F1))
+		{
+			m_canRenderImGUI = !m_canRenderImGUI;
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::Update_CursorState()
+{
+	if (g_engine->IsDevConsoleTakingInput())
+	{
+		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
+		g_engine->m_input->Cursor_ForceCursorVisible(true);
+		return;
+	}
+
+	if (m_canInteractWithImGUI)
+	{
+		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
+		g_engine->m_input->Cursor_ForceCursorVisible(true);
+		return;
+	}
+
+	if (m_isCursorVisible)
+	{
+		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
+		g_engine->m_input->Cursor_ForceCursorVisible(true);
+		return;
+	}
+
+	if (m_gameState == ATTRACT)
+	{
+		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
+		g_engine->m_input->Cursor_ForceCursorVisible(true);
+		return;
+	}
+
+	g_engine->m_input->SetCursorMode(CursorMode::FPS);
+	g_engine->m_input->Cursor_ForceCursorVisible(false);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::UpdateGameStateFromKeyboard()
+{
+	if (m_gameState == ATTRACT)
+	{
+		if (g_engine->m_input->WasKeyJustPressed(' '))
+		{
+			m_gameState = GAME;
+			g_engine->m_input->HandleKeyReleased(' ');
+			StartGame();
+			FireEvent("DebugRenderToggle");
+			return;
+		}
+	}
+	else if (m_gameState == GAME)
+	{
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC))
+		{
+			m_gameState = ATTRACT;
+			g_engine->m_input->HandleKeyReleased(' ');
+			ShutdownGame();
+		}
+
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F1))
+		{
+			FireEvent("DebugRenderToggle");
+		}
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F2))
+		{
+			FireEvent("DebugRenderClear");
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::CreateDebugObjectFromKeyboard()
+{
+	// Spawn a line from the player along their forward direction 20 units in length. 
+	// Duration 10 seconds, radius 0.0625, draw in x-ray mode, color yellow.
+	if (g_engine->m_input->WasKeyJustPressed('1'))
+	{
+		Vec3 playerPositionStart = m_player->m_position;
+		Vec3 forward = m_player->GetForward();
+		float length = 20.f;
+		Vec3 playerPositionEnd = playerPositionStart + (forward * length);
+		float radius = 0.0625f;
+		float duration = 10.f;
+		DebugRenderMode renderMode = DebugRenderMode::X_RAY;
+		Rgba8 startColor = Rgba8::YELLOW;
+		Rgba8 endColor = Rgba8::YELLOW;
+		DebugAddWorldCylinder(playerPositionStart, playerPositionEnd, radius, duration, startColor, endColor, renderMode);
+	}
+
+	// Spawn a sphere directly below the player position on the world XY-plane at Z=0. 
+	// Duration 60 seconds, draw with depth, color RGB values 150, 75, 0.
+	if (g_engine->m_input->IsKeyDown('2'))
+	{
+		Vec3 playerPositionStart = m_player->m_position;
+		Vec3 spherePosition = Vec3(playerPositionStart.x, playerPositionStart.y, 0.f);
+		float radius = 1.f;
+		float duration = 60.f;
+		Rgba8 startColor = Rgba8(150, 75, 0, 255);
+		Rgba8 endColor = Rgba8(150, 75, 0, 255);
+		DebugRenderMode renderMode = DebugRenderMode::USE_DEPTH;
+		DebugAddWorldSphere(spherePosition, radius, duration, startColor, endColor, renderMode);
+	}
+
+	// Spawn a wireframe sphere 2 units in front of the player. 
+	// Duration 5 seconds, radius 1, draw with depth, color transitions from green to red.
+	if (g_engine->m_input->WasKeyJustPressed('3'))
+	{
+		Vec3 playerPositionStart = m_player->m_position;
+		Vec3 offset = m_player->GetForward() * 2.f;
+		Vec3 spherePosition = playerPositionStart + offset;
+		float duration = 5.f;
+		float radius = 1.f;
+		Rgba8 startColor = Rgba8::GREEN;
+		Rgba8 endColor = Rgba8::RED;
+		DebugAddWorldWireSphere(spherePosition, radius, duration, startColor, endColor);
+	}
+	
+	// Spawn a basis using the player current model matrix. 
+	// Duration 20 seconds, draw with depth, color white.
+	if (g_engine->m_input->WasKeyJustPressed('4'))
+	{
+		float duration = 20.f;
+		Rgba8 color = Rgba8::WHITE;
+		DebugRenderMode renderMode = DebugRenderMode::USE_DEPTH;
+		Mat44 transform = m_player->GetCamera().GetCameraToWorldTransform();
+		DebugAddWorldBasis(transform, duration, renderMode);
+	}
+
+	// Spawn a full opposing billboarded 3D text showing the player position and orientation. 
+	// Duration 10 seconds, height 0.125, draw with depth, color transitions from white to red.
+	if (g_engine->m_input->WasKeyJustPressed('5'))
+	{
+		std::string billboardText = "Position: " + Stringf("%.1f", m_player->m_position.x) + ", " + Stringf("%.1f", m_player->m_position.y) + ", " + Stringf("%.1f", m_player->m_position.z)
+			+ "   Orientation: " + Stringf("%.1f", m_player->m_orientation.m_yawDegrees) + ", " + Stringf("%.1f", m_player->m_orientation.m_pitchDegrees) + ", " + Stringf("%.1f", m_player->m_orientation.m_rollDegrees);
+
+		Vec3 origin = m_player->m_position + m_player->GetForward() * 0.75f;
+		float textHeight = 0.125f;
+		DebugRenderMode renderMode = DebugRenderMode::USE_DEPTH;
+		Vec2 alignment = Vec2(0.5f, 0.5f);
+		float duration = 10.f;
+		Rgba8 startColor = Rgba8::WHITE;
+		Rgba8 endColor = Rgba8::RED;
+		DebugAddWorldBillboardText(billboardText, origin, textHeight, alignment, duration, startColor, endColor, renderMode);
+	}
+
+	// Spawn a wireframe cylinder at the player position. 
+	// Duration 10 seconds, radius 0.5, height 1, draw with depth, color transitions from white to red.
+	if (g_engine->m_input->WasKeyJustPressed('6'))
+	{
+		Vec3 playerPositionStart = m_player->m_position;
+		float radius = 0.5f;
+		float duration = 10.f;
+		DebugRenderMode renderMode = DebugRenderMode::USE_DEPTH;
+		Rgba8 startColor = Rgba8::WHITE;
+		Rgba8 endColor = Rgba8::RED;
+
+		DebugAddWorldWireCylinder(playerPositionStart, playerPositionStart + Vec3(0.f, 0.f, 1.f), radius, duration, startColor, endColor, renderMode);
+	}
+
+	// Add a screen message with the current camera orientation. Duration 5 seconds.
+	if (g_engine->m_input->WasKeyJustPressed('7'))
+	{
+		std::string text = "Test";
+		float textHeight = 20.f;
+		float duration = 5.f;
+		Rgba8 startColor = Rgba8::WHITE;
+		Rgba8 endColor = Rgba8::RED;
+		Vec2 alignment = Vec2(0.5f, 0.5f);
+
+		Vec2 boxMins = Vec2(50.f, 50.f);
+		Vec2 boxMaxs = Vec2(400.f, 100.f);
+		AABB2 box = AABB2(boxMins, boxMaxs);
+		DebugAddScreenText(text, box, textHeight, alignment, duration, startColor, endColor);
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::Render() const
+{
+	if (m_gameState == ATTRACT)
+	{
+		g_engine->m_renderer->BeginCamera(*m_screenCamera);
+		RenderAttractMode();
+		g_engine->m_renderer->EndCamera(*m_screenCamera);
+	}
+
+	else if (m_gameState == GAME)
+	{
+		if (m_player)
+		{
+			g_engine->m_renderer->BeginCamera(m_player->GetCamera());
+			RenderPlayer();
+			if (m_canRenderBasis)	RenderBasisLabels();
+			if (m_canToggleGrid)	RenderGrid();
+			
+			g_engine->m_renderer->EndCamera(m_player->GetCamera());
+		}
+	}
+
+	RenderDebugScreens();
+
+	g_engine->m_renderer->BeginCamera(*m_screenCamera);
+	RenderUI();
+	RenderConsole();
+	g_engine->m_renderer->EndCamera(*m_screenCamera);	
+
+	if (m_canRenderImGUI && g_engine->m_imgui != nullptr && g_engine->m_imgui->IsEnabled())
+	{
+		RenderImGui();
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::RenderImGui() const
+{
+	ImGui::Begin("Game Debug");
+
+	ImGui::Text("ImGui Interaction Test");
+	ImGui::Separator();
+
+	ImGuiIO& io = ImGui::GetIO();
+
+	ImGui::Text("Mouse Pos: %.1f, %.1f", io.MousePos.x, io.MousePos.y);
+	ImGui::Text("WantCaptureMouse: %s", io.WantCaptureMouse ? "true" : "false");
+	ImGui::Text("WantCaptureKeyboard: %s", io.WantCaptureKeyboard ? "true" : "false");
+	ImGui::Text("Mouse Down Left: %s", io.MouseDown[0] ? "true" : "false");
+
+	static bool testCheckbox = false;
+	static float testFloat = 0.5f;
+
+	ImGui::Separator();
+	ImGui::Checkbox("Test Checkbox", &testCheckbox);
+	ImGui::SliderFloat("Test Slider", &testFloat, 0.0f, 1.0f);
+
+	if (ImGui::Button("Toggle Demo Window"))
+	{
+		g_engine->m_imgui->ToggleDemoWindow();
+	}
+
+	ImGui::End();
+
+	g_engine->m_imgui->RenderDemoWindow();
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::RenderPlayer() const
+{
+	if (m_player)
+	{
+		m_player->Render();
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::RenderUI() const
+{
+	if (m_player && m_gameState == GAME)
+	{
+		// Player Info -- Top Left
+		std::vector<Vertex> playerPositionVerts;
+		std::vector<Vertex> playerOrientationVerts;
+		std::string playerPosition = "Player Position: " + Stringf("%.2f", m_player->m_position.x) + ", " + Stringf("%.2f", m_player->m_position.y) + ", " + Stringf("%.3f", m_player->m_position.z);
+		std::string playerOrientation = "Player Orientation: " + Stringf("%.2f", m_player->m_orientation.m_yawDegrees) + ", " + Stringf("%.2f", m_player->m_orientation.m_pitchDegrees) + ", " + Stringf("%.3f", m_player->m_orientation.m_rollDegrees);
+		AABB2 playerCoordsBox = AABB2(Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 40.f), Vec2(500.f, m_screenCamera->GetOrthoTopRight().y - 10.f));
+		AABB2 playerOrientationBox = AABB2(Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 70.f), Vec2(500.f, m_screenCamera->GetOrthoTopRight().y - 40.f));
+		float textHeight = 20.f;
+
+		m_bitmapFont->AddVertsForTextInBox2D(playerPositionVerts, playerPosition, playerCoordsBox, textHeight);
+		m_bitmapFont->AddVertsForTextInBox2D(playerOrientationVerts, playerOrientation, playerOrientationBox, textHeight);
+
+		g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
+		g_engine->m_renderer->DrawVertexArray((int)playerPositionVerts.size(), playerPositionVerts.data());
+		g_engine->m_renderer->DrawVertexArray((int)playerOrientationVerts.size(), playerOrientationVerts.data());
+
+		// System Info - Top Right
+		std::vector<Vertex> systemInfoVerts;
+		std::string systemInfo = "Time: " + Stringf("%.2f", m_gameClock.GetTotalSeconds()) + " FPS: " + Stringf("%.1f", g_engine->m_systemClock.GetFrameRate()) + " Time Scale: " + Stringf("%.1f", m_gameClock.GetIsPaused() ? 0.0 : m_gameClock.GetTimeScale());
+		AABB2 systemDebugBox = AABB2(Vec2(m_screenCamera->GetOrthoTopRight().x - 400.f, m_screenCamera->GetOrthoTopRight().y - 40.f), Vec2(m_screenCamera->GetOrthoTopRight().x - 10.f, m_screenCamera->GetOrthoTopRight().y - 10.f));
+		m_bitmapFont->AddVertsForTextInBox2D(systemInfoVerts, systemInfo, systemDebugBox, textHeight);
+
+		g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
+		g_engine->m_renderer->DrawVertexArray((int)systemInfoVerts.size(), systemInfoVerts.data());
+
+		g_engine->m_renderer->BindTexture(nullptr);
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::RenderDebugScreens() const
+{
+	if (m_gameState == GAME)
+	{
+		DebugRenderWorld(m_player->GetCamera());
+		DebugRenderScreen(*m_screenCamera);
+	}
+
+	g_engine->m_renderer->SetBlendMode(BlendMode::OPAQUE);
+	g_engine->m_renderer->SetDepthMode(DepthMode::READ_WRITE_LESS_EQUAL);
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::RenderGrid() const
+{
+	g_engine->m_renderer->SetModelConstants(Mat44(), Rgba8::WHITE);
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->DrawVertexArray((int)m_gridVerts.size(), m_gridVerts.data());
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::RenderConsole() const
+{
+	if (g_engine->m_console->GetMode() == OPEN_FULL)
+	{
+		AABB2 screenBounds(Vec2(0.f, 0.f), Vec2(SCREEN_SIZE_X, SCREEN_SIZE_Y));
+		g_engine->m_console->Render(screenBounds);
+		g_engine->m_renderer->BindTexture(nullptr);
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::RenderAttractMode() const
+{
+	BlendMode prevBlend = g_engine->m_renderer->m_desiredBlendMode;
+	DepthMode prevDepth = g_engine->m_renderer->m_desiredDepthMode;
+
+	if (m_gameState != ATTRACT)		return;
+	
+	g_engine->m_renderer->SetBlendMode(BlendMode::ALPHA);
+	g_engine->m_renderer->m_desiredDepthMode = DepthMode::DISABLED;
+	g_engine->m_renderer->SetModelConstants(Mat44(), Rgba8::WHITE);
+
+	std::vector<Vertex> textVerts;
+	AddVertsForTextTriangles2D(textVerts, "ProtoGame3D attraction screen", (Vec2(10.f, 10.f)), 50.f, Rgba8::WHITE);
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->DrawVertexArray((int)textVerts.size(), textVerts.data());
+
+	g_engine->m_renderer->SetBlendMode(prevBlend);
+	g_engine->m_renderer->m_desiredDepthMode = prevDepth;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::RenderBasisLabels() const
+{
+	if (!m_bitmapFont) return;
+
+	std::vector<Vertex> textVerts;
+	float textHeight = 0.15f;
+
+	// X label
+	std::vector<Vertex> labelXVerts;
+	m_bitmapFont->AddVertsForText3DAtOriginXForward(labelXVerts, textHeight, "x - forward", Rgba8::RED);
+	Mat44 transformXLabel;
+	transformXLabel.SetTranslation3D(Vec3(1.15f, 0.f, 0.2f));
+	TransformVertexArray3D(labelXVerts, transformXLabel);
+	textVerts.insert(textVerts.end(), labelXVerts.begin(), labelXVerts.end());
+
+	// Y label
+	std::vector<Vertex> labelYVerts;
+	m_bitmapFont->AddVertsForText3DAtOriginXForward(labelYVerts, textHeight, "y - left", Rgba8::LIME);
+	Mat44 transformYLabel;
+	transformYLabel.AppendZRotation(-90.f);
+	transformYLabel.SetTranslation3D(Vec3(.2f, .75f, 0.2f));
+	TransformVertexArray3D(labelYVerts, transformYLabel);
+	textVerts.insert(textVerts.end(), labelYVerts.begin(), labelYVerts.end());
+
+	// Z label
+	std::vector<Vertex> labelZVerts;
+	m_bitmapFont->AddVertsForText3DAtOriginXForward(labelZVerts, textHeight, "z - up", Rgba8::BLUE);
+	Mat44 transformZLabel;
+	transformZLabel.SetTranslation3D(Vec3(0.f, -.2f, 0.75f));
+	transformZLabel.AppendYRotation(-90.f);
+	transformZLabel.AppendXRotation(-90.f);
+	TransformVertexArray3D(labelZVerts, transformZLabel);
+	textVerts.insert(textVerts.end(), labelZVerts.begin(), labelZVerts.end());
+	
+	g_engine->m_renderer->SetModelConstants(Mat44(), Rgba8::WHITE);
+	g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
+	g_engine->m_renderer->DrawVertexArray((int)textVerts.size(), textVerts.data());
+	g_engine->m_renderer->BindTexture(nullptr);
+}
