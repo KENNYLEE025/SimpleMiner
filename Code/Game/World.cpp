@@ -1,18 +1,30 @@
 #include "Game/World.hpp"
 
+#include "Engine/Core/Engine.hpp"
 #include "Engine/Math/IntVec2.hpp"
 
-World::World()
+World::World(Game* owner)
+	: m_owner(owner)
 {
-	m_activeChunks.push_back(new Chunk(IntVec2(0,  0)));
-	m_activeChunks.push_back(new Chunk(IntVec2(2,  0)));
-	m_activeChunks.push_back(new Chunk(IntVec2(2,  1)));
-	m_activeChunks.push_back(new Chunk(IntVec2(2, -1)));
+	m_texture = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/MCSpriteSheets.png");
+	m_spriteSheet = new SpriteSheet(*m_texture, IntVec2(30, 15));
+
+	m_activeChunks.push_back(new Chunk(this, IntVec2(0,  0)));
+	m_activeChunks.push_back(new Chunk(this, IntVec2(2,  0)));
+	m_activeChunks.push_back(new Chunk(this, IntVec2(2,  1)));
+	m_activeChunks.push_back(new Chunk(this, IntVec2(2, -1)));
+}
+
+World::~World()
+{
 }
 
 void World::Update(float deltaSeconds)
 {
-
+	for (Chunk* chunk : m_activeChunks)
+	{
+		chunk->Update(deltaSeconds);
+	}
 }
 
 void World::Render() const
