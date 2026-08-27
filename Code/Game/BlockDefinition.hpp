@@ -9,9 +9,10 @@ class BlockDefinition
 public:
 	BlockDefinition() = default;
 	BlockDefinition(XmlElement const& element);
-
+	~BlockDefinition();
 public:
 	static void InitializeDefinitions(char const* xmlFilePath);
+	static void DestroyDefinitions();
 	static BlockDefinition* GetByName(std::string const name);
 
 public:

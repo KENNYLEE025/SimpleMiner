@@ -19,6 +19,7 @@
 Game::Game()
 	: m_gameClock(Clock::GetSystemClock())
 {
+	BlockDefinition::InitializeDefinitions("Data/Definitions/BlockSpriteSheet_BlockDefinitions.xml");
 	Startup();
 }
 
@@ -42,13 +43,14 @@ void Game::Startup()
 void Game::Shutdown()
 {
 	DeletePlayerFromScene();
+	DeleteWorld();
 	ShutdownCameras();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::StartGame()
 {
-	m_world = new World(this);
+	AddWorld();
 	AddPlayerToScene();
 }
 
@@ -120,6 +122,24 @@ void Game::DeletePlayerFromScene()
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::AddWorld()
+{
+	if (m_world)
+	{
+		delete m_world;
+		m_world = nullptr;
+	}
+	m_world = new World(this);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::DeleteWorld()
+{
+	delete m_world;
+	m_world = nullptr;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::StartupCameras()
 {
 	m_screenCamera = new Camera();
@@ -140,6 +160,10 @@ void Game::Update()
 	if (m_gameState == GAME)
 	{
 		Update_GameState(deltaSeconds);
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F7))
+		{
+			RegenerateWorld();
+		}
 	}
 	UpdateGameStateFromKeyboard();
 	Update_DebugKeyboard(deltaSeconds);
@@ -155,6 +179,16 @@ void Game::Update_GameState(float deltaSeconds)
 void Game::Update_DebugKeyboard(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F2))	m_canRenderDebugChunkInfo = !m_canRenderDebugChunkInfo;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::RegenerateWorld()
+{
+	delete m_world;
+	m_world = nullptr;
+
+	m_world = new World(this);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -313,7 +347,6 @@ void Game::Render() const
 		{
 			g_engine->m_renderer->BeginCamera(m_player->GetCamera());
 			
-
 			RenderPlayer();
 			m_world->Render();
 			RenderBasis();
@@ -328,6 +361,10 @@ void Game::Render() const
 
 	g_engine->m_renderer->BeginCamera(*m_screenCamera);
 	RenderUI();
+	if (m_canRenderDebugChunkInfo && m_gameState == GAME)
+	{
+		RenderDebugChunkInfo();
+	}
 	RenderConsole();
 	g_engine->m_renderer->EndCamera(*m_screenCamera);	
 }
@@ -383,12 +420,13 @@ void Game::RenderUI() const
 		std::vector<Vertex> playerOrientationVerts;
 		std::string playerPosition = "Player Position: " + Stringf("%.2f", m_player->m_position.x) + ", " + Stringf("%.2f", m_player->m_position.y) + ", " + Stringf("%.3f", m_player->m_position.z);
 		std::string playerOrientation = "Player Orientation: " + Stringf("%.2f", m_player->m_orientation.m_yawDegrees) + ", " + Stringf("%.2f", m_player->m_orientation.m_pitchDegrees) + ", " + Stringf("%.3f", m_player->m_orientation.m_rollDegrees);
-		AABB2 playerCoordsBox = AABB2(Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 40.f), Vec2(500.f, m_screenCamera->GetOrthoTopRight().y - 10.f));
-		AABB2 playerOrientationBox = AABB2(Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 70.f), Vec2(500.f, m_screenCamera->GetOrthoTopRight().y - 40.f));
-		float textHeight = 20.f;
+		float textHeight = 10.f;
 
-		m_bitmapFont->AddVertsForTextInBox2D(playerPositionVerts, playerPosition, playerCoordsBox, textHeight);
-		m_bitmapFont->AddVertsForTextInBox2D(playerOrientationVerts, playerOrientation, playerOrientationBox, textHeight);
+		Vec2 playerCoordsPosition = Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 40.f);
+		Vec2 playerOrientationPosition = Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 60.f);
+
+		m_bitmapFont->AddVertsForText2D(playerPositionVerts, playerPosition, playerCoordsPosition, textHeight);
+		m_bitmapFont->AddVertsForText2D(playerOrientationVerts, playerOrientation, playerOrientationPosition, textHeight);
 
 		g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
 		g_engine->m_renderer->DrawVertexArray((int)playerPositionVerts.size(), playerPositionVerts.data());
@@ -560,4 +598,27 @@ void Game::RenderBasisLabels() const
 	g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
 	g_engine->m_renderer->DrawVertexArray((int)textVerts.size(), textVerts.data());
 	g_engine->m_renderer->BindTexture(nullptr);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::RenderDebugChunkInfo() const
+{
+	std::vector<Vertex> verts;
+	AABB2 camera = AABB2(Vec2::ZERO, m_screenCamera->GetOrthoTopRight());
+	Vec2 textPosition = Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 20.f);
+	float fontSize = 10.f;
+	int numActiveChunks = (int)m_world->m_activeChunks.size();
+	int numVertexes = 0;
+	int numIndexes = 0;
+	for (Chunk* chunk : m_world->m_activeChunks)
+	{
+		numVertexes += (int)chunk->m_vertexes.size();
+		numIndexes += (int)chunk->m_indexes.size();
+	}
+
+	std::string text = Stringf("Active chunks: %i, Num Vertexes: %i, Num Indexes: %i", numActiveChunks, numVertexes, numIndexes);
+
+	m_bitmapFont->AddVertsForText2D(verts, text, textPosition, fontSize, Rgba8::WHITE);
+	g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
+	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
 }

@@ -20,6 +20,12 @@ BlockDefinition::BlockDefinition(XmlElement const& element)
 }
 
 //-------------------------------------------------------------------------
+BlockDefinition::~BlockDefinition()
+{
+	BlockDefinition::DestroyDefinitions();
+}
+
+//-------------------------------------------------------------------------
 void BlockDefinition::InitializeDefinitions(char const* xmlFilePath)
 {
 	XmlDocument doc;
@@ -35,6 +41,17 @@ void BlockDefinition::InitializeDefinitions(char const* xmlFilePath)
 		s_definitions.push_back(definition);
 		element = element->NextSiblingElement("BlockDefinition");
 	}
+}
+
+//-------------------------------------------------------------------------
+void BlockDefinition::DestroyDefinitions()
+{
+	for (BlockDefinition* definition : s_definitions)
+	{
+		delete definition;
+	}
+
+	s_definitions.clear();
 }
 
 //-------------------------------------------------------------------------

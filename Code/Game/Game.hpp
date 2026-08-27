@@ -50,9 +50,14 @@ public:
 	void			AddPlayerToScene();
 	void			DeletePlayerFromScene();
 
+	void			AddWorld();
+	void			DeleteWorld();
+
 	void			Update();
 	void			Update_GameState(float deltaSeconds);
 	void			Update_DebugKeyboard(float deltaSeconds);
+
+	void			RegenerateWorld();
 
 	void			Render() const;
 	void			RenderImGui() const;
@@ -63,13 +68,12 @@ public:
 	Camera*			m_playerViewCamera									= nullptr;
 	Camera*			m_screenCamera										= nullptr;
 
-	Game*			m_game												= nullptr;
-
 	World*			m_world												= nullptr;
 
 	bool			m_tempPauseInput									= false;
 	Clock			m_gameClock;
 
+	bool			m_canRenderDebugChunkInfo = false;
 protected:
 	void			UpdateGameStateFromKeyboard();
 	void			CreateDebugObjectFromKeyboard();
@@ -81,9 +85,9 @@ protected:
 	void			RenderConsole() const;
 	void			RenderAttractMode() const;
 
-
 	void			RenderBasis() const;
 	void			RenderBasisLabels() const;
+	void			RenderDebugChunkInfo() const;
 
 protected:
 	Player*				m_player											= nullptr;
@@ -95,6 +99,7 @@ protected:
 	SpriteSheet*		m_spriteSheet = nullptr;
 
 	BitmapFont*			m_bitmapFont = nullptr;
+
 
 private:
 	void			StartupCameras();

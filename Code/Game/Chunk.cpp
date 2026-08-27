@@ -15,11 +15,9 @@ constexpr int DIAMOND_CHANCE_1000	= 1;
 Chunk::Chunk(World* owner, IntVec2 chunkCoords)
 	: m_owner(owner)
 {
-	BlockDefinition::InitializeDefinitions("Data/Definitions/BlockSpriteSheet_BlockDefinitions.xml");
-
 	m_chunkCoords = chunkCoords;
 	Vec3 minChunkBounds = Vec3((float)chunkCoords.x * (float)CHUNK_X_SIZE, (float)chunkCoords.y * (float)CHUNK_Y_SIZE, 0.f);
-	Vec3 maxChunkBounds = Vec3(minChunkBounds.x + 1.f, minChunkBounds.y + 1.f, 255.f);
+	Vec3 maxChunkBounds = Vec3(((float)chunkCoords.x + 1.f) * (float)CHUNK_X_SIZE, ((float)chunkCoords.y + 1.f) * (float)CHUNK_Y_SIZE, 255.f);
 	m_chunkBounds = AABB3(minChunkBounds, maxChunkBounds);
 	// Note: This is based on Minecraft's legacy IDs
 	// Link: https://minecraft-ids.grahamedgecombe.com/
@@ -140,7 +138,7 @@ Chunk::Chunk(World* owner, IntVec2 chunkCoords)
 				Vec2 sideBlockTextureMins = Vec2((float)definition->m_sideSpriteCoords.x / (float)spriteSheetDimensionsX, (float)definition->m_sideSpriteCoords.y / (float)spriteSheetDimensionsY);
 				Vec2 sideBlockTextureMaxs = Vec2((float)(definition->m_sideSpriteCoords.x + 1.f) / (float)spriteSheetDimensionsX, (float)(definition->m_sideSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
 
-				AddBlocksForBlock(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(sideBlockTextureMins, sideBlockTextureMaxs));
+				AddBlocksForChunk(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(sideBlockTextureMins, sideBlockTextureMaxs));
 			}
 		}
 	}
@@ -158,11 +156,20 @@ Chunk::Chunk(World* owner, IntVec2 chunkCoords)
 	m_indexCount = (unsigned int)m_indexes.size();
 
 	// Each chunk also owns a debug CPU-side vertex array and GPU-side vertex buffer, along with index buffers, drawn with a single draw call per chunk per frame.
-	m_debugVertexBuffer = g_engine->m_renderer->CreateVertexBuffer(vertexBufferSize, vertexStride, "Debug Block Vertex Buffer");
-	g_engine->m_renderer->CopyCPUToGPU(m_vertexes.data(), vertexBufferSize, m_debugVertexBuffer);
+	AddOutlineAABB3ForChunk(m_debugVertexes, m_debugIndexes, m_chunkBounds);
+
+	unsigned int debugVertexBufferSize = sizeof(VertexPCUTBN) * (unsigned int)m_debugVertexes.size();
+	unsigned int debugVertexStride = sizeof(VertexPCUTBN);
 	
-	m_debugIndexBuffer = g_engine->m_renderer->CreateIndexBuffer(indexBufferSize, "Debug Block IndexBuffer");
-	g_engine->m_renderer->CopyCPUToGPU(m_indexes.data(), indexBufferSize, m_debugIndexBuffer);
+	m_debugVertexBuffer = g_engine->m_renderer->CreateVertexBuffer(debugVertexBufferSize, debugVertexStride, "Debug Block Vertex Buffer");
+	g_engine->m_renderer->CopyCPUToGPU(m_debugVertexes.data(), debugVertexBufferSize, m_debugVertexBuffer);
+	
+	unsigned int debugIndexBufferSize = sizeof(unsigned int) * (unsigned int)m_debugIndexes.size();
+
+	m_debugIndexBuffer = g_engine->m_renderer->CreateIndexBuffer(debugIndexBufferSize, "Debug Block IndexBuffer");
+	g_engine->m_renderer->CopyCPUToGPU(m_indexes.data(), debugIndexBufferSize, m_debugIndexBuffer);
+	
+	m_debugIndexCount = (unsigned int)m_debugIndexes.size();
 }
 
 //-------------------------------------------------------------------------
@@ -207,6 +214,12 @@ void Chunk::Render() const
 {
 	g_engine->m_renderer->BindTexture(m_owner->m_texture);
 	g_engine->m_renderer->DrawIndexedVertexBuffer(m_vertexBuffer, m_indexBuffer, m_indexCount);
+
+	if (m_owner->m_owner->m_canRenderDebugChunkInfo)
+	{
+		g_engine->m_renderer->BindTexture(nullptr);
+		g_engine->m_renderer->DrawIndexedVertexBuffer(m_debugVertexBuffer, m_debugIndexBuffer, m_debugIndexCount);
+	}
 }
 
 //-------------------------------------------------------------------------
@@ -216,7 +229,7 @@ int Chunk::GetIndexFromBlockCoords(IntVec3 const& coords) const
 }
 
 //-------------------------------------------------------------------------
-void Chunk::AddBlocksForBlock(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox)
+void Chunk::AddBlocksForChunk(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox)
 {
 	Vec3 A = Vec3(block.m_mins.x, block.m_mins.y, block.m_mins.z);	// Bottom Left Near		A		f O ----- O h
 	Vec3 B = Vec3(block.m_mins.x, block.m_mins.y, block.m_maxs.z);	// Bottom Left Far		B		 /|		 /|
@@ -263,31 +276,40 @@ void Chunk::AddBlocksForBlock(std::vector<VertexPCUTBN>& verts, std::vector<unsi
 
 	// +Z (Top)
 	AddVertsForQuad3D(verts, indexes, B, F, H, D, tbColor, topTexturesBottomLeft, topTexturesBottomRight, topTexturesTopRight, topTexturesTopLeft);
-	
-	/*
-	void AddVertsForQuad3D(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indices, Vec3 const& bottomLeft, Vec3 const& bottomRight, Vec3 const& topRight, Vec3 const& topLeft, Rgba8 const& color, Vec2 const& uvBottomLeft, Vec2 const& uvBottomRight, Vec2 const& uvTopRight, Vec2 const& uvTopLeft)
-{
-	unsigned int startIndex = (unsigned int)verts.size();
-
-	Vec3 edgeRight = bottomRight - bottomLeft;
-	Vec3 edgeUp = topLeft - bottomLeft;
-
-	Vec3 normal = CrossProduct3D(edgeRight, edgeUp).GetNormalized();
-	Vec3 tangent = edgeRight.GetNormalized();
-	Vec3 bitangent = CrossProduct3D(normal, tangent).GetNormalized();
-
-	verts.push_back(VertexPCUTBN(bottomLeft, color, uvBottomLeft, tangent, bitangent, normal));
-	verts.push_back(VertexPCUTBN(bottomRight, color, uvBottomRight, tangent, bitangent, normal));
-	verts.push_back(VertexPCUTBN(topRight, color, uvTopRight, tangent, bitangent, normal));
-	verts.push_back(VertexPCUTBN(topLeft, color, uvTopLeft, tangent, bitangent, normal));
-
-	indices.push_back(startIndex + 0);
-	indices.push_back(startIndex + 1);
-	indices.push_back(startIndex + 2);
-
-	indices.push_back(startIndex + 0);
-	indices.push_back(startIndex + 2);
-	indices.push_back(startIndex + 3);
 }
-	*/
+
+//-------------------------------------------------------------------------
+void Chunk::AddOutlineAABB3ForChunk(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& chunkBox)
+{
+	float lineThickness = 0.02f;
+	Vec3 minsA = Vec3(chunkBox.m_mins.x - lineThickness, chunkBox.m_mins.y - lineThickness, chunkBox.m_mins.z - lineThickness);	// Bottom Left Near		A		d O ----- O h
+	Vec3 minsB = Vec3(chunkBox.m_mins.x - lineThickness, chunkBox.m_mins.y - lineThickness, chunkBox.m_maxs.z - lineThickness);	// Bottom Left Far		B		 /|		 /|
+	Vec3 minsC = Vec3(chunkBox.m_mins.x - lineThickness, chunkBox.m_maxs.y - lineThickness, chunkBox.m_mins.z - lineThickness);	// Bottom Right Near	C	  b O +---- O | f
+	Vec3 minsD = Vec3(chunkBox.m_mins.x - lineThickness, chunkBox.m_maxs.y - lineThickness, chunkBox.m_maxs.z - lineThickness);	// Bottom Right Far		D		| |		| |
+	Vec3 minsE = Vec3(chunkBox.m_maxs.x - lineThickness, chunkBox.m_mins.y - lineThickness, chunkBox.m_mins.z - lineThickness);	// Top Left Near		E	  c | O ----+ O g
+	Vec3 minsF = Vec3(chunkBox.m_maxs.x - lineThickness, chunkBox.m_mins.y - lineThickness, chunkBox.m_maxs.z - lineThickness);	// Top Left Far			F		|/		|/  
+	Vec3 minsG = Vec3(chunkBox.m_maxs.x - lineThickness, chunkBox.m_maxs.y - lineThickness, chunkBox.m_mins.z - lineThickness);	// Top Right Near		G	  a O ----- O e
+	Vec3 minsH = Vec3(chunkBox.m_maxs.x - lineThickness, chunkBox.m_maxs.y - lineThickness, chunkBox.m_maxs.z - lineThickness);	// Top Right Far			
+																			 									
+	Vec3 maxsA = Vec3(chunkBox.m_mins.x + lineThickness, chunkBox.m_mins.y + lineThickness, chunkBox.m_mins.z + lineThickness);
+	Vec3 maxsB = Vec3(chunkBox.m_mins.x + lineThickness, chunkBox.m_mins.y + lineThickness, chunkBox.m_maxs.z + lineThickness);
+	Vec3 maxsC = Vec3(chunkBox.m_mins.x + lineThickness, chunkBox.m_maxs.y + lineThickness, chunkBox.m_mins.z + lineThickness);
+	Vec3 maxsD = Vec3(chunkBox.m_mins.x + lineThickness, chunkBox.m_maxs.y + lineThickness, chunkBox.m_maxs.z + lineThickness);
+	Vec3 maxsE = Vec3(chunkBox.m_maxs.x + lineThickness, chunkBox.m_mins.y + lineThickness, chunkBox.m_mins.z + lineThickness);
+	Vec3 maxsF = Vec3(chunkBox.m_maxs.x + lineThickness, chunkBox.m_mins.y + lineThickness, chunkBox.m_maxs.z + lineThickness);
+	Vec3 maxsG = Vec3(chunkBox.m_maxs.x + lineThickness, chunkBox.m_maxs.y + lineThickness, chunkBox.m_mins.z + lineThickness);
+	Vec3 maxsH = Vec3(chunkBox.m_maxs.x + lineThickness, chunkBox.m_maxs.y + lineThickness, chunkBox.m_maxs.z + lineThickness);
+
+	AddVertsForAABB3D(verts, indexes, AABB3(minsA, maxsC));
+	AddVertsForAABB3D(verts, indexes, AABB3(minsA, maxsE));
+	AddVertsForAABB3D(verts, indexes, AABB3(minsA, maxsB));
+	AddVertsForAABB3D(verts, indexes, AABB3(minsB, maxsD));
+	AddVertsForAABB3D(verts, indexes, AABB3(minsB, maxsF));
+	AddVertsForAABB3D(verts, indexes, AABB3(minsC, maxsD));
+	AddVertsForAABB3D(verts, indexes, AABB3(minsC, maxsG));
+	AddVertsForAABB3D(verts, indexes, AABB3(minsD, maxsH));
+	AddVertsForAABB3D(verts, indexes, AABB3(minsE, maxsF));
+	AddVertsForAABB3D(verts, indexes, AABB3(minsE, maxsG));
+	AddVertsForAABB3D(verts, indexes, AABB3(minsF, maxsH));
+	AddVertsForAABB3D(verts, indexes, AABB3(minsG, maxsH));
 }

@@ -17,6 +17,17 @@ World::World(Game* owner)
 
 World::~World()
 {
+	for (Chunk* chunk : m_activeChunks)
+	{
+		delete chunk;
+		chunk = nullptr;
+	}
+	m_activeChunks.clear();
+
+	delete m_spriteSheet;
+	m_spriteSheet = nullptr;
+
+	m_texture = nullptr;
 }
 
 void World::Update(float deltaSeconds)

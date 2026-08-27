@@ -60,6 +60,11 @@ void App::AddTextToDevConsole()
 	g_engine->m_console->AddLine("W / S:          Move forward or back, relative to player orientation", commandLineColor);
 	g_engine->m_console->AddLine("Z / C:          Move down or up, relative to the world", commandLineColor);
 	g_engine->m_console->AddLine("Shift:          Increase speed by a factor of 10 while held", commandLineColor);
+	g_engine->m_console->AddLine("F2:             Toggle Debug Render Chunk and Info", commandLineColor);
+	g_engine->m_console->AddLine("F7:             Regenerate World", commandLineColor);
+	g_engine->m_console->AddLine("F8:             Toggle Debug Render Chunk and Info", commandLineColor);
+	g_engine->m_console->AddLine("Space:          Start Game", commandLineColor);
+	g_engine->m_console->AddLine("ESC:            Go to Attract Screen / Quit Game", commandLineColor);
 
 	EventArgs args;
 	g_engine->m_events->FireEvent("help", args);
@@ -164,7 +169,7 @@ void App::UpdateInputFromKeyboard()
 		m_game->m_gameClock.SingleStepFrame();
 		
 	}
-	if (g_engine->m_input->WasKeyJustPressed(119))			
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F8) && m_game->m_gameState == GAME)			
 	{
 		delete m_game;
 		m_game = nullptr;
