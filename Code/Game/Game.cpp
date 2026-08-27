@@ -210,17 +210,8 @@ void Game::UpdateGameStateFromKeyboard()
 		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC))
 		{
 			m_gameState = ATTRACT;
-			g_engine->m_input->HandleKeyReleased(' ');
+			g_engine->m_input->HandleKeyReleased(KEYCODE_ESC);
 			ShutdownGame();
-		}
-
-		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F1))
-		{
-			FireEvent("DebugRenderToggle");
-		}
-		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F2))
-		{
-			FireEvent("DebugRenderClear");
 		}
 	}
 }

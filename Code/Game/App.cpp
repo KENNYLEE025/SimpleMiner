@@ -114,11 +114,11 @@ bool App::IsQuitting() const
 //-------------------------------------------------------------------------
 void App::Update()
 {
-	if (g_engine->IsGameKeyboardInputAllowed())
+	if (g_engine->m_console->GetMode() != OPEN_FULL)
 	{
+		m_game->Update();
 		UpdateInputFromKeyboard();
 	}
-	m_game->Update();
 }
 
 //-------------------------------------------------------------------------
