@@ -1,6 +1,13 @@
-Kenny Lee - ProtoGame 2D
+Kenny Lee - Simple Miner
 
-Controls
-SPACE	- If in attract state, go to game state
-ESC		- If in attract state, close game
-		- If in game state, go to attract state
+Mouse movement: Aim
+Q / E: Roll Left or Right
+A / D: Strafe-fly Left
+W / S: Fly forward or backwards
+Z / C: Fly up or down
+Shift: Increase flight speed
+F2: Debug toggle render info and chunk info
+F7: Regenerate world
+F8: Restart game
+Space: Start Game
+ESC: Go to attract screen if in game, quit if in attract screen

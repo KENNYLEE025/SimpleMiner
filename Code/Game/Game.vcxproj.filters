@@ -14,8 +14,17 @@
     <Filter Include="Gameplay\GameConfig">
       <UniqueIdentifier>{dacd2c51-6d10-4de0-ad41-4212e35ddf49}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Gameplay\GameEntities">
+    <Filter Include="Gameplay\VoxelProperties">
+      <UniqueIdentifier>{b4e369f2-3ada-4dd4-8444-d1bc58c499e9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Gameplay\Player">
       <UniqueIdentifier>{3e55af36-fdab-4c5e-ae7c-eb09f48f798d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Definitions">
+      <UniqueIdentifier>{9a4f2371-a7b3-4c9f-a005-7fd4929f89b0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Definitions\Textures">
+      <UniqueIdentifier>{d35d5193-f9e9-4db9-bbf0-9fe58ecefd70}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -32,7 +41,19 @@
       <Filter>Gameplay\GameConfig</Filter>
     </ClCompile>
     <ClCompile Include="Player.cpp">
-      <Filter>Gameplay\GameEntities</Filter>
+      <Filter>Gameplay\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Block.cpp">
+      <Filter>Gameplay\VoxelProperties</Filter>
+    </ClCompile>
+    <ClCompile Include="BlockDefinition.cpp">
+      <Filter>Gameplay\VoxelProperties</Filter>
+    </ClCompile>
+    <ClCompile Include="Chunk.cpp">
+      <Filter>Gameplay\VoxelProperties</Filter>
+    </ClCompile>
+    <ClCompile Include="World.cpp">
+      <Filter>Gameplay\VoxelProperties</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -49,10 +70,32 @@
       <Filter>Gameplay\GameConfig</Filter>
     </ClInclude>
     <ClInclude Include="Player.hpp">
-      <Filter>Gameplay\GameEntities</Filter>
+      <Filter>Gameplay\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Block.hpp">
+      <Filter>Gameplay\VoxelProperties</Filter>
+    </ClInclude>
+    <ClInclude Include="BlockDefinition.hpp">
+      <Filter>Gameplay\VoxelProperties</Filter>
+    </ClInclude>
+    <ClInclude Include="Chunk.hpp">
+      <Filter>Gameplay\VoxelProperties</Filter>
+    </ClInclude>
+    <ClInclude Include="World.hpp">
+      <Filter>Gameplay\VoxelProperties</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\readme.md" />
+  </ItemGroup>
+  <ItemGroup>
+    <Xml Include="..\..\Run\Data\Definitions\BlockSpriteSheet_BlockDefinitions.xml">
+      <Filter>Definitions</Filter>
+    </Xml>
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="..\..\Run\Data\Images\MCSpriteSheets.png">
+      <Filter>Definitions\Textures</Filter>
+    </Image>
   </ItemGroup>
 </Project>
