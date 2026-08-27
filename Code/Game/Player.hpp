@@ -2,6 +2,7 @@
 
 #include "Game/Game.hpp"
 #include "Engine/Renderer/Camera.hpp"
+
 //-------------------------------------------------------------------------
 class Player
 {
@@ -16,6 +17,7 @@ public:
 	Camera const& GetCamera() const;
 
 	Vec3 GetForward() const;
+	
 private:
 	void ApplyCameraMovementViaInput(float deltaSeconds);
 

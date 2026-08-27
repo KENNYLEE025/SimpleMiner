@@ -1,6 +1,8 @@
 #pragma once
 
+#include "Game/Chunk.hpp"
 #include "Game/GameCommon.hpp"
+#include "Game/World.hpp"
 
 #include "Engine/Core/Clock.hpp"
 #include "Engine/Renderer/Camera.hpp"
@@ -27,7 +29,7 @@ struct ModelRenderPart
 class App;
 class Entity;
 class Player;
-class Prop;
+class World;
 
 //-----------------------------------------------------------------------------------------------
 class Game
@@ -43,16 +45,14 @@ public:
 	void			ShutdownGame();
 
 	void			InitializeGrid();
+	void			InitializeTextures();
 
 	void			AddPlayerToScene();
-
 	void			DeletePlayerFromScene();
 
 	void			Update();
-
-	void			Update_GameState();
-	void			Update_DebugKeyboard();
-	void			Update_CursorState();
+	void			Update_GameState(float deltaSeconds);
+	void			Update_DebugKeyboard(float deltaSeconds);
 
 	void			Render() const;
 	void			RenderImGui() const;
@@ -64,6 +64,8 @@ public:
 	Camera*			m_screenCamera										= nullptr;
 
 	Game*			m_game												= nullptr;
+
+	World*			m_world												= nullptr;
 
 	bool			m_tempPauseInput									= false;
 	Clock			m_gameClock;
@@ -79,27 +81,20 @@ protected:
 	void			RenderConsole() const;
 	void			RenderAttractMode() const;
 
+
+	void			RenderBasis() const;
 	void			RenderBasisLabels() const;
 
 protected:
 	Player*				m_player											= nullptr;
-	std::vector<Prop*>	m_props;
 	std::vector<Vertex> m_gridVerts;
+	std::vector<Vertex> m_worldArrowBasisVerts;
+	std::vector<Vertex> m_cameraArrowBasisVerts;
 
-	BitmapFont* m_bitmapFont = nullptr;
+	Texture*			m_texture = nullptr;
+	SpriteSheet*		m_spriteSheet = nullptr;
 
-	// Obj
-	std::vector<VertexPCUTBN> m_objVerts;
-	Texture* m_objTexture = nullptr;
-
-	bool m_canToggleGrid = true;
-	bool m_canRenderBasis = true;
-	bool m_canRenderImGUI = false;
-
-	bool m_canInteractWithImGUI = false;
-	bool m_isCursorVisible = false;
-private:
-	float			m_colorTimer = 0.f;
+	BitmapFont*			m_bitmapFont = nullptr;
 
 private:
 	void			StartupCameras();

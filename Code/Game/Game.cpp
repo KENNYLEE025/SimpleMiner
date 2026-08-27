@@ -1,19 +1,17 @@
 ﻿#include "Game/Game.hpp"
 
 #include "Game/App.hpp"
+#include "Game/Player.hpp"
 #include "Engine/Core/Engine.hpp"
+#include "Engine/Core/EngineCommon.hpp"
 #include "Engine/Core/StringUtils.hpp"
 #include "Engine/Core/VertexUtils.hpp"
 #include "Engine/Input/InputSystem.hpp"
-#include "Engine/Math/Vec2.hpp"
-#include "Engine/Renderer/Camera.hpp"
-#include "Game/Player.hpp"
 #include "Engine/Math/AABB3.hpp"
-#include "Engine/Math/MathUtils.hpp"
-#include "Engine/Renderer/SimpleTriangleFont.hpp"
+#include "Engine/Math/Vec2.hpp"
 #include "Engine/Renderer/BitmapFont.hpp"
-#include "Engine/Core/ObjLoader.hpp"
-#include "Engine/Core/ErrorWarningAssert.hpp"
+#include "Engine/Renderer/Camera.hpp"
+#include "Engine/Renderer/SimpleTriangleFont.hpp"
 
 #include "ThirdParty/ImGui/imgui.h"
 
@@ -50,6 +48,7 @@ void Game::Shutdown()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::StartGame()
 {
+	m_world = new World(this);
 	AddPlayerToScene();
 }
 
@@ -101,6 +100,13 @@ void Game::InitializeGrid()
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::InitializeTextures()
+{
+	m_texture = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/MCSpritesheet.png");
+	m_spriteSheet = new SpriteSheet(*m_texture, IntVec2(30, 15));
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::AddPlayerToScene()
 {
 	m_player = new Player(this);
@@ -130,119 +136,25 @@ void Game::ShutdownCameras()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::Update()
 {
-	Update_CursorState();
-	Update_DebugKeyboard();
+	float deltaSeconds = (float)m_gameClock.GetDeltaSeconds();
 	if (m_gameState == GAME)
 	{
-		Update_GameState();
+		Update_GameState(deltaSeconds);
 	}
-
-	if (!m_canInteractWithImGUI && g_engine->IsGameKeyboardInputAllowed())
-	{
-		UpdateGameStateFromKeyboard();
-
-		if (m_gameState == GAME)
-		{
-			CreateDebugObjectFromKeyboard();
-		}
-
-		if (g_engine->m_input->WasKeyJustPressed('G'))
-		{
-			m_canToggleGrid = !m_canToggleGrid;
-		}
-
-		if (g_engine->m_input->WasKeyJustPressed('B'))
-		{
-			m_canRenderBasis = !m_canRenderBasis;
-		}
-	}
+	UpdateGameStateFromKeyboard();
+	Update_DebugKeyboard(deltaSeconds);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void Game::Update_GameState()
+void Game::Update_GameState(float deltaSeconds)
 {
-	float deltaSeconds = (float)m_gameClock.GetDeltaSeconds();
-	float playerDeltaSeconds = (float)g_engine->m_systemClock.GetDeltaSeconds();
-
-	m_colorTimer += deltaSeconds;
-
-	if (m_player)
-	{
-		if (!m_isCursorVisible &&
-			!m_canInteractWithImGUI &&
-			g_engine->IsGameKeyboardInputAllowed() &&
-			g_engine->IsGameMouseInputAllowed())
-		{
-			m_player->Update(playerDeltaSeconds);
-		}
-	}
+	if (m_player)	m_player->Update(deltaSeconds);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void Game::Update_DebugKeyboard()
+void Game::Update_DebugKeyboard(float deltaSeconds)
 {
-	if (!g_engine->IsDevConsoleTakingInput())
-	{
-		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F3))
-		{
-			m_canInteractWithImGUI = !m_canInteractWithImGUI;
-
-			if (m_canInteractWithImGUI)
-			{
-				m_isCursorVisible = true;
-			}
-		}
-
-		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F4))
-		{
-			m_isCursorVisible = !m_isCursorVisible;
-
-			if (!m_isCursorVisible)
-			{
-				m_canInteractWithImGUI = false;
-			}
-		}
-
-		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F1))
-		{
-			m_canRenderImGUI = !m_canRenderImGUI;
-		}
-	}
-}
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-void Game::Update_CursorState()
-{
-	if (g_engine->IsDevConsoleTakingInput())
-	{
-		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
-		g_engine->m_input->Cursor_ForceCursorVisible(true);
-		return;
-	}
-
-	if (m_canInteractWithImGUI)
-	{
-		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
-		g_engine->m_input->Cursor_ForceCursorVisible(true);
-		return;
-	}
-
-	if (m_isCursorVisible)
-	{
-		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
-		g_engine->m_input->Cursor_ForceCursorVisible(true);
-		return;
-	}
-
-	if (m_gameState == ATTRACT)
-	{
-		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
-		g_engine->m_input->Cursor_ForceCursorVisible(true);
-		return;
-	}
-
-	g_engine->m_input->SetCursorMode(CursorMode::FPS);
-	g_engine->m_input->Cursor_ForceCursorVisible(false);
+	UNUSED(deltaSeconds);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -400,9 +312,13 @@ void Game::Render() const
 		if (m_player)
 		{
 			g_engine->m_renderer->BeginCamera(m_player->GetCamera());
+			
+
 			RenderPlayer();
-			if (m_canRenderBasis)	RenderBasisLabels();
-			if (m_canToggleGrid)	RenderGrid();
+			m_world->Render();
+			RenderBasis();
+			RenderBasisLabels();
+			// RenderGrid();
 			
 			g_engine->m_renderer->EndCamera(m_player->GetCamera());
 		}
@@ -414,11 +330,6 @@ void Game::Render() const
 	RenderUI();
 	RenderConsole();
 	g_engine->m_renderer->EndCamera(*m_screenCamera);	
-
-	if (m_canRenderImGUI && g_engine->m_imgui != nullptr && g_engine->m_imgui->IsEnabled())
-	{
-		RenderImGui();
-	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -542,12 +453,72 @@ void Game::RenderAttractMode() const
 	g_engine->m_renderer->SetModelConstants(Mat44(), Rgba8::WHITE);
 
 	std::vector<Vertex> textVerts;
-	AddVertsForTextTriangles2D(textVerts, "ProtoGame3D attraction screen", (Vec2(10.f, 10.f)), 50.f, Rgba8::WHITE);
+	AddVertsForTextTriangles2D(textVerts, "SimpleMiner attraction screen", (Vec2(10.f, 10.f)), 50.f, Rgba8::WHITE);
 	g_engine->m_renderer->BindTexture(nullptr);
 	g_engine->m_renderer->DrawVertexArray((int)textVerts.size(), textVerts.data());
 
 	g_engine->m_renderer->SetBlendMode(prevBlend);
 	g_engine->m_renderer->m_desiredDepthMode = prevDepth;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::RenderBasis() const
+{
+	// World Basis
+	std::vector<Vertex> localArrowVerts;
+
+	Vec3 arrowWorldStart = Vec3::ZERO;
+	Vec3 xWorldEnd = Vec3(1.f, 0.f, 0.f);
+	Vec3 yWorldEnd = Vec3(0.f, 1.f, 0.f);
+	Vec3 zWorldEnd = Vec3(0.f, 0.f, 1.f);
+	float worldArrowRadius = 0.05f;
+	float originRadius = 0.015f;
+
+	Rgba8 xColor = Rgba8::RED;
+	Rgba8 yColor = Rgba8::LIME;
+	Rgba8 zColor = Rgba8::BLUE;
+	AddVertsForSphere3D(localArrowVerts, arrowWorldStart, originRadius);
+	AddVertsForArrow3D(localArrowVerts, arrowWorldStart, xWorldEnd, worldArrowRadius, xColor);
+	AddVertsForArrow3D(localArrowVerts, arrowWorldStart, yWorldEnd, worldArrowRadius, yColor);
+	AddVertsForArrow3D(localArrowVerts, arrowWorldStart, zWorldEnd, worldArrowRadius, zColor);
+
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
+	g_engine->m_renderer->SetStatesIfChanged();
+	g_engine->m_renderer->SetBindings(nullptr, nullptr);
+	g_engine->m_renderer->DrawVertexArray((int)localArrowVerts.size(), localArrowVerts.data());
+
+	// Camera Basis
+	if (m_player == nullptr)	return;
+
+	std::vector<Vertex> worldArrowVerts;
+
+	Camera const& camera = m_player->GetCamera();
+
+	Vec3 cameraPos = camera.GetPosition();
+	Mat44 camToWorld = camera.GetCameraToWorldTransform();
+
+	Vec3 forward = camToWorld.GetIBasis3D().GetNormalized();
+
+	float distance = 0.2f;
+	float arrowLength = 0.01f;
+	float localArrowRadius = 0.0015f;
+	float sphereRadius = localArrowRadius * 0.3f;
+	Vec3 localStart = camera.GetPosition() + (forward * distance);
+
+	// world axes, just translated in front of camera
+	Vec3 xLocalEnd = localStart + Vec3(arrowLength, 0.f, 0.f);
+	Vec3 yLocalEnd = localStart + Vec3(0.f, arrowLength, 0.f);
+	Vec3 zLocalEnd = localStart + Vec3(0.f, 0.f, arrowLength);
+
+	AddVertsForArrow3D(worldArrowVerts, localStart, xLocalEnd, localArrowRadius, xColor);
+	AddVertsForArrow3D(worldArrowVerts, localStart, yLocalEnd, localArrowRadius, yColor);
+	AddVertsForArrow3D(worldArrowVerts, localStart, zLocalEnd, localArrowRadius, zColor);
+	AddVertsForSphere3D(worldArrowVerts, localStart, sphereRadius, Rgba8::WHITE);
+
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
+	g_engine->m_renderer->SetStatesIfChanged();
+	g_engine->m_renderer->SetBindings(nullptr, nullptr);
+	g_engine->m_renderer->DrawVertexArray((int)worldArrowVerts.size(), worldArrowVerts.data());
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

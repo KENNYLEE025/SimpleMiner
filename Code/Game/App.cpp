@@ -21,7 +21,8 @@ App::App()
 {
 	EngineConfig config;
 	config.m_windowConfig.m_clientAspect = 2.f;
-	config.m_windowConfig.m_windowTitle = "ProtoGame 3D";
+	config.m_windowConfig.m_windowTitle = "Simple Miner";
+	config.m_windowConfig.m_isFullscreen = false;
 
 	config.m_renderConfig.m_renderType = RenderingType::DIRECTX11;
 	config.m_imguiConfig.m_isEnabled = true;
@@ -54,12 +55,11 @@ void App::AddTextToDevConsole()
 	g_engine->m_console->AddLine("Type help for a list of commands", headerColor);
 	g_engine->m_console->AddLine("Mouse x - axis: Right stick x-axis:	Yaw", commandLineColor);
 	g_engine->m_console->AddLine("Mouse y - axis: Right stick y-axis:	Pitch", commandLineColor);
-	g_engine->m_console->AddLine("Q / E	/ Left trigger / right trigger: 	Roll", commandLineColor);
-	g_engine->m_console->AddLine("A / D	/ Left stick x - axis: Move left or right, relative to player orientation", commandLineColor);
-	g_engine->m_console->AddLine("W / S	/ Left stick y - axis: Move forward or back, relative to player orientation", commandLineColor);
-	g_engine->m_console->AddLine("Z / C	/ Left shoulder / right shoulder: Move down or up, relative to the world", commandLineColor);
-	g_engine->m_console->AddLine("H	Start button: Reset position and orientation to zero", commandLineColor);
-	g_engine->m_console->AddLine("Shift	A button: Increase speed by a factor of 10 while held", commandLineColor);
+	g_engine->m_console->AddLine("Q / E:          Roll", commandLineColor);
+	g_engine->m_console->AddLine("A / D:          Move left or right, relative to player orientation", commandLineColor);
+	g_engine->m_console->AddLine("W / S:          Move forward or back, relative to player orientation", commandLineColor);
+	g_engine->m_console->AddLine("Z / C:          Move down or up, relative to the world", commandLineColor);
+	g_engine->m_console->AddLine("Shift:          Increase speed by a factor of 10 while held", commandLineColor);
 
 	EventArgs args;
 	g_engine->m_events->FireEvent("help", args);

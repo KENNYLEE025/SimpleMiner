@@ -4,11 +4,12 @@
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Window//Window.hpp"
 #include "Engine/Math/MathUtils.hpp"
+#include "World.hpp"
 
 //-------------------------------------------------------------------------
-static float const MOVE_SPEED = 2.f;
-static float const SPEED_FACTOR = 10.f;
-static float const MOUSE_DEGREES_PER_DELTA = 0.125f;
+static float const MOVE_SPEED = 4.f;
+static float const SPEED_FACTOR = 20.f;
+static float const MOUSE_DEGREES_PER_DELTA = 0.075f;
 static float const ROLL_DEGREES_PER_SECOND = 90.f;
 static float const MIN_PITCH = -85.f;
 static float const MAX_PITCH = 85.f;
@@ -19,12 +20,12 @@ static float const MAX_ROLL = 45.f;
 Player::Player(Game* owner)
 	: m_game(owner)
 {
-	m_position = Vec3(0.f, -9.f, 5.f);
-	m_orientation = EulerAngles(-270.f, 30.f, 0.f);
+	m_position = Vec3(-50.f, -50.f, 150.f);
+	m_orientation = EulerAngles(45.f, 45.f, 0.f);
 
 	float const fov = 60.f;
 	float zNear = 0.1f;
-	float zFar = 100.f;
+	float zFar = 200.f;
 
 	m_camera.SetCameraMode(eMode_Perspective);
 	float clientX = (float)g_engine->m_window->GetClientDimensions().x;
@@ -48,6 +49,7 @@ Player::~Player()
 {
 
 }
+
 
 //-------------------------------------------------------------------------
 void Player::Update(float deltaSeconds)
@@ -96,7 +98,7 @@ void Player::ApplyCameraMovementViaInput(float deltaSeconds)
 
 	// Shift | A button	| Increase speed by a factor of 10 while held
 	bool isSpeedFactorActivated = g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT) || controller.GetButton(XBOX_BUTTON_A).m_isPressed;
-	float currentSpeedFactor = 1.f;
+	float currentSpeedFactor = MOVE_SPEED;
 	if (isSpeedFactorActivated)
 	{
 		currentSpeedFactor *= SPEED_FACTOR;
