@@ -5,6 +5,7 @@
 #include "Game/Game.hpp"
 #include "Engine/Renderer/Renderer.hpp"
 #include "Engine/Core/Vertex.hpp"
+#include "Engine/Math/AABB2.hpp"
 #include "Engine/Math/AABB3.hpp"
 #include "Engine/Math/IntVec2.hpp"
 #include "Engine/Math/IntVec3.hpp"
@@ -43,6 +44,8 @@ public:
 
 private:
 	int GetIndexFromBlockCoords(IntVec3 const& coords) const;
+
+	void AddBlocksForBlock(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox);
 
 public:
 	World* m_owner;

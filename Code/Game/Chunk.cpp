@@ -115,7 +115,7 @@ Chunk::Chunk(World* owner, IntVec2 chunkCoords)
 					else if (oreChance <= COAL_CHANCE_1000)
 					{
 						m_blocks[blockIndex] = new Block(16);
-						definition = BlockDefinition::GetByName("Diamond");
+						definition = BlockDefinition::GetByName("Coal");
 					}
 					else
 					{
@@ -140,7 +140,7 @@ Chunk::Chunk(World* owner, IntVec2 chunkCoords)
 				Vec2 sideBlockTextureMins = Vec2((float)definition->m_sideSpriteCoords.x / (float)spriteSheetDimensionsX, (float)definition->m_sideSpriteCoords.y / (float)spriteSheetDimensionsY);
 				Vec2 sideBlockTextureMaxs = Vec2((float)(definition->m_sideSpriteCoords.x + 1.f) / (float)spriteSheetDimensionsX, (float)(definition->m_sideSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
 
-				AddVertsForAABB3D(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), Rgba8::WHITE, AABB2(topBlockTextureMins, topBlockTextureMaxs));
+				AddBlocksForBlock(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(sideBlockTextureMins, sideBlockTextureMaxs));
 			}
 		}
 	}
@@ -213,4 +213,81 @@ void Chunk::Render() const
 int Chunk::GetIndexFromBlockCoords(IntVec3 const& coords) const
 {
 	return (coords.z * CHUNK_X_SIZE * CHUNK_Y_SIZE) + (coords.y * CHUNK_X_SIZE) + coords.x;
+}
+
+//-------------------------------------------------------------------------
+void Chunk::AddBlocksForBlock(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox)
+{
+	Vec3 A = Vec3(block.m_mins.x, block.m_mins.y, block.m_mins.z);	// Bottom Left Near		A		f O ----- O h
+	Vec3 B = Vec3(block.m_mins.x, block.m_mins.y, block.m_maxs.z);	// Bottom Left Far		B		 /|		 /|
+	Vec3 C = Vec3(block.m_mins.x, block.m_maxs.y, block.m_mins.z);	// Bottom Right Near	C	  e O +---- O | g
+	Vec3 D = Vec3(block.m_mins.x, block.m_maxs.y, block.m_maxs.z);	// Bottom Right Far		D		| |		| |
+	Vec3 E = Vec3(block.m_maxs.x, block.m_mins.y, block.m_mins.z);	// Top Left Near		E	  b | O ----+ O d
+	Vec3 F = Vec3(block.m_maxs.x, block.m_mins.y, block.m_maxs.z);	// Top Left Far			F		|/		|/  
+	Vec3 G = Vec3(block.m_maxs.x, block.m_maxs.y, block.m_mins.z);	// Top Right Near		G	  a O ----- O c
+	Vec3 H = Vec3(block.m_maxs.x, block.m_maxs.y, block.m_maxs.z);	// Top Right Far						
+
+	Vec2 sideTexturesBottomLeft	 = Vec2(sideTextureUVBox.m_mins.x, sideTextureUVBox.m_mins.y);
+	Vec2 sideTexturesBottomRight = Vec2(sideTextureUVBox.m_maxs.x, sideTextureUVBox.m_mins.y);
+	Vec2 sideTexturesTopLeft	 = Vec2(sideTextureUVBox.m_mins.x, sideTextureUVBox.m_maxs.y);
+	Vec2 sideTexturesTopRight    = Vec2(sideTextureUVBox.m_maxs.x, sideTextureUVBox.m_maxs.y);
+
+	Vec2 topTexturesBottomLeft		= Vec2(topTextureUVBox.m_mins.x, topTextureUVBox.m_mins.y);
+	Vec2 topTexturesBottomRight		= Vec2(topTextureUVBox.m_maxs.x, topTextureUVBox.m_mins.y);
+	Vec2 topTexturesTopLeft			= Vec2(topTextureUVBox.m_mins.x, topTextureUVBox.m_maxs.y);
+	Vec2 topTexturesTopRight		= Vec2(topTextureUVBox.m_maxs.x, topTextureUVBox.m_maxs.y);
+
+	Vec2 bottomTexturesBottomLeft	= Vec2(bottomTextureUVBox.m_mins.x, bottomTextureUVBox.m_mins.y);
+	Vec2 bottomTexturesBottomRight	= Vec2(bottomTextureUVBox.m_maxs.x, bottomTextureUVBox.m_mins.y);
+	Vec2 bottomTexturesTopLeft		= Vec2(bottomTextureUVBox.m_mins.x, bottomTextureUVBox.m_maxs.y);
+	Vec2 bottomTexturesTopRight		= Vec2(bottomTextureUVBox.m_maxs.x, bottomTextureUVBox.m_maxs.y);
+
+	Rgba8 const tbColor = Rgba8::WHITE;					// Top and bottom block faces should have their vertex colors tinted white(255, 255, 255).
+	Rgba8 const weColor = Rgba8(230, 230, 230, 255);	// East and west faces are tinted light grey(230, 230, 230).
+	Rgba8 const nsColor = Rgba8(200, 200, 200, 255);	// North and south faces are a slightly darker grey(200, 200, 200).
+
+	// -X (West)
+	AddVertsForQuad3D(verts, indexes, C, A, B, D, weColor, sideTexturesBottomLeft, sideTexturesBottomRight, sideTexturesTopRight, sideTexturesTopLeft);
+
+	// +X (East)
+	AddVertsForQuad3D(verts, indexes, E, G, H, F, weColor, sideTexturesBottomLeft, sideTexturesBottomRight, sideTexturesTopRight, sideTexturesTopLeft);
+
+	// -Y (South)
+	AddVertsForQuad3D(verts, indexes, A, E, F, B, nsColor, sideTexturesBottomLeft, sideTexturesBottomRight, sideTexturesTopRight, sideTexturesTopLeft);
+
+	// +Y (North) 
+	AddVertsForQuad3D(verts, indexes, G, C, D, H, nsColor, sideTexturesBottomLeft, sideTexturesBottomRight, sideTexturesTopRight, sideTexturesTopLeft);
+
+	// -Z (Bottom)
+	AddVertsForQuad3D(verts, indexes, A, C, G, E, tbColor, bottomTexturesBottomLeft, bottomTexturesBottomRight, bottomTexturesTopRight, bottomTexturesTopLeft);
+
+	// +Z (Top)
+	AddVertsForQuad3D(verts, indexes, B, F, H, D, tbColor, topTexturesBottomLeft, topTexturesBottomRight, topTexturesTopRight, topTexturesTopLeft);
+	
+	/*
+	void AddVertsForQuad3D(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indices, Vec3 const& bottomLeft, Vec3 const& bottomRight, Vec3 const& topRight, Vec3 const& topLeft, Rgba8 const& color, Vec2 const& uvBottomLeft, Vec2 const& uvBottomRight, Vec2 const& uvTopRight, Vec2 const& uvTopLeft)
+{
+	unsigned int startIndex = (unsigned int)verts.size();
+
+	Vec3 edgeRight = bottomRight - bottomLeft;
+	Vec3 edgeUp = topLeft - bottomLeft;
+
+	Vec3 normal = CrossProduct3D(edgeRight, edgeUp).GetNormalized();
+	Vec3 tangent = edgeRight.GetNormalized();
+	Vec3 bitangent = CrossProduct3D(normal, tangent).GetNormalized();
+
+	verts.push_back(VertexPCUTBN(bottomLeft, color, uvBottomLeft, tangent, bitangent, normal));
+	verts.push_back(VertexPCUTBN(bottomRight, color, uvBottomRight, tangent, bitangent, normal));
+	verts.push_back(VertexPCUTBN(topRight, color, uvTopRight, tangent, bitangent, normal));
+	verts.push_back(VertexPCUTBN(topLeft, color, uvTopLeft, tangent, bitangent, normal));
+
+	indices.push_back(startIndex + 0);
+	indices.push_back(startIndex + 1);
+	indices.push_back(startIndex + 2);
+
+	indices.push_back(startIndex + 0);
+	indices.push_back(startIndex + 2);
+	indices.push_back(startIndex + 3);
+}
+	*/
 }
