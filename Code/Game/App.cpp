@@ -22,7 +22,7 @@ App::App()
 	EngineConfig config;
 	config.m_windowConfig.m_clientAspect = 2.f;
 	config.m_windowConfig.m_windowTitle = "Simple Miner";
-	config.m_windowConfig.m_isFullscreen = false;
+	config.m_windowConfig.m_isFullscreen = true;
 
 	config.m_renderConfig.m_renderType = RenderingType::DIRECTX11;
 	config.m_imguiConfig.m_isEnabled = true;
