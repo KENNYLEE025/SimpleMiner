@@ -20,8 +20,8 @@ static float const MAX_ROLL = 45.f;
 Player::Player(Game* owner)
 	: m_game(owner)
 {
-	m_position = Vec3(-50.f, -50.f, 150.f);
-	m_orientation = EulerAngles(45.f, 45.f, 0.f);
+	m_position = Vec3(0.f, 0.f, 128.f);
+	m_orientation = EulerAngles(-45.f, 30.f, 0.f);
 
 	float const fov = 60.f;
 	float zNear = 0.1f;
