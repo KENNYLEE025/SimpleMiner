@@ -12,11 +12,25 @@
 
 #include <vector>
 
+// Chunk Properties
 constexpr unsigned int	GAME_SEED					= 0u;
 
-constexpr int			CHUNK_SIZE_X				= 16;
-constexpr int			CHUNK_SIZE_Y				= 16;
-constexpr int			CHUNK_SIZE_Z				= 128;
+constexpr int			CHUNK_BITS_X				= 4;
+constexpr int			CHUNK_BITS_Y				= 4;
+constexpr int			CHUNK_BITS_Z				= 7;
+
+constexpr int			CHUNK_SIZE_X				= 1 << CHUNK_BITS_X;
+constexpr int			CHUNK_SIZE_Y				= 1 << CHUNK_BITS_Y;
+constexpr int			CHUNK_SIZE_Z				= 1 << CHUNK_BITS_Z;
+
+constexpr int			CHUNK_MAX_X					= CHUNK_SIZE_X - 1;
+constexpr int			CHUNK_MAX_Y					= CHUNK_SIZE_Y - 1;
+constexpr int			CHUNK_MAX_Z					= CHUNK_SIZE_Z - 1;
+
+constexpr int			CHUNK_MASK_X				= CHUNK_MAX_X;
+constexpr int			CHUNK_MASK_Y				= CHUNK_MAX_Y << CHUNK_BITS_X;
+constexpr int			CHUNK_MASK_Z				= CHUNK_MAX_Z << (CHUNK_BITS_X + CHUNK_BITS_Y);
+constexpr int			BLOCKS_PER_CHUNK			= CHUNK_SIZE_X * CHUNK_SIZE_Y * CHUNK_SIZE_Z;
 
 constexpr float			DEFAULT_OCTAVE_PERSISTANCE	= 0.5f;
 constexpr float			DEFAULT_NOISE_OCTAVE_SCALE	= 2.0f;
@@ -66,9 +80,15 @@ constexpr float			DIAMOND_CHANCE				= 0.0001f;
 constexpr int			OBSIDIAN_Z					= 1;
 constexpr int			LAVA_Z						= 0;
 
+constexpr int			CHUNK_ACTIVATION_RANGE		= 320;
+constexpr int			CHUNK_DEACTIVATION_RANGE	= CHUNK_ACTIVATION_RANGE + CHUNK_SIZE_X + CHUNK_SIZE_Y;
+constexpr int			CHUNK_ACTIVATION_RADIUS_X	= 1 + (CHUNK_ACTIVATION_RANGE / CHUNK_SIZE_X);
+constexpr int			CHUNK_ACTIVATION_RADIUS_Y	= 1 + (CHUNK_ACTIVATION_RANGE / CHUNK_SIZE_Y);
+constexpr int			MAX_ACTIVE_CHUNKS			= (2 * CHUNK_ACTIVATION_RADIUS_X) * (2 * CHUNK_ACTIVATION_RADIUS_Y);
 
 class World;
 
+//-------------------------------------------------------------------------
 enum BlockID
 {
 	AIR = 0,
@@ -92,18 +112,38 @@ public:
 	void Update(float deltaSeconds);
 	void Render() const;
 
-private:
-	int GetIndexFromBlockCoords(IntVec3 const& coords) const;
+	// Utility functions
+	int			LocalCoordsToIndex(const IntVec3& localCoords);
+	int			LocalCoordsToIndex(int x, int y, int z);
+	int			IndexToLocalX(int index);
+	int			IndexToLocalY(int index);
+	int			IndexToLocalZ(int index);
+	IntVec3		IndexToLocalCoords(int index);
+	int			GlobalCoordsToIndex(const IntVec3& globalCoords);
+	int			GlobalCoordsToIndex(int x, int y, int z);
+	IntVec2		GetChunkCoords(const IntVec3& globalCoords);
+	IntVec2		GetChunkCenter(const IntVec2& chunkCoords);
+	IntVec3		GlobalCoordsToLocalCoords(const IntVec3& globalCoords);
+	IntVec3		GetGlobalCoords(const IntVec2& chunkCoords, int blockIndex);
+	IntVec3		GetGlobalCoords(const IntVec2& chunkCoords, const IntVec3& localCoords);
+	IntVec3		GetGlobalCoords(const Vec3& position);
 
-	void AddBlocksForChunk(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox);
-	void AddOutlineAABB3ForChunk(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block);
+	// Chunk Generation Functions
+	void GenerateBlocksForChunk(Chunk* chunk);
+
+private:
+	int			GetIndexFromBlockCoords(IntVec3 const& coords) const;
+
+	void		AddBlocksForChunk(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox);
+	void		AddOutlineAABB3ForChunk(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block);
 
 public:
-	World* m_owner;
+	World*						m_owner;
 
-	IntVec2 m_chunkCoords;
-	AABB3 m_chunkBounds;
-	Block* m_blocks[32768];
+	IntVec2						m_chunkCoords;
+	IntVec3						m_chunkPosition;
+	AABB3						m_chunkBounds;
+	Block*						m_blocks[32768];
 
 	std::vector<VertexPCUTBN>	m_vertexes;
 	std::vector<unsigned int>	m_indexes;

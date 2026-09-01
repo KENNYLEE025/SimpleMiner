@@ -95,9 +95,6 @@ protected:
 	std::vector<Vertex> m_worldArrowBasisVerts;
 	std::vector<Vertex> m_cameraArrowBasisVerts;
 
-	Texture*			m_texture = nullptr;
-	SpriteSheet*		m_spriteSheet = nullptr;
-
 	BitmapFont*			m_bitmapFont = nullptr;
 
 

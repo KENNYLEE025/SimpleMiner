@@ -4,6 +4,13 @@
 #include "Engine/Renderer/Camera.hpp"
 
 //-------------------------------------------------------------------------
+enum SpectatorMode
+{
+	FREECAM_XYZ,
+	FREECAM_XY
+};
+
+//-------------------------------------------------------------------------
 class Player
 {
 public:
@@ -27,4 +34,5 @@ public:
 	Camera m_camera;
 	Vec3 m_position;
 	EulerAngles m_orientation;
+	SpectatorMode m_spectatorMode = FREECAM_XYZ;
 };

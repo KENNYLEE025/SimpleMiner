@@ -7,7 +7,7 @@ World::World(Game* owner)
 	: m_owner(owner)
 {
 	m_texture = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/MCSpriteSheets.png");
-	m_spriteSheet = new SpriteSheet(*m_texture, IntVec2(30, 15));
+	m_spriteSheet = new SpriteSheet(*m_texture, IntVec2(30, 20));
 
 	m_activeChunks.push_back(new Chunk(this, IntVec2(0,  0)));
 	m_activeChunks.push_back(new Chunk(this, IntVec2(2,  0)));

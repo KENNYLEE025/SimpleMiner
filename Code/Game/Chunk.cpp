@@ -2,20 +2,20 @@
 
 #include "Game/App.hpp"
 #include "Engine/Math/AABB3.hpp"
+#include "Engine/Math/Easing.hpp"
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
 #include "Engine/Core/VertexUtils.hpp"
 
-constexpr int COAL_CHANCE_1000		= 50;
-constexpr int IRON_CHANCE_1000		= 20;
-constexpr int GOLD_CHANCE_1000		= 5;
-constexpr int DIAMOND_CHANCE_1000	= 1;
+#include "ThirdParty/Noise/RawNoise.hpp"
+#include "ThirdParty/Noise/SmoothNoise.hpp"
 
 //-------------------------------------------------------------------------
 Chunk::Chunk(World* owner, IntVec2 chunkCoords)
 	: m_owner(owner)
 {
 	m_chunkCoords = chunkCoords;
+	m_chunkPosition = IntVec3(chunkCoords.x, chunkCoords.y, 0);
 	Vec3 minChunkBounds = Vec3((float)chunkCoords.x * (float)CHUNK_SIZE_X, (float)chunkCoords.y * (float)CHUNK_SIZE_Y, 0.f);
 	Vec3 maxChunkBounds = Vec3(((float)chunkCoords.x + 1.f) * (float)CHUNK_SIZE_X, ((float)chunkCoords.y + 1.f) * (float)CHUNK_SIZE_Y, 255.f);
 	m_chunkBounds = AABB3(minChunkBounds, maxChunkBounds);
@@ -91,26 +91,26 @@ Chunk::Chunk(World* owner, IntVec2 chunkCoords)
 				}
 				else if (z < terrainHeightZ - randomDirtLayers)
 				{
-					int oreChance = g_rng->RollRandomIntInRange(0, 1000);
+					float oreChance = g_rng->RollRandomFloatInRange(0.f, 1.f);
 
-					if (oreChance <= DIAMOND_CHANCE_1000)
+					if (oreChance <= DIAMOND_CHANCE)
 					{
 						m_blocks[blockIndex] = new Block(56);
 						definition = BlockDefinition::GetByName("Diamond");
 						
 					}
-					else if (oreChance <= GOLD_CHANCE_1000)
+					else if (oreChance <= GOLD_CHANCE)
 					{
 						m_blocks[blockIndex] = new Block(14);
 						definition = BlockDefinition::GetByName("Gold");
 						
 					}
-					else if (oreChance <= IRON_CHANCE_1000)
+					else if (oreChance <= IRON_CHANCE)
 					{
 						m_blocks[blockIndex] = new Block(15);
 						definition = BlockDefinition::GetByName("Iron");
 					}
-					else if (oreChance <= COAL_CHANCE_1000)
+					else if (oreChance <= COAL_CHANCE)
 					{
 						m_blocks[blockIndex] = new Block(16);
 						definition = BlockDefinition::GetByName("Coal");
@@ -219,6 +219,228 @@ void Chunk::Render() const
 	{
 		g_engine->m_renderer->BindTexture(nullptr);
 		g_engine->m_renderer->DrawIndexedVertexBuffer(m_debugVertexBuffer, m_debugIndexBuffer, m_debugIndexCount);
+	}
+}
+
+//-------------------------------------------------------------------------
+int Chunk::LocalCoordsToIndex(const IntVec3& localCoords)
+{
+	return localCoords.x | (localCoords.y << CHUNK_BITS_X) | (localCoords.z << (CHUNK_BITS_X + CHUNK_BITS_Y));
+}
+
+//-------------------------------------------------------------------------
+int Chunk::LocalCoordsToIndex(int x, int y, int z)
+{
+	return x | (y << CHUNK_BITS_X) | (z << (CHUNK_BITS_X + CHUNK_BITS_Y));
+}
+
+//-------------------------------------------------------------------------
+int Chunk::IndexToLocalX(int index)
+{
+	return index & CHUNK_MASK_X;
+}
+	
+//-------------------------------------------------------------------------
+int Chunk::IndexToLocalY(int index)
+{
+	return (index & CHUNK_MASK_Y) >> CHUNK_BITS_X;
+}
+
+//-------------------------------------------------------------------------
+int Chunk::IndexToLocalZ(int index)
+{
+	return (index & CHUNK_MASK_Z) >> (CHUNK_BITS_X + CHUNK_BITS_Y);
+}
+
+//-------------------------------------------------------------------------
+IntVec3 Chunk::IndexToLocalCoords(int index)
+{
+	int x = index & CHUNK_MASK_X;
+	int y = (index & CHUNK_MASK_Y) >> CHUNK_BITS_X;
+	int z = (index & CHUNK_MASK_Z) >> (CHUNK_BITS_X + CHUNK_BITS_Y);
+	return IntVec3(x, y, z);
+}
+
+//-------------------------------------------------------------------------
+int Chunk::GlobalCoordsToIndex(const IntVec3& globalCoords)
+{
+	int localX = globalCoords.x & CHUNK_MAX_X;
+	int localY = globalCoords.y & CHUNK_MAX_Y;
+	int localZ = globalCoords.z & CHUNK_MAX_Z;
+	return (localZ << (CHUNK_BITS_X + CHUNK_BITS_Y)) | (localY << CHUNK_BITS_X) | localX;
+}
+
+//-------------------------------------------------------------------------
+int Chunk::GlobalCoordsToIndex(int x, int y, int z)
+{
+	int localX = x & CHUNK_MAX_X;
+	int localY = y & CHUNK_MAX_Y;
+	int localZ = z & CHUNK_MAX_Z;
+	return (localZ << (CHUNK_BITS_X + CHUNK_BITS_Y)) | (localY << CHUNK_BITS_X) | localX;
+}
+
+//-------------------------------------------------------------------------
+IntVec2 Chunk::GetChunkCoords(const IntVec3& globalCoords)
+{
+	int chunkCoordsX = 0;
+	int chunkCoordsY = 0;
+
+	if (globalCoords.x >= 0)
+	{
+		chunkCoordsX = globalCoords.x >> CHUNK_BITS_X;
+	}
+	else
+	{
+		chunkCoordsX = (globalCoords.x - CHUNK_MAX_X) >> CHUNK_BITS_X;
+	}
+
+	if (globalCoords.y >= 0) 
+	{
+		chunkCoordsY = globalCoords.y >> CHUNK_BITS_Y;
+	}
+	else 
+	{
+		chunkCoordsY = (globalCoords.y - CHUNK_MAX_Y) >> CHUNK_BITS_Y;
+	}
+
+	return IntVec2(chunkCoordsX, chunkCoordsY);
+}
+
+//-------------------------------------------------------------------------
+IntVec2 Chunk::GetChunkCenter(const IntVec2& chunkCoords)
+{
+	int centerX = chunkCoords.x * CHUNK_SIZE_X + CHUNK_SIZE_X / 2;
+	int centerY = chunkCoords.y * CHUNK_SIZE_Y + CHUNK_SIZE_Y / 2;
+	return IntVec2(centerX, centerY);
+}
+
+//-------------------------------------------------------------------------
+IntVec3 Chunk::GlobalCoordsToLocalCoords(const IntVec3& globalCoords)
+{
+	int localX = globalCoords.x & CHUNK_MAX_X;
+	int localY = globalCoords.y & CHUNK_MAX_Y;
+	int localZ = globalCoords.z & CHUNK_MAX_Z;
+	return IntVec3(localX, localY, localZ);
+}
+
+//-------------------------------------------------------------------------
+IntVec3 Chunk::GetGlobalCoords(const IntVec2& chunkCoords, int blockIndex)
+{
+	int localX = blockIndex & CHUNK_MAX_X;
+	int localY = (blockIndex & CHUNK_MASK_Y) >> CHUNK_BITS_X;
+	int localZ = (blockIndex & CHUNK_MASK_Z) >> (CHUNK_BITS_X + CHUNK_BITS_Y);
+
+	int globalX = (chunkCoords.x << CHUNK_BITS_X) + localX;
+	int globalY = (chunkCoords.y << CHUNK_BITS_Y) + localY;
+	int globalZ = localZ;
+
+	return IntVec3(globalX, globalY, globalZ);
+}
+
+//-------------------------------------------------------------------------
+IntVec3 Chunk::GetGlobalCoords(const IntVec2& chunkCoords, const IntVec3& localCoords)
+{
+	int globalX = (chunkCoords.x << CHUNK_BITS_X) + localCoords.x;
+	int globalY = (chunkCoords.y << CHUNK_BITS_Y) + localCoords.y;
+	int globalZ = localCoords.z;
+
+	return IntVec3(globalX, globalY, globalZ);
+}
+
+//-------------------------------------------------------------------------
+IntVec3 Chunk::GetGlobalCoords(const Vec3& position)
+{
+	int globalX = static_cast<int>(floor(position.x));
+	int globalY = static_cast<int>(floor(position.y));
+	int globalZ = static_cast<int>(floor(position.z));
+
+	return IntVec3(globalX, globalY, globalZ);
+}
+
+//-------------------------------------------------------------------------
+void Chunk::GenerateBlocksForChunk(Chunk* chunk)
+{
+	// Establish world-space position and bounds of this chunk
+	// chunk->m_position = IntVec3(chunkCoords.x * CHUNK_SIZE_X, chunkCoords.y * CHUNK_SIZE_Y, 0);
+	// chunk->m_chunkBounds = AABB3(chunk->m_chunkCoords.x, chunkCoords
+
+	// Derive deterministic seeds for each noise channel
+	int terrainSeed		= GAME_SEED;
+	int humiditySeed	= GAME_SEED + 1;
+	int temperatureSeed = humiditySeed + 1;
+	int hillSeed		= temperatureSeed + 1;
+	int oceanSeed		= hillSeed + 1;
+	int dirtSeed		= oceanSeed + 1;
+
+	std::vector<int> heightMapXY;
+	std::vector<int> dirtDepthXY;
+	std::vector<float> humidityMapXY;
+	std::vector<float> temperatureMapXY;
+
+	// Allocate per-(x,y) maps
+	int reservedSize = CHUNK_SIZE_X * CHUNK_SIZE_Y;
+	heightMapXY.reserve(reservedSize);
+	dirtDepthXY.reserve(reservedSize);
+	humidityMapXY.reserve(reservedSize);
+	temperatureMapXY.reserve(reservedSize);
+
+	/// Compute Surface and Biome Fields per (x,y) pillar
+	for (int y = 0; y < CHUNK_SIZE_Y - 1; y++)
+	{
+		for (int x = 0; x < CHUNK_SIZE_X - 1; x++)
+		{
+			int globalX	= chunk->m_chunkCoords.x + x;
+			int globalY = chunk->m_chunkCoords.y + y;
+
+			float globalX_Float = (float)globalX;
+			float globalY_Float = (float)globalY;
+
+			//TODO Change to INT
+			float humidity				= 0.5f + 0.5f * Compute2dPerlinNoise(globalX_Float, globalY_Float, HUMIDITY_NOISE_SCALE, HUMIDITY_NOISE_OCTAVES, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, humiditySeed);
+			float temperature			= Get2dNoiseNegOneToOne(globalX, globalY, temperatureSeed) * TEMPERATURE_RAW_NOISE_SCALE;
+			temperature				   += 0.5f + 0.5f * Compute2dPerlinNoise(globalX_Float, globalY_Float, TEMPERATURE_RAW_NOISE_SCALE, TEMPERATURE_NOISE_OCTAVES, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, temperatureSeed);
+			float rawHill				= Compute2dPerlinNoise(globalX_Float, globalY_Float, HILLINESS_NOISE_SCALE, HILLINESS_NOISE_OCTAVES, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, hillSeed);
+			float hill					= SmoothStep3(RangeMap(rawHill, -1, 1, 0, 1));
+			float ocean					= Compute2dPerlinNoise(globalX_Float, globalY_Float, OCEANESS_NOISE_SCALE, OCEANESS_NOISE_OCTAVES, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, oceanSeed);
+			float rawTerrain			= Compute2dPerlinNoise(globalX_Float, globalY_Float, TERRAIN_NOISE_SCALE, TERRAIN_NOISE_OCTAVES, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, terrainSeed);
+			float terrainHeight_Float	= DEFAULT_TERRAIN_HEIGHT + hill + RangeMap(abs(rawTerrain), 0, 1, -RIVER_DEPTH, DEFAULT_TERRAIN_HEIGHT);
+			float oceanBlend			= 0.f;
+
+			if (ocean > OCEAN_START_THRESHOLD)
+			{
+				oceanBlend = RangeMapClamped(ocean, OCEAN_START_THRESHOLD, OCEAN_END_THRESHOLD, 0.f, 1.f);
+				terrainHeight_Float -= Interpolate(0, OCEAN_DEPTH, oceanBlend);
+			}
+
+			float dirtDepthPct = Get2dNoiseZeroToOne(globalX, globalY, dirtSeed);
+
+			int dirtDepth = MIN_DIRT_OFFSET_Z + RoundDownToInt(dirtDepthPct * (MAX_DIRT_OFFSET_Z - MIN_DIRT_OFFSET_Z));
+
+			int indexXY = y * CHUNK_SIZE_X + x;
+			humidityMapXY[indexXY]		= humidity;
+			temperatureMapXY[indexXY]	= temperature;
+			heightMapXY[indexXY] = (int)floor(terrainHeight_Float);
+			dirtDepthXY[indexXY] = dirtDepth;
+		}
+	}
+
+
+	for (int z = 0; z < CHUNK_SIZE_Z - 1; z++)
+	{
+		for (int y = 0; y < CHUNK_SIZE_Y - 1; y++)
+		{
+			for (int x = 0; x < CHUNK_SIZE_X - 1; x++)
+			{
+				IntVec3 localCoords = IntVec3(x, y, z);
+				IntVec3 globalCoords = GetGlobalCoords(chunk->m_chunkCoords, localCoords);
+				int index = LocalCoordsToIndex(localCoords);
+				int indexXY = y * CHUNK_SIZE_X + x;
+
+				int terrainHeight = heightMapXY[indexXY];
+				int dirtDepth = dirtDepthXY[indexXY];
+
+			}
+		}
 	}
 }
 

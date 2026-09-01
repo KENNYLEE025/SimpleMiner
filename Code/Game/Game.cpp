@@ -104,8 +104,7 @@ void Game::InitializeGrid()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::InitializeTextures()
 {
-	m_texture = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/MCSpritesheet.png");
-	m_spriteSheet = new SpriteSheet(*m_texture, IntVec2(30, 15));
+
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
