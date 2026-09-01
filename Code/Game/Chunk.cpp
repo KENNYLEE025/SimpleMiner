@@ -16,8 +16,8 @@ Chunk::Chunk(World* owner, IntVec2 chunkCoords)
 	: m_owner(owner)
 {
 	m_chunkCoords = chunkCoords;
-	Vec3 minChunkBounds = Vec3((float)chunkCoords.x * (float)CHUNK_X_SIZE, (float)chunkCoords.y * (float)CHUNK_Y_SIZE, 0.f);
-	Vec3 maxChunkBounds = Vec3(((float)chunkCoords.x + 1.f) * (float)CHUNK_X_SIZE, ((float)chunkCoords.y + 1.f) * (float)CHUNK_Y_SIZE, 255.f);
+	Vec3 minChunkBounds = Vec3((float)chunkCoords.x * (float)CHUNK_SIZE_X, (float)chunkCoords.y * (float)CHUNK_SIZE_Y, 0.f);
+	Vec3 maxChunkBounds = Vec3(((float)chunkCoords.x + 1.f) * (float)CHUNK_SIZE_X, ((float)chunkCoords.y + 1.f) * (float)CHUNK_SIZE_Y, 255.f);
 	m_chunkBounds = AABB3(minChunkBounds, maxChunkBounds);
 	// Note: This is based on Minecraft's legacy IDs
 	// Link: https://minecraft-ids.grahamedgecombe.com/
@@ -32,17 +32,17 @@ Chunk::Chunk(World* owner, IntVec2 chunkCoords)
 	// 56 = Diamond
 	
 	// Generate Random Z Height based on the formula: Z(x,y) = 50 + (globalX / 3) + (globalY / 3) + rand(0,1)
-	std::vector<int> terrainHeights(CHUNK_X_SIZE * CHUNK_Y_SIZE);
-	std::vector<int> dirtLayers(CHUNK_X_SIZE * CHUNK_Y_SIZE);
+	std::vector<int> terrainHeights(CHUNK_SIZE_X * CHUNK_SIZE_Y);
+	std::vector<int> dirtLayers(CHUNK_SIZE_X * CHUNK_SIZE_Y);
 
-	for (int y = 0; y < CHUNK_Y_SIZE; y++)
+	for (int y = 0; y < CHUNK_SIZE_Y; y++)
 	{
-		for (int x = 0; x < CHUNK_X_SIZE; x++)
+		for (int x = 0; x < CHUNK_SIZE_X; x++)
 		{
-			int globalX = CHUNK_X_SIZE * chunkCoords.x + x;
-			int globalY = CHUNK_Y_SIZE * chunkCoords.y + y;
+			int globalX = CHUNK_SIZE_X * chunkCoords.x + x;
+			int globalY = CHUNK_SIZE_Y * chunkCoords.y + y;
 
-			int columnIndex = x + (y * CHUNK_X_SIZE);
+			int columnIndex = x + (y * CHUNK_SIZE_X);
 			int randomHeightModifierZ = g_rng->RollRandomIntInRange(0, 1);
 
 			terrainHeights[columnIndex] = 50 + (globalX / 3) + (globalY / 5) + randomHeightModifierZ;
@@ -54,13 +54,13 @@ Chunk::Chunk(World* owner, IntVec2 chunkCoords)
 	int spriteSheetDimensionsY = m_owner->m_spriteSheet->GetSpritesPerColumn();
 	IntVec2 spriteSheetDimensions = IntVec2(spriteSheetDimensionsX, spriteSheetDimensionsY);
 
-	for (int z = 0; z < CHUNK_Z_SIZE; z++)
+	for (int z = 0; z < CHUNK_SIZE_Z; z++)
 	{
-		for (int y = 0; y < CHUNK_Y_SIZE; y++)
+		for (int y = 0; y < CHUNK_SIZE_Y; y++)
 		{
-			for (int x = 0; x < CHUNK_X_SIZE; x++)
+			for (int x = 0; x < CHUNK_SIZE_X; x++)
 			{
-				int columnIndex = x + (y * CHUNK_X_SIZE);
+				int columnIndex = x + (y * CHUNK_SIZE_X);
 				int terrainHeightZ = terrainHeights[columnIndex];
 				int randomDirtLayers = dirtLayers[columnIndex];
 
@@ -69,8 +69,8 @@ Chunk::Chunk(World* owner, IntVec2 chunkCoords)
 					continue;
 				}
 
-				int globalX = CHUNK_X_SIZE * chunkCoords.x + x;
-				int globalY = CHUNK_Y_SIZE * chunkCoords.y + y;
+				int globalX = CHUNK_SIZE_X * chunkCoords.x + x;
+				int globalY = CHUNK_SIZE_Y * chunkCoords.y + y;
 
 				int blockIndex = GetIndexFromBlockCoords(IntVec3(x, y, z));
 				Vec3 globalBlockMins = Vec3((float)globalX, (float)globalY, (float)z);
@@ -225,7 +225,7 @@ void Chunk::Render() const
 //-------------------------------------------------------------------------
 int Chunk::GetIndexFromBlockCoords(IntVec3 const& coords) const
 {
-	return (coords.z * CHUNK_X_SIZE * CHUNK_Y_SIZE) + (coords.y * CHUNK_X_SIZE) + coords.x;
+	return (coords.z * CHUNK_SIZE_X * CHUNK_SIZE_Y) + (coords.y * CHUNK_SIZE_X) + coords.x;
 }
 
 //-------------------------------------------------------------------------
