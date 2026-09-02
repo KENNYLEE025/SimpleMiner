@@ -2,11 +2,13 @@
 
 #include "Game/Chunk.hpp"
 #include "Game/GameCommon.hpp"
+#include "Game/ImGUISystem.hpp"
 #include "Game/World.hpp"
 
 #include "Engine/Core/Clock.hpp"
 #include "Engine/Renderer/Camera.hpp"
 #include "Engine/Renderer/BitmapFont.hpp"
+
 
 //-----------------------------------------------------------------------------------------------
 enum GameStates
@@ -28,6 +30,7 @@ struct ModelRenderPart
 //-----------------------------------------------------------------------------------------------
 class App;
 class Entity;
+class ImGuiSystem;
 class Player;
 class World;
 
@@ -45,7 +48,6 @@ public:
 	void			ShutdownGame();
 
 	void			InitializeGrid();
-	void			InitializeTextures();
 
 	void			AddPlayerToScene();
 	void			DeletePlayerFromScene();
@@ -54,7 +56,8 @@ public:
 	void			DeleteWorld();
 
 	void			Update();
-	void			Update_GameState(float deltaSeconds);
+	void			Update_InGameState(float deltaSeconds);
+	void			Update_AttractState(float deltaSeconds);
 	void			Update_DebugKeyboard(float deltaSeconds);
 
 	void			RegenerateWorld();
@@ -62,9 +65,10 @@ public:
 	void			Render() const;
 	void			RenderImGui() const;
 
-	GameStates		m_gameState = ATTRACT;
-
 public:
+	GameStates		m_gameState = ATTRACT;
+	Player*			m_player											= nullptr;
+
 	Camera*			m_playerViewCamera									= nullptr;
 	Camera*			m_screenCamera										= nullptr;
 
@@ -74,6 +78,12 @@ public:
 	Clock			m_gameClock;
 
 	bool			m_canRenderDebugChunkInfo = false;
+
+	bool			m_isThesis = false;
+	bool			m_canToggleImGUI = false;
+
+	ImGUISystem*	m_imGuiSystem = nullptr;
+
 protected:
 	void			UpdateGameStateFromKeyboard();
 	void			CreateDebugObjectFromKeyboard();
@@ -90,7 +100,6 @@ protected:
 	void			RenderDebugChunkInfo() const;
 
 protected:
-	Player*				m_player											= nullptr;
 	std::vector<Vertex> m_gridVerts;
 	std::vector<Vertex> m_worldArrowBasisVerts;
 	std::vector<Vertex> m_cameraArrowBasisVerts;

@@ -4,6 +4,16 @@
 #include "Engine/Renderer/Camera.hpp"
 
 //-------------------------------------------------------------------------
+static float const MOVE_SPEED = 4.f;
+static float const SPEED_FACTOR = 20.f;
+static float const MOUSE_DEGREES_PER_DELTA = 0.075f;
+static float const ROLL_DEGREES_PER_SECOND = 90.f;
+static float const MIN_PITCH_DEGREES = -85.f;
+static float const MAX_PITCH_DEGREES = 85.f;
+static float const MIN_ROLL_DEGREES = -45.f;
+static float const MAX_ROLL_DEGREES = 45.f;
+
+//-------------------------------------------------------------------------
 enum SpectatorMode
 {
 	FREECAM_XYZ,
@@ -24,15 +34,24 @@ public:
 	Camera const& GetCamera() const;
 
 	Vec3 GetForward() const;
+
+	void Update_SpectatorMode();
 	
 private:
-	void ApplyCameraMovementViaInput(float deltaSeconds);
+	void ApplyPlayerCameraMovementViaInput(float deltaSeconds);
+
+	void Update_PlayerCameraMovementInputXY(float deltaSeconds);
+	void Update_PlayerCameraMovementInputXYZ(float deltaSeconds);
+	void Update_PlayerRotation();
+
+	bool IsSpeedActivated() const;
 
 public:
-	Game* m_game;
+	Game*			m_game;
+
+	Camera			m_camera;
+	SpectatorMode	m_spectatorMode = FREECAM_XYZ;
 	
-	Camera m_camera;
-	Vec3 m_position;
-	EulerAngles m_orientation;
-	SpectatorMode m_spectatorMode = FREECAM_XYZ;
+	Vec3			m_position;
+	EulerAngles		m_orientation;
 };

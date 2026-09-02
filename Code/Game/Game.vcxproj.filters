@@ -20,11 +20,20 @@
     <Filter Include="Gameplay\Player">
       <UniqueIdentifier>{3e55af36-fdab-4c5e-ae7c-eb09f48f798d}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Definitions">
+    <Filter Include="DearImGUISystem">
+      <UniqueIdentifier>{9a2f7292-9652-4768-8ac4-adb7f483b099}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="RUN_FILES">
+      <UniqueIdentifier>{65a8d555-96aa-4c12-8d96-e1904fef33ec}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="RUN_FILES\Definitions">
       <UniqueIdentifier>{9a4f2371-a7b3-4c9f-a005-7fd4929f89b0}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Definitions\Textures">
+    <Filter Include="RUN_FILES\Textures">
       <UniqueIdentifier>{d35d5193-f9e9-4db9-bbf0-9fe58ecefd70}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="RUN_FILES\Fonts">
+      <UniqueIdentifier>{e749fb39-4f6c-4ae4-a0e4-b6cf841d5136}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -53,6 +62,12 @@
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClCompile>
     <ClCompile Include="World.cpp">
+      <Filter>Gameplay\VoxelProperties</Filter>
+    </ClCompile>
+    <ClCompile Include="ImGUISystem.cpp">
+      <Filter>DearImGUISystem</Filter>
+    </ClCompile>
+    <ClCompile Include="BlockIterator.cpp">
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClCompile>
   </ItemGroup>
@@ -84,18 +99,65 @@
     <ClInclude Include="World.hpp">
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClInclude>
+    <ClInclude Include="ImGUISystem.hpp">
+      <Filter>DearImGUISystem</Filter>
+    </ClInclude>
+    <ClInclude Include="BlockIterator.hpp">
+      <Filter>Gameplay\VoxelProperties</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\readme.md" />
   </ItemGroup>
   <ItemGroup>
     <Xml Include="..\..\Run\Data\Definitions\BlockSpriteSheet_BlockDefinitions.xml">
-      <Filter>Definitions</Filter>
+      <Filter>RUN_FILES\Definitions</Filter>
     </Xml>
   </ItemGroup>
   <ItemGroup>
     <Image Include="..\..\Run\Data\Images\MCSpriteSheets.png">
-      <Filter>Definitions\Textures</Filter>
+      <Filter>RUN_FILES\Textures</Filter>
     </Image>
+    <Image Include="..\..\Run\Data\Fonts\SquirrelFixedFont.png">
+      <Filter>RUN_FILES\Fonts</Filter>
+    </Image>
+  </ItemGroup>
+  <ItemGroup>
+    <Font Include="..\..\Run\Data\Fonts\Roboto 400.ttf">
+      <Filter>RUN_FILES\Fonts</Filter>
+    </Font>
+    <Font Include="..\..\Run\Data\Fonts\Roboto Black 900.ttf">
+      <Filter>RUN_FILES\Fonts</Filter>
+    </Font>
+    <Font Include="..\..\Run\Data\Fonts\Roboto Black Italic 900.ttf">
+      <Filter>RUN_FILES\Fonts</Filter>
+    </Font>
+    <Font Include="..\..\Run\Data\Fonts\Roboto Bold 700.ttf">
+      <Filter>RUN_FILES\Fonts</Filter>
+    </Font>
+    <Font Include="..\..\Run\Data\Fonts\Roboto Bold Italic 700.ttf">
+      <Filter>RUN_FILES\Fonts</Filter>
+    </Font>
+    <Font Include="..\..\Run\Data\Fonts\Roboto Italic 400.ttf">
+      <Filter>RUN_FILES\Fonts</Filter>
+    </Font>
+    <Font Include="..\..\Run\Data\Fonts\Roboto Light 300.ttf">
+      <Filter>RUN_FILES\Fonts</Filter>
+    </Font>
+    <Font Include="..\..\Run\Data\Fonts\Roboto Light Italic 300.ttf">
+      <Filter>RUN_FILES\Fonts</Filter>
+    </Font>
+    <Font Include="..\..\Run\Data\Fonts\Roboto Medium 500.ttf">
+      <Filter>RUN_FILES\Fonts</Filter>
+    </Font>
+    <Font Include="..\..\Run\Data\Fonts\Roboto Medium Italic 500.ttf">
+      <Filter>RUN_FILES\Fonts</Filter>
+    </Font>
+    <Font Include="..\..\Run\Data\Fonts\Roboto Thin 250.ttf">
+      <Filter>RUN_FILES\Fonts</Filter>
+    </Font>
+    <Font Include="..\..\Run\Data\Fonts\Roboto Thin Italic 250.ttf">
+      <Filter>RUN_FILES\Fonts</Filter>
+    </Font>
   </ItemGroup>
 </Project>

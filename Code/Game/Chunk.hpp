@@ -88,17 +88,21 @@ constexpr int			MAX_ACTIVE_CHUNKS			= (2 * CHUNK_ACTIVATION_RADIUS_X) * (2 * CHU
 
 class World;
 
-//-------------------------------------------------------------------------
 enum BlockID
 {
 	AIR = 0,
 	STONE = 1,
 	GRASS = 2,
 	DIRT = 3,
-	COAL_ORE = 16,
-	IRON_ORE = 15,
+	WATER = 9,
+	LAVA = 11,
+	SAND = 12,
 	GOLD_ORE = 14,
-	DIAMOND_ORE = 56
+	IRON_ORE = 15,
+	COAL_ORE = 16,
+	OBSIDIAN = 49,
+	DIAMOND_ORE = 56,
+	ICE = 79
 };
 
 //-------------------------------------------------------------------------
@@ -129,7 +133,7 @@ public:
 	IntVec3		GetGlobalCoords(const Vec3& position);
 
 	// Chunk Generation Functions
-	void GenerateBlocksForChunk(Chunk* chunk);
+	void		GenerateBlocksForChunk_Default();
 
 private:
 	int			GetIndexFromBlockCoords(IntVec3 const& coords) const;

@@ -358,52 +358,44 @@ IntVec3 Chunk::GetGlobalCoords(const Vec3& position)
 }
 
 //-------------------------------------------------------------------------
-void Chunk::GenerateBlocksForChunk(Chunk* chunk)
+void Chunk::GenerateBlocksForChunk_Default()
 {
-	// Establish world-space position and bounds of this chunk
-	// chunk->m_position = IntVec3(chunkCoords.x * CHUNK_SIZE_X, chunkCoords.y * CHUNK_SIZE_Y, 0);
-	// chunk->m_chunkBounds = AABB3(chunk->m_chunkCoords.x, chunkCoords
+	m_chunkPosition = IntVec3(m_chunkCoords.x * CHUNK_SIZE_X, m_chunkCoords.y * CHUNK_SIZE_Y, 0);
 
 	// Derive deterministic seeds for each noise channel
-	int terrainSeed		= GAME_SEED;
-	int humiditySeed	= GAME_SEED + 1;
-	int temperatureSeed = humiditySeed + 1;
-	int hillSeed		= temperatureSeed + 1;
-	int oceanSeed		= hillSeed + 1;
-	int dirtSeed		= oceanSeed + 1;
-
-	std::vector<int> heightMapXY;
-	std::vector<int> dirtDepthXY;
-	std::vector<float> humidityMapXY;
-	std::vector<float> temperatureMapXY;
+	unsigned int terrainSeed		= GAME_SEED;
+	unsigned int humiditySeed		= GAME_SEED + 1;
+	unsigned int temperatureSeed	= humiditySeed + 1;
+	unsigned int hillSeed			= temperatureSeed + 1;
+	unsigned int oceanSeed			= hillSeed + 1;
+	unsigned int dirtSeed			= oceanSeed + 1;
 
 	// Allocate per-(x,y) maps
 	int reservedSize = CHUNK_SIZE_X * CHUNK_SIZE_Y;
-	heightMapXY.reserve(reservedSize);
-	dirtDepthXY.reserve(reservedSize);
-	humidityMapXY.reserve(reservedSize);
-	temperatureMapXY.reserve(reservedSize);
+	std::vector<int> heightMapXY(reservedSize);
+	std::vector<int> dirtDepthXY(reservedSize);
+	std::vector<float> humidityMapXY(reservedSize);
+	std::vector<float> temperatureMapXY(reservedSize);
 
 	/// Compute Surface and Biome Fields per (x,y) pillar
-	for (int y = 0; y < CHUNK_SIZE_Y - 1; y++)
+	for (int y = 0; y < CHUNK_SIZE_Y; y++)
 	{
-		for (int x = 0; x < CHUNK_SIZE_X - 1; x++)
+		for (int x = 0; x < CHUNK_SIZE_X; x++)
 		{
-			int globalX	= chunk->m_chunkCoords.x + x;
-			int globalY = chunk->m_chunkCoords.y + y;
+			int globalX = m_chunkCoords.x * CHUNK_SIZE_X + x;
+			int globalY = m_chunkCoords.y * CHUNK_SIZE_Y + y;
 
 			float globalX_Float = (float)globalX;
 			float globalY_Float = (float)globalY;
 
-			//TODO Change to INT
 			float humidity				= 0.5f + 0.5f * Compute2dPerlinNoise(globalX_Float, globalY_Float, HUMIDITY_NOISE_SCALE, HUMIDITY_NOISE_OCTAVES, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, humiditySeed);
 			float temperature			= Get2dNoiseNegOneToOne(globalX, globalY, temperatureSeed) * TEMPERATURE_RAW_NOISE_SCALE;
-			temperature				   += 0.5f + 0.5f * Compute2dPerlinNoise(globalX_Float, globalY_Float, TEMPERATURE_RAW_NOISE_SCALE, TEMPERATURE_NOISE_OCTAVES, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, temperatureSeed);
+			temperature				   += 0.5f + 0.5f * Compute2dPerlinNoise(globalX_Float, globalY_Float, TEMPERATURE_NOISE_SCALE, TEMPERATURE_NOISE_OCTAVES, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, temperatureSeed);
 			float rawHill				= Compute2dPerlinNoise(globalX_Float, globalY_Float, HILLINESS_NOISE_SCALE, HILLINESS_NOISE_OCTAVES, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, hillSeed);
 			float hill					= SmoothStep3(RangeMap(rawHill, -1, 1, 0, 1));
 			float ocean					= Compute2dPerlinNoise(globalX_Float, globalY_Float, OCEANESS_NOISE_SCALE, OCEANESS_NOISE_OCTAVES, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, oceanSeed);
 			float rawTerrain			= Compute2dPerlinNoise(globalX_Float, globalY_Float, TERRAIN_NOISE_SCALE, TERRAIN_NOISE_OCTAVES, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, terrainSeed);
-			float terrainHeight_Float	= DEFAULT_TERRAIN_HEIGHT + hill + RangeMap(abs(rawTerrain), 0, 1, -RIVER_DEPTH, DEFAULT_TERRAIN_HEIGHT);
+			float terrainHeight_Float	= DEFAULT_TERRAIN_HEIGHT + hill * RangeMap(abs(rawTerrain), 0.f, 1.f, -RIVER_DEPTH, DEFAULT_TERRAIN_HEIGHT);
 			float oceanBlend			= 0.f;
 
 			if (ocean > OCEAN_START_THRESHOLD)
@@ -416,29 +408,118 @@ void Chunk::GenerateBlocksForChunk(Chunk* chunk)
 
 			int dirtDepth = MIN_DIRT_OFFSET_Z + RoundDownToInt(dirtDepthPct * (MAX_DIRT_OFFSET_Z - MIN_DIRT_OFFSET_Z));
 
-			int indexXY = y * CHUNK_SIZE_X + x;
+			int indexXY					= y * CHUNK_SIZE_X + x;
 			humidityMapXY[indexXY]		= humidity;
 			temperatureMapXY[indexXY]	= temperature;
-			heightMapXY[indexXY] = (int)floor(terrainHeight_Float);
-			dirtDepthXY[indexXY] = dirtDepth;
+			heightMapXY[indexXY]		= (int)floor(terrainHeight_Float);
+			dirtDepthXY[indexXY]		= dirtDepth;
 		}
 	}
 
-
-	for (int z = 0; z < CHUNK_SIZE_Z - 1; z++)
+	for (int blockIndex = 0; blockIndex < BLOCKS_PER_CHUNK; blockIndex++)
 	{
-		for (int y = 0; y < CHUNK_SIZE_Y - 1; y++)
+		m_blocks[blockIndex] = new Block(0);
+	}
+
+	/// Pass 2: Assign block types for every (x,y,z)
+	for (int z = 0; z < CHUNK_SIZE_Z; z++)
+	{
+		for (int y = 0; y < CHUNK_SIZE_Y; y++)
 		{
-			for (int x = 0; x < CHUNK_SIZE_X - 1; x++)
+			for (int x = 0; x < CHUNK_SIZE_X; x++)
 			{
 				IntVec3 localCoords = IntVec3(x, y, z);
-				IntVec3 globalCoords = GetGlobalCoords(chunk->m_chunkCoords, localCoords);
+				IntVec3 globalCoords = GetGlobalCoords(m_chunkCoords, localCoords);
 				int index = LocalCoordsToIndex(localCoords);
 				int indexXY = y * CHUNK_SIZE_X + x;
 
+				unsigned char& blockData = m_blocks[index]->m_blockData;
+
 				int terrainHeight = heightMapXY[indexXY];
 				int dirtDepth = dirtDepthXY[indexXY];
+				float humidity = humidityMapXY[indexXY];
+				float temperature = temperatureMapXY[indexXY];
 
+				int iceDepth = DEFAULT_TERRAIN_HEIGHT - floor(RangeMapClamped(temperature, ICE_TEMPERATURE_MIN, ICE_TEMPERATURE_MAX, ICE_DEPTH_MIN, ICE_DEPTH_MAX));
+
+				/// Temperature-driven ice ceiling depth
+				if (globalCoords.z > terrainHeight && globalCoords.z < SEA_LEVEL_Z)
+				{
+					if (temperature < ICE_TEMPERATURE_MAX + 1.f && globalCoords.z > iceDepth)
+					{
+						blockData = 79;
+					}
+					else
+					{
+						blockData = 9;
+					}	
+				}
+
+				/// Surface block (grass vs sand by humidity and elevation)
+				if (globalCoords.z == terrainHeight)
+				{
+					if (humidity < MIN_SAND_HUMIDITY || (humidity < MAX_SAND_HUMIDITY && terrainHeight <= DEFAULT_TERRAIN_HEIGHT))
+					{
+						blockData = 12;
+					}
+					else
+					{
+						blockData = 2;
+					}
+				}
+
+				/// Subsurface: dirt or sand cap above stone/ores
+				int dirtTopZ = terrainHeight - dirtDepth;
+				int sandTopZ = terrainHeight - floor(RangeMapClamped(humidity, MIN_SAND_DEPTH_HUMIDITY, MAX_SAND_HUMIDITY, SAND_DEPTH_MIN, SAND_DEPTH_MAX));
+				
+				if (globalCoords.z < terrainHeight && globalCoords.z >= dirtTopZ)
+				{
+					if (globalCoords.z >= sandTopZ)
+					{
+						blockData = 12;
+					}
+					else
+					{
+						blockData = 3;
+					}
+				}
+
+				/// Deep underground: special layers, lava/obsidian, ores, stone
+				if (globalCoords.z < dirtTopZ)
+				{
+					if (globalCoords.z == OBSIDIAN_Z)
+					{
+						blockData = 49;
+					}
+					else if (globalCoords.z == LAVA_Z)	// Should be bedrock, not lava
+					{
+						blockData = 11;
+					}
+					else
+					{
+						float oreNoise = Get3dNoiseZeroToOne(globalCoords.x, globalCoords.y, globalCoords.z);
+						if (oreNoise < DIAMOND_CHANCE)
+						{
+							blockData = 56;
+						}
+						else if (oreNoise < GOLD_CHANCE)
+						{
+							blockData = 15;
+						}
+						else if (oreNoise < IRON_CHANCE)
+						{
+							blockData = 14;
+						}
+						else if (oreNoise < COAL_CHANCE)
+						{
+							blockData = 16;
+						}
+						else
+						{
+							blockData = 1;
+						}
+					}
+				}
 			}
 		}
 	}

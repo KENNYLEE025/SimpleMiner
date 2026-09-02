@@ -42,6 +42,9 @@ void Game::Startup()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::Shutdown()
 {
+	delete m_imGuiSystem;
+	m_imGuiSystem = nullptr;
+
 	DeletePlayerFromScene();
 	DeleteWorld();
 	ShutdownCameras();
@@ -52,6 +55,7 @@ void Game::StartGame()
 {
 	AddWorld();
 	AddPlayerToScene();
+	m_imGuiSystem = new ImGUISystem(this);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -99,12 +103,6 @@ void Game::InitializeGrid()
 			AddVertsForAABB3D(m_gridVerts, AABB3(-50.f, -50.05f + y, -0.05f, 50.f, -49.95f + y, 0.05f), Rgba8::DARK_RED);
 		}
 	}
-}
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-void Game::InitializeTextures()
-{
-
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -156,27 +154,67 @@ void Game::ShutdownCameras()
 void Game::Update()
 {
 	float deltaSeconds = (float)m_gameClock.GetDeltaSeconds();
+	
+	UpdateGameStateFromKeyboard();
 	if (m_gameState == GAME)
 	{
-		Update_GameState(deltaSeconds);
+		Update_InGameState(deltaSeconds);
+	}
+	else if (m_gameState == ATTRACT)
+	{
+		Update_AttractState(deltaSeconds);
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::Update_InGameState(float deltaSeconds)
+{
+	if (!m_player)	return;
+	
+	if (m_canToggleImGUI)
+	{
+		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
+		m_imGuiSystem->Update(deltaSeconds);
+	}
+	else
+	{
+		g_engine->m_input->SetCursorMode(CursorMode::FPS);
+		m_player->Update(deltaSeconds);
 		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F7))
 		{
 			RegenerateWorld();
 		}
+	
 	}
-	UpdateGameStateFromKeyboard();
 	Update_DebugKeyboard(deltaSeconds);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void Game::Update_GameState(float deltaSeconds)
+void Game::Update_AttractState(float deltaSeconds)
 {
-	if (m_player)	m_player->Update(deltaSeconds);
+	UNUSED(deltaSeconds);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::Update_DebugKeyboard(float deltaSeconds)
 {
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F1))	m_canToggleImGUI = !m_canToggleImGUI;
+	if (m_canToggleImGUI == false)
+	{
+		// TODO: Set client cursor to Center on this frame (no snapped movement)
+		/*
+		IntVec2 dimensions = g_engine->m_window->GetClientDimensions();
+		IntVec2 center(dimensions.x / 2, dimensions.y / 2);
+		CursorState cursorState = g_engine->m_input->m_cursorState);
+
+		cursorState.m_cursorClientDelta = cursorState.m_cursorClientCurrentPosition - center;
+		HWND hwnd = (HWND)g_engine->m_window->GetHwnd();
+
+
+		g_engine->m_window->Cursor_SetCursorClientPosition(hwnd, center);
+		*/
+	}
+
 	UNUSED(deltaSeconds);
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F2))	m_canRenderDebugChunkInfo = !m_canRenderDebugChunkInfo;
 }
@@ -594,12 +632,13 @@ void Game::RenderBasisLabels() const
 void Game::RenderDebugChunkInfo() const
 {
 	std::vector<Vertex> verts;
-	AABB2 camera = AABB2(Vec2::ZERO, m_screenCamera->GetOrthoTopRight());
-	Vec2 textPosition = Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 20.f);
-	float fontSize = 10.f;
+	AABB2 camera		= AABB2(Vec2::ZERO, m_screenCamera->GetOrthoTopRight());
+	Vec2 textPosition	= Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 20.f);
+	float fontSize		= 10.f;
 	int numActiveChunks = (int)m_world->m_activeChunks.size();
-	int numVertexes = 0;
-	int numIndexes = 0;
+	int numVertexes		= 0;
+	int numIndexes		= 0;
+
 	for (Chunk* chunk : m_world->m_activeChunks)
 	{
 		numVertexes += (int)chunk->m_vertexes.size();

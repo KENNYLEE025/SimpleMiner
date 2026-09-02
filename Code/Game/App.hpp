@@ -47,5 +47,5 @@ public:
 	float	m_timeLastFrame = 0.f;
 	float	m_timer = 0.f;
 
-	bool m_isQuitting = false;
+	bool	m_isQuitting = false;
 };
