@@ -9,6 +9,18 @@
 Player::Player(Game* owner)
 	: m_game(owner)
 {
+	InitializeDefaultPlayerProperties();
+	InitializeHotbar();
+}
+
+//-------------------------------------------------------------------------
+Player::~Player()
+{
+
+}
+
+void Player::InitializeDefaultPlayerProperties()
+{
 	m_position = Vec3(0.f, 0.f, 128.f);
 	m_orientation = EulerAngles(-45.f, 30.f, 0.f);
 
@@ -34,9 +46,11 @@ Player::Player(Game* owner)
 }
 
 //-------------------------------------------------------------------------
-Player::~Player()
+void Player::InitializeHotbar()
 {
-
+	m_availableBlocks.push_back(new Block(GLOWSTONE));
+	m_availableBlocks.push_back(new Block(COBBLESTONE));
+	m_availableBlocks.push_back(new Block(CHISELED_STONE_BRICKS));
 }
 
 //-------------------------------------------------------------------------
@@ -46,12 +60,35 @@ void Player::Update(float deltaSeconds)
 	Update_SpectatorMode();
 	m_camera.SetPositionAndOrientation(m_position, m_orientation);
 
+
 }
 
 //-------------------------------------------------------------------------
 void Player::Render() const
 {
-} 
+}
+
+//-------------------------------------------------------------------------
+void Player::Update_BlockSelection()
+{
+	if (g_engine->m_input->WasKeyJustPressed('1'))
+	{
+		m_selectedBlock = m_availableBlocks[0];
+	}
+	if (g_engine->m_input->WasKeyJustPressed('2'))
+	{
+		m_selectedBlock = m_availableBlocks[1];
+	}
+	if (g_engine->m_input->WasKeyJustPressed('3'))
+	{
+		m_selectedBlock = m_availableBlocks[2];
+	}
+}
+
+void Player::Update_LookAtBlock()
+{
+
+}
 
 //-------------------------------------------------------------------------
 Camera& Player::GetCamera()
@@ -135,7 +172,7 @@ void Player::Update_PlayerCameraMovementInputXYZ(float deltaSeconds)
 	if (g_engine->m_input->IsKeyDown('S'))	moveForward -= 1.f;
 	if (g_engine->m_input->IsKeyDown('D'))	moveRight	+= 1.f;
 	if (g_engine->m_input->IsKeyDown('A'))	moveRight	-= 1.f;
-	if (g_engine->m_input->IsKeyDown('Q'))	moveUpWorld -= 1.f;
+	if (g_engine->m_input->IsKeyDown('Q'))	moveUpWorld += 1.f;
 	if (g_engine->m_input->IsKeyDown('E'))	moveUpWorld -= 1.f;
 
 	Mat44 orientation = m_orientation.GetAsMatrix_IFwd_JLeft_KUp();

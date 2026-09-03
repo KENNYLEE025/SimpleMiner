@@ -2,6 +2,7 @@
 
 #include "Game/Block.hpp"
 #include "Game/BlockDefinition.hpp"
+#include "Game/BlockIterator.hpp"
 #include "Game/Game.hpp"
 #include "Engine/Renderer/Renderer.hpp"
 #include "Engine/Core/Vertex.hpp"
@@ -13,7 +14,6 @@
 #include <vector>
 
 // Chunk Properties
-constexpr unsigned int	GAME_SEED					= 0u;
 
 constexpr int			CHUNK_BITS_X				= 4;
 constexpr int			CHUNK_BITS_Y				= 4;
@@ -88,23 +88,6 @@ constexpr int			MAX_ACTIVE_CHUNKS			= (2 * CHUNK_ACTIVATION_RADIUS_X) * (2 * CHU
 
 class World;
 
-enum BlockID
-{
-	AIR = 0,
-	STONE = 1,
-	GRASS = 2,
-	DIRT = 3,
-	WATER = 9,
-	LAVA = 11,
-	SAND = 12,
-	GOLD_ORE = 14,
-	IRON_ORE = 15,
-	COAL_ORE = 16,
-	OBSIDIAN = 49,
-	DIAMOND_ORE = 56,
-	ICE = 79
-};
-
 //-------------------------------------------------------------------------
 class Chunk
 {
@@ -128,17 +111,23 @@ public:
 	IntVec2		GetChunkCoords(const IntVec3& globalCoords);
 	IntVec2		GetChunkCenter(const IntVec2& chunkCoords);
 	IntVec3		GlobalCoordsToLocalCoords(const IntVec3& globalCoords);
-	IntVec3		GetGlobalCoords(const IntVec2& chunkCoords, int blockIndex);
-	IntVec3		GetGlobalCoords(const IntVec2& chunkCoords, const IntVec3& localCoords);
-	IntVec3		GetGlobalCoords(const Vec3& position);
+
+	static IntVec3		GetGlobalCoords(const IntVec2& chunkCoords, int blockIndex);
+	static IntVec3		GetGlobalCoords(const IntVec2& chunkCoords, const IntVec3& localCoords);
+	static IntVec3		GetGlobalCoords(const Vec3& position);
+	static IntVec2		GetGlobalCoordsXY(const Vec2& position);
 
 	// Chunk Generation Functions
-	void		GenerateBlocksForChunk_Default();
+	void		GenerateBlocksForChunk_Default(IntVec2 chunkCoords);
+	void		GenerateBlocksForChunk_Legacy(IntVec2 chunkCoords);
+
+	void		AddVertsForBlocksPerChunk_Default();
 
 private:
 	int			GetIndexFromBlockCoords(IntVec3 const& coords) const;
 
-	void		AddBlocksForChunk(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox);
+	void		AddBlocksForChunk_Legacy(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox, Rgba8 const& tint = Rgba8::WHITE);
+	void		AddBlocksForChunk_Default(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox, bool addEast, bool addNorth, bool addWest, bool addSouth, bool addTop, bool addBottom);	
 	void		AddOutlineAABB3ForChunk(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block);
 
 public:
@@ -148,6 +137,8 @@ public:
 	IntVec3						m_chunkPosition;
 	AABB3						m_chunkBounds;
 	Block*						m_blocks[32768];
+	bool						m_isActive = false;
+	bool						m_isDirty = false;
 
 	std::vector<VertexPCUTBN>	m_vertexes;
 	std::vector<unsigned int>	m_indexes;

@@ -4,6 +4,13 @@
 
 #include "ThirdParty/ImGui/imgui.h"
 
+enum ImGui_LogInfo
+{
+	MESSAGE,
+	WARNING,
+	ERROR_FATAL
+};
+
 class Game;
 
 class ImGUISystem
@@ -26,6 +33,7 @@ public:
 	void Update_ImGUI_Help();
 
 	// Bar Functions
+	void AddMessageToLog();
 
 private:
 	ImVec4 ConvertRgba8ToVec4(Rgba8 const& color);
@@ -37,4 +45,6 @@ public:
 	ImFont* m_regularFont = nullptr;
 	ImFont* m_boldFont = nullptr;
 	ImFont* m_headingFont = nullptr;
+
+	bool m_canShowLogs = false;
 };

@@ -2,12 +2,17 @@
 
 #include "Game/Chunk.hpp"
 
+class Chunk;
+
+//-------------------------------------------------------------------------
 class BlockIterator
 {
 public:
 	BlockIterator() = default;
 	BlockIterator(Chunk* chunk, int index);
 	~BlockIterator();
+
+	Block*			GetBlock() const;
 
 	BlockIterator	GetEastNeighbor() const;
 	BlockIterator	GetNorthNeighbor() const;

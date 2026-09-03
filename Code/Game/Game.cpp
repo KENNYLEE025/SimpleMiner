@@ -126,7 +126,7 @@ void Game::AddWorld()
 		delete m_world;
 		m_world = nullptr;
 	}
-	m_world = new World(this);
+	m_world = new World(this, m_player);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -225,7 +225,7 @@ void Game::RegenerateWorld()
 	delete m_world;
 	m_world = nullptr;
 
-	m_world = new World(this);
+	m_world = new World(this, m_player);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -519,7 +519,7 @@ void Game::RenderAttractMode() const
 	g_engine->m_renderer->SetModelConstants(Mat44(), Rgba8::WHITE);
 
 	std::vector<Vertex> textVerts;
-	AddVertsForTextTriangles2D(textVerts, "SimpleMiner attraction screen", (Vec2(10.f, 10.f)), 50.f, Rgba8::WHITE);
+	AddVertsForTextTriangles2D(textVerts, "SimpleMiner attract screen", (Vec2(10.f, 10.f)), 50.f, Rgba8::WHITE);
 	g_engine->m_renderer->BindTexture(nullptr);
 	g_engine->m_renderer->DrawVertexArray((int)textVerts.size(), textVerts.data());
 

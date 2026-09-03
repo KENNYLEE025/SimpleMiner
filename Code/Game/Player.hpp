@@ -27,7 +27,13 @@ public:
 	Player(Game* owner);
 	~Player();
 
+	void InitializeDefaultPlayerProperties();
+	void InitializeHotbar();
+
 	void Update(float deltaSeconds);
+	void Update_BlockSelection();
+	void Update_LookAtBlock();
+
 	void Render() const;
 
 	Camera& GetCamera();
@@ -47,11 +53,15 @@ private:
 	bool IsSpeedActivated() const;
 
 public:
-	Game*			m_game;
-
+	Game*						m_game;
+	std::vector<Block*>			m_availableBlocks;
+	Block*						m_selectedBlock = nullptr;
+	
 	Camera			m_camera;
 	SpectatorMode	m_spectatorMode = FREECAM_XYZ;
 	
 	Vec3			m_position;
 	EulerAngles		m_orientation;
+
+	float m_lookAtBlockRange = 4.f;
 };
