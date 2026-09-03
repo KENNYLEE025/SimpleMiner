@@ -45,23 +45,27 @@ void Game::Shutdown()
 	delete m_imGuiSystem;
 	m_imGuiSystem = nullptr;
 
-	DeletePlayerFromScene();
 	DeleteWorld();
+	DeletePlayerFromScene();
 	ShutdownCameras();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::StartGame()
 {
-	AddWorld();
 	AddPlayerToScene();
+	AddWorld();
 	m_imGuiSystem = new ImGUISystem(this);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::ShutdownGame()
 {
+	DeleteWorld();
 	DeletePlayerFromScene();
+
+	delete m_imGuiSystem;
+	m_imGuiSystem = nullptr;
 }
 
 //---------------------------------------------------------------------------------------------------------------------------------------------------
@@ -184,8 +188,10 @@ void Game::Update_InGameState(float deltaSeconds)
 		{
 			RegenerateWorld();
 		}
-	
 	}
+
+	if (m_world)	m_world->Update(deltaSeconds);
+
 	Update_DebugKeyboard(deltaSeconds);
 }
 

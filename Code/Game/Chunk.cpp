@@ -13,25 +13,18 @@
 //-------------------------------------------------------------------------
 Chunk::Chunk(World* owner, IntVec2 chunkCoords)
 	: m_owner(owner)
+	, m_chunkCoords(chunkCoords)
 {
-	m_chunkCoords = chunkCoords;
-	m_chunkPosition = IntVec3(chunkCoords.x, chunkCoords.y, 0);
-	Vec3 minChunkBounds = Vec3((float)chunkCoords.x * (float)CHUNK_SIZE_X, (float)chunkCoords.y * (float)CHUNK_SIZE_Y, 0.f);
-	Vec3 maxChunkBounds = Vec3(((float)chunkCoords.x + 1.f) * (float)CHUNK_SIZE_X, ((float)chunkCoords.y + 1.f) * (float)CHUNK_SIZE_Y, 255.f);
+	m_chunkPosition = IntVec3(chunkCoords.x * CHUNK_SIZE_X, chunkCoords.y * CHUNK_SIZE_Y, 0);
+
+	Vec3 minChunkBounds = Vec3((float)m_chunkPosition.x, (float)m_chunkPosition.y, 0.f);
+	Vec3 maxChunkBounds = Vec3((float)m_chunkPosition.x + CHUNK_SIZE_X, (float)m_chunkPosition.y + CHUNK_SIZE_Y, (float)CHUNK_SIZE_Z);
 	m_chunkBounds = AABB3(minChunkBounds, maxChunkBounds);
 
-	// GenerateBlocksForChunk_Legacy(chunkCoords);
 	GenerateBlocksForChunk_Default(chunkCoords);
-	
-	// 0  = Air
-	// 1  = Stone
-	// 2  = Grass
-	// 3  = Dirt
 
-	// 16 = Coal
-	// 15 = Iron
-	// 14 = Gold
-	// 56 = Diamond
+	m_isActive = true;
+	m_isDirtyChunk = true;
 	
 }
 
@@ -70,19 +63,24 @@ Chunk::~Chunk()
 void Chunk::Update(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
-	deltaSeconds;
 }
 
 //-------------------------------------------------------------------------
 void Chunk::Render() const
 {
-	g_engine->m_renderer->BindTexture(m_owner->m_texture);
-	g_engine->m_renderer->DrawIndexedVertexBuffer(m_vertexBuffer, m_indexBuffer, m_indexCount);
+	if (m_vertexBuffer && m_indexBuffer && m_indexCount > 0)
+	{
+		g_engine->m_renderer->BindTexture(m_owner->m_texture);
+		g_engine->m_renderer->DrawIndexedVertexBuffer(m_vertexBuffer, m_indexBuffer, m_indexCount);
+	}
 
 	if (m_owner->m_owner->m_canRenderDebugChunkInfo)
 	{
-		g_engine->m_renderer->BindTexture(nullptr);
-		g_engine->m_renderer->DrawIndexedVertexBuffer(m_debugVertexBuffer, m_debugIndexBuffer, m_debugIndexCount);
+		if (m_debugVertexBuffer && m_debugIndexBuffer && m_debugIndexCount > 0)
+		{
+			g_engine->m_renderer->BindTexture(nullptr);
+			g_engine->m_renderer->DrawIndexedVertexBuffer(m_debugVertexBuffer, m_debugIndexBuffer, m_debugIndexCount);
+		}
 	}
 }
 
@@ -293,12 +291,13 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 		}
 	}
 
+	/// Pass 2: Set blocks to nullptr
 	for (int blockIndex = 0; blockIndex < BLOCKS_PER_CHUNK; blockIndex++)
 	{
-		m_blocks[blockIndex] = new Block(0);
+		m_blocks[blockIndex] = nullptr;
 	}
 
-	/// Pass 2: Assign block types for every (x,y,z)
+	/// Pass 3: Assign block types for every (x,y,z)
 	for (int z = 0; z < CHUNK_SIZE_Z; z++)
 	{
 		for (int y = 0; y < CHUNK_SIZE_Y; y++)
@@ -688,6 +687,73 @@ void Chunk::AddVertsForBlocksPerChunk_Default()
 		// N, E, S, W, T, B
 		AddBlocksForChunk_Default(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(sideBlockTextureMins, sideBlockTextureMaxs),canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide);
  	}
+
+	if (m_vertexBuffer)
+	{
+		delete m_vertexBuffer;
+		m_vertexBuffer = nullptr;
+	}
+
+	if (m_indexBuffer)
+	{
+		delete m_indexBuffer;
+		m_indexBuffer = nullptr;
+	}
+
+	m_indexCount = (unsigned int)m_indexes.size();
+
+	unsigned int vertexBufferSize = sizeof(VertexPCUTBN) * (unsigned int)m_vertexes.size();
+	unsigned int vertexStride = sizeof(VertexPCUTBN);
+
+	if (vertexBufferSize > 0)
+	{
+		m_vertexBuffer = g_engine->m_renderer->CreateVertexBuffer(vertexBufferSize, vertexStride, "Block Vertex Buffer");
+		g_engine->m_renderer->CopyCPUToGPU(m_vertexes.data(), vertexBufferSize, m_vertexBuffer);
+	}
+
+	unsigned int indexBufferSize = sizeof(unsigned int) * (unsigned int)m_indexes.size();
+
+	if (indexBufferSize > 0)
+	{
+		m_indexBuffer = g_engine->m_renderer->CreateIndexBuffer(indexBufferSize, "Block Index Buffer");
+		g_engine->m_renderer->CopyCPUToGPU(m_indexes.data(), indexBufferSize, m_indexBuffer);
+	}
+
+	m_debugVertexes.clear();
+	m_debugIndexes.clear();
+
+	AddOutlineAABB3ForChunk(m_debugVertexes, m_debugIndexes, m_chunkBounds);
+
+	if (m_debugVertexBuffer)
+	{
+		delete m_debugVertexBuffer;
+		m_debugVertexBuffer = nullptr;
+	}
+
+	if (m_debugIndexBuffer)
+	{
+		delete m_debugIndexBuffer;
+		m_debugIndexBuffer = nullptr;
+	}
+
+	m_debugIndexCount = (unsigned int)m_debugIndexes.size();
+
+	unsigned int debugVertexBufferSize = sizeof(VertexPCUTBN) * (unsigned int)m_debugVertexes.size();
+	unsigned int debugVertexStride = sizeof(VertexPCUTBN);
+
+	if (debugVertexBufferSize > 0)
+	{
+		m_debugVertexBuffer = g_engine->m_renderer->CreateVertexBuffer(debugVertexBufferSize, debugVertexStride, "Debug Chunk Vertex Buffer");
+		g_engine->m_renderer->CopyCPUToGPU(m_debugVertexes.data(), debugVertexBufferSize, m_debugVertexBuffer);
+	}
+
+	unsigned int debugIndexBufferSize = sizeof(unsigned int) * (unsigned int)m_debugIndexes.size();
+
+	if (debugIndexBufferSize > 0)
+	{
+		m_debugIndexBuffer = g_engine->m_renderer->CreateIndexBuffer(debugIndexBufferSize, "Debug Chunk Index Buffer");
+		g_engine->m_renderer->CopyCPUToGPU(m_debugIndexes.data(), debugIndexBufferSize, m_debugIndexBuffer);
+	}
 }
 
 //-------------------------------------------------------------------------
@@ -792,22 +858,22 @@ void Chunk::AddBlocksForChunk_Default(std::vector<VertexPCUTBN>& verts, std::vec
 
 	// -X (West)
 	if (canAddWestSide)		AddVertsForQuad3D(verts, indexes, C, A, B, D, weColor, sideTexturesBottomLeft, sideTexturesBottomRight, sideTexturesTopRight, sideTexturesTopLeft);
-	
+
 	// +X (East)
 	if (canAddEastSide)		AddVertsForQuad3D(verts, indexes, E, G, H, F, weColor, sideTexturesBottomLeft, sideTexturesBottomRight, sideTexturesTopRight, sideTexturesTopLeft);
 
 	// -Y (South)
 	if (canAddSouthSide)	AddVertsForQuad3D(verts, indexes, A, E, F, B, nsColor, sideTexturesBottomLeft, sideTexturesBottomRight, sideTexturesTopRight, sideTexturesTopLeft);
-	
+
 	// +Y (North)
 	if (canAddNorthSide)	AddVertsForQuad3D(verts, indexes, G, C, D, H, nsColor, sideTexturesBottomLeft, sideTexturesBottomRight, sideTexturesTopRight, sideTexturesTopLeft);
-	
+
 	// -Z (Bottom)
 	if (canAddBottomSide)	AddVertsForQuad3D(verts, indexes, A, C, G, E, tbColor, bottomTexturesBottomLeft, bottomTexturesBottomRight, bottomTexturesTopRight, bottomTexturesTopLeft);
-	
+
 	// +Z (Top)
 	if (canAddTopSide)		AddVertsForQuad3D(verts, indexes, B, F, H, D, tbColor, topTexturesBottomLeft, topTexturesBottomRight, topTexturesTopRight, topTexturesTopLeft);
-	
+
 }
 
 //-------------------------------------------------------------------------

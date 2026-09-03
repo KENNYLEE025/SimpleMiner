@@ -127,18 +127,19 @@ private:
 	int			GetIndexFromBlockCoords(IntVec3 const& coords) const;
 
 	void		AddBlocksForChunk_Legacy(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox, Rgba8 const& tint = Rgba8::WHITE);
-	void		AddBlocksForChunk_Default(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox, bool addEast, bool addNorth, bool addWest, bool addSouth, bool addTop, bool addBottom);	
+	void		AddBlocksForChunk_Default(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
 	void		AddOutlineAABB3ForChunk(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block);
 
 public:
 	World*						m_owner;
 
+	bool						m_isActive = false;
+	bool						m_isDirtyChunk = false;
+
 	IntVec2						m_chunkCoords;
 	IntVec3						m_chunkPosition;
 	AABB3						m_chunkBounds;
 	Block*						m_blocks[32768];
-	bool						m_isActive = false;
-	bool						m_isDirty = false;
 
 	std::vector<VertexPCUTBN>	m_vertexes;
 	std::vector<unsigned int>	m_indexes;
@@ -153,4 +154,6 @@ public:
 	VertexBuffer*				m_debugVertexBuffer = nullptr;
 	IndexBuffer*				m_debugIndexBuffer = nullptr;
 	int							m_debugIndexCount = 0;
+
+
 };

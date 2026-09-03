@@ -26,7 +26,7 @@ void Player::InitializeDefaultPlayerProperties()
 
 	float const fov = 60.f;
 	float zNear = 0.1f;
-	float zFar = 200.f;
+	float zFar = 1000.f;
 
 	m_camera.SetCameraMode(eMode_Perspective);
 	float clientX = (float)g_engine->m_window->GetClientDimensions().x;

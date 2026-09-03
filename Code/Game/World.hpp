@@ -21,10 +21,24 @@ class World
 public:
 	World(Game* owner, Player* player, unsigned int seed = GAME_SEED);
 	~World();
+
+	void AddChunks_Legacy();
 	
 	void Update(float deltaSeconds);
 	void Render() const;
 	
+	Chunk* CreateAndGetNewChunkNearPlayer(Vec2 const& playerPositionXY);
+
+	void MarkNeighborChunksDirty(IntVec2 const& chunkCoords);
+
+	Chunk* FindDirtyChunk();
+	Chunk* FindFarthestChunk();
+	Chunk* GetChunkAtCoords(IntVec2 const& chunkCoords) const;
+
+	bool IsChunkActive(IntVec2 const& chunkCoords) const;
+
+	void DeactivateChunk(Chunk* chunk);
+
 public:
 	Game* m_owner = nullptr;
 	Player* m_player = nullptr;
@@ -33,5 +47,5 @@ public:
 	Texture* m_texture = nullptr;
 	SpriteSheet* m_spriteSheet = nullptr;
 
-	unsigned int m_seed = 0;
+	unsigned int m_seed = GAME_SEED;
 };

@@ -5,10 +5,6 @@ BlockIterator::BlockIterator(Chunk* chunk, int index)
 {
 	m_chunk = chunk;
 	m_index = index;
-
-	m_iteratorX = index & CHUNK_MASK_X;
-	m_iteratorY = (index >> CHUNK_BITS_X) & CHUNK_MASK_Y;
-	m_iteratorX = (index >> (CHUNK_BITS_X + CHUNK_BITS_Y)) & CHUNK_MASK_Z;
 }
 
 //-------------------------------------------------------------------------
@@ -19,7 +15,7 @@ BlockIterator::~BlockIterator()
 //-------------------------------------------------------------------------
 Block* BlockIterator::GetBlock() const
 {
-	if (m_chunk == nullptr || m_index == -1)
+	if (m_chunk == nullptr || m_index < 0 || m_index >= BLOCKS_PER_CHUNK)
 	{
 		return nullptr;
 	}
@@ -37,12 +33,22 @@ BlockIterator BlockIterator::GetEastNeighbor() const
 
 	int x = m_index & CHUNK_MASK_X;
 
-	if (x >= CHUNK_MAX_X)
+	if (x < CHUNK_MAX_X)
+	{
+		return BlockIterator(m_chunk, m_index + 1);
+	}
+
+	IntVec2 eastChunkCoords = m_chunk->m_chunkCoords + IntVec2(1, 0);
+	Chunk* eastChunk = m_chunk->m_owner->GetChunkAtCoords(eastChunkCoords);
+
+	if (!eastChunk)
 	{
 		return BlockIterator(nullptr, -1);
 	}
 
-	return BlockIterator(m_chunk, m_index + 1);
+	int neighborIndex = m_index & ~CHUNK_MASK_X;
+
+	return BlockIterator(eastChunk, neighborIndex);
 }
 
 //-------------------------------------------------------------------------
@@ -55,12 +61,22 @@ BlockIterator BlockIterator::GetWestNeighbor() const
 
 	int x = m_index & CHUNK_MASK_X;
 
-	if (x <= 0)
+	if (x > 0)
+	{
+		return BlockIterator(m_chunk, m_index - 1);
+	}
+
+	IntVec2 westChunkCoords = m_chunk->m_chunkCoords + IntVec2(-1, 0);
+	Chunk* westChunk = m_chunk->m_owner->GetChunkAtCoords(westChunkCoords);
+
+	if (!westChunk)
 	{
 		return BlockIterator(nullptr, -1);
 	}
 
-	return BlockIterator(m_chunk, m_index - 1);
+	int neighborIndex = (m_index & ~CHUNK_MASK_X) | CHUNK_MAX_X;
+
+	return BlockIterator(westChunk, neighborIndex);
 }
 
 BlockIterator BlockIterator::GetNorthNeighbor() const
@@ -72,10 +88,22 @@ BlockIterator BlockIterator::GetNorthNeighbor() const
 
 	int y = (m_index & CHUNK_MASK_Y) >> CHUNK_BITS_X;
 
-	if (y >= CHUNK_MAX_Y)	return BlockIterator(nullptr, -1);
-	
+	if (y < CHUNK_MAX_Y)
+	{
+		return BlockIterator(m_chunk, m_index + (1 << CHUNK_BITS_X));
+	}
 
-	return BlockIterator(m_chunk, m_index + (1 << CHUNK_BITS_X));
+	IntVec2 northChunkCoords = m_chunk->m_chunkCoords + IntVec2(0, 1);
+	Chunk* northChunk = m_chunk->m_owner->GetChunkAtCoords(northChunkCoords);
+
+	if (!northChunk)
+	{
+		return BlockIterator(nullptr, -1);
+	}
+
+	int neighborIndex = m_index & ~CHUNK_MASK_Y;
+
+	return BlockIterator(northChunk, neighborIndex);
 }
 
 BlockIterator BlockIterator::GetSouthNeighbor() const
@@ -87,12 +115,22 @@ BlockIterator BlockIterator::GetSouthNeighbor() const
 
 	int y = (m_index & CHUNK_MASK_Y) >> CHUNK_BITS_X;
 
-	if (y <= 0)
+	if (y > 0)
+	{
+		return BlockIterator(m_chunk, m_index - (1 << CHUNK_BITS_X));
+	}
+
+	IntVec2 southChunkCoords = m_chunk->m_chunkCoords + IntVec2(0, -1);
+	Chunk* southChunk = m_chunk->m_owner->GetChunkAtCoords(southChunkCoords);
+
+	if (!southChunk)
 	{
 		return BlockIterator(nullptr, -1);
 	}
 
-	return BlockIterator(m_chunk, m_index - (1 << CHUNK_BITS_X));
+	int neighborIndex = (m_index & ~CHUNK_MASK_Y) | (CHUNK_MAX_Y << CHUNK_BITS_X);
+
+	return BlockIterator(southChunk, neighborIndex);
 }
 
 BlockIterator BlockIterator::GetTopNeighbor() const

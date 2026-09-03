@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Game/Chunk.hpp"
+#include "Game/World.hpp"
 
 class Chunk;
 
@@ -23,8 +24,5 @@ public:
 
 public:
 	Chunk* m_chunk = nullptr;
-	unsigned int m_index = 0;
-	int m_iteratorX = 0;
-	int m_iteratorY	= 0;
-	int m_iteratorZ	= 0;
+	int m_index = -1;
 };
