@@ -194,11 +194,13 @@
     <ClCompile Include="BlockDefinition.cpp" />
     <ClCompile Include="BlockIterator.cpp" />
     <ClCompile Include="Chunk.cpp" />
+    <ClCompile Include="EditorSystem.cpp" />
     <ClCompile Include="Game.cpp" />
     <ClCompile Include="GameCommon.cpp" />
     <ClCompile Include="ImGUISystem.cpp" />
     <ClCompile Include="Main_Windows.cpp" />
     <ClCompile Include="Player.cpp" />
+    <ClCompile Include="SelectionManager.cpp" />
     <ClCompile Include="World.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -207,11 +209,13 @@
     <ClInclude Include="BlockDefinition.hpp" />
     <ClInclude Include="BlockIterator.hpp" />
     <ClInclude Include="Chunk.hpp" />
+    <ClInclude Include="EditorSystem.hpp" />
     <ClInclude Include="EngineBuildPreferences.hpp" />
     <ClInclude Include="Game.hpp" />
     <ClInclude Include="GameCommon.hpp" />
     <ClInclude Include="ImGUISystem.hpp" />
     <ClInclude Include="Player.hpp" />
+    <ClInclude Include="SelectionManager.hpp" />
     <ClInclude Include="World.hpp" />
   </ItemGroup>
   <ItemGroup>

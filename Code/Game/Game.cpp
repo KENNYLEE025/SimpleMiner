@@ -56,16 +56,20 @@ void Game::StartGame()
 	AddPlayerToScene();
 	AddWorld();
 	m_imGuiSystem = new ImGUISystem(this);
+	m_editorSystem = new EditorSystem(this);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::ShutdownGame()
 {
-	DeleteWorld();
-	DeletePlayerFromScene();
-
 	delete m_imGuiSystem;
 	m_imGuiSystem = nullptr;
+
+	delete m_editorSystem;
+	m_editorSystem = nullptr;
+
+	DeleteWorld();
+	DeletePlayerFromScene();
 }
 
 //---------------------------------------------------------------------------------------------------------------------------------------------------
@@ -197,6 +201,12 @@ void Game::Update_InGameState(float deltaSeconds)
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::Update_AttractState(float deltaSeconds)
+{
+	UNUSED(deltaSeconds);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::Update_WorldGenerationMenuState(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
 }

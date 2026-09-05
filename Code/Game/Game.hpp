@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Game/Chunk.hpp"
+#include "Game/EditorSystem.hpp"
 #include "Game/GameCommon.hpp"
 #include "Game/ImGUISystem.hpp"
 #include "Game/World.hpp"
@@ -14,6 +15,7 @@
 enum GameStates
 {
 	ATTRACT,
+	TERRAIN_GENERATION_MENU,
 	GAME,
 	NUM_STATES
 };
@@ -22,6 +24,7 @@ enum GameStates
 class App;
 class Entity;
 class ImGuiSystem;
+class EditorSystem;
 class Player;
 class World;
 
@@ -39,6 +42,7 @@ public:
 	void			ShutdownGame();
 
 	void			InitializeGrid();
+	void			RegenerateWorld();
 
 	void			AddPlayerToScene();
 	void			DeletePlayerFromScene();
@@ -47,12 +51,21 @@ public:
 	void			DeleteWorld();
 
 	void			Update();
-	void			Update_InGameState(float deltaSeconds);
 	void			Update_AttractState(float deltaSeconds);
+	void			Update_WorldGenerationMenuState(float deltaSeconds);
+	void			Update_InGameState(float deltaSeconds);
 	void			Update_DebugKeyboard(float deltaSeconds);
+	void			UpdateGameStateFromKeyboard();
 
-	void			RegenerateWorld();
-
+	void			RenderUI() const;
+	void			RenderDebugScreens() const;
+	void			RenderGrid() const;
+	void			RenderPlayer() const;
+	void			RenderConsole() const;
+	void			RenderAttractMode() const;
+	void			RenderBasis() const;
+	void			RenderBasisLabels() const;
+	void			RenderDebugChunkInfo() const;
 	void			Render() const;
 	void			RenderImGui() const;
 
@@ -74,20 +87,7 @@ public:
 	bool			m_canToggleImGUI = false;
 
 	ImGUISystem*	m_imGuiSystem = nullptr;
-
-protected:
-	void			UpdateGameStateFromKeyboard();
-
-	void			RenderUI() const;
-	void			RenderDebugScreens() const;
-	void			RenderGrid() const;
-	void			RenderPlayer() const;
-	void			RenderConsole() const;
-	void			RenderAttractMode() const;
-
-	void			RenderBasis() const;
-	void			RenderBasisLabels() const;
-	void			RenderDebugChunkInfo() const;
+	EditorSystem*	m_editorSystem = nullptr;
 
 protected:
 	std::vector<Vertex> m_gridVerts;

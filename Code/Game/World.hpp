@@ -36,7 +36,6 @@ public:
 	
 	Chunk* CreateAndGetNewChunkNearPlayer(Vec2 const& playerPositionXY);
 
-
 	void HookChunkNeighbors(Chunk* chunk);
 	void UnhookChunkNeighbors(Chunk* chunk);
 

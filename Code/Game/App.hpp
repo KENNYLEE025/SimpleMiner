@@ -43,7 +43,6 @@ public:
 	Game*	m_game = nullptr;
 	Camera* m_worldCamera = nullptr;
 
-
 	float	m_timeLastFrame = 0.f;
 	float	m_timer = 0.f;
 

@@ -35,6 +35,9 @@
     <Filter Include="RUN_FILES\Fonts">
       <UniqueIdentifier>{e749fb39-4f6c-4ae4-a0e4-b6cf841d5136}</UniqueIdentifier>
     </Filter>
+    <Filter Include="EditorSystem">
+      <UniqueIdentifier>{15684d38-c84b-456e-892e-83667c64979f}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main_Windows.cpp">
@@ -70,6 +73,12 @@
     <ClCompile Include="BlockIterator.cpp">
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClCompile>
+    <ClCompile Include="SelectionManager.cpp">
+      <Filter>EditorSystem</Filter>
+    </ClCompile>
+    <ClCompile Include="EditorSystem.cpp">
+      <Filter>EditorSystem</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="App.hpp">
@@ -104,6 +113,12 @@
     </ClInclude>
     <ClInclude Include="BlockIterator.hpp">
       <Filter>Gameplay\VoxelProperties</Filter>
+    </ClInclude>
+    <ClInclude Include="SelectionManager.hpp">
+      <Filter>EditorSystem</Filter>
+    </ClInclude>
+    <ClInclude Include="EditorSystem.hpp">
+      <Filter>EditorSystem</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
