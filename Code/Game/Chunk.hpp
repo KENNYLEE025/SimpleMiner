@@ -96,21 +96,21 @@ public:
 	Chunk(World* owner, IntVec2 chunkCoords);
 	~Chunk();
 
-	void Update(float deltaSeconds);
-	void Render() const;
+	void				Update(float deltaSeconds);
+	void				Render() const;
 
 	// Utility functions
-	int			LocalCoordsToIndex(const IntVec3& localCoords);
-	int			LocalCoordsToIndex(int x, int y, int z);
-	int			IndexToLocalX(int index);
-	int			IndexToLocalY(int index);
-	int			IndexToLocalZ(int index);
-	IntVec3		IndexToLocalCoords(int index);
-	int			GlobalCoordsToIndex(const IntVec3& globalCoords);
-	int			GlobalCoordsToIndex(int x, int y, int z);
-	IntVec2		GetChunkCoords(const IntVec3& globalCoords);
-	IntVec2		GetChunkCenter(const IntVec2& chunkCoords);
-	IntVec3		GlobalCoordsToLocalCoords(const IntVec3& globalCoords);
+	int					LocalCoordsToIndex(const IntVec3& localCoords);
+	int					LocalCoordsToIndex(int x, int y, int z);
+	int					IndexToLocalX(int index);
+	int					IndexToLocalY(int index);
+	int					IndexToLocalZ(int index);
+	IntVec3				IndexToLocalCoords(int index);
+	int					GlobalCoordsToIndex(const IntVec3& globalCoords);
+	int					GlobalCoordsToIndex(int x, int y, int z);
+	IntVec2				GetChunkCoords(const IntVec3& globalCoords);
+	IntVec2				GetChunkCenter(const IntVec2& chunkCoords);
+	IntVec3				GlobalCoordsToLocalCoords(const IntVec3& globalCoords);
 
 	static IntVec3		GetGlobalCoords(const IntVec2& chunkCoords, int blockIndex);
 	static IntVec3		GetGlobalCoords(const IntVec2& chunkCoords, const IntVec3& localCoords);
@@ -118,17 +118,18 @@ public:
 	static IntVec2		GetGlobalCoordsXY(const Vec2& position);
 
 	// Chunk Generation Functions
-	void		GenerateBlocksForChunk_Default(IntVec2 chunkCoords);
-	void		GenerateBlocksForChunk_Legacy(IntVec2 chunkCoords);
+	void				GenerateBlocksForChunk_Default(IntVec2 chunkCoords);
+	void				GenerateBlocksForChunk_Legacy(IntVec2 chunkCoords);
+	void				GenerateBlocksForChunk_Superflat(IntVec2 chunkCoords);
 
-	void		AddVertsForBlocksPerChunk_Default();
+	void				AddVertsForBlocksPerChunk_Default();
 
 private:
-	int			GetIndexFromBlockCoords(IntVec3 const& coords) const;
+	int					GetIndexFromBlockCoords(IntVec3 const& coords) const;
 
-	void		AddBlocksForChunk_Legacy(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox, Rgba8 const& tint = Rgba8::WHITE);
-	void		AddBlocksForChunk_Default(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
-	void		AddOutlineAABB3ForChunk(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block);
+	void				AddBlocksForChunk_Legacy(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox, Rgba8 const& tint = Rgba8::WHITE);
+	void				AddBlocksForChunk_Default(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
+	void				AddOutlineAABB3ForChunk(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block);
 
 public:
 	World*						m_owner;
@@ -154,6 +155,4 @@ public:
 	VertexBuffer*				m_debugVertexBuffer = nullptr;
 	IndexBuffer*				m_debugIndexBuffer = nullptr;
 	int							m_debugIndexCount = 0;
-
-
 };

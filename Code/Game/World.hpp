@@ -15,6 +15,13 @@ constexpr unsigned int	GAME_SEED = 0u;
 class Game;
 class Chunk;
 class Player;
+
+enum WorldGenerationType
+{
+	WORLD_DEFUALT,
+	WORLD_SUPERFLAT
+};
+
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 class World
 {
@@ -43,6 +50,7 @@ public:
 	Game* m_owner = nullptr;
 	Player* m_player = nullptr;
 	std::vector<Chunk*> m_activeChunks;
+	WorldGenerationType m_worldGenerationType = WORLD_DEFUALT;
 
 	Texture* m_texture = nullptr;
 	SpriteSheet* m_spriteSheet = nullptr;

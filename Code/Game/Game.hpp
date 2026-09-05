@@ -19,15 +19,6 @@ enum GameStates
 };
 
 //-----------------------------------------------------------------------------------------------
-struct ModelRenderPart
-{
-	std::string m_materialName;
-	std::vector<VertexPCUTBN> m_verts;
-	Texture* m_texture = nullptr;
-	Rgba8 m_color = Rgba8::WHITE;
-};
-
-//-----------------------------------------------------------------------------------------------
 class App;
 class Entity;
 class ImGuiSystem;
