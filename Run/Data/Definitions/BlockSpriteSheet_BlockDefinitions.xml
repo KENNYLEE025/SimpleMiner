@@ -13,7 +13,7 @@
 	<BlockDefinition name="Sand" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="17, 8" bottomSpriteCoords="17, 8" sideSpriteCoords="17, 8"/>
 	<BlockDefinition name="Ice" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="23, 14" bottomSpriteCoords="23, 14" sideSpriteCoords="23, 14"/>
 	<BlockDefinition name="Obsidian" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="19, 11" bottomSpriteCoords="19, 11" sideSpriteCoords="19, 11"/>
-	
+	<BlockDefinition name="Bedrock" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="21, 19" bottomSpriteCoords="21, 19" sideSpriteCoords="21, 19"/>
 	
 	<BlockDefinition name="Glowstone" isVisible="true" isSolid="true" isOpaque="true" indoorLighting="15" topSpriteCoords="1, 1" bottomSpriteCoords="1, 1" sideSpriteCoords="1, 1"/>
 	<BlockDefinition name="Cobblestone" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="2, 1" bottomSpriteCoords="2, 1" sideSpriteCoords="2, 1"/>

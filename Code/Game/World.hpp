@@ -7,7 +7,7 @@
 #include "Engine/Renderer/SpriteSheet.hpp"
 #include "Engine/Renderer/Texture.hpp"
 
-#include <vector>
+#include <map>
 
 constexpr unsigned int	GAME_SEED = 0u;
 
@@ -36,7 +36,9 @@ public:
 	
 	Chunk* CreateAndGetNewChunkNearPlayer(Vec2 const& playerPositionXY);
 
-	void MarkNeighborChunksDirty(IntVec2 const& chunkCoords);
+
+	void HookChunkNeighbors(Chunk* chunk);
+	void UnhookChunkNeighbors(Chunk* chunk);
 
 	Chunk* FindDirtyChunk();
 	Chunk* FindFarthestChunk();
@@ -49,7 +51,7 @@ public:
 public:
 	Game* m_owner = nullptr;
 	Player* m_player = nullptr;
-	std::vector<Chunk*> m_activeChunks;
+	std::map<IntVec2, Chunk*> m_activeChunks;
 	WorldGenerationType m_worldGenerationType = WORLD_DEFUALT;
 
 	Texture* m_texture = nullptr;

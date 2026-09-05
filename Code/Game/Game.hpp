@@ -77,7 +77,6 @@ public:
 
 protected:
 	void			UpdateGameStateFromKeyboard();
-	void			CreateDebugObjectFromKeyboard();
 
 	void			RenderUI() const;
 	void			RenderDebugScreens() const;

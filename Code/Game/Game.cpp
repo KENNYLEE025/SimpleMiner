@@ -260,112 +260,6 @@ void Game::UpdateGameStateFromKeyboard()
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void Game::CreateDebugObjectFromKeyboard()
-{
-	// Spawn a line from the player along their forward direction 20 units in length. 
-	// Duration 10 seconds, radius 0.0625, draw in x-ray mode, color yellow.
-	if (g_engine->m_input->WasKeyJustPressed('1'))
-	{
-		Vec3 playerPositionStart = m_player->m_position;
-		Vec3 forward = m_player->GetForward();
-		float length = 20.f;
-		Vec3 playerPositionEnd = playerPositionStart + (forward * length);
-		float radius = 0.0625f;
-		float duration = 10.f;
-		DebugRenderMode renderMode = DebugRenderMode::X_RAY;
-		Rgba8 startColor = Rgba8::YELLOW;
-		Rgba8 endColor = Rgba8::YELLOW;
-		DebugAddWorldCylinder(playerPositionStart, playerPositionEnd, radius, duration, startColor, endColor, renderMode);
-	}
-
-	// Spawn a sphere directly below the player position on the world XY-plane at Z=0. 
-	// Duration 60 seconds, draw with depth, color RGB values 150, 75, 0.
-	if (g_engine->m_input->IsKeyDown('2'))
-	{
-		Vec3 playerPositionStart = m_player->m_position;
-		Vec3 spherePosition = Vec3(playerPositionStart.x, playerPositionStart.y, 0.f);
-		float radius = 1.f;
-		float duration = 60.f;
-		Rgba8 startColor = Rgba8(150, 75, 0, 255);
-		Rgba8 endColor = Rgba8(150, 75, 0, 255);
-		DebugRenderMode renderMode = DebugRenderMode::USE_DEPTH;
-		DebugAddWorldSphere(spherePosition, radius, duration, startColor, endColor, renderMode);
-	}
-
-	// Spawn a wireframe sphere 2 units in front of the player. 
-	// Duration 5 seconds, radius 1, draw with depth, color transitions from green to red.
-	if (g_engine->m_input->WasKeyJustPressed('3'))
-	{
-		Vec3 playerPositionStart = m_player->m_position;
-		Vec3 offset = m_player->GetForward() * 2.f;
-		Vec3 spherePosition = playerPositionStart + offset;
-		float duration = 5.f;
-		float radius = 1.f;
-		Rgba8 startColor = Rgba8::GREEN;
-		Rgba8 endColor = Rgba8::RED;
-		DebugAddWorldWireSphere(spherePosition, radius, duration, startColor, endColor);
-	}
-	
-	// Spawn a basis using the player current model matrix. 
-	// Duration 20 seconds, draw with depth, color white.
-	if (g_engine->m_input->WasKeyJustPressed('4'))
-	{
-		float duration = 20.f;
-		Rgba8 color = Rgba8::WHITE;
-		DebugRenderMode renderMode = DebugRenderMode::USE_DEPTH;
-		Mat44 transform = m_player->GetCamera().GetCameraToWorldTransform();
-		DebugAddWorldBasis(transform, duration, renderMode);
-	}
-
-	// Spawn a full opposing billboarded 3D text showing the player position and orientation. 
-	// Duration 10 seconds, height 0.125, draw with depth, color transitions from white to red.
-	if (g_engine->m_input->WasKeyJustPressed('5'))
-	{
-		std::string billboardText = "Position: " + Stringf("%.1f", m_player->m_position.x) + ", " + Stringf("%.1f", m_player->m_position.y) + ", " + Stringf("%.1f", m_player->m_position.z)
-			+ "   Orientation: " + Stringf("%.1f", m_player->m_orientation.m_yawDegrees) + ", " + Stringf("%.1f", m_player->m_orientation.m_pitchDegrees) + ", " + Stringf("%.1f", m_player->m_orientation.m_rollDegrees);
-
-		Vec3 origin = m_player->m_position + m_player->GetForward() * 0.75f;
-		float textHeight = 0.125f;
-		DebugRenderMode renderMode = DebugRenderMode::USE_DEPTH;
-		Vec2 alignment = Vec2(0.5f, 0.5f);
-		float duration = 10.f;
-		Rgba8 startColor = Rgba8::WHITE;
-		Rgba8 endColor = Rgba8::RED;
-		DebugAddWorldBillboardText(billboardText, origin, textHeight, alignment, duration, startColor, endColor, renderMode);
-	}
-
-	// Spawn a wireframe cylinder at the player position. 
-	// Duration 10 seconds, radius 0.5, height 1, draw with depth, color transitions from white to red.
-	if (g_engine->m_input->WasKeyJustPressed('6'))
-	{
-		Vec3 playerPositionStart = m_player->m_position;
-		float radius = 0.5f;
-		float duration = 10.f;
-		DebugRenderMode renderMode = DebugRenderMode::USE_DEPTH;
-		Rgba8 startColor = Rgba8::WHITE;
-		Rgba8 endColor = Rgba8::RED;
-
-		DebugAddWorldWireCylinder(playerPositionStart, playerPositionStart + Vec3(0.f, 0.f, 1.f), radius, duration, startColor, endColor, renderMode);
-	}
-
-	// Add a screen message with the current camera orientation. Duration 5 seconds.
-	if (g_engine->m_input->WasKeyJustPressed('7'))
-	{
-		std::string text = "Test";
-		float textHeight = 20.f;
-		float duration = 5.f;
-		Rgba8 startColor = Rgba8::WHITE;
-		Rgba8 endColor = Rgba8::RED;
-		Vec2 alignment = Vec2(0.5f, 0.5f);
-
-		Vec2 boxMins = Vec2(50.f, 50.f);
-		Vec2 boxMaxs = Vec2(400.f, 100.f);
-		AABB2 box = AABB2(boxMins, boxMaxs);
-		DebugAddScreenText(text, box, textHeight, alignment, duration, startColor, endColor);
-	}
-}
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::Render() const
 {
 	if (m_gameState == ATTRACT)
@@ -645,11 +539,12 @@ void Game::RenderDebugChunkInfo() const
 	int numVertexes		= 0;
 	int numIndexes		= 0;
 
-	for (Chunk* chunk : m_world->m_activeChunks)
-	{
-		numVertexes += (int)chunk->m_vertexes.size();
-		numIndexes += (int)chunk->m_indexes.size();
-	}
+	//TODO Add Debug Info
+	// for (Chunk* chunk : m_world->m_activeChunks)
+	// {
+	// 	numVertexes += (int)chunk->m_vertexes.size();
+	// 	numIndexes += (int)chunk->m_indexes.size();
+	// }
 
 	std::string text = Stringf("Active chunks: %i, Num Vertexes: %i, Num Indexes: %i", numActiveChunks, numVertexes, numIndexes);
 

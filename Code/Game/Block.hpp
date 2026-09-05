@@ -11,6 +11,7 @@ enum BlockID
 	GRASS_BLOCK = 2,
 	DIRT = 3,
 	COBBLESTONE = 4,
+	BEDROCK = 7,
 	WATER = 9,
 	LAVA = 11,
 	SAND = 12,

@@ -14,7 +14,6 @@
 #include <vector>
 
 // Chunk Properties
-
 constexpr int			CHUNK_BITS_X				= 4;
 constexpr int			CHUNK_BITS_Y				= 4;
 constexpr int			CHUNK_BITS_Z				= 7;
@@ -119,8 +118,8 @@ public:
 
 	// Chunk Generation Functions
 	void				GenerateBlocksForChunk_Default(IntVec2 chunkCoords);
-	void				GenerateBlocksForChunk_Legacy(IntVec2 chunkCoords);
 	void				GenerateBlocksForChunk_Superflat(IntVec2 chunkCoords);
+	void				GenerateBlocksForChunk_Legacy(IntVec2 chunkCoords);
 
 	void				AddVertsForBlocksPerChunk_Default();
 
@@ -135,12 +134,14 @@ public:
 	World*						m_owner;
 
 	bool						m_isActive = false;
-	bool						m_isDirtyChunk = false;
+	bool						m_isDirtyChunk = true;
+	bool						m_canSaveChunk = false;
 
 	IntVec2						m_chunkCoords;
 	IntVec3						m_chunkPosition;
 	AABB3						m_chunkBounds;
-	Block*						m_blocks[32768];
+
+	Block*						m_blocks = nullptr;
 
 	std::vector<VertexPCUTBN>	m_vertexes;
 	std::vector<unsigned int>	m_indexes;
@@ -155,4 +156,9 @@ public:
 	VertexBuffer*				m_debugVertexBuffer = nullptr;
 	IndexBuffer*				m_debugIndexBuffer = nullptr;
 	int							m_debugIndexCount = 0;
+
+	Chunk* m_northNeighbor = nullptr;
+	Chunk* m_eastNeighbor = nullptr;
+	Chunk* m_southNeighbor = nullptr;
+	Chunk* m_westNeighbor = nullptr;
 };

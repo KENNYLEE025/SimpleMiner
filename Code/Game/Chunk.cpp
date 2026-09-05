@@ -19,13 +19,19 @@ Chunk::Chunk(World* owner, IntVec2 chunkCoords)
 
 	Vec3 minChunkBounds = Vec3((float)m_chunkPosition.x, (float)m_chunkPosition.y, 0.f);
 	Vec3 maxChunkBounds = Vec3((float)m_chunkPosition.x + CHUNK_SIZE_X, (float)m_chunkPosition.y + CHUNK_SIZE_Y, (float)CHUNK_SIZE_Z);
-	m_chunkBounds = AABB3(minChunkBounds, maxChunkBounds);
+	m_chunkBounds		= AABB3(minChunkBounds, maxChunkBounds);
+	
+	m_blocks = new Block[BLOCKS_PER_CHUNK];
 
-	GenerateBlocksForChunk_Default(chunkCoords);
+	switch (m_owner->m_worldGenerationType)
+	{
+		case WORLD_SUPERFLAT:	GenerateBlocksForChunk_Superflat(chunkCoords);	break;
+		case WORLD_DEFUALT:		GenerateBlocksForChunk_Default(chunkCoords);	break;
+	}
 
 	m_isActive = true;
 	m_isDirtyChunk = true;
-	
+	m_canSaveChunk = false;
 }
 
 //-------------------------------------------------------------------------
@@ -52,11 +58,8 @@ Chunk::~Chunk()
 		m_debugVertexBuffer = nullptr;
 	}
 
-	for (Block* block : m_blocks)
-	{
-		delete block;
-		block = nullptr;
-	}
+	delete[] m_blocks;
+	m_blocks = nullptr;
 }
 
 //-------------------------------------------------------------------------
@@ -85,152 +88,8 @@ void Chunk::Render() const
 }
 
 //-------------------------------------------------------------------------
-int Chunk::LocalCoordsToIndex(const IntVec3& localCoords)
-{
-	return localCoords.x | (localCoords.y << CHUNK_BITS_X) | (localCoords.z << (CHUNK_BITS_X + CHUNK_BITS_Y));
-}
-
-//-------------------------------------------------------------------------
-int Chunk::LocalCoordsToIndex(int x, int y, int z)
-{
-	return x | (y << CHUNK_BITS_X) | (z << (CHUNK_BITS_X + CHUNK_BITS_Y));
-}
-
-//-------------------------------------------------------------------------
-int Chunk::IndexToLocalX(int index)
-{
-	return index & CHUNK_MASK_X;
-}
-	
-//-------------------------------------------------------------------------
-int Chunk::IndexToLocalY(int index)
-{
-	return (index & CHUNK_MASK_Y) >> CHUNK_BITS_X;
-}
-
-//-------------------------------------------------------------------------
-int Chunk::IndexToLocalZ(int index)
-{
-	return (index & CHUNK_MASK_Z) >> (CHUNK_BITS_X + CHUNK_BITS_Y);
-}
-
-//-------------------------------------------------------------------------
-IntVec3 Chunk::IndexToLocalCoords(int index)
-{
-	int x = index & CHUNK_MASK_X;
-	int y = (index & CHUNK_MASK_Y) >> CHUNK_BITS_X;
-	int z = (index & CHUNK_MASK_Z) >> (CHUNK_BITS_X + CHUNK_BITS_Y);
-	return IntVec3(x, y, z);
-}
-
-//-------------------------------------------------------------------------
-int Chunk::GlobalCoordsToIndex(const IntVec3& globalCoords)
-{
-	int localX = globalCoords.x & CHUNK_MAX_X;
-	int localY = globalCoords.y & CHUNK_MAX_Y;
-	int localZ = globalCoords.z & CHUNK_MAX_Z;
-	return (localZ << (CHUNK_BITS_X + CHUNK_BITS_Y)) | (localY << CHUNK_BITS_X) | localX;
-}
-
-//-------------------------------------------------------------------------
-int Chunk::GlobalCoordsToIndex(int x, int y, int z)
-{
-	int localX = x & CHUNK_MAX_X;
-	int localY = y & CHUNK_MAX_Y;
-	int localZ = z & CHUNK_MAX_Z;
-	return (localZ << (CHUNK_BITS_X + CHUNK_BITS_Y)) | (localY << CHUNK_BITS_X) | localX;
-}
-
-//-------------------------------------------------------------------------
-IntVec2 Chunk::GetChunkCoords(const IntVec3& globalCoords)
-{
-	int chunkCoordsX = 0;
-	int chunkCoordsY = 0;
-
-	if (globalCoords.x >= 0)
-	{
-		chunkCoordsX = globalCoords.x >> CHUNK_BITS_X;
-	}
-	else
-	{
-		chunkCoordsX = (globalCoords.x - CHUNK_MAX_X) >> CHUNK_BITS_X;
-	}
-
-	if (globalCoords.y >= 0) 
-	{
-		chunkCoordsY = globalCoords.y >> CHUNK_BITS_Y;
-	}
-	else 
-	{
-		chunkCoordsY = (globalCoords.y - CHUNK_MAX_Y) >> CHUNK_BITS_Y;
-	}
-
-	return IntVec2(chunkCoordsX, chunkCoordsY);
-}
-
-//-------------------------------------------------------------------------
-IntVec2 Chunk::GetChunkCenter(const IntVec2& chunkCoords)
-{
-	int centerX = chunkCoords.x * CHUNK_SIZE_X + CHUNK_SIZE_X / 2;
-	int centerY = chunkCoords.y * CHUNK_SIZE_Y + CHUNK_SIZE_Y / 2;
-	return IntVec2(centerX, centerY);
-}
-
-//-------------------------------------------------------------------------
-IntVec3 Chunk::GlobalCoordsToLocalCoords(const IntVec3& globalCoords)
-{
-	int localX = globalCoords.x & CHUNK_MAX_X;
-	int localY = globalCoords.y & CHUNK_MAX_Y;
-	int localZ = globalCoords.z & CHUNK_MAX_Z;
-	return IntVec3(localX, localY, localZ);
-}
-
-//-------------------------------------------------------------------------
-IntVec3 Chunk::GetGlobalCoords(const IntVec2& chunkCoords, int blockIndex)
-{
-	int localX = blockIndex & CHUNK_MAX_X;
-	int localY = (blockIndex & CHUNK_MASK_Y) >> CHUNK_BITS_X;
-	int localZ = (blockIndex & CHUNK_MASK_Z) >> (CHUNK_BITS_X + CHUNK_BITS_Y);
-
-	int globalX = (chunkCoords.x << CHUNK_BITS_X) + localX;
-	int globalY = (chunkCoords.y << CHUNK_BITS_Y) + localY;
-	int globalZ = localZ;
-
-	return IntVec3(globalX, globalY, globalZ);
-}
-
-//-------------------------------------------------------------------------
-IntVec3 Chunk::GetGlobalCoords(const IntVec2& chunkCoords, const IntVec3& localCoords)
-{
-	int globalX = (chunkCoords.x << CHUNK_BITS_X) + localCoords.x;
-	int globalY = (chunkCoords.y << CHUNK_BITS_Y) + localCoords.y;
-	int globalZ = localCoords.z;
-
-	return IntVec3(globalX, globalY, globalZ);
-}
-
-//-------------------------------------------------------------------------
-IntVec3 Chunk::GetGlobalCoords(const Vec3& position)
-{
-	int globalX = static_cast<int>(floor(position.x));
-	int globalY = static_cast<int>(floor(position.y));
-	int globalZ = static_cast<int>(floor(position.z));
-
-	return IntVec3(globalX, globalY, globalZ);
-}
-
-//-------------------------------------------------------------------------
-IntVec2 Chunk::GetGlobalCoordsXY(const Vec2& position)
-{
-	int globalX = static_cast<int>(floor(position.x));
-	int globalY = static_cast<int>(floor(position.y));
-	return IntVec2(globalX, globalY);
-}
-
-//-------------------------------------------------------------------------
 void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 {
-	//TODO Verify reuse
 	m_chunkPosition = IntVec3(chunkCoords.x * CHUNK_SIZE_X, chunkCoords.y * CHUNK_SIZE_Y, 0);
 	int spriteSheetDimensionsX = m_owner->m_spriteSheet->GetSpritesPerRow();
 	int spriteSheetDimensionsY = m_owner->m_spriteSheet->GetSpritesPerColumn();
@@ -246,11 +105,11 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 	unsigned int dirtSeed			= oceanSeed + 1;
 
 	// Allocate per-(x,y) maps
-	int reservedSize = CHUNK_SIZE_X * CHUNK_SIZE_Y;
-	std::vector<int> heightMapXY(reservedSize);
-	std::vector<int> dirtDepthXY(reservedSize);
-	std::vector<float> humidityMapXY(reservedSize);
-	std::vector<float> temperatureMapXY(reservedSize);
+	int					reservedSize = CHUNK_SIZE_X * CHUNK_SIZE_Y;
+	std::vector<int>	heightMapXY(reservedSize);
+	std::vector<int>	dirtDepthXY(reservedSize);
+	std::vector<float>	humidityMapXY(reservedSize);
+	std::vector<float>	temperatureMapXY(reservedSize);
 
 	/// Compute Surface and Biome Fields per (x,y) pillar
 	for (int y = 0; y < CHUNK_SIZE_Y; y++)
@@ -280,7 +139,6 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 			}
 
 			float dirtDepthPct = Get2dNoiseZeroToOne(globalX, globalY, dirtSeed);
-
 			int dirtDepth = MIN_DIRT_OFFSET_Z + RoundDownToInt(dirtDepthPct * (MAX_DIRT_OFFSET_Z - MIN_DIRT_OFFSET_Z));
 
 			int indexXY					= y * CHUNK_SIZE_X + x;
@@ -291,13 +149,7 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 		}
 	}
 
-	/// Pass 2: Set blocks to nullptr
-	for (int blockIndex = 0; blockIndex < BLOCKS_PER_CHUNK; blockIndex++)
-	{
-		m_blocks[blockIndex] = nullptr;
-	}
-
-	/// Pass 3: Assign block types for every (x,y,z)
+	/// Pass 2: Assign block types for every (x,y,z)
 	for (int z = 0; z < CHUNK_SIZE_Z; z++)
 	{
 		for (int y = 0; y < CHUNK_SIZE_Y; y++)
@@ -313,9 +165,8 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 
 				Vec3 globalBlockMins = Vec3((float)globalCoords.x, (float)globalCoords.y, (float)globalCoords.z);
 				Vec3 globalBlockMaxs = Vec3(globalBlockMins.x + 1.f, globalBlockMins.y + 1.f, globalBlockMins.z + 1.f);
-
-				m_blocks[index] = new Block(AIR);
-				unsigned char& blockData = m_blocks[index]->m_blockData;
+				
+				unsigned char& blockData = m_blocks[index].m_blockData;
 
 				int terrainHeight = heightMapXY[indexXY];
 				int dirtDepth = dirtDepthXY[indexXY];
@@ -417,16 +268,7 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 					}
 				}
 
-				if (!definition || blockData == 0)
-				{
-					continue;
-				}
-				Vec2 topBlockTextureMins	= Vec2((float)definition->m_topSpriteCoords.x / (float)spriteSheetDimensionsX, (float)definition->m_topSpriteCoords.y / (float)spriteSheetDimensionsY);
-				Vec2 topBlockTextureMaxs	= Vec2((float)(definition->m_topSpriteCoords.x + 1.f) / (float)spriteSheetDimensionsX, (float)(definition->m_topSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
-				Vec2 bottomBlockTextureMins = Vec2((float)definition->m_bottomSpriteCoords.x / (float)spriteSheetDimensionsX, (float)definition->m_bottomSpriteCoords.y / (float)spriteSheetDimensionsY);
-				Vec2 bottomBlockTextureMaxs = Vec2((float)(definition->m_bottomSpriteCoords.x + 1.f) / (float)spriteSheetDimensionsX, (float)(definition->m_bottomSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
-				Vec2 sideBlockTextureMins	= Vec2((float)definition->m_sideSpriteCoords.x / (float)spriteSheetDimensionsX, (float)definition->m_sideSpriteCoords.y / (float)spriteSheetDimensionsY);
-				Vec2 sideBlockTextureMaxs	= Vec2((float)(definition->m_sideSpriteCoords.x + 1.f) / (float)spriteSheetDimensionsX, (float)(definition->m_sideSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
+				if (!definition || blockData == 0)	continue;
 			}
 		}
 	}
@@ -440,157 +282,59 @@ void Chunk::GenerateBlocksForChunk_Superflat(IntVec2 chunkCoords)
 	int spriteSheetDimensionsX = m_owner->m_spriteSheet->GetSpritesPerRow();
 	int spriteSheetDimensionsY = m_owner->m_spriteSheet->GetSpritesPerColumn();
 	IntVec2 spriteSheetDimensions = IntVec2(spriteSheetDimensionsX, spriteSheetDimensionsY);
-
 	
-
 	for (int y = 0; y < CHUNK_SIZE_Y; y++)
 	{
 		for (int x = 0; x < CHUNK_SIZE_X; x++)
 		{
-
-		}
-	}
-}
-
-//-------------------------------------------------------------------------
-void Chunk::GenerateBlocksForChunk_Legacy(IntVec2 chunkCoords)
-{
-	// Generate Random Z Height based on the formula: Z(x,y) = 50 + (globalX / 3) + (globalY / 3) + rand(0,1)
-	std::vector<int> terrainHeights(CHUNK_SIZE_X * CHUNK_SIZE_Y);
-	std::vector<int> dirtLayers(CHUNK_SIZE_X * CHUNK_SIZE_Y);
-
-	for (int y = 0; y < CHUNK_SIZE_Y; y++)
-	{
-		for (int x = 0; x < CHUNK_SIZE_X; x++)
-		{
-			int globalX = CHUNK_SIZE_X * chunkCoords.x + x;
-			int globalY = CHUNK_SIZE_Y * chunkCoords.y + y;
-
-			int columnIndex = x + (y * CHUNK_SIZE_X);
-			int randomHeightModifierZ = g_rng->RollRandomIntInRange(0, 1);
-
-			terrainHeights[columnIndex] = 50 + (globalX / 3) + (globalY / 5) + randomHeightModifierZ;
-			dirtLayers[columnIndex] = g_rng->RollRandomIntInRange(3, 4);
-		}
-	}
-
-	int spriteSheetDimensionsX = m_owner->m_spriteSheet->GetSpritesPerRow();
-	int spriteSheetDimensionsY = m_owner->m_spriteSheet->GetSpritesPerColumn();
-	IntVec2 spriteSheetDimensions = IntVec2(spriteSheetDimensionsX, spriteSheetDimensionsY);
-
-	for (int z = 0; z < CHUNK_SIZE_Z; z++)
-	{
-		for (int y = 0; y < CHUNK_SIZE_Y; y++)
-		{
-			for (int x = 0; x < CHUNK_SIZE_X; x++)
+			for (int z = 0; z < CHUNK_SIZE_Z; z++)
 			{
-				int columnIndex = x + (y * CHUNK_SIZE_X);
-				int terrainHeightZ = terrainHeights[columnIndex];
-				int randomDirtLayers = dirtLayers[columnIndex];
-
-				if (z > terrainHeightZ)
-				{
-					continue;
-				}
-
-				int globalX = CHUNK_SIZE_X * chunkCoords.x + x;
-				int globalY = CHUNK_SIZE_Y * chunkCoords.y + y;
-
-				int blockIndex = GetIndexFromBlockCoords(IntVec3(x, y, z));
-				Vec3 globalBlockMins = Vec3((float)globalX, (float)globalY, (float)z);
-				Vec3 globalBlockMaxs = Vec3(globalBlockMins.x + 1.f, globalBlockMins.y + 1.f, globalBlockMins.z + 1.f);
 				BlockDefinition* definition = nullptr;
 
-				if (m_blocks[blockIndex] != nullptr)
-				{
-					continue;
-				}
+				IntVec3 localCoords = IntVec3(x, y, z);
+				IntVec3 globalCoords = GetGlobalCoords(chunkCoords, localCoords);
+				int index = LocalCoordsToIndex(localCoords);
 
-				if (z == terrainHeightZ)
+				Vec3 globalBlockMins = Vec3((float)globalCoords.x, (float)globalCoords.y, (float)globalCoords.z);
+				Vec3 globalBlockMaxs = Vec3(globalBlockMins.x + 1.f, globalBlockMins.y + 1.f, globalBlockMins.z + 1.f);
+
+				unsigned char& blockData = m_blocks[index].m_blockData;
+				blockData = AIR;
+
+				if (z == 1)
 				{
-					m_blocks[blockIndex] = new Block(2);
+					blockData = BEDROCK;
+					definition = BlockDefinition::GetByName("Bedrock");
+				}
+				else if (z > 1 && z < 4)
+				{
+					blockData = DIRT;
+					definition = BlockDefinition::GetByName("Dirt");
+				}
+				else if (z == 4)
+				{
+					blockData = GRASS_BLOCK;
 					definition = BlockDefinition::GetByName("Grass");
-
-				}
-				else if (z < terrainHeightZ - randomDirtLayers)
-				{
-					float oreChance = g_rng->RollRandomFloatInRange(0.f, 1.f);
-
-					if (oreChance <= DIAMOND_CHANCE)
-					{
-						m_blocks[blockIndex] = new Block(56);
-						definition = BlockDefinition::GetByName("Diamond");
-
-					}
-					else if (oreChance <= GOLD_CHANCE)
-					{
-						m_blocks[blockIndex] = new Block(14);
-						definition = BlockDefinition::GetByName("Gold");
-
-					}
-					else if (oreChance <= IRON_CHANCE)
-					{
-						m_blocks[blockIndex] = new Block(15);
-						definition = BlockDefinition::GetByName("Iron");
-					}
-					else if (oreChance <= COAL_CHANCE)
-					{
-						m_blocks[blockIndex] = new Block(16);
-						definition = BlockDefinition::GetByName("Coal");
-					}
-					else
-					{
-						m_blocks[blockIndex] = new Block(1);
-						definition = BlockDefinition::GetByName("Stone");
-					}
 				}
 				else
 				{
-					m_blocks[blockIndex] = new Block(3);
-					definition = BlockDefinition::GetByName("Dirt");
+					continue;
 				}
 
-				if (!definition)	continue;
+				if (!definition || blockData == 0)	continue;
 
-				Vec2 topBlockTextureMins	= Vec2((float)definition->m_topSpriteCoords.x / (float)spriteSheetDimensionsX, (float)definition->m_topSpriteCoords.y / (float)spriteSheetDimensionsY);
-				Vec2 topBlockTextureMaxs	= Vec2((float)(definition->m_topSpriteCoords.x + 1.f) / (float)spriteSheetDimensionsX, (float)(definition->m_topSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
+				Vec2 topBlockTextureMins = Vec2((float)definition->m_topSpriteCoords.x / (float)spriteSheetDimensionsX, (float)definition->m_topSpriteCoords.y / (float)spriteSheetDimensionsY);
+				Vec2 topBlockTextureMaxs = Vec2((float)(definition->m_topSpriteCoords.x + 1.f) / (float)spriteSheetDimensionsX, (float)(definition->m_topSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
 				Vec2 bottomBlockTextureMins = Vec2((float)definition->m_bottomSpriteCoords.x / (float)spriteSheetDimensionsX, (float)definition->m_bottomSpriteCoords.y / (float)spriteSheetDimensionsY);
 				Vec2 bottomBlockTextureMaxs = Vec2((float)(definition->m_bottomSpriteCoords.x + 1.f) / (float)spriteSheetDimensionsX, (float)(definition->m_bottomSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
-				Vec2 sideBlockTextureMins	= Vec2((float)definition->m_sideSpriteCoords.x / (float)spriteSheetDimensionsX, (float)definition->m_sideSpriteCoords.y / (float)spriteSheetDimensionsY);
-				Vec2 sideBlockTextureMaxs	= Vec2((float)(definition->m_sideSpriteCoords.x + 1.f) / (float)spriteSheetDimensionsX, (float)(definition->m_sideSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
+				Vec2 sideBlockTextureMins = Vec2((float)definition->m_sideSpriteCoords.x / (float)spriteSheetDimensionsX, (float)definition->m_sideSpriteCoords.y / (float)spriteSheetDimensionsY);
+				Vec2 sideBlockTextureMaxs = Vec2((float)(definition->m_sideSpriteCoords.x + 1.f) / (float)spriteSheetDimensionsX, (float)(definition->m_sideSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
 
-				AddBlocksForChunk_Legacy(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(sideBlockTextureMins, sideBlockTextureMaxs));
+				m_debugIndexCount = (unsigned int)m_debugIndexes.size();
 			}
+			
 		}
 	}
-
-	// Each chunk owns its own CPU-side vertex array and GPU-side vertex buffer, along with index buffers, drawn with a single draw call per chunk per frame
-	unsigned int vertexBufferSize = sizeof(VertexPCUTBN) * (unsigned int)m_vertexes.size();
-	unsigned int vertexStride = sizeof(VertexPCUTBN);
-	m_vertexBuffer = g_engine->m_renderer->CreateVertexBuffer(vertexBufferSize, vertexStride, "Block Vertex Buffer");
-	g_engine->m_renderer->CopyCPUToGPU(m_vertexes.data(), vertexBufferSize, m_vertexBuffer);
-
-	unsigned int indexBufferSize = sizeof(unsigned int) * (unsigned int)m_indexes.size();
-	m_indexBuffer = g_engine->m_renderer->CreateIndexBuffer(indexBufferSize, "Block Index Buffer");
-	g_engine->m_renderer->CopyCPUToGPU(m_indexes.data(), indexBufferSize, m_indexBuffer);
-
-	m_indexCount = (unsigned int)m_indexes.size();
-
-	// Each chunk also owns a debug CPU-side vertex array and GPU-side vertex buffer, along with index buffers, drawn with a single draw call per chunk per frame.
-	AddOutlineAABB3ForChunk(m_debugVertexes, m_debugIndexes, m_chunkBounds);
-
-	unsigned int debugVertexBufferSize = sizeof(VertexPCUTBN) * (unsigned int)m_debugVertexes.size();
-	unsigned int debugVertexStride = sizeof(VertexPCUTBN);
-
-	m_debugVertexBuffer = g_engine->m_renderer->CreateVertexBuffer(debugVertexBufferSize, debugVertexStride, "Debug Block Vertex Buffer");
-	g_engine->m_renderer->CopyCPUToGPU(m_debugVertexes.data(), debugVertexBufferSize, m_debugVertexBuffer);
-
-	unsigned int debugIndexBufferSize = sizeof(unsigned int) * (unsigned int)m_debugIndexes.size();
-
-	m_debugIndexBuffer = g_engine->m_renderer->CreateIndexBuffer(debugIndexBufferSize, "Debug Block IndexBuffer");
-	g_engine->m_renderer->CopyCPUToGPU(m_indexes.data(), debugIndexBufferSize, m_debugIndexBuffer);
-
-	m_debugIndexCount = (unsigned int)m_debugIndexes.size();
 }
 
 //-------------------------------------------------------------------------
@@ -607,10 +351,7 @@ void Chunk::AddVertsForBlocksPerChunk_Default()
 		BlockIterator blockIterator(this, blockIndex);
 		Block* block = blockIterator.GetBlock();
 
-		if (block == nullptr || block->m_blockData == AIR)
-		{
-			continue;
-		}
+		if (block == nullptr || block->m_blockData == AIR)	continue;
 
 		BlockDefinition* blockDefinition = nullptr;
 
@@ -729,6 +470,144 @@ void Chunk::AddVertsForBlocksPerChunk_Default()
 		m_debugIndexBuffer = g_engine->m_renderer->CreateIndexBuffer(debugIndexBufferSize, "Debug Chunk Index Buffer");
 		g_engine->m_renderer->CopyCPUToGPU(m_debugIndexes.data(), debugIndexBufferSize, m_debugIndexBuffer);
 	}
+}
+
+//-------------------------------------------------------------------------
+void Chunk::GenerateBlocksForChunk_Legacy(IntVec2 chunkCoords)
+{
+	// Generate Random Z Height based on the formula: Z(x,y) = 50 + (globalX / 3) + (globalY / 3) + rand(0,1)
+	std::vector<int> terrainHeights(CHUNK_SIZE_X * CHUNK_SIZE_Y);
+	std::vector<int> dirtLayers(CHUNK_SIZE_X * CHUNK_SIZE_Y);
+
+	for (int y = 0; y < CHUNK_SIZE_Y; y++)
+	{
+		for (int x = 0; x < CHUNK_SIZE_X; x++)
+		{
+			int globalX = CHUNK_SIZE_X * chunkCoords.x + x;
+			int globalY = CHUNK_SIZE_Y * chunkCoords.y + y;
+
+			int columnIndex = x + (y * CHUNK_SIZE_X);
+			int randomHeightModifierZ = g_rng->RollRandomIntInRange(0, 1);
+
+			terrainHeights[columnIndex] = 50 + (globalX / 3) + (globalY / 5) + randomHeightModifierZ;
+			dirtLayers[columnIndex] = g_rng->RollRandomIntInRange(3, 4);
+		}
+	}
+
+	int spriteSheetDimensionsX = m_owner->m_spriteSheet->GetSpritesPerRow();
+	int spriteSheetDimensionsY = m_owner->m_spriteSheet->GetSpritesPerColumn();
+	IntVec2 spriteSheetDimensions = IntVec2(spriteSheetDimensionsX, spriteSheetDimensionsY);
+
+	for (int z = 0; z < CHUNK_SIZE_Z; z++)
+	{
+		for (int y = 0; y < CHUNK_SIZE_Y; y++)
+		{
+			for (int x = 0; x < CHUNK_SIZE_X; x++)
+			{
+				int columnIndex = x + (y * CHUNK_SIZE_X);
+				int terrainHeightZ = terrainHeights[columnIndex];
+				int randomDirtLayers = dirtLayers[columnIndex];
+
+				if (z > terrainHeightZ)
+				{
+					continue;
+				}
+
+				int globalX = CHUNK_SIZE_X * chunkCoords.x + x;
+				int globalY = CHUNK_SIZE_Y * chunkCoords.y + y;
+
+				int blockIndex = GetIndexFromBlockCoords(IntVec3(x, y, z));
+				Vec3 globalBlockMins = Vec3((float)globalX, (float)globalY, (float)z);
+				Vec3 globalBlockMaxs = Vec3(globalBlockMins.x + 1.f, globalBlockMins.y + 1.f, globalBlockMins.z + 1.f);
+				BlockDefinition* definition = nullptr;
+
+				unsigned char& blockData = m_blocks[blockIndex].m_blockData;
+
+				if (z == terrainHeightZ)
+				{
+					blockData = GRASS_BLOCK;
+					definition = BlockDefinition::GetByName("Grass");
+
+				}
+				else if (z < terrainHeightZ - randomDirtLayers)
+				{
+					float oreChance = g_rng->RollRandomFloatInRange(0.f, 1.f);
+
+					if (oreChance <= DIAMOND_CHANCE)
+					{
+						blockData = DIAMOND_ORE;
+						definition = BlockDefinition::GetByName("Diamond");
+
+					}
+					else if (oreChance <= GOLD_CHANCE)
+					{
+						blockData = GOLD_ORE;
+						definition = BlockDefinition::GetByName("Gold");
+
+					}
+					else if (oreChance <= IRON_CHANCE)
+					{
+						blockData = IRON_ORE;
+						definition = BlockDefinition::GetByName("Iron");
+					}
+					else if (oreChance <= COAL_CHANCE)
+					{
+						blockData = COAL_ORE;
+						definition = BlockDefinition::GetByName("Coal");
+					}
+					else
+					{
+						blockData = STONE;
+						definition = BlockDefinition::GetByName("Stone");
+					}
+				}
+				else
+				{
+					blockData = DIRT;
+					definition = BlockDefinition::GetByName("Dirt");
+				}
+
+				if (!definition)	continue;
+
+				Vec2 topBlockTextureMins = Vec2((float)definition->m_topSpriteCoords.x / (float)spriteSheetDimensionsX, (float)definition->m_topSpriteCoords.y / (float)spriteSheetDimensionsY);
+				Vec2 topBlockTextureMaxs = Vec2((float)(definition->m_topSpriteCoords.x + 1.f) / (float)spriteSheetDimensionsX, (float)(definition->m_topSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
+				Vec2 bottomBlockTextureMins = Vec2((float)definition->m_bottomSpriteCoords.x / (float)spriteSheetDimensionsX, (float)definition->m_bottomSpriteCoords.y / (float)spriteSheetDimensionsY);
+				Vec2 bottomBlockTextureMaxs = Vec2((float)(definition->m_bottomSpriteCoords.x + 1.f) / (float)spriteSheetDimensionsX, (float)(definition->m_bottomSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
+				Vec2 sideBlockTextureMins = Vec2((float)definition->m_sideSpriteCoords.x / (float)spriteSheetDimensionsX, (float)definition->m_sideSpriteCoords.y / (float)spriteSheetDimensionsY);
+				Vec2 sideBlockTextureMaxs = Vec2((float)(definition->m_sideSpriteCoords.x + 1.f) / (float)spriteSheetDimensionsX, (float)(definition->m_sideSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
+
+				AddBlocksForChunk_Legacy(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(sideBlockTextureMins, sideBlockTextureMaxs));
+			}
+		}
+	}
+
+	// Each chunk owns its own CPU-side vertex array and GPU-side vertex buffer, along with index buffers, drawn with a single draw call per chunk per frame
+	unsigned int vertexBufferSize = sizeof(VertexPCUTBN) * (unsigned int)m_vertexes.size();
+	unsigned int vertexStride = sizeof(VertexPCUTBN);
+	m_vertexBuffer = g_engine->m_renderer->CreateVertexBuffer(vertexBufferSize, vertexStride, "Block Vertex Buffer");
+	g_engine->m_renderer->CopyCPUToGPU(m_vertexes.data(), vertexBufferSize, m_vertexBuffer);
+
+	unsigned int indexBufferSize = sizeof(unsigned int) * (unsigned int)m_indexes.size();
+	m_indexBuffer = g_engine->m_renderer->CreateIndexBuffer(indexBufferSize, "Block Index Buffer");
+	g_engine->m_renderer->CopyCPUToGPU(m_indexes.data(), indexBufferSize, m_indexBuffer);
+
+	m_indexCount = (unsigned int)m_indexes.size();
+
+	// Each chunk also owns a debug CPU-side vertex array and GPU-side vertex buffer, along with index buffers, drawn with a single draw call per chunk per frame.
+	AddOutlineAABB3ForChunk(m_debugVertexes, m_debugIndexes, m_chunkBounds);
+
+	unsigned int debugVertexBufferSize = sizeof(VertexPCUTBN) * (unsigned int)m_debugVertexes.size();
+	unsigned int debugVertexStride = sizeof(VertexPCUTBN);
+
+	m_debugVertexBuffer = g_engine->m_renderer->CreateVertexBuffer(debugVertexBufferSize, debugVertexStride, "Debug Block Vertex Buffer");
+	g_engine->m_renderer->CopyCPUToGPU(m_debugVertexes.data(), debugVertexBufferSize, m_debugVertexBuffer);
+
+	unsigned int debugIndexBufferSize = sizeof(unsigned int) * (unsigned int)m_debugIndexes.size();
+
+	m_debugIndexBuffer = g_engine->m_renderer->CreateIndexBuffer(debugIndexBufferSize, "Debug Block IndexBuffer");
+	g_engine->m_renderer->CopyCPUToGPU(m_indexes.data(), debugIndexBufferSize, m_debugIndexBuffer);
+
+	m_debugIndexCount = (unsigned int)m_debugIndexes.size();
 }
 
 //-------------------------------------------------------------------------
@@ -895,4 +774,147 @@ void Chunk::AddOutlineAABB3ForChunk(std::vector<VertexPCUTBN>& verts, std::vecto
 	AddVertsForAABB3D(verts, indexes, AABB3(minsE, maxsG));
 	AddVertsForAABB3D(verts, indexes, AABB3(minsF, maxsH));
 	AddVertsForAABB3D(verts, indexes, AABB3(minsG, maxsH));
+}
+
+//-------------------------------------------------------------------------
+int Chunk::LocalCoordsToIndex(const IntVec3& localCoords)
+{
+	return localCoords.x | (localCoords.y << CHUNK_BITS_X) | (localCoords.z << (CHUNK_BITS_X + CHUNK_BITS_Y));
+}
+
+//-------------------------------------------------------------------------
+int Chunk::LocalCoordsToIndex(int x, int y, int z)
+{
+	return x | (y << CHUNK_BITS_X) | (z << (CHUNK_BITS_X + CHUNK_BITS_Y));
+}
+
+//-------------------------------------------------------------------------
+int Chunk::IndexToLocalX(int index)
+{
+	return index & CHUNK_MASK_X;
+}
+
+//-------------------------------------------------------------------------
+int Chunk::IndexToLocalY(int index)
+{
+	return (index & CHUNK_MASK_Y) >> CHUNK_BITS_X;
+}
+
+//-------------------------------------------------------------------------
+int Chunk::IndexToLocalZ(int index)
+{
+	return (index & CHUNK_MASK_Z) >> (CHUNK_BITS_X + CHUNK_BITS_Y);
+}
+
+//-------------------------------------------------------------------------
+IntVec3 Chunk::IndexToLocalCoords(int index)
+{
+	int x = index & CHUNK_MASK_X;
+	int y = (index & CHUNK_MASK_Y) >> CHUNK_BITS_X;
+	int z = (index & CHUNK_MASK_Z) >> (CHUNK_BITS_X + CHUNK_BITS_Y);
+	return IntVec3(x, y, z);
+}
+
+//-------------------------------------------------------------------------
+int Chunk::GlobalCoordsToIndex(const IntVec3& globalCoords)
+{
+	int localX = globalCoords.x & CHUNK_MAX_X;
+	int localY = globalCoords.y & CHUNK_MAX_Y;
+	int localZ = globalCoords.z & CHUNK_MAX_Z;
+	return (localZ << (CHUNK_BITS_X + CHUNK_BITS_Y)) | (localY << CHUNK_BITS_X) | localX;
+}
+
+//-------------------------------------------------------------------------
+int Chunk::GlobalCoordsToIndex(int x, int y, int z)
+{
+	int localX = x & CHUNK_MAX_X;
+	int localY = y & CHUNK_MAX_Y;
+	int localZ = z & CHUNK_MAX_Z;
+	return (localZ << (CHUNK_BITS_X + CHUNK_BITS_Y)) | (localY << CHUNK_BITS_X) | localX;
+}
+
+//-------------------------------------------------------------------------
+IntVec2 Chunk::GetChunkCoords(const IntVec3& globalCoords)
+{
+	int chunkCoordsX = 0;
+	int chunkCoordsY = 0;
+
+	if (globalCoords.x >= 0)
+	{
+		chunkCoordsX = globalCoords.x >> CHUNK_BITS_X;
+	}
+	else
+	{
+		chunkCoordsX = (globalCoords.x - CHUNK_MAX_X) >> CHUNK_BITS_X;
+	}
+
+	if (globalCoords.y >= 0)
+	{
+		chunkCoordsY = globalCoords.y >> CHUNK_BITS_Y;
+	}
+	else
+	{
+		chunkCoordsY = (globalCoords.y - CHUNK_MAX_Y) >> CHUNK_BITS_Y;
+	}
+
+	return IntVec2(chunkCoordsX, chunkCoordsY);
+}
+
+//-------------------------------------------------------------------------
+IntVec2 Chunk::GetChunkCenter(const IntVec2& chunkCoords)
+{
+	int centerX = chunkCoords.x * CHUNK_SIZE_X + CHUNK_SIZE_X / 2;
+	int centerY = chunkCoords.y * CHUNK_SIZE_Y + CHUNK_SIZE_Y / 2;
+	return IntVec2(centerX, centerY);
+}
+
+//-------------------------------------------------------------------------
+IntVec3 Chunk::GlobalCoordsToLocalCoords(const IntVec3& globalCoords)
+{
+	int localX = globalCoords.x & CHUNK_MAX_X;
+	int localY = globalCoords.y & CHUNK_MAX_Y;
+	int localZ = globalCoords.z & CHUNK_MAX_Z;
+	return IntVec3(localX, localY, localZ);
+}
+
+//-------------------------------------------------------------------------
+IntVec3 Chunk::GetGlobalCoords(const IntVec2& chunkCoords, int blockIndex)
+{
+	int localX = blockIndex & CHUNK_MAX_X;
+	int localY = (blockIndex & CHUNK_MASK_Y) >> CHUNK_BITS_X;
+	int localZ = (blockIndex & CHUNK_MASK_Z) >> (CHUNK_BITS_X + CHUNK_BITS_Y);
+
+	int globalX = (chunkCoords.x << CHUNK_BITS_X) + localX;
+	int globalY = (chunkCoords.y << CHUNK_BITS_Y) + localY;
+	int globalZ = localZ;
+
+	return IntVec3(globalX, globalY, globalZ);
+}
+
+//-------------------------------------------------------------------------
+IntVec3 Chunk::GetGlobalCoords(const IntVec2& chunkCoords, const IntVec3& localCoords)
+{
+	int globalX = (chunkCoords.x << CHUNK_BITS_X) + localCoords.x;
+	int globalY = (chunkCoords.y << CHUNK_BITS_Y) + localCoords.y;
+	int globalZ = localCoords.z;
+
+	return IntVec3(globalX, globalY, globalZ);
+}
+
+//-------------------------------------------------------------------------
+IntVec3 Chunk::GetGlobalCoords(const Vec3& position)
+{
+	int globalX = static_cast<int>(floor(position.x));
+	int globalY = static_cast<int>(floor(position.y));
+	int globalZ = static_cast<int>(floor(position.z));
+
+	return IntVec3(globalX, globalY, globalZ);
+}
+
+//-------------------------------------------------------------------------
+IntVec2 Chunk::GetGlobalCoordsXY(const Vec2& position)
+{
+	int globalX = static_cast<int>(floor(position.x));
+	int globalY = static_cast<int>(floor(position.y));
+	return IntVec2(globalX, globalY);
 }

@@ -7,6 +7,7 @@
 #include "Engine/Math/IntVec2.hpp"
 #include "Engine/Math/MathUtils.hpp"
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 World::World(Game* owner, Player* player, unsigned int seed)
 	: m_owner(owner)
 	, m_player(player)
@@ -18,13 +19,14 @@ World::World(Game* owner, Player* player, unsigned int seed)
 
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 World::~World()
 {
-	for (Chunk* chunk : m_activeChunks)
+	for (std::pair<IntVec2 const, Chunk*> const& chunkIndex : m_activeChunks)
 	{
-		delete chunk;
-		chunk = nullptr;
+		delete chunkIndex.second;
 	}
+
 	m_activeChunks.clear();
 
 	delete m_spriteSheet;
@@ -33,66 +35,81 @@ World::~World()
 	m_texture = nullptr;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::AddChunks_Legacy()
 {
-	m_activeChunks.push_back(new Chunk(this, IntVec2(0, 0)));
-	m_activeChunks.push_back(new Chunk(this, IntVec2(2, 0)));
-	m_activeChunks.push_back(new Chunk(this, IntVec2(2, 1)));
-	m_activeChunks.push_back(new Chunk(this, IntVec2(2, -1)));
-
-	m_activeChunks.push_back(new Chunk(this, IntVec2(1, 0)));
-	m_activeChunks.push_back(new Chunk(this, IntVec2(1, 1)));
-	m_activeChunks.push_back(new Chunk(this, IntVec2(0, 1)));
+	// m_activeChunks.push_back(new Chunk(this, IntVec2(0, 0)));
+	// m_activeChunks.push_back(new Chunk(this, IntVec2(2, 0)));
+	// m_activeChunks.push_back(new Chunk(this, IntVec2(2, 1)));
+	// m_activeChunks.push_back(new Chunk(this, IntVec2(2, -1)));
+	// 
+	// m_activeChunks.push_back(new Chunk(this, IntVec2(1, 0)));
+	// m_activeChunks.push_back(new Chunk(this, IntVec2(1, 1)));
+	// m_activeChunks.push_back(new Chunk(this, IntVec2(0, 1)));
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::Update(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
 
 	Vec2 playerPositionXY = Vec2(m_player->m_position.x, m_player->m_position.y);
 
-	Chunk* newChunk = CreateAndGetNewChunkNearPlayer(playerPositionXY);
-
-	if (!newChunk)
-	{
-		Chunk* farthestChunk = FindFarthestChunk();
-
-		if (farthestChunk)
-		{
-			DeactivateChunk(farthestChunk);
-		}
-	}
-
+	// Dirty Chunk check
 	Chunk* dirtyChunk = FindDirtyChunk();
 
 	if (dirtyChunk)
 	{
 		dirtyChunk->AddVertsForBlocksPerChunk_Default();
 		dirtyChunk->m_isDirtyChunk = false;
+		return;
+	}
+
+	// Activation Chunk check
+	if ((int)m_activeChunks.size() < MAX_ACTIVE_CHUNKS)
+	{
+		Chunk* newChunk = CreateAndGetNewChunkNearPlayer(playerPositionXY);
+		if (newChunk)	return;
+	}
+
+	// Deactivate Furthest Chunk
+	Chunk* farthestChunk = FindFarthestChunk();
+	if (farthestChunk)
+	{
+		DeactivateChunk(farthestChunk);
+		return;
 	}
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::Render() const
 {
-	for (Chunk* chunk : m_activeChunks)
+	for (std::pair<IntVec2 const, Chunk*> const& chunkIndex : m_activeChunks)
 	{
+		Chunk* chunk = chunkIndex.second;
+
+		if (!chunk)	continue;
+
 		chunk->Render();
 	}
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 Chunk* World::FindDirtyChunk()
 {
 	Chunk* nearestDirtyChunk	= nullptr;
 	float minDistanceSquared	= FLT_MAX;
-	Vec2 cameraPosition			= Vec2(m_player->m_position.x, m_player->m_position.y);
+	Vec2 playerPositionXY			= Vec2(m_player->m_position.x, m_player->m_position.y);
 
-	for (Chunk* chunk : m_activeChunks)
+	//TODO 
+	for (std::pair<IntVec2 const, Chunk*> const& chunkIndex : m_activeChunks)
 	{
+		Chunk* chunk = chunkIndex.second;
 		if (!chunk) continue;
 		if (!chunk->m_isDirtyChunk) continue;
 
 		Vec3 center = chunk->m_chunkBounds.GetCenter();
-		float distanceSquared = GetDistanceSquared2D(cameraPosition, Vec2(center.x, center.y));
+		float distanceSquared = GetDistanceSquared2D(playerPositionXY, Vec2(center.x, center.y));
 
 		if (distanceSquared < minDistanceSquared)
 		{
@@ -104,6 +121,7 @@ Chunk* World::FindDirtyChunk()
 	return nearestDirtyChunk;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 Chunk* World::FindFarthestChunk()
 {
 	Chunk* farthestChunk = nullptr;
@@ -112,22 +130,16 @@ Chunk* World::FindFarthestChunk()
 	Vec2 playerPositionXY = Vec2(m_player->m_position.x, m_player->m_position.y);
 	float deactivationRangeSquared = (float)(CHUNK_DEACTIVATION_RANGE * CHUNK_DEACTIVATION_RANGE);
 
-	for (Chunk* chunk : m_activeChunks)
+	for (std::pair<IntVec2 const, Chunk*> const& chunkIndex : m_activeChunks)
 	{
-		if (!chunk)
-		{
-			continue;
-		}
+		Chunk* chunk = chunkIndex.second;
+		if (!chunk)		continue;
 
-		Vec3 chunkCenter3D = chunk->m_chunkBounds.GetCenter();
-		Vec2 chunkCenter = Vec2(chunkCenter3D.x, chunkCenter3D.y);
+		Vec3 chunkCenter = chunk->m_chunkBounds.GetCenter();
+		Vec2 chunkCenterXY = Vec2(chunkCenter.x, chunkCenter.y);
 
-		float distanceSquared = GetDistanceSquared2D(playerPositionXY, chunkCenter);
-
-		if (distanceSquared <= deactivationRangeSquared)
-		{
-			continue;
-		}
+		float distanceSquared = GetDistanceSquared2D(playerPositionXY, chunkCenterXY);
+		if (distanceSquared <= deactivationRangeSquared)	continue;
 
 		if (distanceSquared > maximumDistanceSquared)
 		{
@@ -139,47 +151,35 @@ Chunk* World::FindFarthestChunk()
 	return farthestChunk;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 Chunk* World::GetChunkAtCoords(IntVec2 const& chunkCoords) const
 {
-	for (Chunk* chunk : m_activeChunks)
-	{
-		if (!chunk)	continue;
-		if (chunk->m_chunkCoords == chunkCoords)	return chunk;
-		
-	}
-
-	return nullptr;
+	auto foundChunk = m_activeChunks.find(chunkCoords);
+	if (foundChunk == m_activeChunks.end())	return nullptr;
+	return foundChunk->second;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool World::IsChunkActive(IntVec2 const& chunkCoords) const
 {
-	return GetChunkAtCoords(chunkCoords) != nullptr;
+	return m_activeChunks.find(chunkCoords) != m_activeChunks.end();
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::DeactivateChunk(Chunk* chunk)
 {
-	if (!chunk)
-	{
-		return;
-	}
+	if (!chunk)		return;
 
 	IntVec2 chunkCoords = chunk->m_chunkCoords;
+	UnhookChunkNeighbors(chunk);
+	m_activeChunks.erase(chunkCoords);
 
-	for (int chunkIndex = 0; chunkIndex < (int)m_activeChunks.size(); chunkIndex++)
-	{
-		if (m_activeChunks[chunkIndex] != chunk)
-		{
-			continue;
-		}
+	// TODO: Implement chunk saving
 
-		delete m_activeChunks[chunkIndex];
-		m_activeChunks.erase(m_activeChunks.begin() + chunkIndex);
-
-		MarkNeighborChunksDirty(chunkCoords);
-		return;
-	}
+	delete chunk;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 Chunk* World::CreateAndGetNewChunkNearPlayer(Vec2 const& playerPositionXY)
 {
 	int playerChunkX = (int)floorf(playerPositionXY.x / (float)CHUNK_SIZE_X);
@@ -219,41 +219,81 @@ Chunk* World::CreateAndGetNewChunkNearPlayer(Vec2 const& playerPositionXY)
 	Chunk* newChunk = new Chunk(this, nearestChunkCoords);
 	newChunk->m_isActive = true;
 	newChunk->m_isDirtyChunk = true;
+	newChunk->m_canSaveChunk = false;
 
-	m_activeChunks.push_back(newChunk);
-	MarkNeighborChunksDirty(nearestChunkCoords);
+	m_activeChunks[nearestChunkCoords] = newChunk;	
+	HookChunkNeighbors(newChunk);
 	return newChunk;
 }
 
-void World::MarkNeighborChunksDirty(IntVec2 const& chunkCoords)
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void World::HookChunkNeighbors(Chunk* chunk)
 {
-	IntVec2 eastCoords = chunkCoords + IntVec2(1, 0);
-	IntVec2 westCoords = chunkCoords + IntVec2(-1, 0);
-	IntVec2 northCoords = chunkCoords + IntVec2(0, 1);
-	IntVec2 southCoords = chunkCoords + IntVec2(0, -1);
+	if (!chunk)		return;
 
-	Chunk* eastChunk = GetChunkAtCoords(eastCoords);
-	Chunk* westChunk = GetChunkAtCoords(westCoords);
-	Chunk* northChunk = GetChunkAtCoords(northCoords);
-	Chunk* southChunk = GetChunkAtCoords(southCoords);
+	IntVec2 chunkCoords	= chunk->m_chunkCoords;
+	Chunk* northChunk	= GetChunkAtCoords(chunkCoords + IntVec2(0, 1));
+	Chunk* eastChunk	= GetChunkAtCoords(chunkCoords + IntVec2(1, 0));
+	Chunk* southChunk	= GetChunkAtCoords(chunkCoords + IntVec2(0, -1));
+	Chunk* westChunk	= GetChunkAtCoords(chunkCoords + IntVec2(-1, 0));
 
-	if (eastChunk)
-	{
-		eastChunk->m_isDirtyChunk = true;
-	}
-
-	if (westChunk)
-	{
-		westChunk->m_isDirtyChunk = true;
-	}
+	chunk->m_northNeighbor = northChunk;
+	chunk->m_eastNeighbor = eastChunk;
+	chunk->m_southNeighbor = southChunk;
+	chunk->m_westNeighbor = westChunk;
 
 	if (northChunk)
 	{
+		northChunk->m_southNeighbor = chunk;	
 		northChunk->m_isDirtyChunk = true;
 	}
-
+	if (eastChunk)
+	{
+		eastChunk->m_westNeighbor = chunk;		
+		eastChunk->m_isDirtyChunk = true;
+	}
+		
 	if (southChunk)
 	{
+		southChunk->m_northNeighbor = chunk;	
 		southChunk->m_isDirtyChunk = true;
 	}
+	if (westChunk)	
+	{
+		westChunk->m_eastNeighbor = chunk;		
+		westChunk->m_isDirtyChunk = true;
+	}
+	chunk->m_isDirtyChunk = true;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void World::UnhookChunkNeighbors(Chunk* chunk)
+{
+	if (!chunk)		return;
+
+	if (chunk->m_northNeighbor)
+	{
+		chunk->m_northNeighbor->m_southNeighbor = nullptr;
+		chunk->m_northNeighbor->m_isDirtyChunk = true;
+		chunk->m_northNeighbor = nullptr;
+	}
+	if (chunk->m_eastNeighbor)
+	{
+		chunk->m_eastNeighbor->m_westNeighbor = nullptr;
+		chunk->m_eastNeighbor->m_isDirtyChunk = true;
+		chunk->m_eastNeighbor = nullptr;
+	}
+	if (chunk->m_southNeighbor)
+	{
+		chunk->m_southNeighbor->m_northNeighbor = nullptr;
+		chunk->m_southNeighbor->m_isDirtyChunk = true;
+		chunk->m_southNeighbor = nullptr;
+	}
+	if (chunk->m_westNeighbor)
+	{
+		chunk->m_westNeighbor->m_eastNeighbor = nullptr;
+		chunk->m_westNeighbor->m_isDirtyChunk = true;
+		chunk->m_westNeighbor = nullptr;
+	}
+
 }
