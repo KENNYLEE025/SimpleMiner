@@ -15,6 +15,7 @@ public:
 	EditorSystem(Game* game);
 	~EditorSystem();
 
+	void SubscribeEvents();
 
 	void Update(float deltaSeconds);
 	void Render() const;

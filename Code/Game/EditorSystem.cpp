@@ -1,5 +1,7 @@
 #include "Game/EditorSystem.hpp"
 
+#include "Engine/Core/Engine.hpp"
+
 EditorSystem::EditorSystem(Game* game)
 	: m_game(game)
 {
@@ -7,10 +9,17 @@ EditorSystem::EditorSystem(Game* game)
 	m_selectionManager = new SelectionManager(this);
 
 	// Startup all Game-Related Subsystems
+
+	// Subscribe 
+	SubscribeEvents();
+	if (m_selectionManager)		m_selectionManager->SubscribeEvents();
 }
 
 EditorSystem::~EditorSystem()
 {
+	// UnSubscribe 
+	
+
 	// Shutdown all Game-Related Subsystem
 
 	// Destruction
@@ -19,4 +28,9 @@ EditorSystem::~EditorSystem()
 		delete m_selectionManager;
 		m_selectionManager = nullptr;
 	}
+}
+
+void EditorSystem::SubscribeEvents()
+{
+	
 }

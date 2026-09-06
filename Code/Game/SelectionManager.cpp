@@ -1,5 +1,8 @@
 #include "Game/SelectionManager.hpp"
 
+#include "Engine/Core/Engine.hpp"
+#include "Engine/Core/EventSystem.hpp"
+
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 SelectionManager::SelectionManager(EditorSystem* owner)
 	: m_owner(owner)
@@ -24,6 +27,13 @@ void SelectionManager::SetSelectionPositionTwo(IntVec3 const& pos2)
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::SubscribeEvents()
+{
+	g_engine->m_events->SubscribeEventCallbackFunction("pos1", Command_Pos1);
+
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 AABB3 SelectionManager::GetUserWorldSelection() const
 {
 	AABB3 selectionBox;
@@ -38,4 +48,27 @@ AABB3 SelectionManager::GetUserWorldSelection() const
 	float maxZ = GetMax(pos1.z, pos2.z);
 
 	return AABB3(minX, minY, minZ, maxX, maxY, maxZ);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool SelectionManager::Command_Pos1(EventArgs& args)
+{
+	// TODO: Find a way to get player's position into this
+	IntVec3 selectionPosition = IntVec3::ZERO;
+
+	// No position explicitly stated; default to player position
+	if (!args.HasKey("x") && !args.HasKey("y") && !args.HasKey("z"))
+	{
+		return true;
+	}
+	
+	// All positions explicitly stated; use args
+	if (args.HasKey("x") && args.HasKey("y") && args.HasKey("z"))
+	{
+		return true;
+	}
+
+	// If x,y,z values are incomplete
+	g_engine->m_console->AddLine("Invalid Args for pos1. Either all XYZ values are used or no values are used", DevConsole::COLOR_ERROR);
+	return true;
 }
