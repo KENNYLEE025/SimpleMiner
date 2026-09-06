@@ -29,8 +29,7 @@ void SelectionManager::SetSelectionPositionTwo(IntVec3 const& pos2)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::SubscribeEvents()
 {
-	g_engine->m_events->SubscribeEventCallbackFunction("pos1", Command_Pos1);
-
+	// g_engine->m_events->SubscribeEventCallbackFunction("pos1", Command_Pos1);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
