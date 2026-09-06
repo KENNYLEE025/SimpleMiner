@@ -44,6 +44,7 @@ void Game::Startup()
 	m_bitmapFont = g_engine->m_renderer->CreateOrGetBitmapFont("Data/Fonts/SquirrelFixedFont");
 	StartupCameras();
 	InitializeGrid();
+
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -63,7 +64,7 @@ void Game::StartGame()
 	AddPlayerToScene();
 	AddWorld();
 	m_imGuiSystem = new ImGUISystem(this);
-	m_editorSystem = new EditorSystem(this);
+	m_editorSystem = new EditorSystem(this);	// Immediately starts up without needing to use Game::Startup() function
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

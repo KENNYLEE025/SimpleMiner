@@ -15,10 +15,9 @@ public:
 	EditorSystem(Game* game);
 	~EditorSystem();
 
+
 	void Update(float deltaSeconds);
 	void Render() const;
-
-	void Debug_AddBlockInfoInGame();
 
 public:
 	// Reference Variables

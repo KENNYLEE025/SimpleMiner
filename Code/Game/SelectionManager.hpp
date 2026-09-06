@@ -2,6 +2,7 @@
 
 #include "Engine/Math/AABB3.hpp"
 #include "Engine/Math/IntVec3.hpp"
+#include "Engine/Math/MathUtils.hpp"
 
 class EditorSystem;
 
@@ -12,10 +13,15 @@ public:
 	SelectionManager(EditorSystem* owner);
 	~SelectionManager();
 
+	// Minecraft's WorldEdit equivalent to //pos1 and //pos2
 	void SetSelectionPositionOne(IntVec3 const& pos1);
 	void SetSelectionPositionTwo(IntVec3 const& pos2);
 
+	// User Selection Box Extraction Functions
 	AABB3 GetUserWorldSelection() const;
+	int GetTotalVolumeFromPositions() const;		// SOILDS && FLUIDS && AIR
+	int GetTotalSolidVolumeFromPositions() const;	// SOILDS && !FLUIDS && !AIR
+	int GetTotalFluidsFromPositions() const;		// FLUIDS && !SOLIDS && !AIR
 
 public:
 	EditorSystem* m_owner;
