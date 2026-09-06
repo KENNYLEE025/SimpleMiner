@@ -152,6 +152,19 @@ void Game::DeleteWorld()
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::ChangeWorldGenerationPreset()
+{
+	if (m_worldGenerationType == WORLD_DEFAULT)
+	{
+		m_worldGenerationType = WORLD_SUPERFLAT;
+	}
+	else
+	{
+		m_worldGenerationType = WORLD_DEFAULT;
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::StartupCameras()
 {
 	m_screenCamera = new Camera();
@@ -174,6 +187,10 @@ void Game::Update()
 	if (m_gameState == GAME)
 	{
 		Update_InGameState(deltaSeconds);
+	}
+	else if (m_gameState == TERRAIN_GENERATION_MENU)
+	{
+		Update_WorldGenerationMenuState(deltaSeconds);
 	}
 	else if (m_gameState == ATTRACT)
 	{
@@ -218,6 +235,11 @@ void Game::Update_AttractState(float deltaSeconds)
 void Game::Update_WorldGenerationMenuState(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
+
+	if (g_engine->m_input->WasKeyJustPressed('A') || g_engine->m_input->WasKeyJustPressed('D'))
+	{
+		ChangeWorldGenerationPreset();
+	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -260,11 +282,27 @@ void Game::UpdateGameStateFromKeyboard()
 	{
 		if (g_engine->m_input->WasKeyJustPressed(' '))
 		{
+			m_gameState = m_isThesis ? TERRAIN_GENERATION_MENU : GAME;
+			g_engine->m_input->HandleKeyReleased(' ');
+			
+			if (m_gameState == GAME)	StartGame();
+			return;
+		}
+	}
+	else if (m_gameState == TERRAIN_GENERATION_MENU)
+	{
+		if (g_engine->m_input->WasKeyJustPressed(' '))
+		{
 			m_gameState = GAME;
 			g_engine->m_input->HandleKeyReleased(' ');
 			StartGame();
-			FireEvent("DebugRenderToggle");
 			return;
+		}
+
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC))
+		{
+			m_gameState = ATTRACT;
+			g_engine->m_input->HandleKeyReleased(KEYCODE_ESC);
 		}
 	}
 	else if (m_gameState == GAME)
@@ -276,35 +314,26 @@ void Game::UpdateGameStateFromKeyboard()
 			ShutdownGame();
 		}
 	}
+
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::Render() const
 {
+	switch (m_gameState)
+	{
+		case ATTRACT:					Render_AttractState();				break;
+		case TERRAIN_GENERATION_MENU:	Render_WorldGenerationMenuState();	break;
+		case GAME:						Render_InGameState();				break;
+	}
 	if (m_gameState == ATTRACT)
 	{
-		g_engine->m_renderer->BeginCamera(*m_screenCamera);
-		RenderAttractMode();
-		g_engine->m_renderer->EndCamera(*m_screenCamera);
+		Render_AttractState();
 	}
-
 	else if (m_gameState == GAME)
 	{
-		if (m_player)
-		{
-			g_engine->m_renderer->BeginCamera(m_player->GetCamera());
-			
-			RenderPlayer();
-			m_world->Render();
-			RenderBasis();
-			RenderBasisLabels();
-			// RenderGrid();
-			
-			g_engine->m_renderer->EndCamera(m_player->GetCamera());
-		}
+		Render_InGameState();
 	}
-
-	RenderDebugScreens();
 
 	g_engine->m_renderer->BeginCamera(*m_screenCamera);
 	RenderUI();
@@ -393,20 +422,6 @@ void Game::RenderUI() const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void Game::RenderDebugScreens() const
-{
-	if (m_gameState == GAME)
-	{
-		DebugRenderWorld(m_player->GetCamera());
-		DebugRenderScreen(*m_screenCamera);
-	}
-
-	g_engine->m_renderer->SetBlendMode(BlendMode::OPAQUE);
-	g_engine->m_renderer->SetDepthMode(DepthMode::READ_WRITE_LESS_EQUAL);
-	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
-}
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::RenderGrid() const
 {
 	g_engine->m_renderer->SetModelConstants(Mat44(), Rgba8::WHITE);
@@ -426,8 +441,10 @@ void Game::RenderConsole() const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void Game::RenderAttractMode() const
+void Game::Render_AttractState() const
 {
+	g_engine->m_renderer->BeginCamera(*m_screenCamera);
+
 	BlendMode prevBlend = g_engine->m_renderer->m_desiredBlendMode;
 	DepthMode prevDepth = g_engine->m_renderer->m_desiredDepthMode;
 
@@ -444,6 +461,52 @@ void Game::RenderAttractMode() const
 
 	g_engine->m_renderer->SetBlendMode(prevBlend);
 	g_engine->m_renderer->m_desiredDepthMode = prevDepth;
+
+	g_engine->m_renderer->EndCamera(*m_screenCamera);
+
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::Render_WorldGenerationMenuState() const
+{
+	g_engine->m_renderer->BeginCamera(*m_screenCamera);
+	std::vector<Vertex> verts;
+	std::string worldGenerationTypeText = "";
+	float fontSize = m_screenCamera->GetOrthoTopRight().y * 0.05f;
+	
+	Vec2 textPosition = Vec2(m_screenCamera->GetOrthoTopRight().x * 0.1f, m_screenCamera->GetOrthoTopRight().y * 0.5f);
+
+	switch (m_worldGenerationType)
+	{
+		case WORLD_DEFAULT:			worldGenerationTypeText = "Default";	break;
+		case WORLD_SUPERFLAT:		worldGenerationTypeText = "Superflat";	break;
+	}
+	std::string worldGenerationRawText = "World Generation Type: " + worldGenerationTypeText;
+
+	//TODO: Maintain consistency for text
+	m_bitmapFont->AddVertsForText2D(verts, worldGenerationRawText, textPosition, fontSize);
+	g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
+	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
+	g_engine->m_renderer->EndCamera(*m_screenCamera);
+
+	g_engine->m_renderer->BindTexture(nullptr);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::Render_InGameState() const
+{
+	if (m_player)
+	{
+		g_engine->m_renderer->BeginCamera(m_player->GetCamera());
+
+		RenderPlayer();
+		m_world->Render();
+		RenderBasis();
+		RenderBasisLabels();
+		// RenderGrid();
+
+		g_engine->m_renderer->EndCamera(m_player->GetCamera());
+	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

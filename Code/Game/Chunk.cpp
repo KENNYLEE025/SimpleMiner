@@ -23,10 +23,10 @@ Chunk::Chunk(World* owner, IntVec2 chunkCoords)
 	
 	m_blocks = new Block[BLOCKS_PER_CHUNK];
 
-	switch (m_owner->m_worldGenerationType)
+	switch (m_owner->m_owner->m_worldGenerationType)
 	{
 		case WORLD_SUPERFLAT:	GenerateBlocksForChunk_Superflat(chunkCoords);	break;
-		case WORLD_DEFUALT:		GenerateBlocksForChunk_Default(chunkCoords);	break;
+		case WORLD_DEFAULT:		GenerateBlocksForChunk_Default(chunkCoords);	break;
 	}
 
 	m_isActive = true;

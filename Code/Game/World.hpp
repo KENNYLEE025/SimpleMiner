@@ -20,13 +20,6 @@ class BlockIterator;
 class Player;
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-enum WorldGenerationType
-{
-	WORLD_DEFUALT,
-	WORLD_SUPERFLAT
-};
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
 struct VoxelRaycastStepInfo
 {
 	IntVec3 m_blockCoords = IntVec3::ZERO;
@@ -98,7 +91,6 @@ public:
 	Game*						m_owner = nullptr;
 	Player*						m_player = nullptr;
 	std::map<IntVec2, Chunk*>	m_activeChunks;
-	WorldGenerationType			m_worldGenerationType = WORLD_DEFUALT;
 
 	Texture*					m_texture = nullptr;
 	SpriteSheet*				m_spriteSheet = nullptr;

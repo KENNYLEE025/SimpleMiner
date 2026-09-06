@@ -28,6 +28,13 @@ class EditorSystem;
 class Player;
 class World;
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+enum WorldGenerationType
+{
+	WORLD_DEFAULT,
+	WORLD_SUPERFLAT
+};
+
 //-----------------------------------------------------------------------------------------------
 class Game
 {
@@ -49,6 +56,7 @@ public:
 
 	void			AddWorld();
 	void			DeleteWorld();
+	void			ChangeWorldGenerationPreset();
 
 	void			Update();
 	void			Update_AttractState(float deltaSeconds);
@@ -57,16 +65,17 @@ public:
 	void			Update_DebugKeyboard(float deltaSeconds);
 	void			UpdateGameStateFromKeyboard();
 
+	void			Render() const;
+	void			Render_AttractState() const;
+	void			Render_WorldGenerationMenuState() const;
+	void			Render_InGameState() const;
 	void			RenderUI() const;
-	void			RenderDebugScreens() const;
 	void			RenderGrid() const;
 	void			RenderPlayer() const;
 	void			RenderConsole() const;
-	void			RenderAttractMode() const;
 	void			RenderBasis() const;
 	void			RenderBasisLabels() const;
 	void			RenderDebugChunkInfo() const;
-	void			Render() const;
 	void			RenderImGui() const;
 
 public:
@@ -88,6 +97,8 @@ public:
 
 	ImGUISystem*	m_imGuiSystem = nullptr;
 	EditorSystem*	m_editorSystem = nullptr;
+
+	WorldGenerationType	m_worldGenerationType = WORLD_DEFAULT;
 
 protected:
 	std::vector<Vertex> m_gridVerts;
