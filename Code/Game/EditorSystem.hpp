@@ -18,6 +18,8 @@ public:
 	void Update(float deltaSeconds);
 	void Render() const;
 
+	void Debug_AddBlockInfoInGame();
+
 public:
 	// Reference Variables
 	Game* m_game = nullptr;

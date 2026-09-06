@@ -96,7 +96,6 @@ protected:
 
 	BitmapFont*			m_bitmapFont = nullptr;
 
-
 private:
 	void			StartupCameras();
 	void			ShutdownCameras();

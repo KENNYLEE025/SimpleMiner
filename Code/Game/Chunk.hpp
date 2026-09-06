@@ -107,10 +107,10 @@ public:
 	IntVec3				IndexToLocalCoords(int index);
 	int					GlobalCoordsToIndex(const IntVec3& globalCoords);
 	int					GlobalCoordsToIndex(int x, int y, int z);
-	IntVec2				GetChunkCoords(const IntVec3& globalCoords);
 	IntVec2				GetChunkCenter(const IntVec2& chunkCoords);
 	IntVec3				GlobalCoordsToLocalCoords(const IntVec3& globalCoords);
 
+	static IntVec2		GetChunkCoords(const IntVec3& globalCoords);
 	static IntVec3		GetGlobalCoords(const IntVec2& chunkCoords, int blockIndex);
 	static IntVec3		GetGlobalCoords(const IntVec2& chunkCoords, const IntVec3& localCoords);
 	static IntVec3		GetGlobalCoords(const Vec3& position);

@@ -180,6 +180,20 @@ void World::DeactivateChunk(Chunk* chunk)
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+BlockIterator World::GetBlockIteratorAtGlobalCoords(IntVec3 const& globalCoords) const
+{
+	if (globalCoords.z < 0 || globalCoords.z >= CHUNK_SIZE_Z)		return BlockIterator(nullptr, -1);
+
+	IntVec2 chunkCoords = Chunk::GetChunkCoords(globalCoords);
+	Chunk* chunk = GetChunkAtCoords(chunkCoords);
+
+	if (!chunk)		return BlockIterator(nullptr, -1);
+
+	int blockIndex = chunk->GlobalCoordsToIndex(globalCoords);
+	return BlockIterator(chunk, blockIndex);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 Chunk* World::CreateAndGetNewChunkNearPlayer(Vec2 const& playerPositionXY)
 {
 	int playerChunkX = (int)floorf(playerPositionXY.x / (float)CHUNK_SIZE_X);
@@ -295,5 +309,139 @@ void World::UnhookChunkNeighbors(Chunk* chunk)
 		chunk->m_westNeighbor->m_isDirtyChunk = true;
 		chunk->m_westNeighbor = nullptr;
 	}
+}
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+BlockRaycastResult World::RaycastVsBlocks(Vec3 const& rayStart, Vec3 const& rayForwardNormal, float rayLength) const
+{
+	BlockRaycastResult result;
+	if (rayLength <= 0.f)	return result;
+
+	Vec3 forwardNormal = rayForwardNormal.GetNormalized();
+	VoxelRaycastStepInfo stepInfo;
+	if (!InitializeVoxelRaycastStepInfo(rayStart, forwardNormal, stepInfo))	return result;
+	
+	BlockIterator startingIterator = GetBlockIteratorAtGlobalCoords(stepInfo.m_blockCoords);
+	Block* startingBlock = startingIterator.GetBlock();
+
+	if (startingBlock && startingBlock->m_blockData != AIR)
+	{
+		result.m_didImpact = true;
+		result.m_impactDistance = 0.f;
+		result.m_impactPosition = rayStart;
+		result.m_impactNormal = -forwardNormal;
+		result.m_impactBlockCoords = stepInfo.m_blockCoords;
+		result.m_previousBlockCoords = stepInfo.m_blockCoords;
+		return result;
+	}
+
+	IntVec3 previousBlockCoords = stepInfo.m_blockCoords;
+
+	float hitT = 0.f;
+
+	while (hitT <= rayLength)
+	{
+		Vec3 impactNormal = Vec3::ZERO;
+
+		previousBlockCoords = stepInfo.m_blockCoords;
+		PerformNextVoxelRaycastStep(stepInfo, hitT, impactNormal);
+
+		if (hitT > rayLength)	break;
+
+		BlockIterator blockIterator = GetBlockIteratorAtGlobalCoords(stepInfo.m_blockCoords);
+		Block* block = blockIterator.GetBlock();
+
+		if (!block || block->m_blockData == AIR)	continue;
+
+		result.m_didImpact = true;
+		result.m_impactDistance = hitT;
+		result.m_impactPosition = rayStart + (forwardNormal * hitT);
+		result.m_impactNormal = impactNormal;
+		result.m_impactBlockCoords = stepInfo.m_blockCoords;
+		result.m_previousBlockCoords = previousBlockCoords;
+		return result;
+	}
+
+	return result;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool World::InitializeVoxelRaycastStepInfo(Vec3 const& rayStart, Vec3 const& rayForwardNormal, VoxelRaycastStepInfo& stepInfo) const
+{
+	if (rayForwardNormal.GetLengthSquared() <= 0.000001f)	return false;
+
+	stepInfo.m_blockCoords = Chunk::GetGlobalCoords(rayStart);
+
+	if (rayForwardNormal.x > 0.f)
+	{
+		stepInfo.m_stepX = 1;
+		stepInfo.m_tDeltaX = 1.f / rayForwardNormal.x;
+		float nextBoundaryX = (float)(stepInfo.m_blockCoords.x + 1);
+		stepInfo.m_tMaxX = (nextBoundaryX - rayStart.x) / rayForwardNormal.x;
+	}
+	else if (rayForwardNormal.x < 0.f)
+	{
+		stepInfo.m_stepX = -1;
+		stepInfo.m_tDeltaX = 1.f / -rayForwardNormal.x;
+		float nextBoundaryX = (float)stepInfo.m_blockCoords.x;
+		stepInfo.m_tMaxX = (rayStart.x - nextBoundaryX) / -rayForwardNormal.x;
+	}
+
+	if (rayForwardNormal.y > 0.f)
+	{
+		stepInfo.m_stepY = 1;
+		stepInfo.m_tDeltaY = 1.f / rayForwardNormal.y;
+		float nextBoundaryY = (float)(stepInfo.m_blockCoords.y + 1);
+		stepInfo.m_tMaxY = (nextBoundaryY - rayStart.y) / rayForwardNormal.y;
+	}
+	else if (rayForwardNormal.y < 0.f)
+	{
+		stepInfo.m_stepY = -1;
+		stepInfo.m_tDeltaY = 1.f / -rayForwardNormal.y;
+		float nextBoundaryY = (float)stepInfo.m_blockCoords.y;
+		stepInfo.m_tMaxY = (rayStart.y - nextBoundaryY) / -rayForwardNormal.y;
+	}
+
+	if (rayForwardNormal.z > 0.f)
+	{
+		stepInfo.m_stepZ = 1;
+		stepInfo.m_tDeltaZ = 1.f / rayForwardNormal.z;
+		float nextBoundaryZ = (float)(stepInfo.m_blockCoords.z + 1);
+		stepInfo.m_tMaxZ = (nextBoundaryZ - rayStart.z) / rayForwardNormal.z;
+	}
+	else if (rayForwardNormal.z < 0.f)
+	{
+		stepInfo.m_stepZ = -1;
+		stepInfo.m_tDeltaZ = 1.f / -rayForwardNormal.z;
+		float nextBoundaryZ = (float)stepInfo.m_blockCoords.z;
+		stepInfo.m_tMaxZ = (rayStart.z - nextBoundaryZ) / -rayForwardNormal.z;
+	}
+
+	return true;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void World::PerformNextVoxelRaycastStep(VoxelRaycastStepInfo& stepInfo, float& outHitT, Vec3& outImpactNormal) const
+{
+	if (stepInfo.m_tMaxX <= stepInfo.m_tMaxY && stepInfo.m_tMaxX <= stepInfo.m_tMaxZ)
+	{
+		stepInfo.m_blockCoords.x += stepInfo.m_stepX;
+		outHitT = stepInfo.m_tMaxX;
+		stepInfo.m_tMaxX += stepInfo.m_tDeltaX;
+		outImpactNormal = Vec3((float)-stepInfo.m_stepX, 0.f, 0.f);
+	}
+	else if (stepInfo.m_tMaxY <= stepInfo.m_tMaxZ)
+	{
+		stepInfo.m_blockCoords.y += stepInfo.m_stepY;
+		outHitT = stepInfo.m_tMaxY;
+		stepInfo.m_tMaxY += stepInfo.m_tDeltaY;
+		outImpactNormal = Vec3(0.f, (float)-stepInfo.m_stepY, 0.f);
+	}
+	else
+	{
+		stepInfo.m_blockCoords.z += stepInfo.m_stepZ;
+		outHitT = stepInfo.m_tMaxZ;
+		stepInfo.m_tMaxZ += stepInfo.m_tDeltaZ;
+		outImpactNormal = Vec3(0.f, 0.f, (float)-stepInfo.m_stepZ);
+	}
 }

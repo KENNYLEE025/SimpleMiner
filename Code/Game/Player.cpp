@@ -2,7 +2,7 @@
 
 #include "Game/Game.hpp"
 #include "Engine/Core/Engine.hpp"
-#include "Engine/Window//Window.hpp"
+#include "Engine/Window/Window.hpp"
 #include "Engine/Math/MathUtils.hpp"
 
 //-------------------------------------------------------------------------
@@ -19,6 +19,7 @@ Player::~Player()
 
 }
 
+//-------------------------------------------------------------------------
 void Player::InitializeDefaultPlayerProperties()
 {
 	m_position = Vec3(0.f, 0.f, 128.f);
@@ -59,7 +60,7 @@ void Player::Update(float deltaSeconds)
 	ApplyPlayerCameraMovementViaInput(deltaSeconds);
 	Update_SpectatorMode();
 	m_camera.SetPositionAndOrientation(m_position, m_orientation);
-
+	Update_LookAtBlock();
 
 }
 
@@ -85,9 +86,15 @@ void Player::Update_BlockSelection()
 	}
 }
 
+//-------------------------------------------------------------------------
 void Player::Update_LookAtBlock()
 {
+	if (!m_game->m_world)	return;
 
+	Vec3 rayStart = m_camera.GetPosition();
+	Vec3 rayForward = GetForward();
+
+	BlockRaycastResult result = m_game->m_world->RaycastVsBlocks(rayStart, rayForward, m_lookAtBlockRange);
 }
 
 //-------------------------------------------------------------------------
@@ -135,6 +142,7 @@ void Player::ApplyPlayerCameraMovementViaInput(float deltaSeconds)
 	Update_PlayerRotation();
 }
 
+//-------------------------------------------------------------------------
 void Player::Update_PlayerCameraMovementInputXY(float deltaSeconds)
 {
 	float movementSpeed = IsSpeedActivated() ? SPEED_FACTOR : 1.f;
@@ -161,6 +169,7 @@ void Player::Update_PlayerCameraMovementInputXY(float deltaSeconds)
 	m_position += velocity * deltaSeconds;
 }
 
+//-------------------------------------------------------------------------
 void Player::Update_PlayerCameraMovementInputXYZ(float deltaSeconds)
 {
 	float moveForward = 0.f;
@@ -185,6 +194,7 @@ void Player::Update_PlayerCameraMovementInputXYZ(float deltaSeconds)
 	m_position += velocity * deltaSeconds;
 }
 
+//-------------------------------------------------------------------------
 void Player::Update_PlayerRotation()
 {
 	Vec2 mouseDelta = g_engine->m_input->GetCursorClientDelta();

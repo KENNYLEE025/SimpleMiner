@@ -2,6 +2,7 @@
 
 #include "Game/Game.hpp"
 #include "Engine/Renderer/Camera.hpp"
+#include "Engine/Math/RaycastUtils.hpp"
 
 //-------------------------------------------------------------------------
 static float const MOVE_SPEED = 4.f;
