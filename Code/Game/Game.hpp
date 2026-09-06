@@ -72,6 +72,7 @@ public:
 public:
 	GameStates		m_gameState = ATTRACT;
 	Player*			m_player											= nullptr;
+	bool			m_isThesis											= true;
 
 	Camera*			m_playerViewCamera									= nullptr;
 	Camera*			m_screenCamera										= nullptr;
@@ -83,7 +84,6 @@ public:
 
 	bool			m_canRenderDebugChunkInfo = false;
 
-	bool			m_isThesis = false;
 	bool			m_canToggleImGUI = false;
 
 	ImGUISystem*	m_imGuiSystem = nullptr;

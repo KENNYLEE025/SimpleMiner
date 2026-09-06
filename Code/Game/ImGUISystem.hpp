@@ -34,6 +34,7 @@ public:
 
 	// Bar Functions
 	void AddMessageToLog();
+	void DebugMenuInfo();
 
 private:
 	ImVec4 ConvertRgba8ToVec4(Rgba8 const& color);

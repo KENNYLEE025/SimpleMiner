@@ -94,7 +94,7 @@ void Player::Update_LookAtBlock()
 	Vec3 rayStart = m_camera.GetPosition();
 	Vec3 rayForward = GetForward();
 
-	BlockRaycastResult result = m_game->m_world->RaycastVsBlocks(rayStart, rayForward, m_lookAtBlockRange);
+	m_blockRaycastResult = m_game->m_world->RaycastVsBlocks(rayStart, rayForward, m_lookAtBlockRange);
 }
 
 //-------------------------------------------------------------------------
@@ -118,14 +118,7 @@ Vec3 Player::GetForward() const
 //-------------------------------------------------------------------------
 void Player::Update_SpectatorMode()
 {
-	if (!m_game->m_isThesis && g_engine->m_input->WasKeyJustPressed('C'))
-	{
-		m_spectatorMode = m_spectatorMode == FREECAM_XY ? FREECAM_XYZ : FREECAM_XY;
-	}
-	if (m_game->m_isThesis)
-	{
-		m_spectatorMode = FREECAM_XY;
-	}
+	m_spectatorMode = m_spectatorMode == FREECAM_XY ? FREECAM_XYZ : FREECAM_XY;
 }
 
 //-------------------------------------------------------------------------

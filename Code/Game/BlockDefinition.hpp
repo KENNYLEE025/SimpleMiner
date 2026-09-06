@@ -12,12 +12,15 @@ public:
 	~BlockDefinition();
 public:
 	static void InitializeDefinitions(char const* xmlFilePath);
-	static void DestroyDefinitions();
+
 	static BlockDefinition* GetByName(std::string const name);
+	static BlockDefinition* GetByID(int id);
 
 public:
 	std::string m_name = "";
 	
+	int m_blockID = 0;
+
 	bool m_isVisible = false;
 	bool m_isSolid = false;
 	bool m_isOpaque = false;

@@ -1,8 +1,8 @@
 #pragma once
 
 #include "Game/Game.hpp"
+#include "Game/BlockRaycastResult.hpp"
 #include "Engine/Renderer/Camera.hpp"
-#include "Engine/Math/RaycastUtils.hpp"
 
 //-------------------------------------------------------------------------
 static float const MOVE_SPEED = 4.f;
@@ -60,11 +60,13 @@ public:
 	std::vector<Block*>			m_availableBlocks;
 	Block*						m_selectedBlock = nullptr;
 	
-	Camera			m_camera;
-	SpectatorMode	m_spectatorMode = FREECAM_XYZ;
+	Camera						m_camera;
+	SpectatorMode				m_spectatorMode = FREECAM_XYZ;
 	
-	Vec3			m_position;
-	EulerAngles		m_orientation;
+	Vec3						m_position;
+	EulerAngles					m_orientation;
 
-	float m_lookAtBlockRange = 4.f;
+	float						m_lookAtBlockRange = 4.f;
+
+	BlockRaycastResult			m_blockRaycastResult;
 };

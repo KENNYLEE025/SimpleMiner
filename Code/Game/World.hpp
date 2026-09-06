@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Game/BlockRaycastResult.hpp"
 #include "Game/Chunk.hpp"
 #include "Game/Player.hpp"
 
@@ -25,17 +26,7 @@ enum WorldGenerationType
 	WORLD_SUPERFLAT
 };
 
-struct BlockRaycastResult
-{
-	bool m_didImpact = false;
-	float m_impactDistance = 0.f;
-	Vec3 m_impactPosition = Vec3::ZERO;
-	Vec3 m_impactNormal = Vec3::ZERO;
-
-	IntVec3 m_impactBlockCoords = IntVec3::ZERO;
-	IntVec3 m_previousBlockCoords = IntVec3::ZERO;
-};
-
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 struct VoxelRaycastStepInfo
 {
 	IntVec3 m_blockCoords = IntVec3::ZERO;
@@ -53,46 +44,62 @@ struct VoxelRaycastStepInfo
 	float m_tDeltaZ = FLT_MAX;
 };
 
+struct BlockInfo
+{
+	bool m_isValid = false;
+
+	IntVec3 m_worldCoords = IntVec3::ZERO;
+	BlockID m_blockID = AIR;
+
+	std::string m_blockName = "";
+
+	bool m_isSolid   = false;
+	bool m_isOpaque  = false;
+	bool m_isVisible = false;
+};
+
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 class World
 {
 public:
 	World(Game* owner, Player* player, unsigned int seed = GAME_SEED);
 	~World();
-
+	
+	// Legacy Functions (used in older assignments)
 	void AddChunks_Legacy();
 	
 	void Update(float deltaSeconds);
-	
 	void Render() const;
 	
-	Chunk*	CreateAndGetNewChunkNearPlayer(Vec2 const& playerPositionXY);
-
+	// Chunk Management Functions
 	void	HookChunkNeighbors(Chunk* chunk);
 	void	UnhookChunkNeighbors(Chunk* chunk);
+	bool	IsChunkActive(IntVec2 const& chunkCoords) const;
+	void	DeactivateChunk(Chunk* chunk);
+	Chunk*  CreateAndGetNewChunkNearPlayer(Vec2 const& playerPositionXY);
+	Chunk*  FindDirtyChunk();
+	Chunk*  FindFarthestChunk();
+	Chunk*  GetChunkAtCoords(IntVec2 const& chunkCoords) const;
+
+	// Block Extraction Helper Functions
+	BlockInfo GetBlockAtLocalCoords(IntVec3 const& globalCoords) const;
 
 	// Raycast Utilities
 	BlockRaycastResult RaycastVsBlocks(Vec3 const& rayStart, Vec3 const& rayForwardNormal, float rayLength) const;
 	bool	InitializeVoxelRaycastStepInfo(Vec3 const& rayStart, Vec3 const& rayForwardNormal, VoxelRaycastStepInfo& stepInfo) const;
 	void	PerformNextVoxelRaycastStep(VoxelRaycastStepInfo& stepInfo, float& outHitT, Vec3& outImpactNormal) const;
 
-	Chunk*	FindDirtyChunk();
-	Chunk*	FindFarthestChunk();
-	Chunk*	GetChunkAtCoords(IntVec2 const& chunkCoords) const;
-
-	bool IsChunkActive(IntVec2 const& chunkCoords) const;
-
-	void DeactivateChunk(Chunk* chunk);
-
+	// Block Iterator Helper Functions
 	BlockIterator GetBlockIteratorAtGlobalCoords(IntVec3 const& globalCoords) const;
+
 public:
-	Game* m_owner = nullptr;
-	Player* m_player = nullptr;
-	std::map<IntVec2, Chunk*> m_activeChunks;
-	WorldGenerationType m_worldGenerationType = WORLD_DEFUALT;
+	unsigned int				m_seed = GAME_SEED;
 
-	Texture* m_texture = nullptr;
-	SpriteSheet* m_spriteSheet = nullptr;
+	Game*						m_owner = nullptr;
+	Player*						m_player = nullptr;
+	std::map<IntVec2, Chunk*>	m_activeChunks;
+	WorldGenerationType			m_worldGenerationType = WORLD_DEFUALT;
 
-	unsigned int m_seed = GAME_SEED;
+	Texture*					m_texture = nullptr;
+	SpriteSheet*				m_spriteSheet = nullptr;
 };

@@ -10,6 +10,9 @@ BlockDefinition::BlockDefinition(XmlElement const& element)
 {
 	m_name					= ParseXmlAttribute(element, "name", m_name);
 
+	// Thesis related variables
+	m_blockID				= ParseXmlAttribute(element, "id", m_blockID);
+
 	m_isVisible				= ParseXmlAttribute(element, "isVisible", m_isVisible);
 	m_isSolid				= ParseXmlAttribute(element, "isSolid", m_isSolid);
 	m_isOpaque				= ParseXmlAttribute(element, "isOpaque", m_isOpaque);
@@ -22,7 +25,6 @@ BlockDefinition::BlockDefinition(XmlElement const& element)
 //-------------------------------------------------------------------------
 BlockDefinition::~BlockDefinition()
 {
-	BlockDefinition::DestroyDefinitions();
 }
 
 //-------------------------------------------------------------------------
@@ -44,25 +46,23 @@ void BlockDefinition::InitializeDefinitions(char const* xmlFilePath)
 }
 
 //-------------------------------------------------------------------------
-void BlockDefinition::DestroyDefinitions()
-{
-	for (BlockDefinition* definition : s_definitions)
-	{
-		delete definition;
-	}
-
-	s_definitions.clear();
-}
-
-//-------------------------------------------------------------------------
 BlockDefinition* BlockDefinition::GetByName(std::string const name)
 {
 	for (BlockDefinition* definition : s_definitions)
 	{
-		if (definition->m_name == name)
-		{
-			return definition;
-		}
+		if (definition->m_name == name)		return definition;
 	}
 	return nullptr;
 }
+
+//-------------------------------------------------------------------------
+BlockDefinition* BlockDefinition::GetByID(int id)
+{
+	for (BlockDefinition* definition : s_definitions)
+	{
+		if (definition->m_blockID == id)	return definition;
+	}
+
+	return nullptr;
+}
+

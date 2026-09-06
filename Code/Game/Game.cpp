@@ -19,7 +19,14 @@
 Game::Game()
 	: m_gameClock(Clock::GetSystemClock())
 {
-	BlockDefinition::InitializeDefinitions("Data/Definitions/BlockSpriteSheet_BlockDefinitions.xml");
+	if (m_isThesis)
+	{
+		BlockDefinition::InitializeDefinitions("Data/Definitions/BlockSpriteSheet_BlockDefinitions_Thesis.xml");
+	}
+	else
+	{
+		BlockDefinition::InitializeDefinitions("Data/Definitions/BlockSpriteSheet_BlockDefinitions.xml");
+	}
 	Startup();
 }
 
@@ -192,6 +199,8 @@ void Game::Update_InGameState(float deltaSeconds)
 		{
 			RegenerateWorld();
 		}
+
+		m_imGuiSystem->DebugMenuInfo();
 	}
 
 	if (m_world)	m_world->Update(deltaSeconds);

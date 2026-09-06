@@ -160,6 +160,32 @@ Chunk* World::GetChunkAtCoords(IntVec2 const& chunkCoords) const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+BlockInfo World::GetBlockAtLocalCoords(IntVec3 const& globalCoords) const
+{
+	BlockInfo blockInfo;
+	
+	BlockIterator blockIterator = GetBlockIteratorAtGlobalCoords(globalCoords);
+	Block* block = blockIterator.GetBlock();
+
+	if (!block) return blockInfo;
+
+	BlockID blockID = (BlockID)block->m_blockData;
+	BlockDefinition* blockDefinition = BlockDefinition::GetByID(blockID);
+	
+	if (!blockDefinition)	return blockInfo;
+
+	blockInfo.m_isValid = true;
+	blockInfo.m_worldCoords = globalCoords;
+	blockInfo.m_blockID = blockID;
+	blockInfo.m_blockName = blockDefinition->m_name;
+	blockInfo.m_isSolid = blockDefinition->m_isSolid;
+	blockInfo.m_isOpaque = blockDefinition->m_isOpaque;
+	blockInfo.m_isVisible = blockDefinition->m_isVisible;
+
+	return blockInfo;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool World::IsChunkActive(IntVec2 const& chunkCoords) const
 {
 	return m_activeChunks.find(chunkCoords) != m_activeChunks.end();

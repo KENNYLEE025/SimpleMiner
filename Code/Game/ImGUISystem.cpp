@@ -3,6 +3,7 @@
 #include "Game/App.hpp"
 #include "Game/Game.hpp"
 #include "Engine/Core/EngineCommon.hpp"
+#include "Engine/Core/StringUtils.hpp"
 #include "Engine/Math/MathUtils.hpp"
 
 //-----------------------------------------------------------------------------------------------
@@ -35,6 +36,7 @@ void ImGUISystem::Update(float deltaSeconds)
 	UNUSED(deltaSeconds);
 	Update_ImGuiStyle();
 	Update_MainMenuBar();
+	DebugMenuInfo();
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -57,6 +59,28 @@ void ImGUISystem::Update_ImGuiStyle()
 }
 
 //-----------------------------------------------------------------------------------------------
+void ImGUISystem::DebugMenuInfo()
+{
+	Player* player = m_owner->m_player;
+	if (!player)		return;
+	if (!player->m_blockRaycastResult.m_didImpact)	return;
+	
+	BlockRaycastResult raycastResult = player->m_blockRaycastResult;
+	BlockInfo blockInfo = m_owner->m_world->GetBlockAtLocalCoords(raycastResult.m_impactBlockCoords);
+	bool isBlockValid = blockInfo.m_isValid;
+	std::string blockWorldCoordinates = std::to_string(blockInfo.m_worldCoords.x) + ", " + std::to_string(blockInfo.m_worldCoords.y) + ", " + std::to_string(blockInfo.m_worldCoords.z);
+	
+	ImGui::Begin("Block Info");
+	ImGui::Text("Block: %s",	isBlockValid ? blockInfo.m_blockName.c_str() : " ");	
+	ImGui::Text("ID: %s",		isBlockValid ? std::to_string((int)blockInfo.m_blockID).c_str() : " ");
+	ImGui::Text(Stringf("Solid: %s",	isBlockValid ? (blockInfo.m_isSolid ? "true" : "false") : " ").c_str());
+	ImGui::Text(Stringf("Opaque: %s",	isBlockValid ? (blockInfo.m_isOpaque ? "true" : "false") : " ").c_str());
+	ImGui::Text(Stringf("Visible: %s",	isBlockValid ? (blockInfo.m_isVisible ? "true" : "false") : " ").c_str());
+	ImGui::Text("Block Coordinates: %s", isBlockValid ? blockWorldCoordinates.c_str() : " ");
+	ImGui::End();
+}
+
+//-----------------------------------------------------------------------------------------------
 ImVec4 ImGUISystem::ConvertRgba8ToVec4(Rgba8 const& color)
 {
 	ImVec4 result;
@@ -67,6 +91,7 @@ ImVec4 ImGUISystem::ConvertRgba8ToVec4(Rgba8 const& color)
 	return result;
 }
 
+//-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_MainMenuBar()
 {
 	if (!ImGui::BeginMainMenuBar())		return;
@@ -80,6 +105,7 @@ void ImGUISystem::Update_MainMenuBar()
 	ImGui::EndMainMenuBar();
 }
 
+//-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_File()
 {
 	if (ImGui::BeginMenu("File"))
@@ -97,6 +123,7 @@ void ImGUISystem::Update_ImGUI_File()
 	}
 }
 
+//-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_Edit()
 {
 	if (ImGui::BeginMenu("Edit"))
@@ -105,6 +132,7 @@ void ImGUISystem::Update_ImGUI_Edit()
 	}
 }
 
+//-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_Tools()
 {
 	if (ImGui::BeginMenu("Tools"))
@@ -113,6 +141,7 @@ void ImGUISystem::Update_ImGUI_Tools()
 	}
 }
 
+//-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_Window()
 {
 	if (ImGui::BeginMenu("Window"))
@@ -121,6 +150,7 @@ void ImGUISystem::Update_ImGUI_Window()
 	}
 }
 
+//-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_Help()
 {
 	if (ImGui::BeginMenu("Help"))

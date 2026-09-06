@@ -208,6 +208,7 @@
     <ClInclude Include="Block.hpp" />
     <ClInclude Include="BlockDefinition.hpp" />
     <ClInclude Include="BlockIterator.hpp" />
+    <ClInclude Include="BlockRaycastResult.hpp" />
     <ClInclude Include="Chunk.hpp" />
     <ClInclude Include="EditorSystem.hpp" />
     <ClInclude Include="EngineBuildPreferences.hpp" />
@@ -223,6 +224,12 @@
   </ItemGroup>
   <ItemGroup>
     <Xml Include="..\..\Run\Data\Definitions\BlockSpriteSheet_BlockDefinitions.xml">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </Xml>
+    <Xml Include="..\..\Run\Data\Definitions\BlockSpriteSheet_BlockDefinitions_Thesis.xml">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
