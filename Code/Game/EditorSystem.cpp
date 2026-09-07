@@ -2,6 +2,7 @@
 
 #include "Engine/Core/Engine.hpp"
 
+//-------------------------------------------------------------------------
 EditorSystem::EditorSystem(Game* game)
 	: m_game(game)
 {
@@ -15,6 +16,7 @@ EditorSystem::EditorSystem(Game* game)
 	if (m_selectionManager)		m_selectionManager->SubscribeEvents();
 }
 
+//-------------------------------------------------------------------------
 EditorSystem::~EditorSystem()
 {
 	// UnSubscribe 
@@ -30,16 +32,19 @@ EditorSystem::~EditorSystem()
 	}
 }
 
+//-------------------------------------------------------------------------
 void EditorSystem::Update(float deltaSeconds)
 {
 	if (m_selectionManager)		m_selectionManager->Update(deltaSeconds);
 }
 
+//-------------------------------------------------------------------------
 void EditorSystem::Render() const
 { 
 	if (m_selectionManager)		m_selectionManager->Render();
 }
 
+//-------------------------------------------------------------------------
 void EditorSystem::SubscribeEvents()
 {
 	

@@ -168,10 +168,10 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 				
 				unsigned char& blockData = m_blocks[index].m_blockData;
 
-				int terrainHeight = heightMapXY[indexXY];
-				int dirtDepth = dirtDepthXY[indexXY];
-				float humidity = humidityMapXY[indexXY];
-				float temperature = temperatureMapXY[indexXY];
+				int terrainHeight	= heightMapXY[indexXY];
+				int dirtDepth		= dirtDepthXY[indexXY];
+				float humidity		= humidityMapXY[indexXY];
+				float temperature	= temperatureMapXY[indexXY];
 
 				int iceDepth = (int)DEFAULT_TERRAIN_HEIGHT - (int)floor(RangeMapClamped(temperature, ICE_TEMPERATURE_MIN, ICE_TEMPERATURE_MAX, ICE_DEPTH_MIN, ICE_DEPTH_MAX));
 
@@ -361,6 +361,7 @@ void Chunk::AddVertsForBlocksPerChunk_Default()
 			case GRASS_BLOCK:	blockDefinition = BlockDefinition::GetByName("Grass");		break;
 			case DIRT:			blockDefinition = BlockDefinition::GetByName("Dirt");		break;
 			case WATER:			blockDefinition = BlockDefinition::GetByName("Water");		break;
+			case BEDROCK:		blockDefinition = BlockDefinition::GetByName("Bedrock");	break;
 			case LAVA:			blockDefinition = BlockDefinition::GetByName("Lava");		break;
 			case SAND:			blockDefinition = BlockDefinition::GetByName("Sand");		break;
 			case GOLD_ORE:		blockDefinition = BlockDefinition::GetByName("Gold");		break;

@@ -6,7 +6,7 @@
 
 //-------------------------------------------------------------------------
 static float const MOVE_SPEED = 4.f;
-static float const SPEED_FACTOR = 20.f;		//TODO CHANGE TO 20
+static float const SPEED_FACTOR = 100.f;		//TODO CHANGE TO 20
 static float const MOUSE_DEGREES_PER_DELTA = 0.075f;
 static float const ROLL_DEGREES_PER_SECOND = 90.f;
 static float const MIN_PITCH_DEGREES = -85.f;
