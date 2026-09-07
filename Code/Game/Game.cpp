@@ -502,6 +502,9 @@ void Game::Render_InGameState() const
 
 		RenderPlayer();
 		m_world->Render();
+
+		if (m_editorSystem)	m_editorSystem->Render();
+
 		RenderBasis();
 		RenderBasisLabels();
 		// RenderGrid();

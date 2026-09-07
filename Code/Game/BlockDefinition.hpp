@@ -10,6 +10,7 @@ public:
 	BlockDefinition() = default;
 	BlockDefinition(XmlElement const& element);
 	~BlockDefinition();
+
 public:
 	static void InitializeDefinitions(char const* xmlFilePath);
 

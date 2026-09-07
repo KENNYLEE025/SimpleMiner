@@ -1,12 +1,18 @@
 #include "Game/SelectionManager.hpp"
 
 #include "Engine/Core/Engine.hpp"
+#include "Engine/Core/EngineCommon.hpp"
 #include "Engine/Core/EventSystem.hpp"
+#include "Engine/Core/Vertex.hpp"
+
+extern SelectionManager* g_selectionManager = nullptr;
+
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 SelectionManager::SelectionManager(EditorSystem* owner)
 	: m_owner(owner)
 {
+	g_selectionManager = this;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -14,60 +20,283 @@ SelectionManager::~SelectionManager()
 {
 }
 
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::SubscribeEvents()
+{
+	g_engine->m_events->SubscribeEventCallbackFunction("pos1", Command_pos1);
+	g_engine->m_events->SubscribeEventCallbackFunction("pos2", Command_pos2);
+	g_engine->m_events->SubscribeEventCallbackFunction("clearpos", Command_clearpos);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::Update(float deltaSeconds)
+{
+	
+	UNUSED(deltaSeconds);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::Render() const
+{
+	if (!m_canShowSelection)	return;
+	if (!HasValidSelection())	return;
+
+	RenderSelectionOutline();
+	
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::RenderSelectionOutline() const
+{
+	std::vector<Vertex> verts;
+
+	AABB3 selectionBounds = GetUserWorldSelection();
+	AddVertsForAABB3D(verts, selectionBounds, Rgba8::ORANGE);
+
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::WIREFRAME_CULL_NONE);
+	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
+}
+
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::SetSelectionPositionOne(IntVec3 const& pos1)
 {
 	m_positionOne = pos1;
+	m_hasPositionOne = true;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::SetSelectionPositionTwo(IntVec3 const& pos2)
 {
 	m_positionTwo = pos2;
+	m_hasPositionTwo = true;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void SelectionManager::SubscribeEvents()
+void SelectionManager::ClearSelection()
 {
-	// g_engine->m_events->SubscribeEventCallbackFunction("pos1", Command_Pos1);
+	m_positionOne = IntVec3::ZERO;
+	m_positionTwo = IntVec3::ZERO;
+
+	m_hasPositionOne = false;
+	m_hasPositionTwo = false;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool SelectionManager::HasPositionOne() const
+{
+	return m_hasPositionOne;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool SelectionManager::HasPositionTwo() const
+{
+	return m_hasPositionTwo;
+}
+
+bool SelectionManager::HasValidSelection() const
+{
+	return m_hasPositionOne && m_hasPositionTwo;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+IntVec3 SelectionManager::GetSelectionMins() const
+{
+	IntVec3 mins;
+	mins.x = GetMin(m_positionOne.x, m_positionTwo.x);
+	mins.y = GetMin(m_positionOne.y, m_positionTwo.y);
+	mins.z = GetMin(m_positionOne.z, m_positionTwo.z);
+	return mins;
+}
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+IntVec3 SelectionManager::GetSelectionMaxs() const
+{
+	IntVec3 maxs;
+	maxs.x = GetMax(m_positionOne.x, m_positionTwo.x);
+	maxs.y = GetMax(m_positionOne.y, m_positionTwo.y);
+	maxs.z = GetMax(m_positionOne.z, m_positionTwo.z);
+	return maxs;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 AABB3 SelectionManager::GetUserWorldSelection() const
 {
-	AABB3 selectionBox;
-	Vec3 pos1 = Vec3((float)m_positionOne.x, (float)m_positionOne.y, (float)m_positionOne.z);
-	Vec3 pos2 = Vec3((float)m_positionTwo.x, (float)m_positionTwo.y, (float)m_positionTwo.z);
-	
-	float minX = GetMin(pos1.x, pos2.x);
-	float minY = GetMin(pos1.y, pos2.y);
-	float minZ = GetMin(pos1.z, pos2.z);
-	float maxX = GetMax(pos1.x, pos2.x);
-	float maxY = GetMax(pos1.y, pos2.y);
-	float maxZ = GetMax(pos1.z, pos2.z);
+	if (!HasValidSelection())	return AABB3();
 
-	return AABB3(minX, minY, minZ, maxX, maxY, maxZ);
+	AABB3 selectionBox;
+	
+	IntVec3 blockMins = GetSelectionMins();
+	IntVec3 blockMaxs = GetSelectionMaxs();
+	
+	Vec3 worldMins = Vec3((float)blockMins.x, (float)blockMins.y, (float)blockMins.z);
+	Vec3 worldMaxs = Vec3((float)blockMaxs.x + 1.f, (float)blockMaxs.y + 1.f, (float)blockMaxs.z + 1.f);
+
+	return AABB3(worldMins, worldMaxs);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool SelectionManager::Command_Pos1(EventArgs& args)
+int SelectionManager::GetTotalVolumeFromPositions() const
 {
-	// TODO: Find a way to get player's position into this
-	IntVec3 selectionPosition = IntVec3::ZERO;
+	if (!HasValidSelection())	return 0;
 
+	IntVec3 mins = GetSelectionMins();
+	IntVec3 maxs = GetSelectionMaxs();
+
+	int sizeX = maxs.x - mins.x + 1;
+	int sizeY = maxs.y - mins.y + 1;
+	int sizeZ = maxs.z - mins.z + 1;
+
+	return sizeX * sizeY * sizeZ;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+int SelectionManager::GetTotalSolidVolumeFromPositions() const
+{
+	//TODO
+	return 0;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+int SelectionManager::GetTotalFluidsFromPositions() const
+{
+	//TODO
+	return 0;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::OnCommand_pos1(EventArgs& args)
+{
+	Player* player = m_owner->m_game->m_player;
+	if (!player)
+	{
+		g_engine->m_console->AddLine("ERORR: Player does not exist", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	IntVec3 selectionPosition;
 	// No position explicitly stated; default to player position
 	if (!args.HasKey("x") && !args.HasKey("y") && !args.HasKey("z"))
 	{
-		return true;
+		selectionPosition = Chunk::GetGlobalCoords(player->m_position);
+		g_engine->m_console->AddLine(Stringf("Position 1 set to coords: %i, %i. %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
+		SetSelectionPositionOne(selectionPosition);
+		return;
 	}
-	
+
 	// All positions explicitly stated; use args
 	if (args.HasKey("x") && args.HasKey("y") && args.HasKey("z"))
 	{
-		return true;
+		selectionPosition.x = args.GetValue("x", 0);
+		selectionPosition.y = args.GetValue("y", 0);
+		selectionPosition.z = args.GetValue("z", 0);
+		g_engine->m_console->AddLine(Stringf("Position 1 set to coords: %i, %i. %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
+		SetSelectionPositionOne(selectionPosition);
+		return;
 	}
 
 	// If x,y,z values are incomplete
 	g_engine->m_console->AddLine("Invalid Args for pos1. Either all XYZ values are used or no values are used", DevConsole::COLOR_ERROR);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::OnCommand_pos2(EventArgs& args)
+{
+	Player* player = m_owner->m_game->m_player;
+	if (!player)
+	{
+		g_engine->m_console->AddLine("ERORR: Player does not exist", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	IntVec3 selectionPosition;
+	// No position explicitly stated; default to player position
+	if (!args.HasKey("x") && !args.HasKey("y") && !args.HasKey("z"))
+	{
+		selectionPosition = Chunk::GetGlobalCoords(player->m_position);
+		SetSelectionPositionTwo(selectionPosition);
+		g_engine->m_console->AddLine(Stringf("Position 2 set to coords: %i, %i. %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
+		return;
+	}
+
+	// All positions explicitly stated; use args
+	if (args.HasKey("x") && args.HasKey("y") && args.HasKey("z"))
+	{
+		selectionPosition.x = args.GetValue("x", 0);
+		selectionPosition.y = args.GetValue("y", 0);
+		selectionPosition.z = args.GetValue("z", 0);
+		g_engine->m_console->AddLine(Stringf("Position 2 set to coords: %i, %i. %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
+		SetSelectionPositionTwo(selectionPosition);
+		return;
+	}
+
+	// If x,y,z values are incomplete
+	g_engine->m_console->AddLine("Invalid Args for pos1. Either all XYZ values are used or no values are used", DevConsole::COLOR_ERROR);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::OnCommand_clearpos()
+{
+	ClearSelection();
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool SelectionManager::Command_pos1(EventArgs& args)
+{
+	if (!g_selectionManager)
+	{
+		g_engine->m_console->AddLine("ERROR: g_selectionManager is not instantiated", DevConsole::COLOR_ERROR);
+		return true;
+	}
+	if (!g_selectionManager->m_owner)
+	{
+		g_engine->m_console->AddLine("ERROR: Editor System not found", DevConsole::COLOR_ERROR);
+		return true;
+	}
+	if (!g_selectionManager->m_owner->m_game)
+	{
+		g_engine->m_console->AddLine("ERROR: Game not found", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	g_selectionManager->OnCommand_pos1(args);
+	return true;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool SelectionManager::Command_pos2(EventArgs& args)
+{
+	if (!g_selectionManager)
+	{
+		g_engine->m_console->AddLine("ERROR: g_selectionManager is not instantiated", DevConsole::COLOR_ERROR);
+		return true;
+	}
+	if (!g_selectionManager->m_owner)
+	{
+		g_engine->m_console->AddLine("ERROR: Editor System not found", DevConsole::COLOR_ERROR);
+		return true;
+	}
+	if (!g_selectionManager->m_owner->m_game)
+	{
+		g_engine->m_console->AddLine("ERROR: Game not found", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	g_selectionManager->OnCommand_pos2(args);
+	return true;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool SelectionManager::Command_clearpos(EventArgs& args)
+{
+	UNUSED(args);
+	if (!g_selectionManager)
+	{
+		g_engine->m_console->AddLine("ERROR: g_selectionManager is not instantiated", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	g_selectionManager->OnCommand_clearpos();
 	return true;
 }

@@ -30,6 +30,16 @@ EditorSystem::~EditorSystem()
 	}
 }
 
+void EditorSystem::Update(float deltaSeconds)
+{
+	if (m_selectionManager)		m_selectionManager->Update(deltaSeconds);
+}
+
+void EditorSystem::Render() const
+{ 
+	if (m_selectionManager)		m_selectionManager->Render();
+}
+
 void EditorSystem::SubscribeEvents()
 {
 	

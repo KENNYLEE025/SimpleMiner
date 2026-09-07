@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Game/EditorSystem.hpp"
+
 #include "Engine/Core/EventSystem.hpp"
 #include "Engine/Math/AABB3.hpp"
 #include "Engine/Math/IntVec3.hpp"
@@ -16,9 +18,22 @@ public:
 
 	void SubscribeEvents();
 
+	void Update(float deltaSeconds);
+	void Render() const;
+
 	// Minecraft's WorldEdit equivalent to //pos1 and //pos2
 	void SetSelectionPositionOne(IntVec3 const& pos1);
 	void SetSelectionPositionTwo(IntVec3 const& pos2);
+	void ClearSelection();
+
+	bool HasPositionOne() const;
+	bool HasPositionTwo() const;
+	bool HasValidSelection() const;
+
+	IntVec3 GetSelectionMins() const;
+	IntVec3 GetSelectionMaxs() const;
+
+	void RenderSelectionOutline() const;
 
 	// User Selection Box Extraction Functions
 	AABB3 GetUserWorldSelection() const;
@@ -26,13 +41,23 @@ public:
 	int GetTotalSolidVolumeFromPositions() const;	// SOILDS && !FLUIDS && !AIR
 	int GetTotalFluidsFromPositions() const;		// FLUIDS && !SOLIDS && !AIR
 
-	bool Command_Pos1(EventArgs& args);
+	void OnCommand_pos1(EventArgs& args);
+	void OnCommand_pos2(EventArgs& args);
+	void OnCommand_clearpos();
+
+public:
+	static bool Command_pos1(EventArgs& args);
+	static bool Command_pos2(EventArgs& args);
+	static bool Command_clearpos(EventArgs& args);
+
 public:
 	EditorSystem* m_owner;
 
-	bool m_canShowSelection = false;
+	bool m_canShowSelection = true;
 
 	IntVec3 m_positionOne = IntVec3::ZERO;
 	IntVec3 m_positionTwo = IntVec3::ZERO;
 
+	bool m_hasPositionOne = false;
+	bool m_hasPositionTwo = false;
 };
