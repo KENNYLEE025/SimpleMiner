@@ -39,11 +39,13 @@ void SelectionManager::Update(float deltaSeconds)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::Render() const
 {
+	if (m_hasPositionOne)		RenderPositionOne();
+	if (m_hasPositionTwo)		RenderPositionTwo();
+
 	if (!m_canShowSelection)	return;
 	if (!HasValidSelection())	return;
 
 	RenderSelectionOutline();
-	
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -57,6 +59,45 @@ void SelectionManager::RenderSelectionOutline() const
 	g_engine->m_renderer->BindTexture(nullptr);
 	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::WIREFRAME_CULL_NONE);
 	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
+
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
+
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::RenderPositionOne() const
+{
+	std::vector<Vertex> verts;
+	Rgba8 positionOneBoxColor = Rgba8::LIME;
+
+	Vec3 positionOneMin = Vec3((float)m_positionOne.x, (float)m_positionOne.y, (float)m_positionOne.z);
+	Vec3 positionOneMax = Vec3(positionOneMin.x + 1.f, positionOneMin.y + 1.f, positionOneMin.z + 1.f);
+	AABB3 box = AABB3(positionOneMin, positionOneMax);
+
+	AddVertsForAABB3D(verts, box, positionOneBoxColor);
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::WIREFRAME_CULL_NONE);
+	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
+
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::RenderPositionTwo() const
+{
+	std::vector<Vertex> verts;
+	Rgba8 positionOneBoxColor = Rgba8::BLUE;
+
+	Vec3 positionTwoMin = Vec3((float)m_positionTwo.x, (float)m_positionTwo.y, (float)m_positionTwo.z);
+	Vec3 positionTwoMax = Vec3(positionTwoMin.x + 1.f, positionTwoMin.y + 1.f, positionTwoMin.z + 1.f);
+	AABB3 box = AABB3(positionTwoMin, positionTwoMax);
+
+	AddVertsForAABB3D(verts, box, positionOneBoxColor);
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::WIREFRAME_CULL_NONE);
+	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
+
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

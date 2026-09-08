@@ -35,6 +35,9 @@ public:
 
 	void RenderSelectionOutline() const;
 
+	void RenderPositionOne() const;
+	void RenderPositionTwo() const;
+
 	// User Selection Box Extraction Functions
 	AABB3 GetUserWorldSelection() const;
 	int GetTotalVolumeFromPositions() const;		// SOILDS && FLUIDS && AIR
