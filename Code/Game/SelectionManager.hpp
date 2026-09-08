@@ -16,42 +16,50 @@ public:
 	SelectionManager(EditorSystem* owner);
 	~SelectionManager();
 
-	void SubscribeEvents();
+	void				SubscribeEvents();
 
-	void Update(float deltaSeconds);
-	void Render() const;
+	void				Update(float deltaSeconds);
+	void				Render() const;
 
 	// Minecraft's WorldEdit equivalent to //pos1 and //pos2
-	void SetSelectionPositionOne(IntVec3 const& pos1);
-	void SetSelectionPositionTwo(IntVec3 const& pos2);
-	void ClearSelection();
+	void				SetSelectionPositionOne(IntVec3 const& pos1);
+	void				SetSelectionPositionTwo(IntVec3 const& pos2);
+	void				ClearSelection();
 
-	bool HasPositionOne() const;
-	bool HasPositionTwo() const;
-	bool HasValidSelection() const;
+	bool				HasPositionOne() const;
+	bool				HasPositionTwo() const;
+	bool				HasValidSelection() const;
 
-	IntVec3 GetSelectionMins() const;
-	IntVec3 GetSelectionMaxs() const;
+	IntVec3				GetSelectionMins() const;
+	IntVec3				GetSelectionMaxs() const;
 
-	void RenderSelectionOutline() const;
-
-	void RenderPositionOne() const;
-	void RenderPositionTwo() const;
+	void				RenderPositionOne() const;
+	void				RenderPositionTwo() const;
+	void				RenderSelectionOutline() const;
 
 	// User Selection Box Extraction Functions
-	AABB3 GetUserWorldSelection() const;
-	int GetTotalVolumeFromPositions() const;		// SOILDS && FLUIDS && AIR
-	int GetTotalSolidVolumeFromPositions() const;	// SOILDS && !FLUIDS && !AIR
-	int GetTotalFluidsFromPositions() const;		// FLUIDS && !SOLIDS && !AIR
+	AABB3				GetUserWorldSelection() const;
+	IntVec3				GetUserSelectionDimensions() const;
+	unsigned long int	GetTotalVolumeFromPositions() const;		// SOILDS && FLUIDS && AIR
+	int					GetTotalSolidVolumeFromPositions() const;				// SOILDS && !FLUIDS && !AIR
+	int					GetTotalFluidsFromPositions() const;					// FLUIDS && !SOLIDS && !AIR
 
-	void OnCommand_pos1(EventArgs& args);
-	void OnCommand_pos2(EventArgs& args);
-	void OnCommand_clearpos();
+	// On Command Functions
+	void				OnCommand_pos1(EventArgs& args);
+	void				OnCommand_pos2(EventArgs& args);
+	void				OnCommand_clearpos();
+	void				OnCommand_selectioninfo();
+
+	// Selection Debug Info
+	void				PrintVoxelVolumeSelection();
+	void				PrintBoxVolumeDimensions();
+	void				PrintBoxPositions();
 
 public:
-	static bool Command_pos1(EventArgs& args);
-	static bool Command_pos2(EventArgs& args);
-	static bool Command_clearpos(EventArgs& args);
+	static bool			Command_pos1(EventArgs& args);
+	static bool			Command_pos2(EventArgs& args);
+	static bool			Command_clearpos(EventArgs& args);
+	static bool			Command_selectioninfo(EventArgs& args);
 
 public:
 	EditorSystem* m_owner;

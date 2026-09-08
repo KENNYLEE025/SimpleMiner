@@ -20,6 +20,8 @@ public:
 	void Update(float deltaSeconds);
 	void Render() const;
 
+	void PrintBars();
+
 public:
 	// Reference Variables
 	Game* m_game = nullptr;

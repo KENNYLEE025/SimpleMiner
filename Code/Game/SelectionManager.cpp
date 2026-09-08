@@ -27,12 +27,12 @@ void SelectionManager::SubscribeEvents()
 	g_engine->m_events->SubscribeEventCallbackFunction("pos1", Command_pos1);
 	g_engine->m_events->SubscribeEventCallbackFunction("pos2", Command_pos2);
 	g_engine->m_events->SubscribeEventCallbackFunction("clearpos", Command_clearpos);
+	g_engine->m_events->SubscribeEventCallbackFunction("selectioninfo", Command_selectioninfo);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::Update(float deltaSeconds)
 {
-	
 	UNUSED(deltaSeconds);
 }
 
@@ -131,7 +131,6 @@ bool SelectionManager::HasPositionOne() const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool SelectionManager::HasPositionTwo() const
 {
 	return m_hasPositionTwo;
@@ -178,7 +177,19 @@ AABB3 SelectionManager::GetUserWorldSelection() const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-int SelectionManager::GetTotalVolumeFromPositions() const
+IntVec3 SelectionManager::GetUserSelectionDimensions() const
+{
+	IntVec3 blockMins = GetSelectionMins();
+	IntVec3 blockMaxs = GetSelectionMaxs();
+	int xDimension = blockMaxs.x - blockMins.x;
+	int yDimension = blockMaxs.y - blockMins.y;
+	int zDimension = blockMaxs.z - blockMins.z;
+
+	return IntVec3(xDimension, yDimension, zDimension);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+unsigned long int SelectionManager::GetTotalVolumeFromPositions() const
 {
 	if (!HasValidSelection())	return 0;
 
@@ -189,13 +200,17 @@ int SelectionManager::GetTotalVolumeFromPositions() const
 	int sizeY = maxs.y - mins.y + 1;
 	int sizeZ = maxs.z - mins.z + 1;
 
-	return sizeX * sizeY * sizeZ;
+	unsigned long int volume = sizeX * sizeY * sizeZ;
+
+	return volume;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 int SelectionManager::GetTotalSolidVolumeFromPositions() const
 {
-	//TODO
+	if (!HasValidSelection())	return 0;
+	IntVec3 mins = GetSelectionMins();
+	IntVec3 maxs = GetSelectionMaxs();
 	return 0;
 }
 
@@ -221,8 +236,9 @@ void SelectionManager::OnCommand_pos1(EventArgs& args)
 	if (!args.HasKey("x") && !args.HasKey("y") && !args.HasKey("z"))
 	{
 		selectionPosition = Chunk::GetGlobalCoords(player->m_position);
-		g_engine->m_console->AddLine(Stringf("Position 1 set to coords: %i, %i. %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
+		g_engine->m_console->AddLine(Stringf("Position 1 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
 		SetSelectionPositionOne(selectionPosition);
+		PrintVoxelVolumeSelection();
 		return;
 	}
 
@@ -232,8 +248,9 @@ void SelectionManager::OnCommand_pos1(EventArgs& args)
 		selectionPosition.x = args.GetValue("x", 0);
 		selectionPosition.y = args.GetValue("y", 0);
 		selectionPosition.z = args.GetValue("z", 0);
-		g_engine->m_console->AddLine(Stringf("Position 1 set to coords: %i, %i. %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
+		g_engine->m_console->AddLine(Stringf("Position 1 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
 		SetSelectionPositionOne(selectionPosition);
+		PrintVoxelVolumeSelection();
 		return;
 	}
 
@@ -256,8 +273,9 @@ void SelectionManager::OnCommand_pos2(EventArgs& args)
 	if (!args.HasKey("x") && !args.HasKey("y") && !args.HasKey("z"))
 	{
 		selectionPosition = Chunk::GetGlobalCoords(player->m_position);
+		g_engine->m_console->AddLine(Stringf("Position 2 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
 		SetSelectionPositionTwo(selectionPosition);
-		g_engine->m_console->AddLine(Stringf("Position 2 set to coords: %i, %i. %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
+		PrintVoxelVolumeSelection();
 		return;
 	}
 
@@ -267,8 +285,9 @@ void SelectionManager::OnCommand_pos2(EventArgs& args)
 		selectionPosition.x = args.GetValue("x", 0);
 		selectionPosition.y = args.GetValue("y", 0);
 		selectionPosition.z = args.GetValue("z", 0);
-		g_engine->m_console->AddLine(Stringf("Position 2 set to coords: %i, %i. %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
+		g_engine->m_console->AddLine(Stringf("Position 2 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
 		SetSelectionPositionTwo(selectionPosition);
+		PrintVoxelVolumeSelection();
 		return;
 	}
 
@@ -280,6 +299,43 @@ void SelectionManager::OnCommand_pos2(EventArgs& args)
 void SelectionManager::OnCommand_clearpos()
 {
 	ClearSelection();
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::OnCommand_selectioninfo()
+{
+	if (!HasValidSelection())
+	{
+		g_engine->m_console->AddLine("ERROR: Make a selection first (pos1 and pos2) before using this command", DevConsole::COLOR_ERROR);
+	}
+	m_owner->PrintBars();
+	PrintBoxPositions();
+	PrintVoxelVolumeSelection();
+	PrintBoxVolumeDimensions();
+	m_owner->PrintBars();
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::PrintVoxelVolumeSelection()
+{
+	if (!HasValidSelection())	return;
+	g_engine->m_console->AddLine(Stringf("Total volume: %i", GetTotalVolumeFromPositions()), DevConsole::COLOR_INFO_MINOR);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::PrintBoxVolumeDimensions()
+{
+	if (!HasValidSelection())	return;
+	IntVec3 selectionDimensions = GetUserSelectionDimensions();
+	g_engine->m_console->AddLine(Stringf("Selection Box Dimensions: %i x %i x %i", selectionDimensions.x, selectionDimensions.y, selectionDimensions.z), DevConsole::COLOR_INFO_MINOR);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::PrintBoxPositions()
+{
+	if (!HasValidSelection())	return;
+	g_engine->m_console->AddLine(Stringf("Position 1 Coords: %i, %i, %i", m_positionOne.x, m_positionOne.y, m_positionOne.z), DevConsole::COLOR_INFO_MINOR);
+	g_engine->m_console->AddLine(Stringf("Position 2 Coords: %i, %i, %i", m_positionTwo.x, m_positionTwo.y, m_positionTwo.z), DevConsole::COLOR_INFO_MINOR);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -339,5 +395,19 @@ bool SelectionManager::Command_clearpos(EventArgs& args)
 	}
 
 	g_selectionManager->OnCommand_clearpos();
+	return true;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool SelectionManager::Command_selectioninfo(EventArgs& args)
+{
+	UNUSED(args);
+	if (!g_selectionManager)
+	{
+		g_engine->m_console->AddLine("ERROR: g_selectionManager is not instantiated", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	g_selectionManager->OnCommand_selectioninfo();
 	return true;
 }

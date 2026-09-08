@@ -44,6 +44,11 @@ void EditorSystem::Render() const
 	if (m_selectionManager)		m_selectionManager->Render();
 }
 
+void EditorSystem::PrintBars()
+{
+	g_engine->m_console->AddLine("----------------------------------------------", DevConsole::COLOR_INFO_MINOR);
+}
+
 //-------------------------------------------------------------------------
 void EditorSystem::SubscribeEvents()
 {
