@@ -136,6 +136,7 @@ bool SelectionManager::HasPositionTwo() const
 	return m_hasPositionTwo;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool SelectionManager::HasValidSelection() const
 {
 	return m_hasPositionOne && m_hasPositionTwo;
@@ -219,6 +220,18 @@ int SelectionManager::GetTotalFluidsFromPositions() const
 {
 	//TODO
 	return 0;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::DisplaySelectionBoxContents() const
+{
+	if (!m_owner)						return;
+	if (!m_owner->m_game)				return;
+	
+	World* world = m_owner->m_game->m_world;
+	if (!world)							return;
+	if (world->m_activeChunks.empty())	return;
+
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

@@ -194,6 +194,7 @@
     <ClCompile Include="BlockDefinition.cpp" />
     <ClCompile Include="BlockIterator.cpp" />
     <ClCompile Include="Chunk.cpp" />
+    <ClCompile Include="ClipboardManager.cpp" />
     <ClCompile Include="EditorSystem.cpp" />
     <ClCompile Include="Game.cpp" />
     <ClCompile Include="GameCommon.cpp" />
@@ -210,6 +211,7 @@
     <ClInclude Include="BlockIterator.hpp" />
     <ClInclude Include="BlockRaycastResult.hpp" />
     <ClInclude Include="Chunk.hpp" />
+    <ClInclude Include="ClipboardManager.hpp" />
     <ClInclude Include="EditorSystem.hpp" />
     <ClInclude Include="EngineBuildPreferences.hpp" />
     <ClInclude Include="Game.hpp" />

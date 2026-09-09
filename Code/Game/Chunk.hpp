@@ -123,6 +123,9 @@ public:
 
 	void				AddVertsForBlocksPerChunk_Default();
 
+	// Chunk Saving Functions
+	void				SaveChunkToFile(IntVec2 chunkCoords);
+
 private:
 	int					GetIndexFromBlockCoords(IntVec3 const& coords) const;
 
@@ -135,7 +138,7 @@ public:
 
 	bool						m_isActive = false;
 	bool						m_isDirtyChunk = true;
-	bool						m_canSaveChunk = false;
+	bool						m_needsSaving = false;
 
 	IntVec2						m_chunkCoords;
 	IntVec3						m_chunkPosition;

@@ -1,8 +1,11 @@
 #pragma once
 
 #include "Engine/Core/Rgba8.hpp"
+#include "Engine/Math/AABB2.hpp"
 
 #include "ThirdParty/ImGui/imgui.h"
+
+#include <string>
 
 enum ImGui_LogInfo
 {
@@ -33,8 +36,10 @@ public:
 	void Update_ImGUI_Help();
 
 	// Bar Functions
-	void AddMessageToLog();
+	void AddMessageToLog(std::string const& message, Rgba8 const& color = Rgba8::WHITE);
 	void DebugMenuInfo();
+
+	void DockerTest();
 
 private:
 	ImVec4 ConvertRgba8ToVec4(Rgba8 const& color);
@@ -48,4 +53,8 @@ public:
 	ImFont* m_headingFont = nullptr;
 
 	bool m_canShowLogs = false;
+
+private:
+	bool m_isDockerInitialized = false;
+	AABB2 m_worldViewport;
 };

@@ -259,7 +259,7 @@ Chunk* World::CreateAndGetNewChunkNearPlayer(Vec2 const& playerPositionXY)
 	Chunk* newChunk = new Chunk(this, nearestChunkCoords);
 	newChunk->m_isActive = true;
 	newChunk->m_isDirtyChunk = true;
-	newChunk->m_canSaveChunk = false;
+	newChunk->m_needsSaving = false;
 
 	m_activeChunks[nearestChunkCoords] = newChunk;	
 	HookChunkNeighbors(newChunk);

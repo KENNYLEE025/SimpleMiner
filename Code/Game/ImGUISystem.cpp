@@ -6,6 +6,8 @@
 #include "Engine/Core/StringUtils.hpp"
 #include "Engine/Math/MathUtils.hpp"
 
+#include "ThirdParty/ImGui/imgui_internal.h"
+
 //-----------------------------------------------------------------------------------------------
 ImGUISystem::ImGUISystem(Game* owner)
 	: m_owner(owner)
@@ -37,6 +39,7 @@ void ImGUISystem::Update(float deltaSeconds)
 	Update_ImGuiStyle();
 	Update_MainMenuBar();
 	DebugMenuInfo();
+	DockerTest();
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -77,6 +80,83 @@ void ImGUISystem::DebugMenuInfo()
 	ImGui::Text(Stringf("Opaque: %s",	isBlockValid ? (blockInfo.m_isOpaque ? "true" : "false") : " ").c_str());
 	ImGui::Text(Stringf("Visible: %s",	isBlockValid ? (blockInfo.m_isVisible ? "true" : "false") : " ").c_str());
 	ImGui::Text("Block Coordinates: %s", isBlockValid ? blockWorldCoordinates.c_str() : " ");
+	ImGui::End();
+}
+
+//-----------------------------------------------------------------------------------------------
+void ImGUISystem::DockerTest()
+{	
+	ImGuiViewport*		viewport		= ImGui::GetMainViewport();
+	ImGuiID				dockspaceID		= ImGui::GetID("VoxelEngine Dockspace");
+	ImGuiDockNodeFlags	dockspaceFlags	= ImGuiDockNodeFlags_PassthruCentralNode;
+
+	// 1. Submit or create the actual dockspace host FIRST
+	ImGui::DockSpaceOverViewport(dockspaceID, viewport, dockspaceFlags);
+
+	// 2. Build the initial layout only once
+	if (!m_isDockerInitialized)
+	{
+		ImGui::DockBuilderRemoveNode(dockspaceID);
+		ImGui::DockBuilderAddNode(dockspaceID, ImGuiDockNodeFlags_DockSpace);
+		ImGui::DockBuilderSetNodeSize(dockspaceID, viewport->Size);
+
+		ImGuiID dockIDMain = dockspaceID;
+		ImGuiID dockIDLeft = 0;
+		ImGuiID dockIDRight = 0;
+
+		// Left side vertical split
+		ImGui::DockBuilderSplitNode(dockIDMain, ImGuiDir_Left, 0.20f, &dockIDLeft, &dockIDMain);
+
+		// Right side vertical split
+		ImGui::DockBuilderSplitNode(dockIDMain, ImGuiDir_Right, 0.20f, &dockIDRight, &dockIDMain);
+		
+		ImGuiID dockIDTopLeft		= 0;
+		ImGuiID dockIDBottomLeft	= 0;
+		ImGuiID dockIDTopRight		= 0;
+		ImGuiID dockIDBottomRight	= 0;
+
+		// Top Left + Bottom Left equal horizontal split on the left side docker
+		ImGui::DockBuilderSplitNode(dockIDLeft, ImGuiDir_Up, 0.50f, &dockIDTopLeft, &dockIDBottomLeft);
+		
+		// Top Right + Bottom Right equal horizontal split on right side of docker
+		ImGui::DockBuilderSplitNode(dockIDRight, ImGuiDir_Up, 0.50f, &dockIDTopRight, &dockIDBottomRight);
+
+		// Populate Docker structure for content
+		ImGui::DockBuilderDockWindow("Properties", dockIDTopLeft);
+		ImGui::DockBuilderDockWindow("Scene", dockIDBottomLeft);
+		ImGui::DockBuilderDockWindow("Tools",dockIDTopRight);
+		ImGui::DockBuilderDockWindow("History", dockIDBottomRight);
+
+		// Finish docker
+		ImGui::DockBuilderFinish(dockspaceID);
+		m_isDockerInitialized = true;
+	}
+
+	// Center area reserved for the world camera
+	ImGuiDockNode* centralNode = ImGui::DockBuilderGetCentralNode(dockspaceID);
+
+	if (centralNode)
+	{
+		Vec2 viewportMins = Vec2(centralNode->Pos.x, centralNode->Pos.y);
+		Vec2 viewportMaxs(centralNode->Pos.x + centralNode->Size.x, centralNode->Pos.y + centralNode->Size.y);
+		m_worldViewport = AABB2(viewportMins, viewportMaxs);
+	}
+
+	// 3. Submit windows
+	ImGui::Begin("Properties");
+	ImGui::Text("Properties");
+	ImGui::End();
+
+	ImGui::Begin("Scene");
+	ImGui::Text("Scene");
+	ImGui::End();
+
+	ImGui::Begin("Tools");
+	ImGui::Text("Tools");
+	ImGui::End();
+
+	ImGui::Begin("History");
+	ImGui::Text("History");
 	ImGui::End();
 }
 

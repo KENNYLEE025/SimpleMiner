@@ -31,7 +31,7 @@ Chunk::Chunk(World* owner, IntVec2 chunkCoords)
 
 	m_isActive = true;
 	m_isDirtyChunk = true;
-	m_canSaveChunk = false;
+	m_needsSaving = false;
 }
 
 //-------------------------------------------------------------------------
@@ -322,17 +322,8 @@ void Chunk::GenerateBlocksForChunk_Superflat(IntVec2 chunkCoords)
 				}
 
 				if (!definition || blockData == 0)	continue;
-
-				Vec2 topBlockTextureMins = Vec2((float)definition->m_topSpriteCoords.x / (float)spriteSheetDimensionsX, (float)definition->m_topSpriteCoords.y / (float)spriteSheetDimensionsY);
-				Vec2 topBlockTextureMaxs = Vec2((float)(definition->m_topSpriteCoords.x + 1.f) / (float)spriteSheetDimensionsX, (float)(definition->m_topSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
-				Vec2 bottomBlockTextureMins = Vec2((float)definition->m_bottomSpriteCoords.x / (float)spriteSheetDimensionsX, (float)definition->m_bottomSpriteCoords.y / (float)spriteSheetDimensionsY);
-				Vec2 bottomBlockTextureMaxs = Vec2((float)(definition->m_bottomSpriteCoords.x + 1.f) / (float)spriteSheetDimensionsX, (float)(definition->m_bottomSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
-				Vec2 sideBlockTextureMins = Vec2((float)definition->m_sideSpriteCoords.x / (float)spriteSheetDimensionsX, (float)definition->m_sideSpriteCoords.y / (float)spriteSheetDimensionsY);
-				Vec2 sideBlockTextureMaxs = Vec2((float)(definition->m_sideSpriteCoords.x + 1.f) / (float)spriteSheetDimensionsX, (float)(definition->m_sideSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
-
 				m_debugIndexCount = (unsigned int)m_debugIndexes.size();
 			}
-			
 		}
 	}
 }
@@ -471,6 +462,11 @@ void Chunk::AddVertsForBlocksPerChunk_Default()
 		m_debugIndexBuffer = g_engine->m_renderer->CreateIndexBuffer(debugIndexBufferSize, "Debug Chunk Index Buffer");
 		g_engine->m_renderer->CopyCPUToGPU(m_debugIndexes.data(), debugIndexBufferSize, m_debugIndexBuffer);
 	}
+}
+
+//-------------------------------------------------------------------------
+void Chunk::SaveChunkToFile(IntVec2 chunkCoords)
+{
 }
 
 //-------------------------------------------------------------------------

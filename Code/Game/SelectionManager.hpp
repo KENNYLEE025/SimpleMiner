@@ -43,6 +43,8 @@ public:
 	unsigned long int	GetTotalVolumeFromPositions() const;		// SOILDS && FLUIDS && AIR
 	int					GetTotalSolidVolumeFromPositions() const;				// SOILDS && !FLUIDS && !AIR
 	int					GetTotalFluidsFromPositions() const;					// FLUIDS && !SOLIDS && !AIR
+	void				DisplaySelectionBoxContents() const;
+
 
 	// On Command Functions
 	void				OnCommand_pos1(EventArgs& args);

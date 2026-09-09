@@ -1,10 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Framework">
-      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
-      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
-    </Filter>
     <Filter Include="Gameplay">
       <UniqueIdentifier>{83368451-46cf-4881-b6de-0278c99caf93}</UniqueIdentifier>
     </Filter>
@@ -46,9 +42,6 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Main_Windows.cpp">
-      <Filter>Framework</Filter>
-    </ClCompile>
     <ClCompile Include="App.cpp">
       <Filter>Gameplay\GameHandler</Filter>
     </ClCompile>
@@ -84,6 +77,12 @@
     </ClCompile>
     <ClCompile Include="EditorSystem.cpp">
       <Filter>EditorSystem</Filter>
+    </ClCompile>
+    <ClCompile Include="ClipboardManager.cpp">
+      <Filter>EditorSystem</Filter>
+    </ClCompile>
+    <ClCompile Include="Main_Windows.cpp">
+      <Filter>Gameplay\GameHandler</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -128,6 +127,9 @@
     </ClInclude>
     <ClInclude Include="BlockRaycastResult.hpp">
       <Filter>Gameplay\VoxelProperties</Filter>
+    </ClInclude>
+    <ClInclude Include="ClipboardManager.hpp">
+      <Filter>EditorSystem</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
