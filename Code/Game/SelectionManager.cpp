@@ -7,7 +7,6 @@
 
 extern SelectionManager* g_selectionManager = nullptr;
 
-
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 SelectionManager::SelectionManager(EditorSystem* owner)
 	: m_owner(owner)
@@ -61,7 +60,6 @@ void SelectionManager::RenderSelectionOutline() const
 	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
 
 	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
-
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -249,7 +247,9 @@ void SelectionManager::OnCommand_pos1(EventArgs& args)
 	if (!args.HasKey("x") && !args.HasKey("y") && !args.HasKey("z"))
 	{
 		selectionPosition = Chunk::GetGlobalCoords(player->m_position);
-		g_engine->m_console->AddLine(Stringf("Position 1 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
+
+		m_owner->m_imGuiSystem->AddMessageToLog(Stringf("Position 1 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), MessageType::TEXT_MESSAGE_MINOR);
+		
 		SetSelectionPositionOne(selectionPosition);
 		PrintVoxelVolumeSelection();
 		return;
@@ -261,7 +261,9 @@ void SelectionManager::OnCommand_pos1(EventArgs& args)
 		selectionPosition.x = args.GetValue("x", 0);
 		selectionPosition.y = args.GetValue("y", 0);
 		selectionPosition.z = args.GetValue("z", 0);
-		g_engine->m_console->AddLine(Stringf("Position 1 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
+
+		m_owner->m_imGuiSystem->AddMessageToLog(Stringf("Position 1 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), MessageType::TEXT_MESSAGE_MINOR);
+
 		SetSelectionPositionOne(selectionPosition);
 		PrintVoxelVolumeSelection();
 		return;
@@ -282,11 +284,14 @@ void SelectionManager::OnCommand_pos2(EventArgs& args)
 	}
 
 	IntVec3 selectionPosition;
+
 	// No position explicitly stated; default to player position
 	if (!args.HasKey("x") && !args.HasKey("y") && !args.HasKey("z"))
 	{
 		selectionPosition = Chunk::GetGlobalCoords(player->m_position);
-		g_engine->m_console->AddLine(Stringf("Position 2 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
+
+		m_owner->m_imGuiSystem->AddMessageToLog(Stringf("Position 2 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), MessageType::TEXT_MESSAGE_MINOR);
+		
 		SetSelectionPositionTwo(selectionPosition);
 		PrintVoxelVolumeSelection();
 		return;
@@ -298,7 +303,9 @@ void SelectionManager::OnCommand_pos2(EventArgs& args)
 		selectionPosition.x = args.GetValue("x", 0);
 		selectionPosition.y = args.GetValue("y", 0);
 		selectionPosition.z = args.GetValue("z", 0);
-		g_engine->m_console->AddLine(Stringf("Position 2 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
+		
+		m_owner->m_imGuiSystem->AddMessageToLog(Stringf("Position 2 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), MessageType::TEXT_MESSAGE_MINOR);
+		
 		SetSelectionPositionTwo(selectionPosition);
 		PrintVoxelVolumeSelection();
 		return;
@@ -312,6 +319,7 @@ void SelectionManager::OnCommand_pos2(EventArgs& args)
 void SelectionManager::OnCommand_clearpos()
 {
 	ClearSelection();
+	m_owner->m_imGuiSystem->AddMessageToLog("pos1 and pos2 cleared", MessageType::TEXT_MESSAGE_MINOR);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -319,7 +327,7 @@ void SelectionManager::OnCommand_selectioninfo()
 {
 	if (!HasValidSelection())
 	{
-		g_engine->m_console->AddLine("ERROR: Make a selection first (pos1 and pos2) before using this command", DevConsole::COLOR_ERROR);
+		m_owner->m_imGuiSystem->AddMessageToLog("ERROR: Make a selection first (pos1 and pos2) before using this command", MessageType::TEXT_ERROR);
 	}
 	m_owner->PrintBars();
 	PrintBoxPositions();
@@ -340,15 +348,15 @@ void SelectionManager::PrintBoxVolumeDimensions()
 {
 	if (!HasValidSelection())	return;
 	IntVec3 selectionDimensions = GetUserSelectionDimensions();
-	g_engine->m_console->AddLine(Stringf("Selection Box Dimensions: %i x %i x %i", selectionDimensions.x, selectionDimensions.y, selectionDimensions.z), DevConsole::COLOR_INFO_MINOR);
+	m_owner->m_imGuiSystem->AddMessageToLog(Stringf("Selection Box Dimensions: %i x %i x %i", selectionDimensions.x, selectionDimensions.y, selectionDimensions.z), MessageType::TEXT_MESSAGE_MINOR);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::PrintBoxPositions()
 {
 	if (!HasValidSelection())	return;
-	g_engine->m_console->AddLine(Stringf("Position 1 Coords: %i, %i, %i", m_positionOne.x, m_positionOne.y, m_positionOne.z), DevConsole::COLOR_INFO_MINOR);
-	g_engine->m_console->AddLine(Stringf("Position 2 Coords: %i, %i, %i", m_positionTwo.x, m_positionTwo.y, m_positionTwo.z), DevConsole::COLOR_INFO_MINOR);
+	m_owner->m_imGuiSystem->AddMessageToLog(Stringf("Position 1 Coords: %i, %i, %i", m_positionOne.x, m_positionOne.y, m_positionOne.z), MessageType::TEXT_MESSAGE_MINOR);
+	m_owner->m_imGuiSystem->AddMessageToLog(Stringf("Position 2 Coords: %i, %i, %i", m_positionTwo.x, m_positionTwo.y, m_positionTwo.z), MessageType::TEXT_MESSAGE_MINOR);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

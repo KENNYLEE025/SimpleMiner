@@ -2,17 +2,19 @@
 
 #include "Game/Game.hpp"
 #include "Game/SelectionManager.hpp"
+#include "Game/ImGuiSystem.hpp"
 
 class Game;
-class World;
+class ImGuiSystem;
 class Player;
 class SelectionManager;
+class World;
 
 class EditorSystem
 {
 public:
 	EditorSystem() = default;
-	EditorSystem(Game* game);
+	EditorSystem(Game* game, ImGUISystem* imGuiSystem);
 	~EditorSystem();
 
 	void SubscribeEvents();
@@ -25,6 +27,8 @@ public:
 public:
 	// Reference Variables
 	Game* m_game = nullptr;
+
+	ImGUISystem* m_imGuiSystem = nullptr;
 
 	// Ownership Variables
 	SelectionManager* m_selectionManager = nullptr;

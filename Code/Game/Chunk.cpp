@@ -467,6 +467,7 @@ void Chunk::AddVertsForBlocksPerChunk_Default()
 //-------------------------------------------------------------------------
 void Chunk::SaveChunkToFile(IntVec2 chunkCoords)
 {
+	UNUSED(chunkCoords);
 }
 
 //-------------------------------------------------------------------------

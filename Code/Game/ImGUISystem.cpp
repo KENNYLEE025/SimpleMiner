@@ -2,16 +2,22 @@
 
 #include "Game/App.hpp"
 #include "Game/Game.hpp"
+#include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
 #include "Engine/Core/StringUtils.hpp"
 #include "Engine/Math/MathUtils.hpp"
 
 #include "ThirdParty/ImGui/imgui_internal.h"
 
+#include <chrono>
+#include <iomanip>
+#include <sstream>
+
 //-----------------------------------------------------------------------------------------------
 ImGUISystem::ImGUISystem(Game* owner)
 	: m_owner(owner)
 {
+	InitializeFonts();
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -22,7 +28,7 @@ ImGUISystem::~ImGUISystem()
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::InitializeFonts()
 {
-	float defaultFontSize	= 20.f;
+	float defaultFontSize	= 40.f;
 	ImGuiIO& io				= ImGui::GetIO();
 
 	m_regularFont	= io.Fonts->AddFontFromFileTTF("Data/Fonts/Roboto 400.ttf", defaultFontSize);
@@ -38,8 +44,8 @@ void ImGUISystem::Update(float deltaSeconds)
 	UNUSED(deltaSeconds);
 	Update_ImGuiStyle();
 	Update_MainMenuBar();
-	DebugMenuInfo();
-	DockerTest();
+	Update_ImGui_BlockInfoWidget();
+	Update_ImGUI_Docker();
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -62,7 +68,27 @@ void ImGUISystem::Update_ImGuiStyle()
 }
 
 //-----------------------------------------------------------------------------------------------
-void ImGUISystem::DebugMenuInfo()
+void ImGUISystem::AddMessageToLog(std::string const& messageText, MessageType type, bool canAddToConsole)
+{
+	LogContext context;
+	context.m_logInfo = type;
+	context.m_text = GetCurrentTimestamp() + " " + messageText;
+	m_messageLog.push_back(context);
+
+	if (!canAddToConsole)	return;
+	
+	switch (type)
+	{
+		case TEXT_MESSAGE_MAJOR:	g_engine->m_console->AddLine(messageText, DevConsole::COLOR_INFO_MAJOR);	break;
+		case TEXT_MESSAGE_MINOR:	g_engine->m_console->AddLine(messageText, DevConsole::COLOR_INFO_MINOR);	break;
+		case TEXT_WARNING:			g_engine->m_console->AddLine(messageText, DevConsole::COLOR_WARNING);		break;
+		case TEXT_ERROR:			g_engine->m_console->AddLine(messageText, DevConsole::COLOR_ERROR);			break;
+		default:					g_engine->m_console->AddLine(messageText, DevConsole::COLOR_INFO_MINOR);	break;
+	}
+}
+
+//-----------------------------------------------------------------------------------------------
+void ImGUISystem::Update_ImGui_BlockInfoWidget()
 {
 	Player* player = m_owner->m_player;
 	if (!player)		return;
@@ -74,17 +100,17 @@ void ImGUISystem::DebugMenuInfo()
 	std::string blockWorldCoordinates = std::to_string(blockInfo.m_worldCoords.x) + ", " + std::to_string(blockInfo.m_worldCoords.y) + ", " + std::to_string(blockInfo.m_worldCoords.z);
 	
 	ImGui::Begin("Block Info");
-	ImGui::Text("Block: %s",	isBlockValid ? blockInfo.m_blockName.c_str() : " ");	
-	ImGui::Text("ID: %s",		isBlockValid ? std::to_string((int)blockInfo.m_blockID).c_str() : " ");
-	ImGui::Text(Stringf("Solid: %s",	isBlockValid ? (blockInfo.m_isSolid ? "true" : "false") : " ").c_str());
-	ImGui::Text(Stringf("Opaque: %s",	isBlockValid ? (blockInfo.m_isOpaque ? "true" : "false") : " ").c_str());
-	ImGui::Text(Stringf("Visible: %s",	isBlockValid ? (blockInfo.m_isVisible ? "true" : "false") : " ").c_str());
-	ImGui::Text("Block Coordinates: %s", isBlockValid ? blockWorldCoordinates.c_str() : " ");
+	ImGui::Text("Block: %s",				isBlockValid ? blockInfo.m_blockName.c_str() : " ");	
+	ImGui::Text("ID: %s",					isBlockValid ? std::to_string((int)blockInfo.m_blockID).c_str() : " ");
+	ImGui::Text(Stringf("Solid: %s",		isBlockValid ? (blockInfo.m_isSolid ? "true" : "false") : " ").c_str());
+	ImGui::Text(Stringf("Opaque: %s",		isBlockValid ? (blockInfo.m_isOpaque ? "true" : "false") : " ").c_str());
+	ImGui::Text(Stringf("Visible: %s",		isBlockValid ? (blockInfo.m_isVisible ? "true" : "false") : " ").c_str());
+	ImGui::Text("Block Coordinates: %s",	isBlockValid ? blockWorldCoordinates.c_str() : " ");
 	ImGui::End();
 }
 
 //-----------------------------------------------------------------------------------------------
-void ImGUISystem::DockerTest()
+void ImGUISystem::Update_ImGUI_Docker()
 {	
 	ImGuiViewport*		viewport		= ImGui::GetMainViewport();
 	ImGuiID				dockspaceID		= ImGui::GetID("VoxelEngine Dockspace");
@@ -134,7 +160,6 @@ void ImGUISystem::DockerTest()
 
 	// Center area reserved for the world camera
 	ImGuiDockNode* centralNode = ImGui::DockBuilderGetCentralNode(dockspaceID);
-
 	if (centralNode)
 	{
 		Vec2 viewportMins = Vec2(centralNode->Pos.x, centralNode->Pos.y);
@@ -155,8 +180,28 @@ void ImGUISystem::DockerTest()
 	ImGui::Text("Tools");
 	ImGui::End();
 
+	Update_ImGUI_Docker_History();
+}
+
+void ImGUISystem::Update_ImGUI_Docker_History()
+{
+	ImGuiStyle& style = ImGui::GetStyle();
 	ImGui::Begin("History");
-	ImGui::Text("History");
+	
+	for (int messageIndex = 0; messageIndex < (int)m_messageLog.size(); messageIndex++)
+	{
+		std::string text = m_messageLog[messageIndex].m_text;
+		switch (m_messageLog[messageIndex].m_logInfo)
+		{
+			case TEXT_MESSAGE_MINOR:	style.Colors[ImGuiCol_Text] = ConvertRgba8ToVec4(Rgba8::WHITE);		break;
+			case TEXT_WARNING:			style.Colors[ImGuiCol_Text] = ConvertRgba8ToVec4(Rgba8::YELLOW);	break;
+			case TEXT_ERROR:			style.Colors[ImGuiCol_Text] = ConvertRgba8ToVec4(Rgba8::RED);		break;
+			default:					style.Colors[ImGuiCol_Text] = ConvertRgba8ToVec4(Rgba8::GRAY);
+		}
+		ImGui::TextWrapped(text.c_str());
+	}
+
+	style.Colors[ImGuiCol_Text] = ConvertRgba8ToVec4(Rgba8::WHITE);
 	ImGui::End();
 }
 
@@ -169,6 +214,21 @@ ImVec4 ImGUISystem::ConvertRgba8ToVec4(Rgba8 const& color)
 	result.z = RangeMapClamped((float)color.b, 0.f, 255.f, 0.f, 1.f);
 	result.w = RangeMapClamped((float)color.a, 0.f, 255.f, 0.f, 1.f);
 	return result;
+}
+
+//-----------------------------------------------------------------------------------------------
+std::string ImGUISystem::GetCurrentTimestamp() const
+{
+	std::chrono::system_clock::time_point currentTime = std::chrono::system_clock::now();
+	std::time_t currentTimeT = std::chrono::system_clock::to_time_t(currentTime);
+
+	std::tm localTime = {};
+	localtime_s(&localTime, &currentTimeT);
+
+	std::ostringstream formattedTime;
+	formattedTime << std::put_time(&localTime, "%Y-%m-%d %H:%M:%S");
+
+	return formattedTime.str();
 }
 
 //-----------------------------------------------------------------------------------------------

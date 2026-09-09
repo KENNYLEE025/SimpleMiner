@@ -168,12 +168,12 @@ void App::UpdateInputFromKeyboard()
 		m_game->m_gameClock.SingleStepFrame();
 		
 	}
-	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F8) && m_game->m_gameState == GAME)			
-	{
-		delete m_game;
-		m_game = nullptr;
-		m_game = new Game();
-	}
+	// if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F8) && m_game->m_gameState == GAME)			
+	// {
+	// 	delete m_game;
+	// 	m_game = nullptr;
+	// 	m_game = new Game();
+	// }
 
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC) && m_game->m_gameState == ATTRACT)
 	{

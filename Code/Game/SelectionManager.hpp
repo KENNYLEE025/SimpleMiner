@@ -65,7 +65,7 @@ public:
 
 public:
 	EditorSystem* m_owner;
-
+	
 	bool m_canShowSelection = true;
 
 	IntVec3 m_positionOne = IntVec3::ZERO;

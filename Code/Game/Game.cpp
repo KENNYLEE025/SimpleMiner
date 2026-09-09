@@ -64,7 +64,7 @@ void Game::StartGame()
 	AddPlayerToScene();
 	AddWorld();
 	m_imGuiSystem = new ImGUISystem(this);
-	m_editorSystem = new EditorSystem(this);	// Immediately starts up without needing to use Game::Startup() function
+	m_editorSystem = new EditorSystem(this, m_imGuiSystem);	// Immediately starts up without needing to use Game::Startup() function
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -213,12 +213,12 @@ void Game::Update_InGameState(float deltaSeconds)
 	{
 		g_engine->m_input->SetCursorMode(CursorMode::FPS);
 		m_player->Update(deltaSeconds);
-		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F7))
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F8))
 		{
 			RegenerateWorld();
 		}
 
-		m_imGuiSystem->DebugMenuInfo();
+		m_imGuiSystem->Update_ImGui_BlockInfoWidget();
 	}
 
 	if (m_world)	m_world->Update(deltaSeconds);
@@ -246,24 +246,8 @@ void Game::Update_WorldGenerationMenuState(float deltaSeconds)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::Update_DebugKeyboard(float deltaSeconds)
 {
-	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F1))	m_canToggleImGUI = !m_canToggleImGUI;
-	if (m_canToggleImGUI == false)
-	{
-		// TODO: Set client cursor to Center on this frame (no snapped movement)
-		/*
-		IntVec2 dimensions = g_engine->m_window->GetClientDimensions();
-		IntVec2 center(dimensions.x / 2, dimensions.y / 2);
-		CursorState cursorState = g_engine->m_input->m_cursorState);
-
-		cursorState.m_cursorClientDelta = cursorState.m_cursorClientCurrentPosition - center;
-		HWND hwnd = (HWND)g_engine->m_window->GetHwnd();
-
-
-		g_engine->m_window->Cursor_SetCursorClientPosition(hwnd, center);
-		*/
-	}
-
 	UNUSED(deltaSeconds);
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F1))	m_canToggleImGUI = !m_canToggleImGUI;
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F2))	m_canRenderDebugChunkInfo = !m_canRenderDebugChunkInfo;
 }
 
@@ -625,12 +609,11 @@ void Game::RenderDebugChunkInfo() const
 	int numVertexes		= 0;
 	int numIndexes		= 0;
 
-	//TODO Add Debug Info
-	// for (Chunk* chunk : m_world->m_activeChunks)
-	// {
-	// 	numVertexes += (int)chunk->m_vertexes.size();
-	// 	numIndexes += (int)chunk->m_indexes.size();
-	// }
+	for (std::pair<IntVec2 const, Chunk*> const& chunk : m_world->m_activeChunks)
+	{
+		numVertexes += (int)chunk.second->m_vertexes.size();
+		numIndexes += (int)chunk.second->m_indexes.size();
+	}
 
 	std::string text = Stringf("Active chunks: %i, Num Vertexes: %i, Num Indexes: %i", numActiveChunks, numVertexes, numIndexes);
 

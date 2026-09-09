@@ -3,8 +3,9 @@
 #include "Engine/Core/Engine.hpp"
 
 //-------------------------------------------------------------------------
-EditorSystem::EditorSystem(Game* game)
+EditorSystem::EditorSystem(Game* game, ImGUISystem* imGuiSystem)
 	: m_game(game)
+	, m_imGuiSystem(imGuiSystem)
 {
 	// Construction
 	m_selectionManager = new SelectionManager(this);

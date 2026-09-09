@@ -6,12 +6,20 @@
 #include "ThirdParty/ImGui/imgui.h"
 
 #include <string>
+#include <vector>
 
-enum ImGui_LogInfo
+enum MessageType
 {
-	MESSAGE,
-	WARNING,
-	ERROR_FATAL
+	TEXT_MESSAGE_MINOR,
+	TEXT_MESSAGE_MAJOR,
+	TEXT_WARNING,
+	TEXT_ERROR
+};
+
+struct LogContext
+{
+	std::string m_text;
+	MessageType m_logInfo = TEXT_MESSAGE_MINOR;
 };
 
 class Game;
@@ -35,15 +43,19 @@ public:
 	void Update_ImGUI_Window();
 	void Update_ImGUI_Help();
 
-	// Bar Functions
-	void AddMessageToLog(std::string const& message, Rgba8 const& color = Rgba8::WHITE);
-	void DebugMenuInfo();
-
-	void DockerTest();
+	// Logging Functions
+	void AddMessageToLog(std::string const& messageText, MessageType type, bool canAddToConsole = true);
+	
+	// ImGUI Widget
+	void Update_ImGui_BlockInfoWidget();
+	
+	// Docker history
+	void Update_ImGUI_Docker();
+	void Update_ImGUI_Docker_History();
 
 private:
-	ImVec4 ConvertRgba8ToVec4(Rgba8 const& color);
-
+	ImVec4		ConvertRgba8ToVec4(Rgba8 const& color);
+	std::string GetCurrentTimestamp() const;
 
 public:
 	Game* m_owner;
@@ -54,7 +66,9 @@ public:
 
 	bool m_canShowLogs = false;
 
+	std::vector<LogContext> m_messageLog;
 private:
 	bool m_isDockerInitialized = false;
 	AABB2 m_worldViewport;
+
 };
