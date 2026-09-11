@@ -1,6 +1,7 @@
 ﻿#include "Game/Game.hpp"
 
 #include "Game/App.hpp"
+#include "Game/Block.hpp"
 #include "Game/Player.hpp"
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
@@ -331,38 +332,6 @@ void Game::Render() const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void Game::RenderImGui() const
-{
-	ImGui::Begin("Game Debug");
-
-	ImGui::Text("ImGui Interaction Test");
-	ImGui::Separator();
-
-	ImGuiIO& io = ImGui::GetIO();
-
-	ImGui::Text("Mouse Pos: %.1f, %.1f", io.MousePos.x, io.MousePos.y);
-	ImGui::Text("WantCaptureMouse: %s", io.WantCaptureMouse ? "true" : "false");
-	ImGui::Text("WantCaptureKeyboard: %s", io.WantCaptureKeyboard ? "true" : "false");
-	ImGui::Text("Mouse Down Left: %s", io.MouseDown[0] ? "true" : "false");
-
-	static bool testCheckbox = false;
-	static float testFloat = 0.5f;
-
-	ImGui::Separator();
-	ImGui::Checkbox("Test Checkbox", &testCheckbox);
-	ImGui::SliderFloat("Test Slider", &testFloat, 0.0f, 1.0f);
-
-	if (ImGui::Button("Toggle Demo Window"))
-	{
-		g_engine->m_imgui->ToggleDemoWindow();
-	}
-
-	ImGui::End();
-
-	g_engine->m_imgui->RenderDemoWindow();
-}
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::RenderPlayer() const
 {
 	if (m_player)
@@ -379,12 +348,13 @@ void Game::RenderUI() const
 		// Player Info -- Top Left
 		std::vector<Vertex> playerPositionVerts;
 		std::vector<Vertex> playerOrientationVerts;
+
 		std::string playerPosition = "Player Position: " + Stringf("%.2f", m_player->m_position.x) + ", " + Stringf("%.2f", m_player->m_position.y) + ", " + Stringf("%.3f", m_player->m_position.z);
 		std::string playerOrientation = "Player Orientation: " + Stringf("%.2f", m_player->m_orientation.m_yawDegrees) + ", " + Stringf("%.2f", m_player->m_orientation.m_pitchDegrees) + ", " + Stringf("%.3f", m_player->m_orientation.m_rollDegrees);
 		float textHeight = 10.f;
 
-		Vec2 playerCoordsPosition = Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 40.f);
-		Vec2 playerOrientationPosition = Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 60.f);
+		Vec2 playerCoordsPosition = Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 60.f);
+		Vec2 playerOrientationPosition = Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 80.f);
 
 		m_bitmapFont->AddVertsForText2D(playerPositionVerts, playerPosition, playerCoordsPosition, textHeight);
 		m_bitmapFont->AddVertsForText2D(playerOrientationVerts, playerOrientation, playerOrientationPosition, textHeight);
@@ -401,6 +371,57 @@ void Game::RenderUI() const
 
 		g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
 		g_engine->m_renderer->DrawVertexArray((int)systemInfoVerts.size(), systemInfoVerts.data());
+
+		// Player block selection
+		if (!m_player->m_selectedBlock)		return;
+
+		std::vector<Vertex> blockInteractonVerts;
+		std::string blockInteractonText = "[LMB] = Dig | [RMB] = Use ";
+		std::string currentBlockText;
+		Vec2 blockInteractonTextPosition = Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 20.f);
+		if (m_player->m_selectedBlock->m_blockData == GLOWSTONE)
+		{
+			currentBlockText = "Glowstone";
+		}
+		else if (m_player->m_selectedBlock->m_blockData == COBBLESTONE)
+		{
+			currentBlockText = "Cobblestone";
+		}
+		else if (m_player->m_selectedBlock->m_blockData == CHISELED_STONE_BRICKS)
+		{
+			currentBlockText = "Chiseled Brick";
+		}
+		m_bitmapFont->AddVertsForText2D(blockInteractonVerts, blockInteractonText + currentBlockText, blockInteractonTextPosition, textHeight);
+		g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
+		g_engine->m_renderer->DrawVertexArray((int)blockInteractonVerts.size(), blockInteractonVerts.data());
+
+		// List of blocks to select for player
+		if (m_player->m_availableBlocks.empty())	return;
+		
+		std::vector<Vertex> availableBlocksVerts;
+		std::string availableBlocksText = "[1] = Glowstone | [2] = Cobblestone | [3] = Chiseled Brick";
+		Vec2 availableBlocksPosition = Vec2(m_screenCamera->GetOrthoTopRight().x * 0.25f, m_screenCamera->GetOrthoTopRight().y - 20.f);
+		m_bitmapFont->AddVertsForText2D(availableBlocksVerts, availableBlocksText, availableBlocksPosition, textHeight);
+		g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
+		g_engine->m_renderer->DrawVertexArray((int)availableBlocksVerts.size(), availableBlocksVerts.data());
+
+		// Spectator verts
+		std::vector<Vertex> spectatorVerts;
+		std::string cameraText = "[C] = Camera: ";
+		std::string playerSelectedSpectatorText;
+		Vec2 cameraSpectatorTextPosition = Vec2(m_screenCamera->GetOrthoTopRight().x * 0.5f, m_screenCamera->GetOrthoTopRight().y - 40.f);
+
+		if (m_player->m_spectatorMode == FREECAM_XY)
+		{
+			playerSelectedSpectatorText = "SpectatorXY";
+		}
+		else
+		{
+			playerSelectedSpectatorText = "Spectator";
+		}
+		m_bitmapFont->AddVertsForText2D(spectatorVerts, cameraText + playerSelectedSpectatorText, cameraSpectatorTextPosition, textHeight);
+		g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
+		g_engine->m_renderer->DrawVertexArray((int)spectatorVerts.size(), spectatorVerts.data());
 
 		g_engine->m_renderer->BindTexture(nullptr);
 	}
@@ -448,7 +469,6 @@ void Game::Render_AttractState() const
 	g_engine->m_renderer->m_desiredDepthMode = prevDepth;
 
 	g_engine->m_renderer->EndCamera(*m_screenCamera);
-
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -603,7 +623,7 @@ void Game::RenderDebugChunkInfo() const
 {
 	std::vector<Vertex> verts;
 	AABB2 camera		= AABB2(Vec2::ZERO, m_screenCamera->GetOrthoTopRight());
-	Vec2 textPosition	= Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 20.f);
+	Vec2 textPosition	= Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 40.f);
 	float fontSize		= 10.f;
 	int numActiveChunks = (int)m_world->m_activeChunks.size();
 	int numVertexes		= 0;

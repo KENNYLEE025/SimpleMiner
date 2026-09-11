@@ -69,6 +69,7 @@ public:
 	void	UnhookChunkNeighbors(Chunk* chunk);
 	bool	IsChunkActive(IntVec2 const& chunkCoords) const;
 	void	DeactivateChunk(Chunk* chunk);
+	void	DeactivateAllChunks();
 	Chunk*  CreateAndGetNewChunkNearPlayer(Vec2 const& playerPositionXY);
 	Chunk*  FindDirtyChunk();
 	Chunk*  FindFarthestChunk();

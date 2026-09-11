@@ -5,6 +5,7 @@
 #include "Engine/Math/Easing.hpp"
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
+#include "Engine/Core/FileUtils.hpp"
 #include "Engine/Core/VertexUtils.hpp"
 
 #include "ThirdParty/Noise/RawNoise.hpp"
@@ -22,12 +23,6 @@ Chunk::Chunk(World* owner, IntVec2 chunkCoords)
 	m_chunkBounds		= AABB3(minChunkBounds, maxChunkBounds);
 	
 	m_blocks = new Block[BLOCKS_PER_CHUNK];
-
-	switch (m_owner->m_owner->m_worldGenerationType)
-	{
-		case WORLD_SUPERFLAT:	GenerateBlocksForChunk_Superflat(chunkCoords);	break;
-		case WORLD_DEFAULT:		GenerateBlocksForChunk_Default(chunkCoords);	break;
-	}
 
 	m_isActive = true;
 	m_isDirtyChunk = true;
@@ -84,6 +79,58 @@ void Chunk::Render() const
 			g_engine->m_renderer->BindTexture(nullptr);
 			g_engine->m_renderer->DrawIndexedVertexBuffer(m_debugVertexBuffer, m_debugIndexBuffer, m_debugIndexCount);
 		}
+	}
+}
+
+//-------------------------------------------------------------------------
+bool Chunk::LoadChunkFromFile()
+{
+	std::vector<uint8_t> buffer;
+
+	// Open and verify 8-byte file size
+	int bytesRead = FileUtils::FileReadToBuffer(buffer, GetChunkFilePath());
+	if (bytesRead < CHUNK_FILE_HEADER_SIZE)		return false;
+	
+
+	// Validate GuildHall file format
+	if (buffer[0] != 'G' || buffer[1] != 'C' || buffer[2] != 'H' || buffer[3] != 'K')			return false;		// GCHK for first 4
+	if (buffer[4] != CHUNK_FILE_VERSION)														return false;		// Chunk version compatibility
+	if (buffer[5] != CHUNK_BITS_X || buffer[6] != CHUNK_BITS_Y || buffer[7] != CHUNK_BITS_Z)	return false;		// Dimension checking
+	
+
+	int rleDataSize = bytesRead - CHUNK_FILE_HEADER_SIZE;
+	if ((rleDataSize % 2) != 0)	return false;
+	
+	int byteIndex = CHUNK_FILE_HEADER_SIZE;
+	int blockIndex = 0;
+
+	while (byteIndex + 1 < bytesRead && blockIndex < BLOCKS_PER_CHUNK)
+	{
+		uint8_t blockType = buffer[byteIndex];
+		uint8_t runLength = buffer[byteIndex + 1];
+
+		byteIndex += 2;
+
+		if (runLength == 0)								return false;
+		if (blockIndex + runLength > BLOCKS_PER_CHUNK)	return false;
+
+		for (int runIndex = 0; runIndex < runLength; runIndex++)
+		{
+			m_blocks[blockIndex].m_blockData = blockType;
+			blockIndex++;
+		}
+	}
+
+	return blockIndex == BLOCKS_PER_CHUNK;
+}
+
+//-------------------------------------------------------------------------
+void Chunk::GenerateBlocks()
+{
+	switch (m_owner->m_owner->m_worldGenerationType)
+	{
+		case WORLD_SUPERFLAT:	GenerateBlocksForChunk_Superflat(m_chunkCoords);	break;
+	 	case WORLD_DEFAULT:		GenerateBlocksForChunk_Default(m_chunkCoords);		break;
 	}
 }
 
@@ -344,25 +391,7 @@ void Chunk::AddVertsForBlocksPerChunk_Default()
 
 		if (block == nullptr || block->m_blockData == AIR)	continue;
 
-		BlockDefinition* blockDefinition = nullptr;
-
-		switch (block->m_blockData)
-		{
-			case STONE:			blockDefinition = BlockDefinition::GetByName("Stone");		break;
-			case GRASS_BLOCK:	blockDefinition = BlockDefinition::GetByName("Grass");		break;
-			case DIRT:			blockDefinition = BlockDefinition::GetByName("Dirt");		break;
-			case WATER:			blockDefinition = BlockDefinition::GetByName("Water");		break;
-			case BEDROCK:		blockDefinition = BlockDefinition::GetByName("Bedrock");	break;
-			case LAVA:			blockDefinition = BlockDefinition::GetByName("Lava");		break;
-			case SAND:			blockDefinition = BlockDefinition::GetByName("Sand");		break;
-			case GOLD_ORE:		blockDefinition = BlockDefinition::GetByName("Gold");		break;
-			case IRON_ORE:		blockDefinition = BlockDefinition::GetByName("Iron");		break;
-			case COAL_ORE:		blockDefinition = BlockDefinition::GetByName("Coal");		break;
-			case OBSIDIAN:		blockDefinition = BlockDefinition::GetByName("Obsidian");	break;
-			case DIAMOND_ORE:	blockDefinition = BlockDefinition::GetByName("Diamond");	break;
-			case ICE:			blockDefinition = BlockDefinition::GetByName("Ice");		break;
-		}
-
+		BlockDefinition* blockDefinition = BlockDefinition::GetByID((int)block->m_blockData); 
 		if (blockDefinition == nullptr)	continue;
 
 		IntVec3 localCoords = IndexToLocalCoords(blockIndex);
@@ -465,9 +494,54 @@ void Chunk::AddVertsForBlocksPerChunk_Default()
 }
 
 //-------------------------------------------------------------------------
-void Chunk::SaveChunkToFile(IntVec2 chunkCoords)
+bool Chunk::SaveChunkToFile() const
 {
-	UNUSED(chunkCoords);
+	std::vector<uint8_t> buffer;
+
+	// Header
+	buffer.push_back('G');
+	buffer.push_back('C');
+	buffer.push_back('H');
+	buffer.push_back('K');
+
+	buffer.push_back(CHUNK_FILE_VERSION);
+	buffer.push_back((uint8_t)CHUNK_BITS_X);
+	buffer.push_back((uint8_t)CHUNK_BITS_Y);
+	buffer.push_back((uint8_t)CHUNK_BITS_Z);
+
+	// RLE block data
+	int blockIndex = 0;
+
+	while (blockIndex < BLOCKS_PER_CHUNK)
+	{
+		uint8_t blockType = m_blocks[blockIndex].m_blockData;
+		uint8_t runLength = 1;
+
+		while (
+			blockIndex + runLength < BLOCKS_PER_CHUNK &&
+			runLength < 255 &&
+			m_blocks[blockIndex + runLength].m_blockData == blockType)
+		{
+			++runLength;
+		}
+
+		buffer.push_back(blockType);
+		buffer.push_back(runLength);
+
+		blockIndex += runLength;
+	}
+
+	std::string filePath = GetChunkFilePath();
+
+	int bytesWritten = FileUtils::FileWriteFromBuffer(buffer, filePath);
+
+	return bytesWritten == (int)buffer.size();
+}
+
+//-------------------------------------------------------------------------
+std::string Chunk::GetChunkFilePath() const
+{
+	return Stringf("Saves/Chunk(%i,%i).chunk", m_chunkCoords.x, m_chunkCoords.y);
 }
 
 //-------------------------------------------------------------------------

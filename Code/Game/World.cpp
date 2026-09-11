@@ -16,18 +16,12 @@ World::World(Game* owner, Player* player, unsigned int seed)
 	m_spriteSheet = new SpriteSheet(*m_texture, IntVec2(30, 20));
 
 	m_seed = seed;
-
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 World::~World()
 {
-	for (std::pair<IntVec2 const, Chunk*> const& chunkIndex : m_activeChunks)
-	{
-		delete chunkIndex.second;
-	}
-
-	m_activeChunks.clear();
+	DeactivateAllChunks();
 
 	delete m_spriteSheet;
 	m_spriteSheet = nullptr;
@@ -97,16 +91,31 @@ void World::Render() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 Chunk* World::FindDirtyChunk()
 {
-	Chunk* nearestDirtyChunk	= nullptr;
-	float minDistanceSquared	= FLT_MAX;
-	Vec2 playerPositionXY			= Vec2(m_player->m_position.x, m_player->m_position.y);
+	Vec2 playerPositionXY = Vec2(m_player->m_position.x, m_player->m_position.y);
 
-	//TODO 
-	for (std::pair<IntVec2 const, Chunk*> const& chunkIndex : m_activeChunks)
+	int playerChunkX = (int)floorf(playerPositionXY.x / (float)CHUNK_SIZE_X);
+	int playerChunkY = (int)floorf(playerPositionXY.y / (float)CHUNK_SIZE_Y);
+
+	IntVec2 playerChunkCoords(playerChunkX, playerChunkY);
+
+	// Highest priority: player's current chunk
+	Chunk* playerChunk = GetChunkAtCoords(playerChunkCoords);
+
+	if (playerChunk && playerChunk->m_isDirtyChunk)
+	{
+		return playerChunk;
+	}
+
+	// Otherwise find nearest dirty chunk
+	Chunk* nearestDirtyChunk = nullptr;
+	float minDistanceSquared = FLT_MAX;
+
+	for (auto& chunkIndex : m_activeChunks)
 	{
 		Chunk* chunk = chunkIndex.second;
-		if (!chunk) continue;
-		if (!chunk->m_isDirtyChunk) continue;
+
+		if (!chunk)						continue;
+		if (!chunk->m_isDirtyChunk)		continue;
 
 		Vec3 center = chunk->m_chunkBounds.GetCenter();
 		float distanceSquared = GetDistanceSquared2D(playerPositionXY, Vec2(center.x, center.y));
@@ -200,9 +209,23 @@ void World::DeactivateChunk(Chunk* chunk)
 	UnhookChunkNeighbors(chunk);
 	m_activeChunks.erase(chunkCoords);
 
-	// TODO: Implement chunk saving
+	if (chunk->m_needsSaving)
+	{
+		chunk->SaveChunkToFile();
+	}
 
 	delete chunk;
+}
+
+void World::DeactivateAllChunks()
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+{
+	while (!m_activeChunks.empty())
+	{
+		std::map<IntVec2, Chunk*>::iterator chunkIterator = m_activeChunks.begin();
+		Chunk* chunk = chunkIterator->second;
+		DeactivateChunk(chunk);
+	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -257,6 +280,11 @@ Chunk* World::CreateAndGetNewChunkNearPlayer(Vec2 const& playerPositionXY)
 	if (minimumDistanceSquared == FLT_MAX)	return nullptr;
 
 	Chunk* newChunk = new Chunk(this, nearestChunkCoords);
+	if (!newChunk->LoadChunkFromFile())
+	{
+		newChunk->GenerateBlocks();
+	}
+	
 	newChunk->m_isActive = true;
 	newChunk->m_isDirtyChunk = true;
 	newChunk->m_needsSaving = false;

@@ -100,12 +100,15 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 	std::string blockWorldCoordinates = std::to_string(blockInfo.m_worldCoords.x) + ", " + std::to_string(blockInfo.m_worldCoords.y) + ", " + std::to_string(blockInfo.m_worldCoords.z);
 	
 	ImGui::Begin("Block Info");
-	ImGui::Text("Block: %s",				isBlockValid ? blockInfo.m_blockName.c_str() : " ");	
-	ImGui::Text("ID: %s",					isBlockValid ? std::to_string((int)blockInfo.m_blockID).c_str() : " ");
-	ImGui::Text(Stringf("Solid: %s",		isBlockValid ? (blockInfo.m_isSolid ? "true" : "false") : " ").c_str());
-	ImGui::Text(Stringf("Opaque: %s",		isBlockValid ? (blockInfo.m_isOpaque ? "true" : "false") : " ").c_str());
-	ImGui::Text(Stringf("Visible: %s",		isBlockValid ? (blockInfo.m_isVisible ? "true" : "false") : " ").c_str());
-	ImGui::Text("Block Coordinates: %s",	isBlockValid ? blockWorldCoordinates.c_str() : " ");
+	ImGui::Text("Block: %s",					isBlockValid ? blockInfo.m_blockName.c_str() : " ");	
+	ImGui::Text("ID: %s",						isBlockValid ? std::to_string((int)blockInfo.m_blockID).c_str() : " ");
+	ImGui::Text(Stringf("Solid: %s",			isBlockValid ? (blockInfo.m_isSolid ? "true" : "false") : " ").c_str());
+	ImGui::Text(Stringf("Opaque: %s",			isBlockValid ? (blockInfo.m_isOpaque ? "true" : "false") : " ").c_str());
+	ImGui::Text(Stringf("Visible: %s",			isBlockValid ? (blockInfo.m_isVisible ? "true" : "false") : " ").c_str());
+	ImGui::Text("Block Coordinates: %s",		isBlockValid ? blockWorldCoordinates.c_str() : " ");
+	ImGui::Text("Impact Coords: %i, %i, %i",	raycastResult.m_impactBlockCoords.x, raycastResult.m_impactBlockCoords.y, raycastResult.m_impactBlockCoords.z);
+	ImGui::Text("Previous Coords: %i, %i, %i",	raycastResult.m_previousBlockCoords.x, raycastResult.m_previousBlockCoords.y, raycastResult.m_previousBlockCoords.z);
+
 	ImGui::End();
 }
 
@@ -183,6 +186,7 @@ void ImGUISystem::Update_ImGUI_Docker()
 	Update_ImGUI_Docker_History();
 }
 
+//-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_Docker_History()
 {
 	ImGuiStyle& style = ImGui::GetStyle();

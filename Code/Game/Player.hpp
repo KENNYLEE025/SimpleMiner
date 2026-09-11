@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Game/Game.hpp"
+#include "Game/BlockIterator.hpp"
 #include "Game/BlockRaycastResult.hpp"
 #include "Engine/Renderer/Camera.hpp"
 
@@ -14,6 +15,7 @@ static float const MAX_PITCH_DEGREES = 85.f;
 static float const MIN_ROLL_DEGREES = -45.f;
 static float const MAX_ROLL_DEGREES = 45.f;
 
+class BlockIterator;
 class Game;
 
 //-------------------------------------------------------------------------
@@ -36,6 +38,12 @@ public:
 	void Update(float deltaSeconds);
 	void Update_BlockSelection();
 	void Update_LookAtBlock();
+	void Update_WorldInteraction();
+	void Update_OnBlockBreak_Raycast();
+	void Update_OnBlockPlace_Raycast();
+	void Update_OnBlockBreak_BelowPlayer();
+	void Update_OnBlockPlace_BelowPlayer();
+	void Update_SpectatorMode();
 
 	void Render() const;
 
@@ -44,8 +52,6 @@ public:
 
 	Vec3 GetForward() const;
 
-	void Update_SpectatorMode();
-	
 private:
 	void ApplyPlayerCameraMovementViaInput(float deltaSeconds);
 
@@ -54,6 +60,8 @@ private:
 	void Update_PlayerRotation();
 
 	bool IsSpeedActivated() const;
+
+	BlockIterator GetHighestSolidBlockBelowPlayer() const;
 
 public:
 	Game*						m_game;

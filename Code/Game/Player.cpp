@@ -2,6 +2,7 @@
 
 #include "Game/Game.hpp"
 #include "Engine/Core/Engine.hpp"
+#include "Engine/Core/Rgba8.hpp"
 #include "Engine/Window/Window.hpp"
 #include "Engine/Math/MathUtils.hpp"
 
@@ -52,6 +53,8 @@ void Player::InitializeHotbar()
 	m_availableBlocks.push_back(new Block(GLOWSTONE));
 	m_availableBlocks.push_back(new Block(COBBLESTONE));
 	m_availableBlocks.push_back(new Block(CHISELED_STONE_BRICKS));
+
+	m_selectedBlock = m_availableBlocks[0];
 }
 
 //-------------------------------------------------------------------------
@@ -61,7 +64,8 @@ void Player::Update(float deltaSeconds)
 	Update_SpectatorMode();
 	m_camera.SetPositionAndOrientation(m_position, m_orientation);
 	Update_LookAtBlock();
-
+	Update_WorldInteraction();
+	Update_BlockSelection();
 }
 
 //-------------------------------------------------------------------------
@@ -98,6 +102,126 @@ void Player::Update_LookAtBlock()
 }
 
 //-------------------------------------------------------------------------
+void Player::Update_WorldInteraction()
+{
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON))
+	{
+		if (m_game->m_isThesis)
+		{
+			Update_OnBlockBreak_Raycast();
+		}
+		else
+		{
+			Update_OnBlockBreak_BelowPlayer();
+		}
+	}
+
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_RIGHT_MOUSE_BUTTON))
+	{
+		if (m_game->m_isThesis)
+		{
+			Update_OnBlockPlace_Raycast();
+		}
+		else
+		{
+			Update_OnBlockPlace_BelowPlayer();
+		}
+	}
+}
+
+//-------------------------------------------------------------------------
+void Player::Update_OnBlockBreak_Raycast()
+{
+	if (!m_game)	return;
+	if (!m_game->m_world)	return;
+
+	if (!m_blockRaycastResult.m_didImpact)	return;
+
+	BlockIterator blockIterator = m_game->m_world->GetBlockIteratorAtGlobalCoords(m_blockRaycastResult.m_impactBlockCoords);
+
+	Block* block = blockIterator.GetBlock();
+	if (!block)	return;
+
+	block->m_blockData = AIR;
+
+	Chunk* chunk = blockIterator.m_chunk;
+	if (chunk)
+	{
+		chunk->m_isDirtyChunk = true;
+		chunk->m_needsSaving = true;
+	}
+}
+
+//-------------------------------------------------------------------------
+void Player::Update_OnBlockPlace_Raycast()
+{
+	if (!m_game)	return;
+	if (!m_game->m_world)	return;
+	if (!m_blockRaycastResult.m_didImpact)	return;
+	if (!m_selectedBlock)	return;
+	
+	BlockIterator blockIterator = m_game->m_world->GetBlockIteratorAtGlobalCoords(m_blockRaycastResult.m_previousBlockCoords);
+
+	Block* block = blockIterator.GetBlock();
+	if (!block)	return;
+
+	block->m_blockData = m_selectedBlock->m_blockData;
+
+	Chunk* chunk = blockIterator.m_chunk;
+	if (chunk)
+	{
+		chunk->m_isDirtyChunk = true;
+		chunk->m_needsSaving = true;
+	}
+
+
+}
+
+//-------------------------------------------------------------------------
+void Player::Update_OnBlockBreak_BelowPlayer()
+{
+	BlockIterator blockIterator = GetHighestSolidBlockBelowPlayer();
+
+	Block* block = blockIterator.GetBlock();
+	if (!block)	return;
+
+	block->m_blockData = AIR;
+
+	Chunk* chunk = blockIterator.m_chunk;
+	if (chunk)
+	{
+		chunk->m_isDirtyChunk = true;
+		chunk->m_needsSaving = true;
+	}
+}
+
+//-------------------------------------------------------------------------
+void Player::Update_OnBlockPlace_BelowPlayer()
+{
+	if (!m_selectedBlock)	return;
+
+	BlockIterator blockIterator = GetHighestSolidBlockBelowPlayer();
+
+	Block* block = blockIterator.GetBlock();
+	if (!block)	return;
+
+	BlockIterator aboveIterator = blockIterator.GetTopNeighbor();
+
+	Block* aboveBlock = aboveIterator.GetBlock();
+	if (!aboveBlock)	return;
+	if (aboveBlock->m_blockData != AIR)	return;
+
+	aboveBlock->m_blockData = m_selectedBlock->m_blockData;
+
+	Chunk* chunk = aboveIterator.m_chunk;
+	if (chunk)
+	{
+		chunk->m_isDirtyChunk = true;
+		chunk->m_needsSaving = true;
+	}
+}
+
+//-------------------------------------------------------------------------
 Camera& Player::GetCamera()
 {
 	return m_camera;
@@ -118,7 +242,7 @@ Vec3 Player::GetForward() const
 //-------------------------------------------------------------------------
 void Player::Update_SpectatorMode()
 {
-	m_spectatorMode = m_spectatorMode == FREECAM_XY ? FREECAM_XYZ : FREECAM_XY;
+	m_spectatorMode = m_spectatorMode == FREECAM_XY ? FREECAM_XY : FREECAM_XYZ;
 }
 
 //-------------------------------------------------------------------------
@@ -210,4 +334,36 @@ void Player::Update_PlayerRotation()
 bool Player::IsSpeedActivated() const
 {
 	return g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT);
+}
+
+//-------------------------------------------------------------------------
+BlockIterator Player::GetHighestSolidBlockBelowPlayer() const
+{
+	if (!m_game || !m_game->m_world)
+	{
+		return BlockIterator(nullptr, -1);
+	}
+
+	IntVec3 cameraCoords = Chunk::GetGlobalCoords(m_camera.GetPosition());
+
+	int startZ = cameraCoords.z;
+
+	if (startZ >= CHUNK_SIZE_Z)
+	{
+		startZ = CHUNK_SIZE_Z - 1;
+	}
+
+	for (int z = startZ; z >= 0; z--)
+	{
+		IntVec3 blockCoords = IntVec3(cameraCoords.x, cameraCoords.y, z);
+		BlockIterator blockIterator = m_game->m_world->GetBlockIteratorAtGlobalCoords(blockCoords);
+		Block* block = blockIterator.GetBlock();
+
+		if (block && block->m_blockData != AIR)
+		{
+			return blockIterator;
+		}
+	}
+
+	return BlockIterator(nullptr, -1);
 }

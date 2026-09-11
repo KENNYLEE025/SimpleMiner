@@ -85,6 +85,9 @@ constexpr int			CHUNK_ACTIVATION_RADIUS_X	= 1 + (CHUNK_ACTIVATION_RANGE / CHUNK_
 constexpr int			CHUNK_ACTIVATION_RADIUS_Y	= 1 + (CHUNK_ACTIVATION_RANGE / CHUNK_SIZE_Y);
 constexpr int			MAX_ACTIVE_CHUNKS			= (2 * CHUNK_ACTIVATION_RADIUS_X) * (2 * CHUNK_ACTIVATION_RADIUS_Y);
 
+constexpr uint8_t		CHUNK_FILE_VERSION			= 1;
+constexpr int			CHUNK_FILE_HEADER_SIZE		= 8;
+
 class World;
 
 //-------------------------------------------------------------------------
@@ -117,14 +120,19 @@ public:
 	static IntVec2		GetGlobalCoordsXY(const Vec2& position);
 
 	// Chunk Generation Functions
+	bool				LoadChunkFromFile();
+	
+	void				GenerateBlocks();
 	void				GenerateBlocksForChunk_Default(IntVec2 chunkCoords);
 	void				GenerateBlocksForChunk_Superflat(IntVec2 chunkCoords);
 	void				GenerateBlocksForChunk_Legacy(IntVec2 chunkCoords);
 
 	void				AddVertsForBlocksPerChunk_Default();
 
+
 	// Chunk Saving Functions
-	void				SaveChunkToFile(IntVec2 chunkCoords);
+	bool		SaveChunkToFile() const;
+	std::string GetChunkFilePath() const;
 
 private:
 	int					GetIndexFromBlockCoords(IntVec3 const& coords) const;

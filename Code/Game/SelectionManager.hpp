@@ -33,6 +33,7 @@ public:
 	IntVec3				GetSelectionMins() const;
 	IntVec3				GetSelectionMaxs() const;
 
+	//TODO: Change from AABB3 WIREFRAME_CULL_NONE to AABB3 SOLID_CULL_NONE outline 
 	void				RenderPositionOne() const;
 	void				RenderPositionTwo() const;
 	void				RenderSelectionOutline() const;
@@ -44,7 +45,6 @@ public:
 	int					GetTotalSolidVolumeFromPositions() const;				// SOILDS && !FLUIDS && !AIR
 	int					GetTotalFluidsFromPositions() const;					// FLUIDS && !SOLIDS && !AIR
 	void				DisplaySelectionBoxContents() const;
-
 
 	// On Command Functions
 	void				OnCommand_pos1(EventArgs& args);

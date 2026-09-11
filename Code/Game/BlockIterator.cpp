@@ -62,7 +62,7 @@ BlockIterator BlockIterator::GetSouthNeighbor() const
 	if (m_chunk == nullptr || m_index < 0)		return BlockIterator(nullptr, -1);
 
 	int y = (m_index & CHUNK_MASK_Y) >> CHUNK_BITS_X;
-	if (y >= CHUNK_MAX_Y)	return BlockIterator(nullptr, -1);
+	if (y <= 0)	return BlockIterator(nullptr, -1);
 
 	return BlockIterator(m_chunk, m_index - (1 << CHUNK_BITS_X));
 }

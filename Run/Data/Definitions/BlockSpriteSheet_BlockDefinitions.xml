@@ -15,9 +15,9 @@
 	<BlockDefinition name="Obsidian" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="19, 11" bottomSpriteCoords="19, 11" sideSpriteCoords="19, 11"/>
 	<BlockDefinition name="Bedrock" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="21, 19" bottomSpriteCoords="21, 19" sideSpriteCoords="21, 19"/>
 	
-	<BlockDefinition name="Glowstone" isVisible="true" isSolid="true" isOpaque="true" indoorLighting="15" topSpriteCoords="1, 1" bottomSpriteCoords="1, 1" sideSpriteCoords="1, 1"/>
-	<BlockDefinition name="Cobblestone" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="2, 1" bottomSpriteCoords="2, 1" sideSpriteCoords="2, 1"/>
-	<BlockDefinition name="ChiseledBrick" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="3, 1" bottomSpriteCoords="3, 1" sideSpriteCoords="3, 1"/>
+	<BlockDefinition name="Glowstone" isVisible="true" isSolid="true" isOpaque="true" indoorLighting="15" topSpriteCoords="27, 14" bottomSpriteCoords="27, 14" sideSpriteCoords="27, 14"/>
+	<BlockDefinition name="Cobblestone" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="0, 16" bottomSpriteCoords="0, 16" sideSpriteCoords="0, 16"/>
+	<BlockDefinition name="ChiseledBrick" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="21, 17" bottomSpriteCoords="21, 17" sideSpriteCoords="21, 17"/>
 	<BlockDefinition name="Snow" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="5, 1" bottomSpriteCoords="5, 1" sideSpriteCoords="5, 1"/>
 	<BlockDefinition name="AcaciaLog" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="1, 2" bottomSpriteCoords="1, 2" sideSpriteCoords="0, 2"/>
 	<BlockDefinition name="AcaciaLeaves" isVisible="true" isSolid="false" isOpaque="true" topSpriteCoords="2, 2" bottomSpriteCoords="2, 2" sideSpriteCoords="2, 2"/>

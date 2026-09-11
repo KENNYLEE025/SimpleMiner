@@ -76,12 +76,14 @@ public:
 	void			RenderBasis() const;
 	void			RenderBasisLabels() const;
 	void			RenderDebugChunkInfo() const;
-	void			RenderImGui() const;
 
 public:
-	GameStates		m_gameState = ATTRACT;
-	Player*			m_player											= nullptr;
+	/// Make sure to check what class this project is for; SD3 and MT2 go in parallel
 	bool			m_isThesis											= true;
+
+public:
+	GameStates		m_gameState											= ATTRACT;
+	Player*			m_player											= nullptr;
 
 	Camera*			m_playerViewCamera									= nullptr;
 	Camera*			m_screenCamera										= nullptr;
