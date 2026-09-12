@@ -62,6 +62,8 @@ public:
 	void					PrintVoxelVolumeSelection();
 	void					PrintBoxVolumeDimensions();
 	void					PrintBoxPositions();
+	void					PrintExtractedBlocksInfo();
+
 
 	// Selection Extraction Functions
 	void					ExtractSelection();
@@ -82,8 +84,10 @@ public:
 	bool m_hasPositionOne = false;
 	bool m_hasPositionTwo = false;
 
+	bool m_hasExtractedSelection = false;
+
 private:
-	BlockSelection* m_selection = nullptr;
+	BlockSelection m_selection;
 
 	IntVec3 m_positionOne = IntVec3::ZERO;
 	IntVec3 m_positionTwo = IntVec3::ZERO;

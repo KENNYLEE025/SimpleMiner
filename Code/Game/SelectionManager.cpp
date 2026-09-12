@@ -136,24 +136,56 @@ bool SelectionManager::HasPositionTwo() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::ExtractSelection()
 {
-	if (!m_hasPositionTwo || !m_hasPositionOne)	return;
+	// Validation Checks
+	if (!HasValidSelection())	return;
+	if (!m_owner)				return;
+	if (!m_owner->m_game)		return;
 	
 	World* world = m_owner->m_game->m_world;
 	if (!world)	return;
 
+	// Block Calculations
 	IntVec3 selectionMins = GetSelectionMins();
 	IntVec3 selectionMaxs = GetSelectionMaxs();
 
 	IntVec3 selectionDimensions = IntVec3(selectionMaxs.x - selectionMins.x, selectionMaxs.y - selectionMins.y, selectionMaxs.z - selectionMins.z);
-	unsigned long int volume = selectionDimensions.x * selectionDimensions.y * selectionDimensions.z;
-
+	unsigned long int totalBlocks = selectionDimensions.x * selectionDimensions.y * selectionDimensions.z;
 	
+	// Reset selection strcut
+	m_selection.m_blockIDs.clear();
+	m_selection.m_blockIDs.resize(totalBlocks);
+	m_selection.m_dimensions = selectionDimensions;
+	
+	// Extract 
+	for (int z = 0; z < selectionDimensions.z; z++)
+	{
+		for (int y = 0; y < selectionDimensions.y; y++)
+		{
+			for (int x = 0; x < selectionDimensions.x; x++)
+			{
+				IntVec3 localCoords = IntVec3(x, y, z);
+				IntVec3 worldCoords = IntVec3(selectionMins.x + x, selectionMins.y + y, selectionMins.z + z);
+
+				BlockIterator blockIterator = world->GetBlockIteratorAtGlobalCoords(worldCoords);
+				Block* block = blockIterator.GetBlock();
+
+				if (!block) continue;
+
+				int localIndex = x + selectionDimensions.x * y + selectionDimensions.x * selectionDimensions.y * z;
+				m_selection.m_blockIDs[localIndex] = (BlockID)block->m_blockData;
+			}
+		}
+	}
+
+	m_hasExtractedSelection = true;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 BlockSelection const* SelectionManager::GetExtractedSelection() const
 {
-	return nullptr;
+	if (!m_hasExtractedSelection)	return nullptr;
+
+	return &m_selection;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -165,7 +197,7 @@ bool SelectionManager::HasValidSelection() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 bool SelectionManager::HasExtractedSelection() const
 {
-	return false;
+	return m_hasExtractedSelection;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -209,9 +241,9 @@ IntVec3 SelectionManager::GetUserSelectionDimensions() const
 {
 	IntVec3 blockMins = GetSelectionMins();
 	IntVec3 blockMaxs = GetSelectionMaxs();
-	int xDimension = blockMaxs.x - blockMins.x;
-	int yDimension = blockMaxs.y - blockMins.y;
-	int zDimension = blockMaxs.z - blockMins.z;
+	int xDimension = blockMaxs.x - blockMins.x + 1;
+	int yDimension = blockMaxs.y - blockMins.y + 1;
+	int zDimension = blockMaxs.z - blockMins.z + 1;
 
 	return IntVec3(xDimension, yDimension, zDimension);
 }
@@ -281,6 +313,7 @@ void SelectionManager::OnCommand_pos1(EventArgs& args)
 		
 		SetSelectionPositionOne(selectionPosition);
 		PrintVoxelVolumeSelection();
+		ExtractSelection();
 		return;
 	}
 
@@ -295,6 +328,7 @@ void SelectionManager::OnCommand_pos1(EventArgs& args)
 
 		SetSelectionPositionOne(selectionPosition);
 		PrintVoxelVolumeSelection();
+		ExtractSelection();
 		return;
 	}
 
@@ -323,6 +357,7 @@ void SelectionManager::OnCommand_pos2(EventArgs& args)
 		
 		SetSelectionPositionTwo(selectionPosition);
 		PrintVoxelVolumeSelection();
+		ExtractSelection();
 		return;
 	}
 
@@ -337,6 +372,7 @@ void SelectionManager::OnCommand_pos2(EventArgs& args)
 		
 		SetSelectionPositionTwo(selectionPosition);
 		PrintVoxelVolumeSelection();
+		ExtractSelection();
 		return;
 	}
 
@@ -362,6 +398,7 @@ void SelectionManager::OnCommand_selectioninfo()
 	PrintBoxPositions();
 	PrintVoxelVolumeSelection();
 	PrintBoxVolumeDimensions();
+	PrintExtractedBlocksInfo();
 	m_owner->PrintBars();
 }
 
@@ -386,6 +423,35 @@ void SelectionManager::PrintBoxPositions()
 	if (!HasValidSelection())	return;
 	m_owner->m_imGuiSystem->AddMessageToLog(Stringf("Position 1 Coords: %i, %i, %i", m_positionOne.x, m_positionOne.y, m_positionOne.z), MessageType::TEXT_MESSAGE_MINOR);
 	m_owner->m_imGuiSystem->AddMessageToLog(Stringf("Position 2 Coords: %i, %i, %i", m_positionTwo.x, m_positionTwo.y, m_positionTwo.z), MessageType::TEXT_MESSAGE_MINOR);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::PrintExtractedBlocksInfo()
+{
+	if (!HasExtractedSelection())	return;
+	if (m_selection.m_blockIDs.empty())
+	{
+		m_owner->m_imGuiSystem->AddMessageToLog("No blocks extracted", MessageType::TEXT_MESSAGE_MINOR);
+	}
+
+	int const BLOCK_ID_SIZE = 256;			//TODO Find a way to make this more scalable as we may have more than 256 blockIDs
+	int blockIDCount[BLOCK_ID_SIZE] = {0};	// Set ALL to zero
+	for (BlockID blockID : m_selection.m_blockIDs)
+	{
+		blockIDCount[blockID]++;
+	}
+
+	for (int blockIDIndex = 0; blockIDIndex < BLOCK_ID_SIZE; blockIDIndex++)
+	{
+		unsigned int count = blockIDCount[blockIDIndex];
+
+		if (count == 0)	continue;
+
+		BlockDefinition* blockDefinition = BlockDefinition::GetByID((BlockID)blockIDIndex);
+		if (!blockDefinition)		continue;
+
+		m_owner->m_imGuiSystem->AddMessageToLog(Stringf("%s: %i", blockDefinition->m_name.c_str(), count), MessageType::TEXT_MESSAGE_MINOR);
+	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

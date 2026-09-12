@@ -1,24 +1,24 @@
 <Definitions>
-  <BlockDefinition name="Air" isVisible="false" isSolid="false" isOpaque="false"/>
-	<BlockDefinition name="Grass" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="10, 13" bottomSpriteCoords="10, 13" sideSpriteCoords="23, 5"/>
-	<BlockDefinition name="Dirt" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="28, 15" bottomSpriteCoords="28, 15" sideSpriteCoords="28, 15"/>
-	<BlockDefinition name="Stone" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="13, 7" bottomSpriteCoords="13, 7" sideSpriteCoords="13, 7"/>
-	<BlockDefinition name="Coal" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="27, 17" bottomSpriteCoords="27, 17" sideSpriteCoords="27, 17"/>
-	<BlockDefinition name="Iron" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="21, 13" bottomSpriteCoords="21, 13" sideSpriteCoords="21, 13"/>
-	<BlockDefinition name="Gold" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="29, 14" bottomSpriteCoords="29, 14" sideSpriteCoords="29, 14"/>
-	<BlockDefinition name="Diamond" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="26, 15" bottomSpriteCoords="26, 15" sideSpriteCoords="26, 15"/>
+	<BlockDefinition name="Air"				isVisible="false" isSolid="false" isOpaque="false"/>
+	<BlockDefinition name="Grass"			isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="10, 13" bottomSpriteCoords="10, 13" sideSpriteCoords="23, 5"/>
+	<BlockDefinition name="Dirt"			isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="28, 15" bottomSpriteCoords="28, 15" sideSpriteCoords="28, 15"/>
+	<BlockDefinition name="Stone"			isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="13, 7" bottomSpriteCoords="13, 7" sideSpriteCoords="13, 7"/>
+	<BlockDefinition name="Coal"			isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="27, 17" bottomSpriteCoords="27, 17" sideSpriteCoords="27, 17"/>
+	<BlockDefinition name="Iron"			isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="21, 13" bottomSpriteCoords="21, 13" sideSpriteCoords="21, 13"/>
+	<BlockDefinition name="Gold"			isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="29, 14" bottomSpriteCoords="29, 14" sideSpriteCoords="29, 14"/>
+	<BlockDefinition name="Diamond"			isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="26, 15" bottomSpriteCoords="26, 15" sideSpriteCoords="26, 15"/>
 
-	<BlockDefinition name="Water" isVisible="true" isSolid="false" isOpaque="true" topSpriteCoords="25, 4" bottomSpriteCoords="25, 4" sideSpriteCoords="25, 4"/>
-	<BlockDefinition name="Lava" isVisible="true" isSolid="false" isOpaque="true" topSpriteCoords="24, 4" bottomSpriteCoords="24, 4" sideSpriteCoords="24, 4"/>
-	<BlockDefinition name="Sand" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="17, 8" bottomSpriteCoords="17, 8" sideSpriteCoords="17, 8"/>
-	<BlockDefinition name="Ice" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="23, 14" bottomSpriteCoords="23, 14" sideSpriteCoords="23, 14"/>
-	<BlockDefinition name="Obsidian" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="19, 11" bottomSpriteCoords="19, 11" sideSpriteCoords="19, 11"/>
-	<BlockDefinition name="Bedrock" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="21, 19" bottomSpriteCoords="21, 19" sideSpriteCoords="21, 19"/>
+	<BlockDefinition name="Water"			isVisible="true" isSolid="false" isOpaque="true" topSpriteCoords="25, 4" bottomSpriteCoords="25, 4" sideSpriteCoords="25, 4"/>
+	<BlockDefinition name="Lava"			isVisible="true" isSolid="false" isOpaque="true" topSpriteCoords="24, 4" bottomSpriteCoords="24, 4" sideSpriteCoords="24, 4"/>
+	<BlockDefinition name="Sand"			isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="17, 8" bottomSpriteCoords="17, 8" sideSpriteCoords="17, 8"/>
+	<BlockDefinition name="Ice"				isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="23, 14" bottomSpriteCoords="23, 14" sideSpriteCoords="23, 14"/>
+	<BlockDefinition name="Obsidian"		isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="19, 11" bottomSpriteCoords="19, 11" sideSpriteCoords="19, 11"/>
+	<BlockDefinition name="Bedrock"			isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="21, 19" bottomSpriteCoords="21, 19" sideSpriteCoords="21, 19"/>
 	
-	<BlockDefinition name="Glowstone" isVisible="true" isSolid="true" isOpaque="true" indoorLighting="15" topSpriteCoords="27, 14" bottomSpriteCoords="27, 14" sideSpriteCoords="27, 14"/>
-	<BlockDefinition name="Cobblestone" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="0, 16" bottomSpriteCoords="0, 16" sideSpriteCoords="0, 16"/>
-	<BlockDefinition name="ChiseledBrick" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="21, 17" bottomSpriteCoords="21, 17" sideSpriteCoords="21, 17"/>
-	<BlockDefinition name="Snow" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="5, 1" bottomSpriteCoords="5, 1" sideSpriteCoords="5, 1"/>
+	<BlockDefinition name="Glowstone"		isVisible="true" isSolid="true" isOpaque="true" indoorLighting="15" topSpriteCoords="27, 14" bottomSpriteCoords="27, 14" sideSpriteCoords="27, 14"/>
+	<BlockDefinition name="Cobblestone"		isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="0, 16" bottomSpriteCoords="0, 16" sideSpriteCoords="0, 16"/>
+	<BlockDefinition name="ChiseledBrick"	isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="21, 17" bottomSpriteCoords="21, 17" sideSpriteCoords="21, 17"/>
+	<BlockDefinition name="Snow"			isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="5, 1" bottomSpriteCoords="5, 1" sideSpriteCoords="5, 1"/>
 	<BlockDefinition name="AcaciaLog" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="1, 2" bottomSpriteCoords="1, 2" sideSpriteCoords="0, 2"/>
 	<BlockDefinition name="AcaciaLeaves" isVisible="true" isSolid="false" isOpaque="true" topSpriteCoords="2, 2" bottomSpriteCoords="2, 2" sideSpriteCoords="2, 2"/>
 	<BlockDefinition name="BirchLog" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="4, 2" bottomSpriteCoords="4, 2" sideSpriteCoords="3, 2"/>
