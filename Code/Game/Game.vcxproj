@@ -223,6 +223,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\readme.md" />
+    <None Include="..\..\Run\Saves\Chunk(3,0).chunk" />
   </ItemGroup>
   <ItemGroup>
     <Xml Include="..\..\Run\Data\Definitions\BlockSpriteSheet_BlockDefinitions.xml">

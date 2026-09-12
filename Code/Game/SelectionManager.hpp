@@ -9,6 +9,12 @@
 
 class EditorSystem;
 
+struct BlockSelection
+{
+	IntVec3 m_dimensions = IntVec3::ZERO;
+	std::vector<BlockID> m_blockIDs;
+};
+
 class SelectionManager
 {
 public:
@@ -16,46 +22,51 @@ public:
 	SelectionManager(EditorSystem* owner);
 	~SelectionManager();
 
-	void				SubscribeEvents();
+	void					SubscribeEvents();
 
-	void				Update(float deltaSeconds);
-	void				Render() const;
+	void					Update(float deltaSeconds);
+	void					Render() const;
 
 	// Minecraft's WorldEdit equivalent to //pos1 and //pos2
-	void				SetSelectionPositionOne(IntVec3 const& pos1);
-	void				SetSelectionPositionTwo(IntVec3 const& pos2);
-	void				ClearSelection();
+	void					SetSelectionPositionOne(IntVec3 const& pos1);
+	void					SetSelectionPositionTwo(IntVec3 const& pos2);
+	void					ClearSelection();
 
-	bool				HasPositionOne() const;
-	bool				HasPositionTwo() const;
-	bool				HasValidSelection() const;
+	bool					HasPositionOne() const;
+	bool					HasPositionTwo() const;
+	bool					HasValidSelection() const;
 
-	IntVec3				GetSelectionMins() const;
-	IntVec3				GetSelectionMaxs() const;
+	IntVec3					GetSelectionMins() const;
+	IntVec3					GetSelectionMaxs() const;
 
 	//TODO: Change from AABB3 WIREFRAME_CULL_NONE to AABB3 SOLID_CULL_NONE outline 
-	void				RenderPositionOne() const;
-	void				RenderPositionTwo() const;
-	void				RenderSelectionOutline() const;
+	void					RenderPositionOne() const;
+	void					RenderPositionTwo() const;
+	void					RenderSelectionOutline() const;
 
 	// User Selection Box Extraction Functions
-	AABB3				GetUserWorldSelection() const;
-	IntVec3				GetUserSelectionDimensions() const;
-	unsigned long int	GetTotalVolumeFromPositions() const;		// SOILDS && FLUIDS && AIR
-	int					GetTotalSolidVolumeFromPositions() const;				// SOILDS && !FLUIDS && !AIR
-	int					GetTotalFluidsFromPositions() const;					// FLUIDS && !SOLIDS && !AIR
-	void				DisplaySelectionBoxContents() const;
+	AABB3					GetUserWorldSelection() const;
+	IntVec3					GetUserSelectionDimensions() const;
+	unsigned long int		GetTotalVolumeFromPositions() const;		// SOILDS && FLUIDS && AIR
+	int						GetTotalSolidVolumeFromPositions() const;				// SOILDS && !FLUIDS && !AIR
+	int						GetTotalFluidsFromPositions() const;					// FLUIDS && !SOLIDS && !AIR
+	void					DisplaySelectionBoxContents() const;
 
 	// On Command Functions
-	void				OnCommand_pos1(EventArgs& args);
-	void				OnCommand_pos2(EventArgs& args);
-	void				OnCommand_clearpos();
-	void				OnCommand_selectioninfo();
+	void					OnCommand_pos1(EventArgs& args);
+	void					OnCommand_pos2(EventArgs& args);
+	void					OnCommand_clearpos();
+	void					OnCommand_selectioninfo();
 
 	// Selection Debug Info
-	void				PrintVoxelVolumeSelection();
-	void				PrintBoxVolumeDimensions();
-	void				PrintBoxPositions();
+	void					PrintVoxelVolumeSelection();
+	void					PrintBoxVolumeDimensions();
+	void					PrintBoxPositions();
+
+	// Selection Extraction Functions
+	void					ExtractSelection();
+	BlockSelection const*	GetExtractedSelection() const;
+	bool					HasExtractedSelection() const;
 
 public:
 	static bool			Command_pos1(EventArgs& args);
@@ -68,9 +79,12 @@ public:
 	
 	bool m_canShowSelection = true;
 
-	IntVec3 m_positionOne = IntVec3::ZERO;
-	IntVec3 m_positionTwo = IntVec3::ZERO;
-
 	bool m_hasPositionOne = false;
 	bool m_hasPositionTwo = false;
+
+private:
+	BlockSelection* m_selection = nullptr;
+
+	IntVec3 m_positionOne = IntVec3::ZERO;
+	IntVec3 m_positionTwo = IntVec3::ZERO;
 };

@@ -40,6 +40,9 @@
     <Filter Include="Gameplay\Framework">
       <UniqueIdentifier>{63d4efea-42fe-425a-b3f5-1df93b2407ba}</UniqueIdentifier>
     </Filter>
+    <Filter Include="RUN_FILES\ChunkList">
+      <UniqueIdentifier>{bad579a3-1546-4b7c-825a-0cdcd04cc3d0}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="App.cpp">
@@ -134,6 +137,9 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\readme.md" />
+    <None Include="..\..\Run\Saves\Chunk(3,0).chunk">
+      <Filter>RUN_FILES\ChunkList</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <Image Include="..\..\Run\Data\Images\MCSpriteSheets.png">

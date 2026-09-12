@@ -19,7 +19,6 @@ SelectionManager::~SelectionManager()
 {
 }
 
-
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::SubscribeEvents()
 {
@@ -135,9 +134,38 @@ bool SelectionManager::HasPositionTwo() const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::ExtractSelection()
+{
+	if (!m_hasPositionTwo || !m_hasPositionOne)	return;
+	
+	World* world = m_owner->m_game->m_world;
+	if (!world)	return;
+
+	IntVec3 selectionMins = GetSelectionMins();
+	IntVec3 selectionMaxs = GetSelectionMaxs();
+
+	IntVec3 selectionDimensions = IntVec3(selectionMaxs.x - selectionMins.x, selectionMaxs.y - selectionMins.y, selectionMaxs.z - selectionMins.z);
+	unsigned long int volume = selectionDimensions.x * selectionDimensions.y * selectionDimensions.z;
+
+	
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+BlockSelection const* SelectionManager::GetExtractedSelection() const
+{
+	return nullptr;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool SelectionManager::HasValidSelection() const
 {
 	return m_hasPositionOne && m_hasPositionTwo;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool SelectionManager::HasExtractedSelection() const
+{
+	return false;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -149,6 +177,7 @@ IntVec3 SelectionManager::GetSelectionMins() const
 	mins.z = GetMin(m_positionOne.z, m_positionTwo.z);
 	return mins;
 }
+
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 IntVec3 SelectionManager::GetSelectionMaxs() const
 {

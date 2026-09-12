@@ -21,6 +21,12 @@ Player::~Player()
 }
 
 //-------------------------------------------------------------------------
+void Player::SubscribeFunctions()
+{
+	// g_engine->m_events->SubscribeEventCallbackFunction()
+}
+
+//-------------------------------------------------------------------------
 void Player::InitializeDefaultPlayerProperties()
 {
 	m_position = Vec3(0.f, 0.f, 128.f);

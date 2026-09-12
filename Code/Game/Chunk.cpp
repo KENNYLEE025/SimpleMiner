@@ -517,12 +517,9 @@ bool Chunk::SaveChunkToFile() const
 		uint8_t blockType = m_blocks[blockIndex].m_blockData;
 		uint8_t runLength = 1;
 
-		while (
-			blockIndex + runLength < BLOCKS_PER_CHUNK &&
-			runLength < 255 &&
-			m_blocks[blockIndex + runLength].m_blockData == blockType)
+		while (blockIndex + runLength < BLOCKS_PER_CHUNK && runLength < 255 && m_blocks[blockIndex + runLength].m_blockData == blockType)
 		{
-			++runLength;
+			runLength++;
 		}
 
 		buffer.push_back(blockType);
@@ -532,9 +529,7 @@ bool Chunk::SaveChunkToFile() const
 	}
 
 	std::string filePath = GetChunkFilePath();
-
 	int bytesWritten = FileUtils::FileWriteFromBuffer(buffer, filePath);
-
 	return bytesWritten == (int)buffer.size();
 }
 

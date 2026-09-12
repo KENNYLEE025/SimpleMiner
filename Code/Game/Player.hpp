@@ -32,6 +32,8 @@ public:
 	Player(Game* owner);
 	~Player();
 
+	void SubscribeFunctions();
+
 	void InitializeDefaultPlayerProperties();
 	void InitializeHotbar();
 
@@ -74,7 +76,7 @@ public:
 	Vec3						m_position;
 	EulerAngles					m_orientation;
 
-	float						m_lookAtBlockRange = 4.f;
+	float						m_lookAtBlockRange = 10.f;
 
 	BlockRaycastResult			m_blockRaycastResult;
 };
