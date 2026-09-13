@@ -149,6 +149,9 @@
     <ClInclude Include="SelectionManager.hpp">
       <Filter>EditorSystem\Systems</Filter>
     </ClInclude>
+    <ClInclude Include="BlockMetadata.hpp">
+      <Filter>Gameplay\VoxelProperties</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\readme.md" />

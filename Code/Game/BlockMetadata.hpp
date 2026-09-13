@@ -1,0 +1,27 @@
+#pragma once
+
+#include "Engine/Core/Rgba8.hpp"
+
+#include <stdint.h>
+
+enum BlockFaceRotation : uint8_t
+{
+	BLOCK_ROTATION_0,
+	BLOCK_ROTATION_90,
+	BLOCK_ROTATION_180,
+	BLOCK_ROTATION_270
+};
+
+struct BlockMetadata
+{
+	Rgba8 m_tint = Rgba8::WHITE;
+	float m_temperature = 0.f;
+	float m_humidity = 0.f;
+
+	BlockFaceRotation m_localNorthRotation	= BLOCK_ROTATION_0;
+	BlockFaceRotation m_localSouthRotation	= BLOCK_ROTATION_0;
+	BlockFaceRotation m_localWestRotation	= BLOCK_ROTATION_0;
+	BlockFaceRotation m_localEastRotation	= BLOCK_ROTATION_0;
+	BlockFaceRotation m_localTopRotation	= BLOCK_ROTATION_0;
+	BlockFaceRotation m_localBottomRotation = BLOCK_ROTATION_0;
+};

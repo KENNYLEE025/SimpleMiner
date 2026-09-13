@@ -1,15 +1,16 @@
 #pragma once
 
-#include "Game/Block.hpp"
-#include "Game/BlockDefinition.hpp"
-#include "Game/BlockIterator.hpp"
-#include "Game/Game.hpp"
-#include "Engine/Renderer/Renderer.hpp"
-#include "Engine/Core/Vertex.hpp"
-#include "Engine/Math/AABB2.hpp"
-#include "Engine/Math/AABB3.hpp"
-#include "Engine/Math/IntVec2.hpp"
-#include "Engine/Math/IntVec3.hpp"
+ #include "Game/Block.hpp"
+ #include "Game/BlockDefinition.hpp"
+ #include "Game/BlockIterator.hpp"
+ #include "Game/BlockMetadata.hpp"
+ #include "Game/Game.hpp"
+ #include "Engine/Renderer/Renderer.hpp"
+ #include "Engine/Core/Vertex.hpp"
+ #include "Engine/Math/AABB2.hpp"
+ #include "Engine/Math/AABB3.hpp"
+ #include "Engine/Math/IntVec2.hpp"
+ #include "Engine/Math/IntVec3.hpp"
 
 #include <vector>
 
@@ -88,6 +89,15 @@ constexpr int			MAX_ACTIVE_CHUNKS			= (2 * CHUNK_ACTIVATION_RADIUS_X) * (2 * CHU
 constexpr uint8_t		CHUNK_FILE_VERSION			= 1;
 constexpr int			CHUNK_FILE_HEADER_SIZE		= 8;
 
+struct TerrainColumnData
+{
+	float m_temperature = 0.f;
+	float m_humidity = 0.f;
+
+	int m_terrainHeight = 0;
+	int m_dirtDepth = 0;
+};
+
 class World;
 
 //-------------------------------------------------------------------------
@@ -111,7 +121,7 @@ public:
 	int					GlobalCoordsToIndex(const IntVec3& globalCoords);
 	int					GlobalCoordsToIndex(int x, int y, int z);
 	IntVec2				GetChunkCenter(const IntVec2& chunkCoords);
-	IntVec3				GlobalCoordsToLocalCoords(const IntVec3& globalCoords);
+	IntVec3				GlobalCoordsToLocalCoords(const IntVec3& globalCoords) const;
 
 	static IntVec2		GetChunkCoords(const IntVec3& globalCoords);
 	static IntVec3		GetGlobalCoords(const IntVec2& chunkCoords, int blockIndex);
@@ -127,12 +137,18 @@ public:
 	void				GenerateBlocksForChunk_Superflat(IntVec2 chunkCoords);
 	void				GenerateBlocksForChunk_Legacy(IntVec2 chunkCoords);
 
+	// Verts Helper Functions
 	void				AddVertsForBlocksPerChunk_Default();
-
 
 	// Chunk Saving Functions
 	bool		SaveChunkToFile() const;
 	std::string GetChunkFilePath() const;
+
+	// Metadata Helper Functions
+	BlockMetadata* GetBlockMetaData(int blockIndex);
+	BlockMetadata const* GetBlockMetadata(int blockIndex) const;
+	BlockMetadata& GetOrCreateBlockMetadata(int blockIndex);
+	TerrainColumnData const* GetTerrainColumnData(IntVec3 const& globalCoords) const;
 
 private:
 	int					GetIndexFromBlockCoords(IntVec3 const& coords) const;
@@ -179,4 +195,9 @@ public:
 	Chunk* m_eastNeighbor = nullptr;
 	Chunk* m_southNeighbor = nullptr;
 	Chunk* m_westNeighbor = nullptr;
+
+private:
+	// Thesis related
+	std::map<int, BlockMetadata> m_blockMetadata;
+	std::vector<TerrainColumnData> m_terrainColumnData;
 };

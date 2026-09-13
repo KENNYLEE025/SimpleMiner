@@ -153,12 +153,17 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 	unsigned int dirtSeed			= oceanSeed + 1;
 
 	// Allocate per-(x,y) maps
-	int					reservedSize = CHUNK_SIZE_X * CHUNK_SIZE_Y;
-	std::vector<int>	heightMapXY(reservedSize);
-	std::vector<int>	dirtDepthXY(reservedSize);
-	std::vector<float>	humidityMapXY(reservedSize);
-	std::vector<float>	temperatureMapXY(reservedSize);
+	//int					reservedSize = CHUNK_SIZE_X * CHUNK_SIZE_Y;
+	//std::vector<int>	heightMapXY(reservedSize);
+	//std::vector<int>	dirtDepthXY(reservedSize);
+	//std::vector<float>	humidityMapXY(reservedSize);
+	//std::vector<float>	temperatureMapXY(reservedSize);
 
+	// Debug Info for storing terrain column data (all contents into one instead of having four separate vectors)
+	
+	int reservedSize = CHUNK_SIZE_X * CHUNK_SIZE_Y; 
+	m_terrainColumnData.resize(reservedSize);
+	
 	/// Compute Surface and Biome Fields per (x,y) pillar
 	for (int y = 0; y < CHUNK_SIZE_Y; y++)
 	{
@@ -190,10 +195,19 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 			int dirtDepth = MIN_DIRT_OFFSET_Z + RoundDownToInt(dirtDepthPct * (MAX_DIRT_OFFSET_Z - MIN_DIRT_OFFSET_Z));
 
 			int indexXY					= y * CHUNK_SIZE_X + x;
-			humidityMapXY[indexXY]		= humidity;
-			temperatureMapXY[indexXY]	= temperature;
-			heightMapXY[indexXY]		= (int)floor(terrainHeight_Float);
-			dirtDepthXY[indexXY]		= dirtDepth;
+			m_terrainColumnData[indexXY].m_humidity    = humidity;
+			m_terrainColumnData[indexXY].m_temperature = temperature;
+			m_terrainColumnData[indexXY].m_terrainHeight = (int)floor(terrainHeight_Float);
+			m_terrainColumnData[indexXY].m_dirtDepth = dirtDepth;
+
+			if (m_owner->m_owner->m_isThesis)
+			{
+				TerrainColumnData& columnData = m_terrainColumnData[indexXY];
+				columnData.m_temperature = temperature;
+				columnData.m_humidity = humidity;
+				columnData.m_terrainHeight = (int)floorf(terrainHeight_Float);
+				columnData.m_dirtDepth = dirtDepth;
+			}
 		}
 	}
 
@@ -216,10 +230,10 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 				
 				unsigned char& blockData = m_blocks[index].m_blockData;
 
-				int terrainHeight	= heightMapXY[indexXY];
-				int dirtDepth		= dirtDepthXY[indexXY];
-				float humidity		= humidityMapXY[indexXY];
-				float temperature	= temperatureMapXY[indexXY];
+				int terrainHeight	= m_terrainColumnData[indexXY].m_terrainHeight;
+				int dirtDepth = m_terrainColumnData[indexXY].m_dirtDepth;
+				float humidity = m_terrainColumnData[indexXY].m_humidity;
+				float temperature = m_terrainColumnData[indexXY].m_temperature;
 
 				int iceDepth = (int)DEFAULT_TERRAIN_HEIGHT - (int)floor(RangeMapClamped(temperature, ICE_TEMPERATURE_MIN, ICE_TEMPERATURE_MAX, ICE_DEPTH_MIN, ICE_DEPTH_MAX));
 
@@ -252,10 +266,12 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 						definition = BlockDefinition::GetByName("Grass");
 					}
 
-					if (m_owner->m_owner->m_isThesis && temperature > 0.7f)
-					{
-						definition->m_tintOverride = Rgba8(255, 255, 150, 255);
-					}
+					// Default biome tint
+					// if (m_owner->m_owner->m_isThesis && temperature > 0.7f)
+					// {
+					// 	BlockMetadata& metadata = GetOrCreateBlockMetadata(index);
+					// 	metadata.m_tint = Rgba8(255, 255, 150, 255);
+					// }
 				}
 
 				/// Subsurface: dirt or sand cap above stone/ores
@@ -398,6 +414,14 @@ void Chunk::AddVertsForBlocksPerChunk_Default()
 		if (block == nullptr || block->m_blockData == AIR)	continue;
 
 		BlockDefinition* blockDefinition = nullptr;
+
+		Rgba8 blockTint = Rgba8::WHITE;
+		BlockMetadata* blockMetadata = GetBlockMetaData(blockIndex);
+		if (blockMetadata)
+		{
+			blockTint = blockMetadata->m_tint;
+		}
+
 		if (m_owner->m_owner->m_isThesis)
 		{
 			blockDefinition = BlockDefinition::GetByID((int)block->m_blockData);
@@ -454,7 +478,7 @@ void Chunk::AddVertsForBlocksPerChunk_Default()
 
 			AddBlocksForChunk_PerFace(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs),
 				AABB2(northBlockTextureMins, northBlockTextureMaxs), AABB2(southBlockTextureMins, southBlockTextureMaxs), AABB2(westBlockTextureMins, westBlockTextureMaxs), AABB2(eastBlockTextureMins, eastBlockTextureMaxs),
-				canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, blockDefinition->m_tintOverride);
+				canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, blockTint);
 		}
 		else
 		{
@@ -575,6 +599,23 @@ bool Chunk::SaveChunkToFile() const
 std::string Chunk::GetChunkFilePath() const
 {
 	return Stringf("Saves/Chunk(%i,%i).chunk", m_chunkCoords.x, m_chunkCoords.y);
+}
+
+//-------------------------------------------------------------------------
+BlockMetadata* Chunk::GetBlockMetaData(int blockIndex)
+{
+	auto iterator = m_blockMetadata.find(blockIndex);	//std::map<int, BlockMetadata>
+	if (iterator == m_blockMetadata.end())
+	{
+		return nullptr;
+	}
+	return &iterator->second;
+}
+
+//-------------------------------------------------------------------------
+BlockMetadata& Chunk::GetOrCreateBlockMetadata(int blockIndex)
+{
+	return m_blockMetadata[blockIndex];
 }
 
 //-------------------------------------------------------------------------
@@ -1041,7 +1082,7 @@ IntVec2 Chunk::GetChunkCenter(const IntVec2& chunkCoords)
 }
 
 //-------------------------------------------------------------------------
-IntVec3 Chunk::GlobalCoordsToLocalCoords(const IntVec3& globalCoords)
+IntVec3 Chunk::GlobalCoordsToLocalCoords(const IntVec3& globalCoords) const
 {
 	int localX = globalCoords.x & CHUNK_MAX_X;
 	int localY = globalCoords.y & CHUNK_MAX_Y;
@@ -1089,4 +1130,32 @@ IntVec2 Chunk::GetGlobalCoordsXY(const Vec2& position)
 	int globalX = static_cast<int>(floor(position.x));
 	int globalY = static_cast<int>(floor(position.y));
 	return IntVec2(globalX, globalY);
+}
+
+//-------------------------------------------------------------------------
+BlockMetadata const* Chunk::GetBlockMetadata(int blockIndex) const
+{
+	auto iterator = m_blockMetadata.find(blockIndex);
+	if (iterator == m_blockMetadata.end())
+	{
+		return nullptr;
+	}
+
+	return &iterator->second;
+}
+
+//-------------------------------------------------------------------------
+TerrainColumnData const* Chunk::GetTerrainColumnData(IntVec3 const& globalCoords) const
+{
+	IntVec3 localCoords = GlobalCoordsToLocalCoords(globalCoords);
+
+	int indexXY = localCoords.y * CHUNK_SIZE_X + localCoords.x;
+
+	if (indexXY < 0 ||
+		indexXY >= (int)m_terrainColumnData.size())
+	{
+		return nullptr;
+	}
+
+	return &m_terrainColumnData[indexXY];
 }

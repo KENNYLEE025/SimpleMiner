@@ -14,7 +14,7 @@ Player::Player(Game* owner)
 {
 	InitializeDefaultPlayerProperties();
 	InitializeHotbar();
-
+	SubscribeFunctions();
 	g_player = this;
 }
 
@@ -27,7 +27,7 @@ Player::~Player()
 //-------------------------------------------------------------------------
 void Player::SubscribeFunctions()
 {
-	// g_engine->m_events->SubscribeEventCallbackFunction()
+	g_engine->m_events->SubscribeEventCallbackFunction("settint", Command_settint);
 }
 
 //-------------------------------------------------------------------------
@@ -180,6 +180,12 @@ void Player::Update_OnBlockPlace_Raycast()
 	Chunk* chunk = blockIterator.m_chunk;
 	if (chunk)
 	{
+		if (m_game->m_isThesis)
+		{
+			BlockMetadata& metadata = chunk->GetOrCreateBlockMetadata(blockIterator.m_index);
+			metadata.m_tint = m_playerPlacementTint;
+		}
+		
 		chunk->m_isDirtyChunk = true;
 		chunk->m_needsSaving = true;
 	}
@@ -251,9 +257,9 @@ Vec3 Player::GetForward() const
 void Player::OnCommand_settint(EventArgs& args)
 {
 	unsigned char r = static_cast<unsigned char>(args.GetValue("r", m_playerPlacementTint.r));
-	unsigned char g = static_cast<unsigned char>(args.GetValue("r", m_playerPlacementTint.g));
-	unsigned char b = static_cast<unsigned char>(args.GetValue("r", m_playerPlacementTint.b));
-	unsigned char a = static_cast<unsigned char>(args.GetValue("r", m_playerPlacementTint.a));
+	unsigned char g = static_cast<unsigned char>(args.GetValue("g", m_playerPlacementTint.g));
+	unsigned char b = static_cast<unsigned char>(args.GetValue("b", m_playerPlacementTint.b));
+	unsigned char a = static_cast<unsigned char>(args.GetValue("a", m_playerPlacementTint.a));
 	m_playerPlacementTint = Rgba8(r, g, b, a);
 }
 

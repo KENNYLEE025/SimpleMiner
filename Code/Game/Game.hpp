@@ -81,7 +81,7 @@ public:
 
 public:
 	/// Make sure to check what class this project is for; SD3 and MT2 go in parallel
-	bool					m_isThesis											= false;
+	bool					m_isThesis											= true;
 
 public:
 	GameStates				m_gameState											= ATTRACT;

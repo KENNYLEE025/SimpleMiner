@@ -211,6 +211,7 @@
     <ClInclude Include="Block.hpp" />
     <ClInclude Include="BlockDefinition.hpp" />
     <ClInclude Include="BlockIterator.hpp" />
+    <ClInclude Include="BlockMetadata.hpp" />
     <ClInclude Include="BlockRaycastResult.hpp" />
     <ClInclude Include="Chunk.hpp" />
     <ClInclude Include="ClipboardManager.hpp" />

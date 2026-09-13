@@ -91,23 +91,73 @@ void ImGUISystem::AddMessageToLog(std::string const& messageText, MessageType ty
 void ImGUISystem::Update_ImGui_BlockInfoWidget()
 {
 	Player* player = m_owner->m_player;
-	if (!player)		return;
-	if (!player->m_blockRaycastResult.m_didImpact)	return;
-	
+	if (!player) return;
+	if (!player->m_blockRaycastResult.m_didImpact) return;
+
 	BlockRaycastResult raycastResult = player->m_blockRaycastResult;
-	BlockInfo blockInfo = m_owner->m_world->GetBlockAtLocalCoords(raycastResult.m_impactBlockCoords);
-	bool isBlockValid = blockInfo.m_isValid;
-	std::string blockWorldCoordinates = std::to_string(blockInfo.m_worldCoords.x) + ", " + std::to_string(blockInfo.m_worldCoords.y) + ", " + std::to_string(blockInfo.m_worldCoords.z);
-	
+	IntVec3 impactCoords = raycastResult.m_impactBlockCoords;
+
+	BlockInfo blockInfo = m_owner->m_world->GetBlockAtLocalCoords(impactCoords);
+	if (!blockInfo.m_isValid) return;
+
+	BlockIterator blockIterator = m_owner->m_world->GetBlockIteratorAtGlobalCoords(impactCoords);
+
+	Chunk* chunk = blockIterator.m_chunk;
+
+	TerrainColumnData const* terrainData = nullptr;
+	BlockMetadata const* metadata = nullptr;
+
+	if (chunk)
+	{
+		terrainData = chunk->GetTerrainColumnData(impactCoords);
+		metadata = chunk->GetBlockMetadata(blockIterator.m_index);
+	}
+
 	ImGui::Begin("Block Info");
-	ImGui::Text("Block: %s",					isBlockValid ? blockInfo.m_blockName.c_str() : " ");	
-	ImGui::Text("ID: %s",						isBlockValid ? std::to_string((int)blockInfo.m_blockID).c_str() : " ");
-	ImGui::Text(Stringf("Solid: %s",			isBlockValid ? (blockInfo.m_isSolid ? "true" : "false") : " ").c_str());
-	ImGui::Text(Stringf("Opaque: %s",			isBlockValid ? (blockInfo.m_isOpaque ? "true" : "false") : " ").c_str());
-	ImGui::Text(Stringf("Visible: %s",			isBlockValid ? (blockInfo.m_isVisible ? "true" : "false") : " ").c_str());
-	ImGui::Text("Block Coordinates: %s",		isBlockValid ? blockWorldCoordinates.c_str() : " ");
-	ImGui::Text("Impact Coords: %i, %i, %i",	raycastResult.m_impactBlockCoords.x, raycastResult.m_impactBlockCoords.y, raycastResult.m_impactBlockCoords.z);
-	ImGui::Text("Previous Coords: %i, %i, %i",	raycastResult.m_previousBlockCoords.x, raycastResult.m_previousBlockCoords.y, raycastResult.m_previousBlockCoords.z);
+
+	// Block Information
+	ImGui::Text("Name: %s", blockInfo.m_blockName.c_str());
+	ImGui::Text("ID: %i", (int)blockInfo.m_blockID);
+	ImGui::Text("Coordinates: %i, %i, %i", blockInfo.m_worldCoords.x, blockInfo.m_worldCoords.y, blockInfo.m_worldCoords.z);
+	ImGui::Text("Solid: %s", blockInfo.m_isSolid ? "true" : "false");
+	ImGui::Text("Opaque: %s", blockInfo.m_isOpaque ? "true" : "false");
+	ImGui::Text("Visible: %s", blockInfo.m_isVisible ? "true" : "false");
+	ImGui::Separator();
+
+	// Raycast Information
+	ImGui::Text("Impact Coords: %i, %i, %i", raycastResult.m_impactBlockCoords.x, raycastResult.m_impactBlockCoords.y, raycastResult.m_impactBlockCoords.z);
+	ImGui::Text("Previous Coords: %i, %i, %i", raycastResult.m_previousBlockCoords.x, raycastResult.m_previousBlockCoords.y, raycastResult.m_previousBlockCoords.z);
+	ImGui::Separator();
+
+	// Terrain Information
+	if (terrainData)
+	{
+		ImGui::Text("Temperature: %.3f", terrainData->m_temperature);
+		ImGui::Text("Humidity: %.3f", terrainData->m_humidity);
+		ImGui::Text("Terrain Height: %i", terrainData->m_terrainHeight);
+		ImGui::Text( "Dirt Depth: %i", terrainData->m_dirtDepth);
+	}
+	else
+	{
+		ImGui::TextDisabled("No terrain column data available");
+	}
+	ImGui::Separator();
+	
+	// Block Metadata
+	if (metadata)
+	{
+		ImGui::Text("Tint: %i, %i, %i, %i", metadata->m_tint.r, metadata->m_tint.g, metadata->m_tint.b, metadata->m_tint.a);
+		ImGui::Text("North Rotation: %i", (int)metadata->m_localNorthRotation);
+		ImGui::Text("South Rotation: %i", (int)metadata->m_localSouthRotation);
+		ImGui::Text("West Rotation: %i", (int)metadata->m_localWestRotation);
+		ImGui::Text("East Rotation: %i", (int)metadata->m_localEastRotation);
+		ImGui::Text("Top Rotation: %i", (int)metadata->m_localTopRotation);
+		ImGui::Text("Bottom Rotation: %i", (int)metadata->m_localBottomRotation);
+	}
+	else
+	{
+		ImGui::TextDisabled("No metadata override");
+	}
 
 	ImGui::End();
 }
