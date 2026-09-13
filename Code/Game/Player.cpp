@@ -248,7 +248,10 @@ Vec3 Player::GetForward() const
 //-------------------------------------------------------------------------
 void Player::Update_SpectatorMode()
 {
-	m_spectatorMode = m_spectatorMode == FREECAM_XY ? FREECAM_XY : FREECAM_XYZ;
+	if (g_engine->m_input->WasKeyJustPressed('C'))
+	{
+		m_spectatorMode = m_spectatorMode == FREECAM_XY ? FREECAM_XYZ : FREECAM_XY;
+	}
 }
 
 //-------------------------------------------------------------------------

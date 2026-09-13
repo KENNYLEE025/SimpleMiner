@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Game/EditorSystem.hpp"
+#include "Game/BlockSelection.hpp"
 
 #include "Engine/Core/EventSystem.hpp"
 #include "Engine/Math/AABB3.hpp"
@@ -8,12 +9,6 @@
 #include "Engine/Math/MathUtils.hpp"
 
 class EditorSystem;
-
-struct BlockSelection
-{
-	IntVec3 m_dimensions = IntVec3::ZERO;
-	std::vector<BlockID> m_blockIDs;
-};
 
 class SelectionManager
 {
@@ -64,17 +59,16 @@ public:
 	void					PrintBoxPositions();
 	void					PrintExtractedBlocksInfo();
 
-
 	// Selection Extraction Functions
 	void					ExtractSelection();
 	BlockSelection const*	GetExtractedSelection() const;
 	bool					HasExtractedSelection() const;
 
 public:
-	static bool			Command_pos1(EventArgs& args);
-	static bool			Command_pos2(EventArgs& args);
-	static bool			Command_clearpos(EventArgs& args);
-	static bool			Command_selectioninfo(EventArgs& args);
+	static bool				Command_pos1(EventArgs& args);
+	static bool				Command_pos2(EventArgs& args);
+	static bool				Command_clearpos(EventArgs& args);
+	static bool				Command_selectioninfo(EventArgs& args);
 
 public:
 	EditorSystem* m_owner;

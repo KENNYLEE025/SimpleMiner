@@ -179,8 +179,17 @@ BlockInfo World::GetBlockAtLocalCoords(IntVec3 const& globalCoords) const
 	if (!block) return blockInfo;
 
 	BlockID blockID = (BlockID)block->m_blockData;
-	BlockDefinition* blockDefinition = BlockDefinition::GetByID(blockID);
+	BlockDefinition* blockDefinition = nullptr;
 	
+	if (m_owner->m_isThesis)
+	{
+		blockDefinition = BlockDefinition::GetByID(blockID);
+	}
+	else
+	{
+		blockDefinition = GetBlockByName(blockID);
+	}
+
 	if (!blockDefinition)	return blockInfo;
 
 	blockInfo.m_isValid = true;
@@ -497,5 +506,29 @@ void World::PerformNextVoxelRaycastStep(VoxelRaycastStepInfo& stepInfo, float& o
 		outHitT = stepInfo.m_tMaxZ;
 		stepInfo.m_tMaxZ += stepInfo.m_tDeltaZ;
 		outImpactNormal = Vec3(0.f, 0.f, (float)-stepInfo.m_stepZ);
+	}
+}
+
+BlockDefinition* World::GetBlockByName(BlockID blockID) const
+{
+	switch (blockID)
+	{
+		case STONE:						return BlockDefinition::GetByName("Stone");
+		case GRASS_BLOCK:				return BlockDefinition::GetByName("Grass");
+		case DIRT:						return BlockDefinition::GetByName("Dirt");
+		case COBBLESTONE:				return BlockDefinition::GetByName("Cobblestone");
+		case BEDROCK:					return BlockDefinition::GetByName("Bedrock");
+		case WATER:						return BlockDefinition::GetByName("Water");
+		case LAVA:						return BlockDefinition::GetByName("Lava");
+		case SAND:						return BlockDefinition::GetByName("Sand");
+		case GOLD_ORE:					return BlockDefinition::GetByName("Gold");
+		case IRON_ORE:					return BlockDefinition::GetByName("Iron");
+		case COAL_ORE:					return BlockDefinition::GetByName("Coal");
+		case OBSIDIAN:					return BlockDefinition::GetByName("Obsidian");
+		case DIAMOND_ORE:				return BlockDefinition::GetByName("Diamond");
+		case ICE:						return BlockDefinition::GetByName("Ice");
+		case GLOWSTONE:					return BlockDefinition::GetByName("Glowstone");
+		case CHISELED_STONE_BRICKS:		return BlockDefinition::GetByName("Chiseled Brick");
+		default:						return nullptr;
 	}
 }

@@ -193,6 +193,7 @@
     <ClCompile Include="Block.cpp" />
     <ClCompile Include="BlockDefinition.cpp" />
     <ClCompile Include="BlockIterator.cpp" />
+    <ClCompile Include="BlockSelection.hpp" />
     <ClCompile Include="Chunk.cpp" />
     <ClCompile Include="ClipboardManager.cpp" />
     <ClCompile Include="EditorSystem.cpp" />
@@ -201,6 +202,7 @@
     <ClCompile Include="ImGUISystem.cpp" />
     <ClCompile Include="Main_Windows.cpp" />
     <ClCompile Include="Player.cpp" />
+    <ClCompile Include="SelectionEditor.cpp" />
     <ClCompile Include="SelectionManager.cpp" />
     <ClCompile Include="World.cpp" />
   </ItemGroup>
@@ -218,6 +220,7 @@
     <ClInclude Include="GameCommon.hpp" />
     <ClInclude Include="ImGUISystem.hpp" />
     <ClInclude Include="Player.hpp" />
+    <ClInclude Include="SelectionEditor.hpp" />
     <ClInclude Include="SelectionManager.hpp" />
     <ClInclude Include="World.hpp" />
   </ItemGroup>

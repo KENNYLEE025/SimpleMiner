@@ -86,6 +86,8 @@ public:
 	// Block Iterator Helper Functions
 	BlockIterator GetBlockIteratorAtGlobalCoords(IntVec3 const& globalCoords) const;
 
+	BlockDefinition* GetBlockByName(BlockID blockID) const;
+
 public:
 	unsigned int				m_seed = GAME_SEED;
 

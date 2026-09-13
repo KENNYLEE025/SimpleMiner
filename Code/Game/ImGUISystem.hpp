@@ -52,6 +52,7 @@ public:
 	// Docker history
 	void Update_ImGUI_Docker();
 	void Update_ImGUI_Docker_History();
+	void Update_ImGUI_Docker_SelectionEditor();
 
 private:
 	ImVec4		ConvertRgba8ToVec4(Rgba8 const& color);

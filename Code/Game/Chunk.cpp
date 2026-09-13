@@ -391,7 +391,17 @@ void Chunk::AddVertsForBlocksPerChunk_Default()
 
 		if (block == nullptr || block->m_blockData == AIR)	continue;
 
-		BlockDefinition* blockDefinition = BlockDefinition::GetByID((int)block->m_blockData); 
+		BlockDefinition* blockDefinition = nullptr;
+		if (m_owner->m_owner->m_isThesis)
+		{
+			blockDefinition = BlockDefinition::GetByID((int)block->m_blockData);
+
+		}
+		else
+		{
+			blockDefinition = m_owner->GetBlockByName((BlockID)block->m_blockData);
+		}
+
 		if (blockDefinition == nullptr)	continue;
 
 		IntVec3 localCoords = IndexToLocalCoords(blockIndex);

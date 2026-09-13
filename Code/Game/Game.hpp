@@ -79,7 +79,7 @@ public:
 
 public:
 	/// Make sure to check what class this project is for; SD3 and MT2 go in parallel
-	bool			m_isThesis											= true;
+	bool			m_isThesis											= false;
 
 public:
 	GameStates		m_gameState											= ATTRACT;
@@ -90,7 +90,6 @@ public:
 
 	World*			m_world												= nullptr;
 
-	bool			m_tempPauseInput									= false;
 	Clock			m_gameClock;
 
 	bool			m_canRenderDebugChunkInfo = false;

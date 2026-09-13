@@ -8,6 +8,7 @@ EditorSystem::EditorSystem(Game* game, ImGUISystem* imGuiSystem)
 	, m_imGuiSystem(imGuiSystem)
 {
 	// Construction
+	m_selectionEditor = new SelectionEditor(this);
 	m_selectionManager = new SelectionManager(this);
 
 	// Startup all Game-Related Subsystems
@@ -21,7 +22,7 @@ EditorSystem::EditorSystem(Game* game, ImGUISystem* imGuiSystem)
 EditorSystem::~EditorSystem()
 {
 	// UnSubscribe 
-	
+
 
 	// Shutdown all Game-Related Subsystem
 
@@ -30,6 +31,12 @@ EditorSystem::~EditorSystem()
 	{
 		delete m_selectionManager;
 		m_selectionManager = nullptr;
+	}
+
+	if (m_selectionEditor)
+	{
+		delete m_selectionEditor;
+		m_selectionEditor = nullptr;
 	}
 }
 

@@ -43,6 +43,12 @@
     <Filter Include="RUN_FILES\ChunkList">
       <UniqueIdentifier>{bad579a3-1546-4b7c-825a-0cdcd04cc3d0}</UniqueIdentifier>
     </Filter>
+    <Filter Include="EditorSystem\Systems">
+      <UniqueIdentifier>{6df78647-b582-498c-9a14-2da849855cce}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="EditorSystem\Structs">
+      <UniqueIdentifier>{6028be16-e386-43a1-bb48-702f906f6394}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="App.cpp">
@@ -75,17 +81,23 @@
     <ClCompile Include="BlockIterator.cpp">
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClCompile>
-    <ClCompile Include="SelectionManager.cpp">
-      <Filter>EditorSystem</Filter>
-    </ClCompile>
-    <ClCompile Include="EditorSystem.cpp">
-      <Filter>EditorSystem</Filter>
-    </ClCompile>
-    <ClCompile Include="ClipboardManager.cpp">
-      <Filter>EditorSystem</Filter>
-    </ClCompile>
     <ClCompile Include="Main_Windows.cpp">
       <Filter>Gameplay\Framework</Filter>
+    </ClCompile>
+    <ClCompile Include="ClipboardManager.cpp">
+      <Filter>EditorSystem\Systems</Filter>
+    </ClCompile>
+    <ClCompile Include="EditorSystem.cpp">
+      <Filter>EditorSystem\Systems</Filter>
+    </ClCompile>
+    <ClCompile Include="SelectionEditor.cpp">
+      <Filter>EditorSystem\Systems</Filter>
+    </ClCompile>
+    <ClCompile Include="SelectionManager.cpp">
+      <Filter>EditorSystem\Systems</Filter>
+    </ClCompile>
+    <ClCompile Include="BlockSelection.hpp">
+      <Filter>EditorSystem\Structs</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -122,17 +134,20 @@
     <ClInclude Include="BlockIterator.hpp">
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClInclude>
-    <ClInclude Include="SelectionManager.hpp">
-      <Filter>EditorSystem</Filter>
-    </ClInclude>
-    <ClInclude Include="EditorSystem.hpp">
-      <Filter>EditorSystem</Filter>
-    </ClInclude>
     <ClInclude Include="BlockRaycastResult.hpp">
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClInclude>
     <ClInclude Include="ClipboardManager.hpp">
-      <Filter>EditorSystem</Filter>
+      <Filter>EditorSystem\Systems</Filter>
+    </ClInclude>
+    <ClInclude Include="EditorSystem.hpp">
+      <Filter>EditorSystem\Systems</Filter>
+    </ClInclude>
+    <ClInclude Include="SelectionEditor.hpp">
+      <Filter>EditorSystem\Systems</Filter>
+    </ClInclude>
+    <ClInclude Include="SelectionManager.hpp">
+      <Filter>EditorSystem\Systems</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

@@ -210,6 +210,16 @@ void ImGUISystem::Update_ImGUI_Docker_History()
 }
 
 //-----------------------------------------------------------------------------------------------
+void ImGUISystem::Update_ImGUI_Docker_SelectionEditor()
+{
+	ImGui::Begin("Selection Editor");
+
+	ImVec2 size = ImGui::GetContentRegionAvail();
+
+	ImGui::End();
+}
+
+//-----------------------------------------------------------------------------------------------
 ImVec4 ImGUISystem::ConvertRgba8ToVec4(Rgba8 const& color)
 {
 	ImVec4 result;

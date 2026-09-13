@@ -148,7 +148,7 @@ void SelectionManager::ExtractSelection()
 	IntVec3 selectionMins = GetSelectionMins();
 	IntVec3 selectionMaxs = GetSelectionMaxs();
 
-	IntVec3 selectionDimensions = IntVec3(selectionMaxs.x - selectionMins.x, selectionMaxs.y - selectionMins.y, selectionMaxs.z - selectionMins.z);
+	IntVec3 selectionDimensions = IntVec3(selectionMaxs.x - selectionMins.x + 1, selectionMaxs.y - selectionMins.y + 1, selectionMaxs.z - selectionMins.z + 1);
 	unsigned long int totalBlocks = selectionDimensions.x * selectionDimensions.y * selectionDimensions.z;
 	
 	// Reset selection strcut
@@ -156,7 +156,7 @@ void SelectionManager::ExtractSelection()
 	m_selection.m_blockIDs.resize(totalBlocks);
 	m_selection.m_dimensions = selectionDimensions;
 	
-	// Extract 
+	// Extract blocks within the user selection
 	for (int z = 0; z < selectionDimensions.z; z++)
 	{
 		for (int y = 0; y < selectionDimensions.y; y++)
