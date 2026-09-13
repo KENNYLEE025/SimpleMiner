@@ -1026,26 +1026,8 @@ int Chunk::GlobalCoordsToIndex(int x, int y, int z)
 //-------------------------------------------------------------------------
 IntVec2 Chunk::GetChunkCoords(const IntVec3& globalCoords)
 {
-	int chunkCoordsX = 0;
-	int chunkCoordsY = 0;
-
-	if (globalCoords.x >= 0)
-	{
-		chunkCoordsX = globalCoords.x >> CHUNK_BITS_X;
-	}
-	else
-	{
-		chunkCoordsX = (globalCoords.x - CHUNK_MAX_X) >> CHUNK_BITS_X;
-	}
-
-	if (globalCoords.y >= 0)
-	{
-		chunkCoordsY = globalCoords.y >> CHUNK_BITS_Y;
-	}
-	else
-	{
-		chunkCoordsY = (globalCoords.y - CHUNK_MAX_Y) >> CHUNK_BITS_Y;
-	}
+	int chunkCoordsX = (int)floorf((float)globalCoords.x / (float)CHUNK_SIZE_X);
+	int chunkCoordsY = (int)floorf((float)globalCoords.y / (float)CHUNK_SIZE_Y);
 
 	return IntVec2(chunkCoordsX, chunkCoordsY);
 }
@@ -1074,8 +1056,8 @@ IntVec3 Chunk::GetGlobalCoords(const IntVec2& chunkCoords, int blockIndex)
 	int localY = (blockIndex & CHUNK_MASK_Y) >> CHUNK_BITS_X;
 	int localZ = (blockIndex & CHUNK_MASK_Z) >> (CHUNK_BITS_X + CHUNK_BITS_Y);
 
-	int globalX = (chunkCoords.x << CHUNK_BITS_X) + localX;
-	int globalY = (chunkCoords.y << CHUNK_BITS_Y) + localY;
+	int globalX = chunkCoords.x * CHUNK_SIZE_X + localX;
+	int globalY = chunkCoords.y * CHUNK_SIZE_Y + localY;
 	int globalZ = localZ;
 
 	return IntVec3(globalX, globalY, globalZ);

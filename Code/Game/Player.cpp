@@ -391,7 +391,6 @@ BlockIterator Player::GetHighestSolidBlockBelowPlayer() const
 	IntVec3 cameraCoords = Chunk::GetGlobalCoords(m_camera.GetPosition());
 
 	int startZ = cameraCoords.z;
-
 	if (startZ >= CHUNK_SIZE_Z)
 	{
 		startZ = CHUNK_SIZE_Z - 1;

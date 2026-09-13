@@ -528,7 +528,7 @@ BlockDefinition* World::GetBlockByName(BlockID blockID) const
 		case DIAMOND_ORE:				return BlockDefinition::GetByName("Diamond");
 		case ICE:						return BlockDefinition::GetByName("Ice");
 		case GLOWSTONE:					return BlockDefinition::GetByName("Glowstone");
-		case CHISELED_STONE_BRICKS:		return BlockDefinition::GetByName("Chiseled Brick");
+		case CHISELED_STONE_BRICKS:		return BlockDefinition::GetByName("ChiseledBrick");
 		default:						return nullptr;
 	}
 }
