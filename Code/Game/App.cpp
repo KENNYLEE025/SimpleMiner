@@ -27,6 +27,7 @@ App::App()
 	config.m_renderConfig.m_renderType = RenderingType::DIRECTX11;
 	config.m_imguiConfig.m_isEnabled = true;
 
+	g_app = this;
 	g_engine = new Engine(config);
 	m_game = new Game();
 
@@ -71,10 +72,6 @@ void App::AddTextToDevConsole()
 
 	EventArgs args;
 	g_engine->m_events->FireEvent("help", args);
-
-	g_engine->m_console->AddLine("Debug Renderer Commands", headerColor);
-	g_engine->m_console->AddLine("DebugRenderClear - clears debug objects", commandLineColor);
-	g_engine->m_console->AddLine("DebugRenderToggle - toggles debug objects", commandLineColor);
 }
 
 //-------------------------------------------------------------------------

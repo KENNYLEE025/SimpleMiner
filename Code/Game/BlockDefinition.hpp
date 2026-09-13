@@ -26,9 +26,20 @@ public:
 	bool m_isSolid = false;
 	bool m_isOpaque = false;
 
-	IntVec2 m_topSpriteCoords = IntVec2::ZERO;
-	IntVec2 m_bottomSpriteCoords = IntVec2::ZERO;
-	IntVec2 m_sideSpriteCoords = IntVec2::ZERO;
+	// SD + Thesis
+	IntVec2 m_topSpriteCoords		= IntVec2::ZERO;
+	IntVec2 m_bottomSpriteCoords	= IntVec2::ZERO;
+	
+	// SD Only
+	IntVec2 m_sideSpriteCoords		= IntVec2::ZERO;
+
+	// Thesis Only
+	IntVec2 m_westSpriteCoords		= IntVec2::ZERO;
+	IntVec2 m_eastSpriteCoords		= IntVec2::ZERO;
+	IntVec2 m_northSpriteCoords		= IntVec2::ZERO;
+	IntVec2 m_southSpriteCoords		= IntVec2::ZERO;
+
+	Rgba8 m_tintOverride = Rgba8::WHITE;
 
 public:
 	static std::vector<BlockDefinition*> s_definitions;

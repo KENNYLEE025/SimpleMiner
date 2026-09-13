@@ -58,6 +58,8 @@ public:
 	void			DeleteWorld();
 	void			ChangeWorldGenerationPreset();
 
+	void			AddTextToConsole();
+	
 	void			Update();
 	void			Update_AttractState(float deltaSeconds);
 	void			Update_WorldGenerationMenuState(float deltaSeconds);
@@ -79,34 +81,34 @@ public:
 
 public:
 	/// Make sure to check what class this project is for; SD3 and MT2 go in parallel
-	bool			m_isThesis											= false;
+	bool					m_isThesis											= false;
 
 public:
-	GameStates		m_gameState											= ATTRACT;
-	Player*			m_player											= nullptr;
+	GameStates				m_gameState											= ATTRACT;
+	Player*					m_player											= nullptr;
 
-	Camera*			m_playerViewCamera									= nullptr;
-	Camera*			m_screenCamera										= nullptr;
+	Camera*					m_playerViewCamera									= nullptr;
+	Camera*					m_screenCamera										= nullptr;
 
-	World*			m_world												= nullptr;
+	World*					m_world												= nullptr;
 
-	Clock			m_gameClock;
+	Clock					m_gameClock;
 
-	bool			m_canRenderDebugChunkInfo = false;
+	bool					m_canRenderDebugChunkInfo = false;
 
-	bool			m_canToggleImGUI = false;
+	bool					m_canToggleImGUI = false;
 
-	ImGUISystem*	m_imGuiSystem = nullptr;
-	EditorSystem*	m_editorSystem = nullptr;
+	ImGUISystem*			m_imGuiSystem = nullptr;
+	EditorSystem*			m_editorSystem = nullptr;
 
-	WorldGenerationType	m_worldGenerationType = WORLD_DEFAULT;
+	WorldGenerationType		m_worldGenerationType = WORLD_DEFAULT;
 
 protected:
-	std::vector<Vertex> m_gridVerts;
-	std::vector<Vertex> m_worldArrowBasisVerts;
-	std::vector<Vertex> m_cameraArrowBasisVerts;
+	std::vector<Vertex>		m_gridVerts;
+	std::vector<Vertex>		m_worldArrowBasisVerts;
+	std::vector<Vertex>		m_cameraArrowBasisVerts;
 
-	BitmapFont*			m_bitmapFont = nullptr;
+	BitmapFont*				m_bitmapFont = nullptr;
 
 private:
 	void			StartupCameras();

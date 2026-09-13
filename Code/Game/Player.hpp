@@ -3,6 +3,7 @@
 #include "Game/Game.hpp"
 #include "Game/BlockIterator.hpp"
 #include "Game/BlockRaycastResult.hpp"
+#include "Engine/Core/EventSystem.hpp"
 #include "Engine/Renderer/Camera.hpp"
 
 //-------------------------------------------------------------------------
@@ -54,6 +55,11 @@ public:
 
 	Vec3 GetForward() const;
 
+	void OnCommand_settint(EventArgs& args);
+
+public:
+	static bool Command_settint(EventArgs& args);
+
 private:
 	void ApplyPlayerCameraMovementViaInput(float deltaSeconds);
 
@@ -70,6 +76,8 @@ public:
 	std::vector<Block*>			m_availableBlocks;
 	Block*						m_selectedBlock = nullptr;
 	
+	Rgba8						m_playerPlacementTint = Rgba8::WHITE;
+
 	Camera						m_camera;
 	SpectatorMode				m_spectatorMode = FREECAM_XYZ;
 	

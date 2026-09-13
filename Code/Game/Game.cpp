@@ -20,14 +20,6 @@
 Game::Game()
 	: m_gameClock(Clock::GetSystemClock())
 {
-	if (m_isThesis)
-	{
-		BlockDefinition::InitializeDefinitions("Data/Definitions/BlockSpriteSheet_BlockDefinitions_Thesis.xml");
-	}
-	else
-	{
-		BlockDefinition::InitializeDefinitions("Data/Definitions/BlockSpriteSheet_BlockDefinitions.xml");
-	}
 	Startup();
 }
 
@@ -45,7 +37,19 @@ void Game::Startup()
 	m_bitmapFont = g_engine->m_renderer->CreateOrGetBitmapFont("Data/Fonts/SquirrelFixedFont");
 	StartupCameras();
 	InitializeGrid();
+	AddTextToConsole();
+}
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::AddTextToConsole()
+{
+	if (m_isThesis)
+	{
+		g_engine->m_console->AddLine("pos1             - Sets position one to the camera's position or user's input for XYZ", DevConsole::COLOR_INFO_MINOR);
+		g_engine->m_console->AddLine("pos2             - Sets position two to the camera's position or user's input for XYZ", DevConsole::COLOR_INFO_MINOR);
+		g_engine->m_console->AddLine("clearpos         - Clears user selection (pos1 and pos2)", DevConsole::COLOR_INFO_MINOR);
+		g_engine->m_console->AddLine("selectioninfo    - Extracts the contents of the user selection that they have created", DevConsole::COLOR_INFO_MINOR);
+	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -62,6 +66,15 @@ void Game::Shutdown()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::StartGame()
 {
+	if (m_isThesis)
+	{
+		BlockDefinition::InitializeDefinitions("Data/Definitions/BlockSpriteSheet_BlockDefinitions_Thesis.xml");
+	}
+	else
+	{
+		BlockDefinition::InitializeDefinitions("Data/Definitions/BlockSpriteSheet_BlockDefinitions.xml");
+	}
+
 	AddPlayerToScene();
 	AddWorld();
 	m_imGuiSystem = new ImGUISystem(this);

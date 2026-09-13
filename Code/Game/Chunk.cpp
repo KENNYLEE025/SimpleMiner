@@ -1,12 +1,13 @@
 #include "Game/Chunk.hpp"
 
 #include "Game/App.hpp"
-#include "Engine/Math/AABB3.hpp"
-#include "Engine/Math/Easing.hpp"
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
 #include "Engine/Core/FileUtils.hpp"
+#include "Engine/Core/Rgba8.hpp"
 #include "Engine/Core/VertexUtils.hpp"
+#include "Engine/Math/AABB3.hpp"
+#include "Engine/Math/Easing.hpp"
 
 #include "ThirdParty/Noise/RawNoise.hpp"
 #include "ThirdParty/Noise/SmoothNoise.hpp"
@@ -234,7 +235,7 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 					{
 						blockData = WATER;
 						definition = BlockDefinition::GetByName("Water");
-					}	
+					}
 				}
 
 				/// Surface block (grass vs sand by humidity and elevation)
@@ -249,6 +250,11 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 					{
 						blockData = GRASS_BLOCK;
 						definition = BlockDefinition::GetByName("Grass");
+					}
+
+					if (m_owner->m_owner->m_isThesis && temperature > 0.7f)
+					{
+						definition->m_tintOverride = Rgba8(255, 255, 150, 255);
 					}
 				}
 
@@ -395,7 +401,6 @@ void Chunk::AddVertsForBlocksPerChunk_Default()
 		if (m_owner->m_owner->m_isThesis)
 		{
 			blockDefinition = BlockDefinition::GetByID((int)block->m_blockData);
-
 		}
 		else
 		{
@@ -426,13 +431,36 @@ void Chunk::AddVertsForBlocksPerChunk_Default()
 
 		Vec2 topBlockTextureMins	= Vec2((float)blockDefinition->m_topSpriteCoords.x / (float)spriteSheetDimensionsX, (float)blockDefinition->m_topSpriteCoords.y / (float)spriteSheetDimensionsY);
 		Vec2 topBlockTextureMaxs	= Vec2((float)(blockDefinition->m_topSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(blockDefinition->m_topSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+		
 		Vec2 bottomBlockTextureMins = Vec2((float)blockDefinition->m_bottomSpriteCoords.x / (float)spriteSheetDimensionsX, (float)blockDefinition->m_bottomSpriteCoords.y / (float)spriteSheetDimensionsY);
 		Vec2 bottomBlockTextureMaxs = Vec2((float)(blockDefinition->m_bottomSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(blockDefinition->m_bottomSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+		
 		Vec2 sideBlockTextureMins	= Vec2((float)blockDefinition->m_sideSpriteCoords.x / (float)spriteSheetDimensionsX, (float)blockDefinition->m_sideSpriteCoords.y / (float)spriteSheetDimensionsY);
 		Vec2 sideBlockTextureMaxs	= Vec2((float)(blockDefinition->m_sideSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(blockDefinition->m_sideSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
 
-		// N, E, S, W, T, B
-		AddBlocksForChunk_Default(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(sideBlockTextureMins, sideBlockTextureMaxs),canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide);
+		if (m_owner->m_owner->m_isThesis)
+		{
+			Vec2 northBlockTextureMins = Vec2((float)blockDefinition->m_northSpriteCoords.x / (float)spriteSheetDimensionsX, (float)blockDefinition->m_northSpriteCoords.y / (float)spriteSheetDimensionsY);
+			Vec2 northBlockTextureMaxs = Vec2((float)(blockDefinition->m_northSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(blockDefinition->m_northSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+
+			Vec2 eastBlockTextureMins = Vec2((float)blockDefinition->m_eastSpriteCoords.x / (float)spriteSheetDimensionsX, (float)blockDefinition->m_eastSpriteCoords.y / (float)spriteSheetDimensionsY);
+			Vec2 eastBlockTextureMaxs = Vec2((float)(blockDefinition->m_eastSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(blockDefinition->m_eastSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+
+			Vec2 southBlockTextureMins = Vec2((float)blockDefinition->m_southSpriteCoords.x / (float)spriteSheetDimensionsX, (float)blockDefinition->m_southSpriteCoords.y / (float)spriteSheetDimensionsY);
+			Vec2 southBlockTextureMaxs = Vec2((float)(blockDefinition->m_southSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(blockDefinition->m_southSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+
+			Vec2 westBlockTextureMins = Vec2((float)blockDefinition->m_westSpriteCoords.x / (float)spriteSheetDimensionsX, (float)blockDefinition->m_westSpriteCoords.y / (float)spriteSheetDimensionsY);
+			Vec2 westBlockTextureMaxs = Vec2((float)(blockDefinition->m_westSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(blockDefinition->m_westSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+
+			AddBlocksForChunk_PerFace(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs),
+				AABB2(northBlockTextureMins, northBlockTextureMaxs), AABB2(southBlockTextureMins, southBlockTextureMaxs), AABB2(westBlockTextureMins, westBlockTextureMaxs), AABB2(eastBlockTextureMins, eastBlockTextureMaxs),
+				canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, blockDefinition->m_tintOverride);
+		}
+		else
+		{
+			AddBlocksForChunk_Default(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(sideBlockTextureMins, sideBlockTextureMaxs),
+				canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide);
+		}
  	}
 
 	if (m_vertexBuffer)
@@ -696,6 +724,8 @@ int Chunk::GetIndexFromBlockCoords(IntVec3 const& coords) const
 //-------------------------------------------------------------------------
 void Chunk::AddBlocksForChunk_Legacy(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox, Rgba8 const& tint)
 {
+	UNUSED(tint);
+
 	Vec3 A = Vec3(block.m_mins.x, block.m_mins.y, block.m_mins.z);	// Bottom Left Near		A		f O ----- O h
 	Vec3 B = Vec3(block.m_mins.x, block.m_mins.y, block.m_maxs.z);	// Bottom Left Far		B		 /|		 /|
 	Vec3 C = Vec3(block.m_mins.x, block.m_maxs.y, block.m_mins.z);	// Bottom Right Near	C	  e O +---- O | g
@@ -719,10 +749,7 @@ void Chunk::AddBlocksForChunk_Legacy(std::vector<VertexPCUTBN>& verts, std::vect
 	Vec2 bottomTexturesBottomRight	= Vec2(bottomTextureUVBox.m_maxs.x, bottomTextureUVBox.m_mins.y);
 	Vec2 bottomTexturesTopLeft		= Vec2(bottomTextureUVBox.m_mins.x, bottomTextureUVBox.m_maxs.y);
 	Vec2 bottomTexturesTopRight		= Vec2(bottomTextureUVBox.m_maxs.x, bottomTextureUVBox.m_maxs.y);
-	if (tint == Rgba8(0, 0, 0, 0))
-	{
 
-	}
 	Rgba8 const tbColor = Rgba8::WHITE;					// Top and bottom block faces should have their vertex colors tinted white(255, 255, 255).
 	Rgba8 const weColor = Rgba8(230, 230, 230, 255);	// East and west faces are tinted light grey(230, 230, 230).
 	Rgba8 const nsColor = Rgba8(200, 200, 200, 255);	// North and south faces are a slightly darker grey(200, 200, 200).
@@ -805,6 +832,92 @@ void Chunk::AddBlocksForChunk_Default(std::vector<VertexPCUTBN>& verts, std::vec
 	// +Z (Top)
 	if (canAddTopSide)		AddVertsForQuad3D(verts, indexes, B, F, H, D, tbColor, topTexturesBottomLeft, topTexturesBottomRight, topTexturesTopRight, topTexturesTopLeft);
 
+}
+
+void Chunk::AddBlocksForChunk_PerFace(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, Rgba8 const& tint)
+{
+	//             D O-----------O H
+	//              /|          /|
+	//             / |         / |
+	//          B O-----------O F |
+	//            |  |        |  |
+	//            |  O C------|--O G
+	//            | /         | /
+	//            |/          |/
+	//          A O-----------O E
+
+	Vec3 A = Vec3(block.m_mins.x, block.m_mins.y, block.m_mins.z);
+	Vec3 B = Vec3(block.m_mins.x, block.m_mins.y, block.m_maxs.z);
+	Vec3 C = Vec3(block.m_mins.x, block.m_maxs.y, block.m_mins.z);
+	Vec3 D = Vec3(block.m_mins.x, block.m_maxs.y, block.m_maxs.z);
+	Vec3 E = Vec3(block.m_maxs.x, block.m_mins.y, block.m_mins.z);
+	Vec3 F = Vec3(block.m_maxs.x, block.m_mins.y, block.m_maxs.z);
+	Vec3 G = Vec3(block.m_maxs.x, block.m_maxs.y, block.m_mins.z);
+	Vec3 H = Vec3(block.m_maxs.x, block.m_maxs.y, block.m_maxs.z);
+
+	// Top UVs
+	Vec2 topTexturesBottomLeft		= Vec2(topTextureUVBox.m_mins.x, topTextureUVBox.m_mins.y);
+	Vec2 topTexturesBottomRight		= Vec2(topTextureUVBox.m_maxs.x, topTextureUVBox.m_mins.y);
+	Vec2 topTexturesTopLeft			= Vec2(topTextureUVBox.m_mins.x, topTextureUVBox.m_maxs.y);
+	Vec2 topTexturesTopRight		= Vec2(topTextureUVBox.m_maxs.x,topTextureUVBox.m_maxs.y);
+
+	// Bottom UVs
+	Vec2 bottomTexturesBottomLeft	= Vec2(bottomTextureUVBox.m_mins.x, bottomTextureUVBox.m_mins.y);
+	Vec2 bottomTexturesBottomRight	= Vec2(bottomTextureUVBox.m_maxs.x, bottomTextureUVBox.m_mins.y);
+	Vec2 bottomTexturesTopLeft		= Vec2(bottomTextureUVBox.m_mins.x, bottomTextureUVBox.m_maxs.y);
+	Vec2 bottomTexturesTopRight		= Vec2(bottomTextureUVBox.m_maxs.x, bottomTextureUVBox.m_maxs.y);
+
+	// North UVs
+	Vec2 northTexturesBottomLeft	= Vec2(northTextureUVBox.m_mins.x, northTextureUVBox.m_mins.y);
+	Vec2 northTexturesBottomRight	= Vec2(northTextureUVBox.m_maxs.x, northTextureUVBox.m_mins.y);
+	Vec2 northTexturesTopLeft		= Vec2(northTextureUVBox.m_mins.x, northTextureUVBox.m_maxs.y);
+	Vec2 northTexturesTopRight		= Vec2(northTextureUVBox.m_maxs.x, northTextureUVBox.m_maxs.y);
+
+	// South UVs
+	Vec2 southTexturesBottomLeft	= Vec2(southTextureUVBox.m_mins.x, southTextureUVBox.m_mins.y);
+	Vec2 southTexturesBottomRight	= Vec2(southTextureUVBox.m_maxs.x, southTextureUVBox.m_mins.y);
+	Vec2 southTexturesTopLeft		= Vec2(southTextureUVBox.m_mins.x, southTextureUVBox.m_maxs.y);
+	Vec2 southTexturesTopRight		= Vec2(southTextureUVBox.m_maxs.x, southTextureUVBox.m_maxs.y);
+
+	// West UVs
+	Vec2 westTexturesBottomLeft		= Vec2(westTextureUVBox.m_mins.x, westTextureUVBox.m_mins.y);
+	Vec2 westTexturesBottomRight	= Vec2(westTextureUVBox.m_maxs.x, westTextureUVBox.m_mins.y);
+	Vec2 westTexturesTopLeft		= Vec2(westTextureUVBox.m_mins.x, westTextureUVBox.m_maxs.y);
+	Vec2 westTexturesTopRight		= Vec2(westTextureUVBox.m_maxs.x, westTextureUVBox.m_maxs.y );
+
+	// East UVs
+	Vec2 eastTexturesBottomLeft		= Vec2(eastTextureUVBox.m_mins.x, eastTextureUVBox.m_mins.y);
+	Vec2 eastTexturesBottomRight	= Vec2(eastTextureUVBox.m_maxs.x, eastTextureUVBox.m_mins.y);
+	Vec2 eastTexturesTopLeft		= Vec2(eastTextureUVBox.m_mins.x, eastTextureUVBox.m_maxs.y);
+	Vec2 eastTexturesTopRight		= Vec2(eastTextureUVBox.m_maxs.x, eastTextureUVBox.m_maxs.y);
+
+	// Preserve your existing Minecraft-style directional shading.
+	Rgba8 tbColor = Rgba8::WHITE;
+	Rgba8 weColor = Rgba8(230, 230, 230, 255);
+	Rgba8 nsColor = Rgba8(200, 200, 200, 255);
+
+	// Tint override (if applicable)
+	tbColor = tbColor.GetMultiplicativeBlend(tbColor, tint);
+	weColor = weColor.GetMultiplicativeBlend(weColor, tint);
+	nsColor = nsColor.GetMultiplicativeBlend(nsColor, tint);
+
+	// -X = West
+	if (canAddWestSide)		AddVertsForQuad3D(verts, indexes, C, A, B, D, weColor, westTexturesBottomLeft, westTexturesBottomRight, westTexturesTopRight, westTexturesTopLeft);
+
+	// +X = East
+	if (canAddEastSide)		AddVertsForQuad3D(verts, indexes, E, G, H, F, weColor, eastTexturesBottomLeft, eastTexturesBottomRight, eastTexturesTopRight, eastTexturesTopLeft);
+	
+	// -Y = South
+	if (canAddSouthSide)	AddVertsForQuad3D(verts, indexes, A, E, F, B, nsColor, southTexturesBottomLeft, southTexturesBottomRight, southTexturesTopRight, southTexturesTopLeft);
+	
+	// +Y = North
+	if (canAddNorthSide)	AddVertsForQuad3D( verts, indexes, G, C, D, H, nsColor, northTexturesBottomLeft, northTexturesBottomRight, northTexturesTopRight, northTexturesTopLeft);
+
+	// -Z = Bottom
+	if (canAddBottomSide)	AddVertsForQuad3D(verts, indexes, A, C, G, E, tbColor, bottomTexturesBottomLeft, bottomTexturesBottomRight, bottomTexturesTopRight, bottomTexturesTopLeft);
+	
+	// +Z = Top
+	if (canAddTopSide)		AddVertsForQuad3D(verts, indexes, B, F, H, D, tbColor, topTexturesBottomLeft, topTexturesBottomRight, topTexturesTopRight, topTexturesTopLeft);
 }
 
 //-------------------------------------------------------------------------

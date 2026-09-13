@@ -6,12 +6,16 @@
 #include "Engine/Window/Window.hpp"
 #include "Engine/Math/MathUtils.hpp"
 
+extern Player* g_player = nullptr;
+
 //-------------------------------------------------------------------------
 Player::Player(Game* owner)
 	: m_game(owner)
 {
 	InitializeDefaultPlayerProperties();
 	InitializeHotbar();
+
+	g_player = this;
 }
 
 //-------------------------------------------------------------------------
@@ -172,15 +176,13 @@ void Player::Update_OnBlockPlace_Raycast()
 	if (!block)	return;
 
 	block->m_blockData = m_selectedBlock->m_blockData;
-
+	
 	Chunk* chunk = blockIterator.m_chunk;
 	if (chunk)
 	{
 		chunk->m_isDirtyChunk = true;
 		chunk->m_needsSaving = true;
 	}
-
-
 }
 
 //-------------------------------------------------------------------------
@@ -246,12 +248,45 @@ Vec3 Player::GetForward() const
 }
 
 //-------------------------------------------------------------------------
+void Player::OnCommand_settint(EventArgs& args)
+{
+	unsigned char r = static_cast<unsigned char>(args.GetValue("r", m_playerPlacementTint.r));
+	unsigned char g = static_cast<unsigned char>(args.GetValue("r", m_playerPlacementTint.g));
+	unsigned char b = static_cast<unsigned char>(args.GetValue("r", m_playerPlacementTint.b));
+	unsigned char a = static_cast<unsigned char>(args.GetValue("r", m_playerPlacementTint.a));
+	m_playerPlacementTint = Rgba8(r, g, b, a);
+}
+
+//-------------------------------------------------------------------------
 void Player::Update_SpectatorMode()
 {
 	if (g_engine->m_input->WasKeyJustPressed('C'))
 	{
 		m_spectatorMode = m_spectatorMode == FREECAM_XY ? FREECAM_XYZ : FREECAM_XY;
 	}
+}
+
+//-------------------------------------------------------------------------
+bool Player::Command_settint(EventArgs& args)
+{
+	if (!g_player)
+	{
+		g_engine->m_console->AddLine("ERROR: g_player is not initialized", DevConsole::COLOR_ERROR);
+		return true;
+	}
+	if (!g_player->m_game)
+	{
+		g_engine->m_console->AddLine("ERROR: g_player->m_game is not initialized", DevConsole::COLOR_ERROR);
+		return true;
+	}
+	if (!args.HasKey("r") || !args.HasKey("g") || !args.HasKey("b") || !args.HasKey("a"))
+	{
+		g_engine->m_console->AddLine("ERROR: rgba values must be explicitly stated", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: settint r=128 g=122 b=200 a=255", DevConsole::COLOR_ERROR);
+		return true;
+	}
+	g_player->OnCommand_settint(args);
+	return true;
 }
 
 //-------------------------------------------------------------------------

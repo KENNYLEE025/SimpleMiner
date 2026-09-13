@@ -1,5 +1,7 @@
 #include "Game/BlockDefinition.hpp"
 
+#include "Game/App.hpp"
+#include "Game/Game.hpp"
 #include "Engine/Core/ErrorWarningAssert.hpp"
 #include "Engine/Core/XmlUtils.hpp"
 
@@ -20,6 +22,15 @@ BlockDefinition::BlockDefinition(XmlElement const& element)
 	m_topSpriteCoords		= ParseXmlAttribute(element, "topSpriteCoords", m_topSpriteCoords);
 	m_bottomSpriteCoords	= ParseXmlAttribute(element, "bottomSpriteCoords", m_bottomSpriteCoords);
 	m_sideSpriteCoords		= ParseXmlAttribute(element, "sideSpriteCoords", m_sideSpriteCoords);
+
+	// This is to check whether thesis mode is enabled
+	if (g_app->m_game->m_isThesis)
+	{
+		m_westSpriteCoords	= ParseXmlAttribute(element, "westSpriteCoords", m_westSpriteCoords);
+		m_eastSpriteCoords	= ParseXmlAttribute(element, "eastSpriteCoords", m_eastSpriteCoords);
+		m_northSpriteCoords = ParseXmlAttribute(element, "northSpriteCoords", m_northSpriteCoords);
+		m_southSpriteCoords = ParseXmlAttribute(element, "southSpriteCoords", m_southSpriteCoords);
+	}
 }
 
 //-------------------------------------------------------------------------
@@ -65,4 +76,3 @@ BlockDefinition* BlockDefinition::GetByID(int id)
 
 	return nullptr;
 }
-
