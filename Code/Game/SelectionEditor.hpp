@@ -2,6 +2,9 @@
 
 #include "Game/BlockSelection.hpp"
 
+#include "Engine/Math/AABB2.hpp"
+#include "Engine/Renderer/Camera.hpp"
+
 class EditorSystem;
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -23,9 +26,13 @@ public:
 	BlockSelection const& GetSelection() const;
 	BlockSelection& GetSelection();
 
+	void SetViewport(AABB2 const& viewport);
+
 private:
 	EditorSystem* m_owner = nullptr;
 
 	BlockSelection m_blockSelection;
 	bool m_hasSelection = false;
+
+	Camera m_camera;
 };

@@ -188,7 +188,8 @@ void ImGUISystem::Update_ImGUI_Docker()
 
 		// Right side vertical split
 		ImGui::DockBuilderSplitNode(dockIDMain, ImGuiDir_Right, 0.20f, &dockIDRight, &dockIDMain);
-		
+
+		// Components on Left and Bottom
 		ImGuiID dockIDTopLeft		= 0;
 		ImGuiID dockIDBottomLeft	= 0;
 		ImGuiID dockIDTopRight		= 0;
@@ -202,7 +203,7 @@ void ImGUISystem::Update_ImGUI_Docker()
 
 		// Populate Docker structure for content
 		ImGui::DockBuilderDockWindow("Properties", dockIDTopLeft);
-		ImGui::DockBuilderDockWindow("Scene", dockIDBottomLeft);
+		ImGui::DockBuilderDockWindow("Selection Editor###SecondaryViewport", dockIDBottomLeft);
 		ImGui::DockBuilderDockWindow("Tools",dockIDTopRight);
 		ImGui::DockBuilderDockWindow("History", dockIDBottomRight);
 
@@ -217,7 +218,6 @@ void ImGUISystem::Update_ImGUI_Docker()
 	{
 		Vec2 viewportMins = Vec2(centralNode->Pos.x, centralNode->Pos.y);
 		Vec2 viewportMaxs(centralNode->Pos.x + centralNode->Size.x, centralNode->Pos.y + centralNode->Size.y);
-		m_worldViewport = AABB2(viewportMins, viewportMaxs);
 	}
 
 	// 3. Submit windows
@@ -225,15 +225,12 @@ void ImGUISystem::Update_ImGUI_Docker()
 	ImGui::Text("Properties");
 	ImGui::End();
 
-	ImGui::Begin("Scene");
-	ImGui::Text("Scene");
-	ImGui::End();
-
 	ImGui::Begin("Tools");
 	ImGui::Text("Tools");
 	ImGui::End();
 
 	Update_ImGUI_Docker_History();
+	Update_ImGUI_Docker_SecondaryViewport();
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -260,11 +257,29 @@ void ImGUISystem::Update_ImGUI_Docker_History()
 }
 
 //-----------------------------------------------------------------------------------------------
-void ImGUISystem::Update_ImGUI_Docker_SelectionEditor()
+void ImGUISystem::Update_ImGUI_Docker_SecondaryViewport()
 {
-	ImGui::Begin("Selection Editor");
+	char const* windowName = nullptr;
 
-	ImVec2 size = ImGui::GetContentRegionAvail();
+	if (m_owner->m_mainViewportSpace == VIEWPORT_WORLD)
+	{
+		windowName = "Selection Editor###SecondaryViewport";
+	}
+	else
+	{
+		windowName = "World###SecondaryViewport";
+	}
+
+	ImGuiWindowFlags flags = ImGuiWindowFlags_NoBackground;
+
+	ImGui::Begin(windowName, nullptr, flags);
+	
+	ImVec2 contentMins = ImGui::GetCursorScreenPos();
+	ImVec2 contentSize = ImGui::GetContentRegionAvail();
+	ImVec2 contentMaxs = ImVec2(contentMins.x + contentSize.x, contentMins.y + contentSize.y);
+
+	m_secondaryViewport = AABB2(Vec2(contentMins.x, contentMins.y), Vec2(contentMaxs.x, contentMaxs.y));
+	m_isSecondaryViewportHovered = ImGui::IsWindowHovered();
 
 	ImGui::End();
 }
@@ -293,6 +308,22 @@ std::string ImGUISystem::GetCurrentTimestamp() const
 	formattedTime << std::put_time(&localTime, "%Y-%m-%d %H:%M:%S");
 
 	return formattedTime.str();
+}
+
+//-----------------------------------------------------------------------------------------------
+AABB2 ImGUISystem::GetNormalizedViewport(AABB2 const& viewport) const
+{
+	IntVec2 clientDimensions = g_engine->m_window->GetClientDimensions();
+	Vec2 mins = Vec2(viewport.m_mins.x / (float)clientDimensions.x, viewport.m_mins.y / (float)clientDimensions.y);
+	Vec2 maxs = Vec2(viewport.m_maxs.x / (float)clientDimensions.x, viewport.m_maxs.y / (float)clientDimensions.y);
+
+	return AABB2(mins, maxs);
+}
+
+//-----------------------------------------------------------------------------------------------
+AABB2 ImGUISystem::GetSecondaryViewport() const
+{
+	return GetNormalizedViewport(m_secondaryViewport);
 }
 
 //-----------------------------------------------------------------------------------------------

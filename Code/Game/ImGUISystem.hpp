@@ -30,33 +30,38 @@ public:
 	ImGUISystem(Game* owner);
 	~ImGUISystem();
 
-	void InitializeFonts();
+	void		InitializeFonts();
 
-	void Update(float deltaSeconds);
+	void		Update(float deltaSeconds);
 
 	// Hotbar Related Functions
-	void Update_ImGuiStyle();
-	void Update_MainMenuBar();
-	void Update_ImGUI_File();
-	void Update_ImGUI_Edit();
-	void Update_ImGUI_Tools();
-	void Update_ImGUI_Window();
-	void Update_ImGUI_Help();
+	void		Update_ImGuiStyle();
+	void		Update_MainMenuBar();
+	void		Update_ImGUI_File();
+	void		Update_ImGUI_Edit();
+	void		Update_ImGUI_Tools();
+	void		Update_ImGUI_Window();
+	void		Update_ImGUI_Help();
 
 	// Logging Functions
-	void AddMessageToLog(std::string const& messageText, MessageType type, bool canAddToConsole = true);
+	void		AddMessageToLog(std::string const& messageText, MessageType type, bool canAddToConsole = true);
 	
 	// ImGUI Widget
-	void Update_ImGui_BlockInfoWidget();
+	void		Update_ImGui_BlockInfoWidget();
 	
 	// Docker history
-	void Update_ImGUI_Docker();
-	void Update_ImGUI_Docker_History();
-	void Update_ImGUI_Docker_SelectionEditor();
+	void		Update_ImGUI_Docker();
+	void		Update_ImGUI_Docker_History();
+	void		Update_ImGUI_Docker_SecondaryViewport();
+
+	// Viewport Helper Functions
+	AABB2		GetNormalizedViewport(AABB2 const& viewport) const;
+	AABB2		GetSecondaryViewport() const;
 
 private:
 	ImVec4		ConvertRgba8ToVec4(Rgba8 const& color);
 	std::string GetCurrentTimestamp() const;
+
 
 public:
 	Game* m_owner;
@@ -68,8 +73,11 @@ public:
 	bool m_canShowLogs = false;
 
 	std::vector<LogContext> m_messageLog;
+
 private:
 	bool m_isDockerInitialized = false;
-	AABB2 m_worldViewport;
 
+	// Local space
+	AABB2 m_secondaryViewport;
+	bool m_isSecondaryViewportHovered = false;
 };

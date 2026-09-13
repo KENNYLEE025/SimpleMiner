@@ -263,6 +263,18 @@ void Game::Update_DebugKeyboard(float deltaSeconds)
 	UNUSED(deltaSeconds);
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F1))	m_canToggleImGUI = !m_canToggleImGUI;
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F2))	m_canRenderDebugChunkInfo = !m_canRenderDebugChunkInfo;
+
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F3))
+	{
+		if (m_mainViewportSpace == VIEWPORT_WORLD)
+		{
+			SetMainViewportSpace(VIEWPORT_LOCAL);
+		}
+		else
+		{
+			SetMainViewportSpace(VIEWPORT_WORLD);
+		}
+	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -325,23 +337,7 @@ void Game::Render() const
 		case TERRAIN_GENERATION_MENU:	Render_WorldGenerationMenuState();	break;
 		case GAME:						Render_InGameState();				break;
 	}
-	if (m_gameState == ATTRACT)
-	{
-		Render_AttractState();
-	}
-	else if (m_gameState == GAME)
-	{
-		Render_InGameState();
-	}
-
-	g_engine->m_renderer->BeginCamera(*m_screenCamera);
-	RenderUI();
-	if (m_canRenderDebugChunkInfo && m_gameState == GAME)
-	{
-		RenderDebugChunkInfo();
-	}
-	RenderConsole();
-	g_engine->m_renderer->EndCamera(*m_screenCamera);	
+	Render_ScreenInfo();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -513,21 +509,24 @@ void Game::Render_WorldGenerationMenuState() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::Render_InGameState() const
 {
-	if (m_player)
+	Render_MainViewport();
+	if (m_canToggleImGUI)
 	{
-		g_engine->m_renderer->BeginCamera(m_player->GetCamera());
-
-		RenderPlayer();
-		m_world->Render();
-
-		if (m_editorSystem)	m_editorSystem->Render();
-
-		RenderBasis();
-		RenderBasisLabels();
-		// RenderGrid();
-
-		g_engine->m_renderer->EndCamera(m_player->GetCamera());
+		Render_SecondaryViewport();
 	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::Render_ScreenInfo() const
+{
+	g_engine->m_renderer->BeginCamera(*m_screenCamera);
+	RenderUI();
+	if (m_canRenderDebugChunkInfo && m_gameState == GAME)
+	{
+		RenderDebugChunkInfo();
+	}
+	RenderConsole();
+	g_engine->m_renderer->EndCamera(*m_screenCamera);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -653,4 +652,99 @@ void Game::RenderDebugChunkInfo() const
 	m_bitmapFont->AddVertsForText2D(verts, text, textPosition, fontSize, Rgba8::WHITE);
 	g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
 	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::Render_MainViewport() const
+{
+	AABB2 mianViewport = AABB2::ZERO_TO_ONE;
+	if (m_mainViewportSpace == VIEWPORT_WORLD)
+	{
+		RenderWorldViewport(mianViewport);
+	}
+	else if (m_mainViewportSpace == VIEWPORT_LOCAL)
+	{
+		RenderLocalViewport(mianViewport);
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::Render_SecondaryViewport() const
+{
+	if (!m_canToggleImGUI)	return;
+	if (!m_imGuiSystem)		return;
+
+	AABB2 secondaryViewport = m_imGuiSystem->GetSecondaryViewport();
+
+	if (m_mainViewportSpace == VIEWPORT_WORLD)
+	{
+		RenderLocalViewport(secondaryViewport);
+	}
+	else if (m_mainViewportSpace == VIEWPORT_LOCAL)
+	{
+		RenderWorldViewport(secondaryViewport);
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::RenderWorldViewport(AABB2 const& viewport) const
+{
+	if (!m_player)	return;
+	if (!m_world)	return;
+
+	Camera& camera = m_player->GetCamera();
+	camera.SetViewport(viewport);
+	
+	g_engine->m_renderer->BeginCamera(camera);
+
+	RenderPlayer();
+	m_world->Render();
+
+	RenderBasis();
+	RenderBasisLabels();
+
+	/// Debug: Render grid if needed
+	//RenderGrid();
+
+	g_engine->m_renderer->EndCamera(camera);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::RenderLocalViewport(AABB2 const& viewport) const
+{
+
+	UNUSED(viewport);
+	if (!m_editorSystem)	return;
+
+	//TODO: Render Selection Editor
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::SetMainViewportSpace(ViewportSpace viewportSpace)
+{
+	if (viewportSpace == VIEWPORT_LOCAL)
+	{
+		if (!m_editorSystem)		return;
+
+		// This will be used to extract user selection after pos1 and pos2 are created
+	}
+
+	m_mainViewportSpace = viewportSpace;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::DeleteLocalSpace()
+{
+	if (!m_editorSystem)	return;
+
+	SelectionEditor* selectionEditor = m_editorSystem->m_selectionEditor;
+	if (m_editorSystem->m_selectionEditor)
+	{
+		selectionEditor->ClearSelection();
+	}
+
+	if (m_mainViewportSpace == VIEWPORT_LOCAL)
+	{
+		m_mainViewportSpace = VIEWPORT_WORLD;
+	}
 }

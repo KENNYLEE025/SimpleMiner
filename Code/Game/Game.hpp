@@ -5,11 +5,17 @@
 #include "Game/GameCommon.hpp"
 #include "Game/ImGUISystem.hpp"
 #include "Game/World.hpp"
-
 #include "Engine/Core/Clock.hpp"
 #include "Engine/Renderer/Camera.hpp"
 #include "Engine/Renderer/BitmapFont.hpp"
 
+//-----------------------------------------------------------------------------------------------
+class App;
+class Entity;
+class ImGuiSystem;
+class EditorSystem;
+class Player;
+class World;
 
 //-----------------------------------------------------------------------------------------------
 enum GameStates
@@ -21,18 +27,17 @@ enum GameStates
 };
 
 //-----------------------------------------------------------------------------------------------
-class App;
-class Entity;
-class ImGuiSystem;
-class EditorSystem;
-class Player;
-class World;
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
 enum WorldGenerationType
 {
 	WORLD_DEFAULT,
 	WORLD_SUPERFLAT
+};
+
+//-----------------------------------------------------------------------------------------------
+enum ViewportSpace
+{
+	VIEWPORT_WORLD,
+	VIEWPORT_LOCAL
 };
 
 //-----------------------------------------------------------------------------------------------
@@ -71,6 +76,7 @@ public:
 	void			Render_AttractState() const;
 	void			Render_WorldGenerationMenuState() const;
 	void			Render_InGameState() const;
+	void			Render_ScreenInfo() const;
 	void			RenderUI() const;
 	void			RenderGrid() const;
 	void			RenderPlayer() const;
@@ -78,6 +84,15 @@ public:
 	void			RenderBasis() const;
 	void			RenderBasisLabels() const;
 	void			RenderDebugChunkInfo() const;
+	void			Render_MainViewport() const;
+	void			Render_SecondaryViewport() const;
+	void			RenderWorldViewport(AABB2 const& viewport) const;
+	void			RenderLocalViewport(AABB2 const& viewport) const;
+
+
+	void			SetMainViewportSpace(ViewportSpace viewportSpace);
+	void			DeleteLocalSpace();
+
 
 public:
 	/// Make sure to check what class this project is for; SD3 and MT2 go in parallel
@@ -86,22 +101,23 @@ public:
 public:
 	GameStates				m_gameState											= ATTRACT;
 	Player*					m_player											= nullptr;
+	World*					m_world												= nullptr;
+
+	bool					m_canToggleImGUI									= false;
 
 	Camera*					m_playerViewCamera									= nullptr;
 	Camera*					m_screenCamera										= nullptr;
-
-	World*					m_world												= nullptr;
 
 	Clock					m_gameClock;
 
 	bool					m_canRenderDebugChunkInfo = false;
 
-	bool					m_canToggleImGUI = false;
-
+	// Game's "Engine" related functions
 	ImGUISystem*			m_imGuiSystem = nullptr;
 	EditorSystem*			m_editorSystem = nullptr;
 
 	WorldGenerationType		m_worldGenerationType = WORLD_DEFAULT;
+	ViewportSpace			m_mainViewportSpace = VIEWPORT_WORLD;
 
 protected:
 	std::vector<Vertex>		m_gridVerts;
