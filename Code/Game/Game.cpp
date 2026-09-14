@@ -236,7 +236,7 @@ void Game::Update_InGameState(float deltaSeconds)
 	}
 
 	if (m_world)	m_world->Update(deltaSeconds);
-
+	if (m_editorSystem)		m_editorSystem->Update(deltaSeconds);
 	Update_DebugKeyboard(deltaSeconds);
 }
 
@@ -700,6 +700,8 @@ void Game::RenderWorldViewport(AABB2 const& viewport) const
 	RenderPlayer();
 	m_world->Render();
 
+	if (m_editorSystem)	m_editorSystem->Render();
+
 	RenderBasis();
 	RenderBasisLabels();
 
@@ -712,11 +714,20 @@ void Game::RenderWorldViewport(AABB2 const& viewport) const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::RenderLocalViewport(AABB2 const& viewport) const
 {
-
 	UNUSED(viewport);
 	if (!m_editorSystem)	return;
 
-	//TODO: Render Selection Editor
+	SelectionEditor* selectionEditor = m_editorSystem->m_selectionEditor;
+	if (!selectionEditor)	return;
+	if (!selectionEditor->HasSelection())	return;
+
+	Camera& camera = selectionEditor->GetCamera();
+	camera.SetViewport(viewport);
+
+	g_engine->m_renderer->BeginCamera(camera);
+	selectionEditor->Render();
+	g_engine->m_renderer->EndCamera(camera);
+
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -726,7 +737,12 @@ void Game::SetMainViewportSpace(ViewportSpace viewportSpace)
 	{
 		if (!m_editorSystem)		return;
 
-		// This will be used to extract user selection after pos1 and pos2 are created
+		SelectionEditor* selectionEditor =
+			m_editorSystem->m_selectionEditor;
+
+		if (!selectionEditor)					return;
+		if (!selectionEditor->HasSelection())	return;
+		
 	}
 
 	m_mainViewportSpace = viewportSpace;

@@ -74,17 +74,22 @@ private:
 public:
 	Game*						m_game;
 	std::vector<Block*>			m_availableBlocks;
-	Block*						m_selectedBlock = nullptr;
+	Block*						m_selectedBlock				= nullptr;
 	
-	Rgba8						m_playerPlacementTint = Rgba8::WHITE;
+	Rgba8						m_playerPlacementTint		= Rgba8::WHITE;
 
 	Camera						m_camera;
-	SpectatorMode				m_spectatorMode = FREECAM_XYZ;
+	SpectatorMode				m_spectatorMode				= FREECAM_XYZ;
 	
 	Vec3						m_position;
 	EulerAngles					m_orientation;
 
-	float						m_lookAtBlockRange = 10.f;
+	float						m_lookAtBlockRange			= 10.f;
 
 	BlockRaycastResult			m_blockRaycastResult;
+
+	// Default player perspective view
+	float						m_fov						= 60.f;
+	float						m_zNear						= 0.1f;
+	float						m_zFar						= 1000.f;
 };

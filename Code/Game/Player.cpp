@@ -36,15 +36,11 @@ void Player::InitializeDefaultPlayerProperties()
 	m_position = Vec3(0.f, 0.f, 128.f);
 	m_orientation = EulerAngles(-45.f, 30.f, 0.f);
 
-	float const fov = 60.f;
-	float zNear = 0.1f;
-	float zFar = 1000.f;
-
 	m_camera.SetCameraMode(eMode_Perspective);
 	float clientX = (float)g_engine->m_window->GetClientDimensions().x;
 	float clientY = (float)g_engine->m_window->GetClientDimensions().y;
 	float clientAspect = clientX / clientY;
-	m_camera.SetPerspectiveView(clientAspect, fov, zNear, zFar);
+	m_camera.SetPerspectiveView(clientAspect, m_fov, m_zNear, m_zFar);
 
 	Vec3 iBasis = Vec3(1.f, 0.f, 0.f);
 	Vec3 jBasis = Vec3(0.f, 1.f, 0.f);

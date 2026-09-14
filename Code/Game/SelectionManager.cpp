@@ -178,6 +178,11 @@ void SelectionManager::ExtractSelection()
 	}
 
 	m_hasExtractedSelection = true;
+
+	if (m_owner->m_selectionEditor)
+	{
+		m_owner->m_selectionEditor->SetSelection(m_selection);
+	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
