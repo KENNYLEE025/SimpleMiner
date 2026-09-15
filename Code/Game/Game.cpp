@@ -226,7 +226,7 @@ void Game::Update_InGameState(float deltaSeconds)
 	else
 	{
 		g_engine->m_input->SetCursorMode(CursorMode::FPS);
-		m_player->Update(deltaSeconds);
+		if (m_mainViewportSpace == VIEWPORT_WORLD)	m_player->Update(deltaSeconds);
 		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F8))
 		{
 			RegenerateWorld();

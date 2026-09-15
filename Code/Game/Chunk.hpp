@@ -130,8 +130,6 @@ public:
 	static IntVec2		GetGlobalCoordsXY(const Vec2& position);
 
 	// Chunk Generation Functions
-	bool				LoadChunkFromFile();
-	
 	void				GenerateBlocks();
 	void				GenerateBlocksForChunk_Default(IntVec2 chunkCoords);
 	void				GenerateBlocksForChunk_Superflat(IntVec2 chunkCoords);
@@ -141,8 +139,10 @@ public:
 	void				AddVertsForBlocksPerChunk_Default();
 
 	// Chunk Saving Functions
-	bool		SaveChunkToFile() const;
-	std::string GetChunkFilePath() const;
+	bool				SaveChunkToFile() const;
+	bool				LoadChunkFromFile();
+	std::string			GetChunkFilePath() const;
+	bool				IsChunkNamingConventionValid(std::vector<uint8_t> const& buffer) const;
 
 	// Metadata Helper Functions
 	BlockMetadata* GetBlockMetaData(int blockIndex);

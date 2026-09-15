@@ -84,48 +84,6 @@ void Chunk::Render() const
 }
 
 //-------------------------------------------------------------------------
-bool Chunk::LoadChunkFromFile()
-{
-	std::vector<uint8_t> buffer;
-
-	// Open and verify 8-byte file size
-	int bytesRead = FileUtils::FileReadToBuffer(buffer, GetChunkFilePath());
-	if (bytesRead < CHUNK_FILE_HEADER_SIZE)		return false;
-	
-
-	// Validate GuildHall file format
-	if (buffer[0] != 'G' || buffer[1] != 'C' || buffer[2] != 'H' || buffer[3] != 'K')			return false;		// GCHK for first 4
-	if (buffer[4] != CHUNK_FILE_VERSION)														return false;		// Chunk version compatibility
-	if (buffer[5] != CHUNK_BITS_X || buffer[6] != CHUNK_BITS_Y || buffer[7] != CHUNK_BITS_Z)	return false;		// Dimension checking
-	
-
-	int rleDataSize = bytesRead - CHUNK_FILE_HEADER_SIZE;
-	if ((rleDataSize % 2) != 0)	return false;
-	
-	int byteIndex = CHUNK_FILE_HEADER_SIZE;
-	int blockIndex = 0;
-
-	while (byteIndex + 1 < bytesRead && blockIndex < BLOCKS_PER_CHUNK)
-	{
-		uint8_t blockType = buffer[byteIndex];
-		uint8_t runLength = buffer[byteIndex + 1];
-
-		byteIndex += 2;
-
-		if (runLength == 0)								return false;
-		if (blockIndex + runLength > BLOCKS_PER_CHUNK)	return false;
-
-		for (int runIndex = 0; runIndex < runLength; runIndex++)
-		{
-			m_blocks[blockIndex].m_blockData = blockType;
-			blockIndex++;
-		}
-	}
-
-	return blockIndex == BLOCKS_PER_CHUNK;
-}
-
-//-------------------------------------------------------------------------
 void Chunk::GenerateBlocks()
 {
 	switch (m_owner->m_owner->m_worldGenerationType)
@@ -596,9 +554,56 @@ bool Chunk::SaveChunkToFile() const
 }
 
 //-------------------------------------------------------------------------
+bool Chunk::LoadChunkFromFile()
+{
+	std::vector<uint8_t> buffer;
+
+	// Open and verify 8-byte file size
+	int bytesRead = FileUtils::FileReadToBuffer(buffer, GetChunkFilePath());
+	if (bytesRead < CHUNK_FILE_HEADER_SIZE)		return false;
+
+	IsChunkNamingConventionValid(buffer);
+
+	int rleDataSize = bytesRead - CHUNK_FILE_HEADER_SIZE;
+	if ((rleDataSize % 2) != 0)	return false;
+
+	int byteIndex = CHUNK_FILE_HEADER_SIZE;
+	int blockIndex = 0;
+
+	while (byteIndex + 1 < bytesRead && blockIndex < BLOCKS_PER_CHUNK)
+	{
+		uint8_t blockType = buffer[byteIndex];
+		uint8_t runLength = buffer[byteIndex + 1];
+
+		byteIndex += 2;
+
+		if (runLength == 0)								return false;
+		if (blockIndex + runLength > BLOCKS_PER_CHUNK)	return false;
+
+		for (int runIndex = 0; runIndex < runLength; runIndex++)
+		{
+			m_blocks[blockIndex].m_blockData = blockType;
+			blockIndex++;
+		}
+	}
+
+	return blockIndex == BLOCKS_PER_CHUNK;
+}
+
+//-------------------------------------------------------------------------
 std::string Chunk::GetChunkFilePath() const
 {
 	return Stringf("Saves/Chunk(%i,%i).chunk", m_chunkCoords.x, m_chunkCoords.y);
+}
+
+//-------------------------------------------------------------------------
+bool Chunk::IsChunkNamingConventionValid(std::vector<uint8_t> const& buffer) const
+{
+	// Validate GuildHall file format
+	if (buffer[0] != 'G' || buffer[1] != 'C' || buffer[2] != 'H' || buffer[3] != 'K')			return false;		// GCHK for first 4
+	if (buffer[4] != CHUNK_FILE_VERSION)														return false;		// Chunk version compatibility
+	if (buffer[5] != CHUNK_BITS_X || buffer[6] != CHUNK_BITS_Y || buffer[7] != CHUNK_BITS_Z)	return false;		// Dimension checking
+	return true;
 }
 
 //-------------------------------------------------------------------------

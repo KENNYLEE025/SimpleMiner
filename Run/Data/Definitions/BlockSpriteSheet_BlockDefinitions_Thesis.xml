@@ -1,23 +1,9 @@
 <Definitions>
-	<BlockDefinition id="0"		name="Air"				isVisible="false"	isSolid="false" isOpaque="false"/>
+	<BlockDefinition id="0"			name="Air"				isVisible="false"	isSolid="false" isOpaque="false"/>
 
-	<BlockDefinition id="2"		name="Grass"			isVisible="true"	isSolid="true"	isOpaque="true"
-		topSpriteCoords="10, 13"
-		bottomSpriteCoords="10, 13"
-		sideSpriteCoords="23, 5"
-		northSpriteCoords="23, 5"
-		southSpriteCoords="23, 5"
-		eastSpriteCoords="23, 5"
-		westSpriteCoords="23, 5"/>
-
-	<BlockDefinition id="3"		name="Dirt"				isVisible="true"	isSolid="true"	isOpaque="true"
-		topSpriteCoords="28, 15"
-		bottomSpriteCoords="28, 15"
-		sideSpriteCoords="28, 15"
-		northSpriteCoords="28, 15"
-		southSpriteCoords="28, 15"
-		eastSpriteCoords="28, 15"
-		westSpriteCoords="28, 15"/>
+	<BlockDefinition id="2"			name="Grass"			isVisible="true"	isSolid="true"					isOpaque="true"
+		topSpriteCoords="10, 13"	bottomSpriteCoords="10, 13"					sideSpriteCoords="23, 5"
+		northSpriteCoords="23, 5"	southSpriteCoords="23, 5"					eastSpriteCoords="23, 5"		westSpriteCoords="23, 5"/>
 
 	<BlockDefinition id="1"		name="Stone"			isVisible="true"	isSolid="true"	isOpaque="true"
 		topSpriteCoords="13, 7"
@@ -28,41 +14,32 @@
 		eastSpriteCoords="13, 7"
 		westSpriteCoords="13, 7"/>
 
-	<BlockDefinition id="16"	name="Coal"				isVisible="true"	isSolid="true"	isOpaque="true"
-		topSpriteCoords="27, 17"
-		bottomSpriteCoords="27, 17"
-		sideSpriteCoords="27, 17"
-		northSpriteCoords="27, 17"
-		southSpriteCoords="27, 17"
-		eastSpriteCoords="27, 17"
-		westSpriteCoords="27, 17"/>
+	<BlockDefinition id="3"		name="Dirt"				isVisible="true"	isSolid="true"	isOpaque="true"
+		topSpriteCoords="28, 15"
+		bottomSpriteCoords="28, 15"
+		sideSpriteCoords="28, 15"
+		northSpriteCoords="28, 15"
+		southSpriteCoords="28, 15"
+		eastSpriteCoords="28, 15"
+		westSpriteCoords="28, 15"/>
 
-	<BlockDefinition id="14"	name="Iron"				isVisible="true"	isSolid="true"	isOpaque="true"
-		topSpriteCoords="21, 13"
-		bottomSpriteCoords="21, 13"
-		sideSpriteCoords="21, 13"
-		northSpriteCoords="21, 13"
-		southSpriteCoords="21, 13"
-		eastSpriteCoords="21, 13"
-		westSpriteCoords="21, 13"/>
+	<BlockDefinition id="4"		name="Cobblestone"		isVisible="true"	isSolid="true"	isOpaque="true"
+		topSpriteCoords="0, 16"
+		bottomSpriteCoords="0, 16"
+		sideSpriteCoords="0, 16"
+		northSpriteCoords="0, 16"
+		southSpriteCoords="0, 16"
+		eastSpriteCoords="0, 16"
+		westSpriteCoords="0, 16"/>
 
-	<BlockDefinition id="13"	name="Gold"				isVisible="true"	isSolid="true"	isOpaque="true"
-		topSpriteCoords="29, 14"
-		bottomSpriteCoords="29, 14"
-		sideSpriteCoords="29, 14"
-		northSpriteCoords="29, 14"
-		southSpriteCoords="29, 14"
-		eastSpriteCoords="29, 14"
-		westSpriteCoords="29, 14"/>
-
-	<BlockDefinition id="56"	name="Diamond"			isVisible="true"	isSolid="true"	isOpaque="true"
-		topSpriteCoords="26, 15"
-		bottomSpriteCoords="26, 15"
-		sideSpriteCoords="26, 15"
-		northSpriteCoords="26, 15"
-		southSpriteCoords="26, 15"
-		eastSpriteCoords="26, 15"
-		westSpriteCoords="26, 15"/>
+	<BlockDefinition id="7"		name="Bedrock"			isVisible="true"	isSolid="true"	isOpaque="true"
+		topSpriteCoords="21, 19"
+		bottomSpriteCoords="21, 19"
+		sideSpriteCoords="21, 19"
+		northSpriteCoords="21, 19"
+		southSpriteCoords="21, 19"
+		eastSpriteCoords="21, 19"
+		westSpriteCoords="21, 19"/>
 
 	<BlockDefinition id="9"		name="Water"			isVisible="true"	isSolid="false"	isOpaque="true"
 		topSpriteCoords="25, 4"
@@ -91,14 +68,32 @@
 		eastSpriteCoords="17, 8"
 		westSpriteCoords="17, 8"/>
 
-	<BlockDefinition id="79"	name="Ice"				isVisible="true"	isSolid="true"	isOpaque="true"
-		topSpriteCoords="23, 14"
-		bottomSpriteCoords="23, 14"
-		sideSpriteCoords="23, 14"
-		northSpriteCoords="23, 14"
-		southSpriteCoords="23, 14"
-		eastSpriteCoords="23, 14"
-		westSpriteCoords="23, 14"/>
+	<BlockDefinition id="14"	name="Gold"				isVisible="true"	isSolid="true"	isOpaque="true"
+		topSpriteCoords="29, 14"
+		bottomSpriteCoords="29, 14"
+		sideSpriteCoords="29, 14"
+		northSpriteCoords="29, 14"
+		southSpriteCoords="29, 14"
+		eastSpriteCoords="29, 14"
+		westSpriteCoords="29, 14"/>
+
+	<BlockDefinition id="15"	name="Iron"				isVisible="true"	isSolid="true"	isOpaque="true"
+		topSpriteCoords="21, 13"
+		bottomSpriteCoords="21, 13"
+		sideSpriteCoords="21, 13"
+		northSpriteCoords="21, 13"
+		southSpriteCoords="21, 13"
+		eastSpriteCoords="21, 13"
+		westSpriteCoords="21, 13"/>
+
+	<BlockDefinition id="16"	name="Coal"				isVisible="true"	isSolid="true"	isOpaque="true"
+		topSpriteCoords="27, 17"
+		bottomSpriteCoords="27, 17"
+		sideSpriteCoords="27, 17"
+		northSpriteCoords="27, 17"
+		southSpriteCoords="27, 17"
+		eastSpriteCoords="27, 17"
+		westSpriteCoords="27, 17"/>
 
 	<BlockDefinition id="49"	name="Obsidian"			isVisible="true"	isSolid="true"	isOpaque="true"
 		topSpriteCoords="19, 11"
@@ -109,14 +104,23 @@
 		eastSpriteCoords="19, 11"
 		westSpriteCoords="19, 11"/>
 
-	<BlockDefinition id="7"		name="Bedrock"			isVisible="true"	isSolid="true"	isOpaque="true"
-		topSpriteCoords="21, 19"
-		bottomSpriteCoords="21, 19"
-		sideSpriteCoords="21, 19"
-		northSpriteCoords="21, 19"
-		southSpriteCoords="21, 19"
-		eastSpriteCoords="21, 19"
-		westSpriteCoords="21, 19"/>
+	<BlockDefinition id="56"	name="Diamond"			isVisible="true"	isSolid="true"	isOpaque="true"
+		topSpriteCoords="26, 15"
+		bottomSpriteCoords="26, 15"
+		sideSpriteCoords="26, 15"
+		northSpriteCoords="26, 15"
+		southSpriteCoords="26, 15"
+		eastSpriteCoords="26, 15"
+		westSpriteCoords="26, 15"/>
+
+	<BlockDefinition id="79"	name="Ice"				isVisible="true"	isSolid="true"	isOpaque="true"
+		topSpriteCoords="23, 14"
+		bottomSpriteCoords="23, 14"
+		sideSpriteCoords="23, 14"
+		northSpriteCoords="23, 14"
+		southSpriteCoords="23, 14"
+		eastSpriteCoords="23, 14"
+		westSpriteCoords="23, 14"/>
 
 	<BlockDefinition id="89"	name="Glowstone"		isVisible="true"	isSolid="true"	isOpaque="true"
 		topSpriteCoords="27, 14"
@@ -128,15 +132,6 @@
 		westSpriteCoords="27, 14"
 		indoorLighting="15"/>
 
-	<BlockDefinition id="4"		name="Cobblestone"		isVisible="true"	isSolid="true"	isOpaque="true"
-		topSpriteCoords="0, 16"
-		bottomSpriteCoords="0, 16"
-		sideSpriteCoords="0, 16"
-		northSpriteCoords="0, 16"
-		southSpriteCoords="0, 16"
-		eastSpriteCoords="0, 16"
-		westSpriteCoords="0, 16"/>
-
 	<BlockDefinition id="98"	name="ChiseledBrick"	isVisible="true"	isSolid="true"	isOpaque="true"
 		topSpriteCoords="21, 17"
 		bottomSpriteCoords="21, 17"
@@ -146,7 +141,7 @@
 		eastSpriteCoords="21, 17"
 		westSpriteCoords="21, 17"/>
 	
-	<BlockDefinition name="Snow" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="5, 1" bottomSpriteCoords="5, 1" sideSpriteCoords="5, 1"/>
+	<BlockDefinition id=""		name="Snow" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="5, 1" bottomSpriteCoords="5, 1" sideSpriteCoords="5, 1"/>
 	<BlockDefinition name="AcaciaLog" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="1, 2" bottomSpriteCoords="1, 2" sideSpriteCoords="0, 2"/>
 	<BlockDefinition name="AcaciaLeaves" isVisible="true" isSolid="false" isOpaque="true" topSpriteCoords="2, 2" bottomSpriteCoords="2, 2" sideSpriteCoords="2, 2"/>
 	<BlockDefinition name="BirchLog" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="4, 2" bottomSpriteCoords="4, 2" sideSpriteCoords="3, 2"/>

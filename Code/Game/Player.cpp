@@ -252,11 +252,12 @@ Vec3 Player::GetForward() const
 //-------------------------------------------------------------------------
 void Player::OnCommand_settint(EventArgs& args)
 {
-	unsigned char r = static_cast<unsigned char>(args.GetValue("r", m_playerPlacementTint.r));
-	unsigned char g = static_cast<unsigned char>(args.GetValue("g", m_playerPlacementTint.g));
-	unsigned char b = static_cast<unsigned char>(args.GetValue("b", m_playerPlacementTint.b));
-	unsigned char a = static_cast<unsigned char>(args.GetValue("a", m_playerPlacementTint.a));
+	unsigned char r = static_cast<unsigned char>(GetClamped(args.GetValue("r", m_playerPlacementTint.r), 0, 255));
+	unsigned char g = static_cast<unsigned char>(GetClamped(args.GetValue("g", m_playerPlacementTint.r), 0, 255));
+	unsigned char b = static_cast<unsigned char>(GetClamped(args.GetValue("b", m_playerPlacementTint.r), 0, 255));
+	unsigned char a = static_cast<unsigned char>(GetClamped(args.GetValue("a", m_playerPlacementTint.r), 0, 255));
 	m_playerPlacementTint = Rgba8(r, g, b, a);
+	g_engine->m_console->AddLine(Stringf("Override tint changed to Rgba8(%i, %i, %i, %i)", r, g, b, a), DevConsole::COLOR_INFO_MINOR);
 }
 
 //-------------------------------------------------------------------------

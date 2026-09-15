@@ -2,8 +2,12 @@
 
 #include "Game/BlockSelection.hpp"
 
+#include "Game/BlockDefinition.hpp"
+#include "Engine/Core/Vertex.hpp"
 #include "Engine/Math/AABB2.hpp"
+#include "Engine/Math/AABB3.hpp"
 #include "Engine/Renderer/Camera.hpp"
+#include "Engine/Renderer/Renderer.hpp"
 
 class EditorSystem;
 
@@ -20,6 +24,7 @@ public:
 	void Update(float deltaSeconds);
 	void Render() const;
 
+	// Selection Helper Functions
 	void SetSelection(BlockSelection const& blockSelection);
 	void ClearSelection();
 
@@ -28,18 +33,37 @@ public:
 	BlockSelection const& GetSelection() const;
 	BlockSelection& GetSelection();
 
-	void SetSelectionEditorViewport(AABB2 const& viewport);
-
+	// Selection Editor Viewport Helper Functions
 	Camera& GetCamera();
 	Camera const& GetCamera() const;
+	void SetSelectionEditorViewport(AABB2 const& viewport);
+
+	// Camera movement - Same as Player (TODO: ENSURE THAT IT IS CONSISTENT WITH THE PLAYER)
+	void Update_PlayerCameraMovementInputXY(float deltaSeconds);
+	void Update_PlayerCameraMovementInputXYZ(float deltaSeconds);
+	void Update_PlayerRotation();
+	bool IsSpeedActivated() const;
+
+	// Coordinates Validation
+	int GetIndexFromLocalCoords(IntVec3 const localCoords) const;
+	bool AreLocalCoordsValid(IntVec3 const& localCoords) const;
+	
+	// Block related Helper Functions
+	BlockID GetBlockIDAtLocalCoords(IntVec3 const& localCoords) const;
+
+	// Mesh Helper Functions
+	void RebuildUserSelectionMesh();
+	void AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDefinition const& blockDefinition, int spriteSheetDimensionsX, int spriteSheetDimensionsY,
+		bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
+	void AddSelectionBlockFaces(AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, 
+		AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox,
+		bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
 
 private:
 	EditorSystem* m_owner = nullptr;
 
 	BlockSelection m_blockSelection;
 	bool m_hasSelection = false;
-
-	Camera m_camera;
 
 	// Default selection editor's camera's perspective view (should be the same as Player)
 	float m_selectionEditorFov		= 60.f;
@@ -50,5 +74,14 @@ private:
 	std::vector<VertexPCUTBN> m_vertexes;
 	std::vector<unsigned int> m_indexes;
 	
+	VertexBuffer*				m_vertexBuffer = nullptr;
+	IndexBuffer*				m_indexBuffer = nullptr;
+	int							m_indexCount = 0;
+
 	bool m_isMeshDirty = true;
+
+	// Camera Properties
+	Vec3			m_position;
+	EulerAngles		m_orientation;
+	Camera			m_camera;
 };

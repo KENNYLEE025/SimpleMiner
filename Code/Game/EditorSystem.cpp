@@ -43,6 +43,7 @@ EditorSystem::~EditorSystem()
 //-------------------------------------------------------------------------
 void EditorSystem::Update(float deltaSeconds)
 {
+	if (m_selectionEditor)		m_selectionEditor->Update(deltaSeconds);
 	if (m_selectionManager)		m_selectionManager->Update(deltaSeconds);
 }
 

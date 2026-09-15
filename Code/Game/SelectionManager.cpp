@@ -154,8 +154,12 @@ void SelectionManager::ExtractSelection()
 	// Reset selection strcut
 	m_selection.m_blockIDs.clear();
 	m_selection.m_blockIDs.resize(totalBlocks);
+
+	// Populate Selection
 	m_selection.m_dimensions = selectionDimensions;
-	
+	m_selection.m_sourceWorldMins = selectionMins;
+	m_selection.m_sourceWorldMaxs = selectionMaxs;
+
 	// Extract blocks within the user selection
 	for (int z = 0; z < selectionDimensions.z; z++)
 	{
