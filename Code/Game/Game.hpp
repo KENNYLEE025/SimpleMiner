@@ -22,6 +22,7 @@ enum GameStates
 {
 	ATTRACT,
 	TERRAIN_GENERATION_MENU,
+	PAUSED_GAME,
 	GAME,
 	NUM_STATES
 };
@@ -66,16 +67,22 @@ public:
 	void			AddTextToConsole();
 	
 	void			Update();
+	void			UpdateGameStateFromKeyboard();
+
 	void			Update_AttractState(float deltaSeconds);
 	void			Update_WorldGenerationMenuState(float deltaSeconds);
 	void			Update_InGameState(float deltaSeconds);
+	void			Update_PauseGameState(float deltaSeconds);
+
 	void			Update_DebugKeyboard(float deltaSeconds);
-	void			UpdateGameStateFromKeyboard();
 
 	void			Render() const;
+
 	void			Render_AttractState() const;
 	void			Render_WorldGenerationMenuState() const;
 	void			Render_InGameState() const;
+	void			Render_PauseGameState() const;
+
 	void			Render_GameStateUI() const;
 	void			Render_GameInfoUI() const;
 	void			Render_GameInfoUI_ViewportWorld() const;

@@ -94,7 +94,7 @@ void Game::ShutdownGame()
 	DeletePlayerFromScene();
 }
 
-//---------------------------------------------------------------------------------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::InitializeGrid()
 {
 	const Rgba8 majorGridXColor = Rgba8::LIME;
@@ -197,19 +197,14 @@ void Game::ShutdownCameras()
 void Game::Update()
 {
 	float deltaSeconds = (float)m_gameClock.GetDeltaSeconds();
-	
 	UpdateGameStateFromKeyboard();
-	if (m_gameState == GAME)
+
+	switch (m_gameState)
 	{
-		Update_InGameState(deltaSeconds);
-	}
-	else if (m_gameState == TERRAIN_GENERATION_MENU)
-	{
-		Update_WorldGenerationMenuState(deltaSeconds);
-	}
-	else if (m_gameState == ATTRACT)
-	{
-		Update_AttractState(deltaSeconds);
+		case GAME:						Update_InGameState(deltaSeconds);				break;
+		case TERRAIN_GENERATION_MENU:	Update_WorldGenerationMenuState(deltaSeconds);	break;
+		case ATTRACT:					Update_AttractState(deltaSeconds);				break;
+		case PAUSED_GAME:				Update_PauseGameState(deltaSeconds);			break;
 	}
 }
 
@@ -241,6 +236,22 @@ void Game::Update_InGameState(float deltaSeconds)
 	if (m_world)	m_world->Update(deltaSeconds);
 	if (m_editorSystem)		m_editorSystem->Update(deltaSeconds);
 	Update_DebugKeyboard(deltaSeconds);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::Update_PauseGameState(float deltaSeconds)
+{
+	UNUSED(deltaSeconds);
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC))
+	{
+		g_engine->m_input->HandleKeyReleased(KEYCODE_ESC);
+		m_gameState = GAME;
+	}
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_RETURN))
+	{
+		g_engine->m_input->HandleKeyReleased(KEYCODE_ESC);
+		m_gameState = ATTRACT;
+	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -323,9 +334,13 @@ void Game::UpdateGameStateFromKeyboard()
 	{
 		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC))
 		{
-			m_gameState = ATTRACT;
+			m_gameState = m_isThesis ? PAUSED_GAME : ATTRACT;
 			g_engine->m_input->HandleKeyReleased(KEYCODE_ESC);
-			ShutdownGame();
+
+			if (m_gameState == ATTRACT)
+			{
+				ShutdownGame();
+			}
 		}
 	}
 
@@ -339,6 +354,7 @@ void Game::Render() const
 		case ATTRACT:					Render_AttractState();				break;
 		case TERRAIN_GENERATION_MENU:	Render_WorldGenerationMenuState();	break;
 		case GAME:						Render_InGameState();				break;
+		case PAUSED_GAME:				Render_PauseGameState();			break;
 	}
 	Render_GameStateUI();
 	RenderConsole();
@@ -559,6 +575,35 @@ void Game::Render_InGameState() const
 	{
 		Render_SecondaryViewport();
 	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::Render_PauseGameState() const
+{
+	Render_InGameState();
+	g_engine->m_renderer->BeginCamera(*m_screenCamera);
+
+	AABB2 cameraDimensions = AABB2(Vec2::ZERO, m_screenCamera->GetOrthoTopRight());
+	float pausedTextFontSize = m_screenCamera->GetOrthoTopRight().y * 0.05f;
+	float selectionTextFontSize = m_screenCamera->GetOrthoTopRight().y * 0.01f;
+	Vec2 pausedTextPosition = Vec2(m_screenCamera->GetOrthoTopRight().x * 0.05f, m_screenCamera->GetOrthoTopRight().y * 0.5f);
+	Vec2 selectionTextPosition = Vec2(m_screenCamera->GetOrthoTopRight().x * 0.05f, m_screenCamera->GetOrthoTopRight().y * 0.45f);
+
+	std::vector<Vertex> translucentBackgroundVerts;
+	AddVertsForAABB2D(translucentBackgroundVerts, cameraDimensions, Rgba8(0, 0, 0, 63));
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->DrawVertexArray((int)translucentBackgroundVerts.size(), translucentBackgroundVerts.data());
+
+	std::vector<Vertex> textVerts;
+	std::string gamePausedText = "Game Paused";
+	std::string pauseOptionsText = "ESC = Back to Game | Enter = Go to Attract Screen";
+
+	m_bitmapFont->AddVertsForText2D(textVerts, gamePausedText, pausedTextPosition, pausedTextFontSize);
+	m_bitmapFont->AddVertsForText2D(textVerts, pauseOptionsText, selectionTextPosition, selectionTextFontSize);
+	g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
+	g_engine->m_renderer->DrawVertexArray((int)textVerts.size(), textVerts.data());
+	g_engine->m_renderer->EndCamera(*m_screenCamera);
+
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
