@@ -76,8 +76,10 @@ public:
 	void			Render_AttractState() const;
 	void			Render_WorldGenerationMenuState() const;
 	void			Render_InGameState() const;
-	void			Render_ScreenInfo() const;
-	void			RenderUI() const;
+	void			Render_GameStateUI() const;
+	void			Render_GameInfoUI() const;
+	void			Render_GameInfoUI_ViewportWorld() const;
+	void			Render_GameInfoUI_ViewportLocal() const;
 	void			RenderGrid() const;
 	void			RenderPlayer() const;
 	void			RenderConsole() const;

@@ -38,6 +38,9 @@ public:
 	Camera const& GetCamera() const;
 	void SetSelectionEditorViewport(AABB2 const& viewport);
 
+	Vec3 GetUserSelectionCameraPosition() const;
+	EulerAngles GetUserSelectionCameraOrientation() const;
+
 	// Camera movement - Same as Player (TODO: ENSURE THAT IT IS CONSISTENT WITH THE PLAYER)
 	void Update_PlayerCameraMovementInputXY(float deltaSeconds);
 	void Update_PlayerCameraMovementInputXYZ(float deltaSeconds);

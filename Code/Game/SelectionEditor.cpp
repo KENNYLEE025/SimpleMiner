@@ -157,6 +157,18 @@ void SelectionEditor::SetSelectionEditorViewport(AABB2 const& viewport)
 	m_camera.SetViewport(viewport);
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+Vec3 SelectionEditor::GetUserSelectionCameraPosition() const
+{
+	return m_position;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+EulerAngles SelectionEditor::GetUserSelectionCameraOrientation() const
+{
+	return m_orientation;
+}
+
 //-------------------------------------------------------------------------
 void SelectionEditor::Update_PlayerCameraMovementInputXY(float deltaSeconds)
 {
