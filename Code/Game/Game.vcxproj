@@ -204,6 +204,7 @@
     <ClCompile Include="Player.cpp" />
     <ClCompile Include="SelectionEditor.cpp" />
     <ClCompile Include="SelectionManager.cpp" />
+    <ClCompile Include="VoxelRaycastUtils.cpp" />
     <ClCompile Include="World.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -223,6 +224,7 @@
     <ClInclude Include="Player.hpp" />
     <ClInclude Include="SelectionEditor.hpp" />
     <ClInclude Include="SelectionManager.hpp" />
+    <ClInclude Include="VoxelRaycastUtils.hpp" />
     <ClInclude Include="World.hpp" />
   </ItemGroup>
   <ItemGroup>

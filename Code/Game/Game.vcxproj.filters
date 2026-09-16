@@ -99,6 +99,9 @@
     <ClCompile Include="BlockSelection.hpp">
       <Filter>EditorSystem\Structs</Filter>
     </ClCompile>
+    <ClCompile Include="VoxelRaycastUtils.cpp">
+      <Filter>Gameplay\VoxelProperties</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="App.hpp">
@@ -150,6 +153,9 @@
       <Filter>EditorSystem\Systems</Filter>
     </ClInclude>
     <ClInclude Include="BlockMetadata.hpp">
+      <Filter>Gameplay\VoxelProperties</Filter>
+    </ClInclude>
+    <ClInclude Include="VoxelRaycastUtils.hpp">
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClInclude>
   </ItemGroup>

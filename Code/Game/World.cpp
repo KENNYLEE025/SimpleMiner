@@ -382,7 +382,7 @@ BlockRaycastResult World::RaycastVsBlocks(Vec3 const& rayStart, Vec3 const& rayF
 
 	Vec3 forwardNormal = rayForwardNormal.GetNormalized();
 	VoxelRaycastStepInfo stepInfo;
-	if (!InitializeVoxelRaycastStepInfo(rayStart, forwardNormal, stepInfo))	return result;
+	if (!VoxelRaycastUtils::InitializeVoxelRaycastStepInfo(rayStart, forwardNormal, stepInfo))	return result;
 	
 	BlockIterator startingIterator = GetBlockIteratorAtGlobalCoords(stepInfo.m_blockCoords);
 	Block* startingBlock = startingIterator.GetBlock();
@@ -509,6 +509,7 @@ void World::PerformNextVoxelRaycastStep(VoxelRaycastStepInfo& stepInfo, float& o
 	}
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 BlockDefinition* World::GetBlockByName(BlockID blockID) const
 {
 	switch (blockID)

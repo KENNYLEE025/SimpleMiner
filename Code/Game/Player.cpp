@@ -261,6 +261,13 @@ void Player::OnCommand_settint(EventArgs& args)
 }
 
 //-------------------------------------------------------------------------
+void Player::OnCommand_setfov(EventArgs& args)
+{
+	float fov = GetClamped(args.GetValue("fov", m_fov), 30.f, 110.f);	// Minecraft's standard FOV range
+	m_fov = fov;
+}
+
+//-------------------------------------------------------------------------
 void Player::Update_SpectatorMode()
 {
 	if (g_engine->m_input->WasKeyJustPressed('C'))
@@ -290,6 +297,23 @@ bool Player::Command_settint(EventArgs& args)
 	}
 	g_player->OnCommand_settint(args);
 	return true;
+}
+
+//-------------------------------------------------------------------------
+bool Player::Command_setfov(EventArgs& args)
+{
+	if (!g_player)
+	{
+		g_engine->m_console->AddLine("ERROR: g_player is not initialized", DevConsole::COLOR_ERROR);
+		return true;
+	}
+	if (!args.HasKey("fov"))
+	{
+		g_engine->m_console->AddLine("ERROR: fov value is missing", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	g_player->OnCommand_setfov(args);
 }
 
 //-------------------------------------------------------------------------

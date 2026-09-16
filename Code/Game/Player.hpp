@@ -42,10 +42,14 @@ public:
 	void Update_BlockSelection();
 	void Update_LookAtBlock();
 	void Update_WorldInteraction();
+
+	void Update_OnPositionChange();
+
 	void Update_OnBlockBreak_Raycast();
 	void Update_OnBlockPlace_Raycast();
 	void Update_OnBlockBreak_BelowPlayer();
 	void Update_OnBlockPlace_BelowPlayer();
+
 	void Update_SpectatorMode();
 
 	void Render() const;
@@ -56,9 +60,11 @@ public:
 	Vec3 GetForward() const;
 
 	void OnCommand_settint(EventArgs& args);
+	void OnCommand_setfov(EventArgs& args);
 
 public:
 	static bool Command_settint(EventArgs& args);
+	static bool Command_setfov(EventArgs& args);
 
 private:
 	void ApplyPlayerCameraMovementViaInput(float deltaSeconds);

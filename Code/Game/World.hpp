@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Game/BlockRaycastResult.hpp"
+#include "Game/VoxelRaycastUtils.hpp"
 #include "Game/Chunk.hpp"
 #include "Game/Player.hpp"
 
@@ -18,24 +19,6 @@ class Game;
 class Chunk;
 class BlockIterator;
 class Player;
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-struct VoxelRaycastStepInfo
-{
-	IntVec3 m_blockCoords = IntVec3::ZERO;
-
-	int m_stepX = 0;
-	int m_stepY = 0;
-	int m_stepZ = 0;
-
-	float m_tMaxX = FLT_MAX;
-	float m_tMaxY = FLT_MAX;
-	float m_tMaxZ = FLT_MAX;
-
-	float m_tDeltaX = FLT_MAX;
-	float m_tDeltaY = FLT_MAX;
-	float m_tDeltaZ = FLT_MAX;
-};
 
 struct BlockInfo
 {

@@ -358,7 +358,6 @@ void Game::Render() const
 	}
 	Render_GameStateUI();
 	RenderConsole();
-
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -546,7 +545,7 @@ void Game::Render_WorldGenerationMenuState() const
 {
 	g_engine->m_renderer->BeginCamera(*m_screenCamera);
 	std::vector<Vertex> verts;
-	std::string worldGenerationTypeText = "";
+	std::string worldGenerationTypeText;
 	float fontSize = m_screenCamera->GetOrthoTopRight().y * 0.05f;
 	
 	Vec2 textPosition = Vec2(m_screenCamera->GetOrthoTopRight().x * 0.1f, m_screenCamera->GetOrthoTopRight().y * 0.5f);
@@ -801,7 +800,6 @@ void Game::RenderWorldViewport(AABB2 const& viewport) const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::RenderLocalViewport(AABB2 const& viewport) const
 {
-	UNUSED(viewport);
 	if (!m_editorSystem)	return;
 
 	SelectionEditor* selectionEditor = m_editorSystem->m_selectionEditor;

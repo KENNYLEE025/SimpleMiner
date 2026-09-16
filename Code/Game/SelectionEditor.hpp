@@ -3,6 +3,7 @@
 #include "Game/BlockSelection.hpp"
 
 #include "Game/BlockDefinition.hpp"
+#include "Game/BlockRaycastResult.hpp"
 #include "Engine/Core/Vertex.hpp"
 #include "Engine/Math/AABB2.hpp"
 #include "Engine/Math/AABB3.hpp"
@@ -19,67 +20,71 @@ public:
 	SelectionEditor(EditorSystem* owner);
 	~SelectionEditor();
 
-	void InitializeSelectionEditorCamera();
+	void					InitializeSelectionEditorCamera();
 
-	void Update(float deltaSeconds);
-	void Render() const;
+	void					Update(float deltaSeconds);
+	void					Render() const;
 
 	// Selection Helper Functions
-	void SetSelection(BlockSelection const& blockSelection);
-	void ClearSelection();
-
-	bool HasSelection() const;
-
-	BlockSelection const& GetSelection() const;
-	BlockSelection& GetSelection();
+	void					SetSelection(BlockSelection const& blockSelection);
+	void					ClearSelection();
+	bool					HasSelection() const;
+	BlockSelection const&	GetSelection() const;
+	BlockSelection&			GetSelection();
 
 	// Selection Editor Viewport Helper Functions
-	Camera& GetCamera();
-	Camera const& GetCamera() const;
-	void SetSelectionEditorViewport(AABB2 const& viewport);
+	Camera&					GetCamera();
+	Camera const&			GetCamera() const;
+	BlockRaycastResult		RaycastVsBlocksInLocalSpace(Vec3 const& rayStart, Vec3 const& rayForwardNormal, float rayLength) const;
+	void					SetSelectionEditorViewport(AABB2 const& viewport);
+	Vec3					GetUserSelectionCameraPosition() const;
+	EulerAngles				GetUserSelectionCameraOrientation() const;
 
-	Vec3 GetUserSelectionCameraPosition() const;
-	EulerAngles GetUserSelectionCameraOrientation() const;
+	void Update_LookAtBlock();
 
 	// Camera movement - Same as Player (TODO: ENSURE THAT IT IS CONSISTENT WITH THE PLAYER)
-	void Update_PlayerCameraMovementInputXY(float deltaSeconds);
-	void Update_PlayerCameraMovementInputXYZ(float deltaSeconds);
-	void Update_PlayerRotation();
-	bool IsSpeedActivated() const;
+	void					Update_CameraMovementInputXY(float deltaSeconds);
+	void					Update_CameraMovementInputXYZ(float deltaSeconds);
+	void					Update_CameraRotation();
+	bool					IsSpeedActivated() const;
 
 	// Coordinates Validation
-	int GetIndexFromLocalCoords(IntVec3 const localCoords) const;
-	bool AreLocalCoordsValid(IntVec3 const& localCoords) const;
-	
+	int						GetIndexFromLocalCoords(IntVec3 const localCoords) const;
+	bool					AreLocalCoordsValid(IntVec3 const& localCoords) const;
+
 	// Block related Helper Functions
-	BlockID GetBlockIDAtLocalCoords(IntVec3 const& localCoords) const;
+	BlockID					GetBlockIDAtLocalCoords(IntVec3 const& localCoords) const;
 
 	// Mesh Helper Functions
-	void RebuildUserSelectionMesh();
-	void AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDefinition const& blockDefinition, int spriteSheetDimensionsX, int spriteSheetDimensionsY,
-		bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
-	void AddSelectionBlockFaces(AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, 
-		AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox,
-		bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
+	void					RebuildUserSelectionMesh();
+	void					AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDefinition const& blockDefinition, int spriteSheetDimensionsX, int spriteSheetDimensionsY, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
+	void					AddSelectionBlockFaces(AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
+
+	void					Event_OnBlockBreak();
+	void					Event_OnBlockPlace();
 
 private:
 	EditorSystem* m_owner = nullptr;
 
+	// Block Selection Variables
 	BlockSelection m_blockSelection;
 	bool m_hasSelection = false;
 
 	// Default selection editor's camera's perspective view (should be the same as Player)
-	float m_selectionEditorFov		= 60.f;
-	float m_selectionEditorZNear	= 0.1f;
-	float m_selectionEditorZFar		= 1000.f;
+	float						m_selectionEditorFov = 60.f;
+	float						m_selectionEditorZNear = 0.1f;
+	float						m_selectionEditorZFar = 1000.f;
 
 	// Selection Editor Mesh Rendering Variables
-	std::vector<VertexPCUTBN> m_vertexes;
-	std::vector<unsigned int> m_indexes;
-	
-	VertexBuffer*				m_vertexBuffer = nullptr;
-	IndexBuffer*				m_indexBuffer = nullptr;
+	std::vector<VertexPCUTBN>	m_vertexes;
+	std::vector<unsigned int>	m_indexes;
+
+	// D3D11 Rendering Variables
+	VertexBuffer* m_vertexBuffer = nullptr;
+	IndexBuffer* m_indexBuffer = nullptr;
 	int							m_indexCount = 0;
+
+	BlockRaycastResult			m_blockRaycastResult;
 
 	bool m_isMeshDirty = true;
 

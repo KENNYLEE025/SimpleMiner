@@ -55,27 +55,39 @@ void SelectionEditor::InitializeSelectionEditorCamera()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::Update(float deltaSeconds)
 {
-	UNUSED(deltaSeconds);
-
 	if (!m_hasSelection)	return;
+	if (!m_owner)			return;
+	if (!m_owner->m_game)	return;
 
 	Player* player = m_owner->m_game->m_player;
 	if (!player)	return;
+
 	if (m_owner->m_game->m_mainViewportSpace == VIEWPORT_LOCAL)
 	{
 		if (player->m_spectatorMode == FREECAM_XYZ)
 		{
-			Update_PlayerCameraMovementInputXYZ(deltaSeconds);
+			Update_CameraMovementInputXYZ(deltaSeconds);
 		}
 		else if (player->m_spectatorMode == FREECAM_XY)
 		{
-			Update_PlayerCameraMovementInputXY(deltaSeconds);
+			Update_CameraMovementInputXY(deltaSeconds);
 		}
 
-		Update_PlayerRotation();
-	}
+		Update_CameraRotation();
+		m_camera.SetPositionAndOrientation(m_position, m_orientation);
 
-	m_camera.SetPositionAndOrientation(m_position, m_orientation);
+		Update_LookAtBlock();
+
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON))
+		{
+			Event_OnBlockBreak();
+		}
+
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_RIGHT_MOUSE_BUTTON))
+		{
+			Event_OnBlockPlace();
+		}
+	}
 
 	if (m_isMeshDirty)
 	{
@@ -170,7 +182,22 @@ EulerAngles SelectionEditor::GetUserSelectionCameraOrientation() const
 }
 
 //-------------------------------------------------------------------------
-void SelectionEditor::Update_PlayerCameraMovementInputXY(float deltaSeconds)
+void SelectionEditor::Update_LookAtBlock()
+{	
+	if (!m_owner)			return;
+	if (!m_owner->m_game)	return;
+
+	Player* player = m_owner->m_game->m_player;
+	if (!player)	return;
+
+	Vec3 rayStart = m_camera.GetPosition();
+	Vec3 rayForward = m_orientation.GetForwardDir_IFwd_JLeft_KUp();
+
+	m_blockRaycastResult = RaycastVsBlocksInLocalSpace(rayStart, rayForward, player->m_lookAtBlockRange);
+}
+
+//-------------------------------------------------------------------------
+void SelectionEditor::Update_CameraMovementInputXY(float deltaSeconds)
 {
 	float movementSpeed = IsSpeedActivated() ? SPEED_FACTOR : 1.f;
 
@@ -197,7 +224,7 @@ void SelectionEditor::Update_PlayerCameraMovementInputXY(float deltaSeconds)
 }
 
 //-------------------------------------------------------------------------
-void SelectionEditor::Update_PlayerCameraMovementInputXYZ(float deltaSeconds)
+void SelectionEditor::Update_CameraMovementInputXYZ(float deltaSeconds)
 {
 	float moveForward = 0.f;
 	float moveRight = 0.f;
@@ -222,7 +249,7 @@ void SelectionEditor::Update_PlayerCameraMovementInputXYZ(float deltaSeconds)
 }
 
 //-------------------------------------------------------------------------
-void SelectionEditor::Update_PlayerRotation()
+void SelectionEditor::Update_CameraRotation()
 {
 	Vec2 mouseDelta = g_engine->m_input->GetCursorClientDelta();
 	m_orientation.m_yawDegrees -= mouseDelta.x * MOUSE_DEGREES_PER_DELTA;
@@ -363,14 +390,6 @@ void SelectionEditor::RebuildUserSelectionMesh()
 	}
 
 	m_isMeshDirty = false;
-
-	g_engine->m_console->AddLine(
-		Stringf(
-			"Selection Mesh: Blocks=%i Verts=%i Indices=%i",
-			(int)m_blockSelection.m_blockIDs.size(),
-			(int)m_vertexes.size(),
-			(int)m_indexes.size()),
-		DevConsole::COLOR_INFO_MAJOR);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -461,6 +480,41 @@ void SelectionEditor::AddSelectionBlockFaces(AABB3 const& block, AABB2 const& to
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionEditor::Event_OnBlockBreak()
+{
+	if (!m_blockRaycastResult.m_didImpact)	return;
+
+	IntVec3 blockCoords = m_blockRaycastResult.m_impactBlockCoords;
+	if (!AreLocalCoordsValid(blockCoords))	return;
+
+	int blockIndex = GetIndexFromLocalCoords(blockCoords);
+	if (blockIndex < 0 || blockIndex >= (int)m_blockSelection.m_blockIDs.size())	return;
+
+	m_blockSelection.m_blockIDs[blockIndex] = AIR;
+	m_isMeshDirty = true;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionEditor::Event_OnBlockPlace()
+{
+	if (!m_blockRaycastResult.m_didImpact)	return;
+	if (!m_owner)	return;
+	if (!m_owner->m_game)	return;
+
+	Player* player = m_owner->m_game->m_player;
+	if (!player)	return;
+
+	IntVec3 blockCoords = m_blockRaycastResult.m_previousBlockCoords;
+	if (!AreLocalCoordsValid(blockCoords))	return;
+
+	int blockIndex = GetIndexFromLocalCoords(blockCoords);
+	if (blockIndex < 0 || blockIndex >= (int)m_blockSelection.m_blockIDs.size())	return;
+
+	m_blockSelection.m_blockIDs[blockIndex] = (BlockID)player->m_selectedBlock->m_blockData;
+	m_isMeshDirty = true;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 Camera& SelectionEditor::GetCamera()
 {
 	return m_camera;
@@ -470,4 +524,84 @@ Camera& SelectionEditor::GetCamera()
 Camera const& SelectionEditor::GetCamera() const
 {
 	return m_camera;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+BlockRaycastResult SelectionEditor::RaycastVsBlocksInLocalSpace(Vec3 const& rayStart, Vec3 const& rayForwardNormal, float rayLength) const
+{
+	BlockRaycastResult result;
+	if (rayLength <= 0.f)	return result;
+
+	Vec3 forwardNormal = rayForwardNormal.GetNormalized();
+
+	VoxelRaycastStepInfo stepInfo;
+	if (!VoxelRaycastUtils::InitializeVoxelRaycastStepInfo(rayStart, forwardNormal, stepInfo))
+	{
+		return result;
+	}
+
+	// Check whether the ray begins inside a valid solid block.
+	if (AreLocalCoordsValid(stepInfo.m_blockCoords))
+	{
+		BlockID startingBlockID = GetBlockIDAtLocalCoords(stepInfo.m_blockCoords);
+
+		if (startingBlockID != AIR)
+		{
+			result.m_didImpact = true;
+			result.m_impactDistance = 0.f;
+			result.m_impactPosition = rayStart;
+			result.m_impactNormal = -forwardNormal;
+
+			result.m_impactBlockCoords = stepInfo.m_blockCoords;
+			result.m_previousBlockCoords = stepInfo.m_blockCoords;
+
+			return result;
+		}
+	}
+
+	IntVec3 previousBlockCoords = stepInfo.m_blockCoords;
+
+	float hitT = 0.f;
+
+	while (hitT <= rayLength)
+	{
+		Vec3 impactNormal = Vec3::ZERO;
+
+		previousBlockCoords = stepInfo.m_blockCoords;
+
+		VoxelRaycastUtils::PerformNextVoxelRaycastStep(
+			stepInfo,
+			hitT,
+			impactNormal);
+
+		if (hitT > rayLength)
+		{
+			break;
+		}
+
+		// If we're outside the selection volume, there is no block to hit.
+		if (!AreLocalCoordsValid(stepInfo.m_blockCoords))
+		{
+			continue;
+		}
+
+		BlockID blockID = GetBlockIDAtLocalCoords(stepInfo.m_blockCoords);
+
+		if (blockID == AIR)
+		{
+			continue;
+		}
+
+		result.m_didImpact = true;
+		result.m_impactDistance = hitT;
+		result.m_impactPosition = rayStart + (forwardNormal * hitT);
+		result.m_impactNormal = impactNormal;
+
+		result.m_impactBlockCoords = stepInfo.m_blockCoords;
+		result.m_previousBlockCoords = previousBlockCoords;
+
+		return result;
+	}
+
+	return result;
 }
