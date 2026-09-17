@@ -4,6 +4,7 @@
 
 #include "Game/BlockDefinition.hpp"
 #include "Game/BlockRaycastResult.hpp"
+#include "Engine/Core/EventSystem.hpp"
 #include "Engine/Core/Vertex.hpp"
 #include "Engine/Math/AABB2.hpp"
 #include "Engine/Math/AABB3.hpp"
@@ -11,6 +12,15 @@
 #include "Engine/Renderer/Renderer.hpp"
 
 class EditorSystem;
+
+enum SelectionChangeType
+{
+	SELECTION_CHANGE_NONE,
+	SELECTION_CHANGE_ADDED,
+	SELECTION_CHANGE_REMOVED,
+	SELECTION_CHANGE_REPLACED,
+	SELECTION_CHANGE_METADATA
+};
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 class SelectionEditor
@@ -20,10 +30,21 @@ public:
 	SelectionEditor(EditorSystem* owner);
 	~SelectionEditor();
 
+	void					SubscribeCommands();
+	void					UnsubscribeCommands();
+
+	// Local Camera Initialization
 	void					InitializeSelectionEditorCamera();
 
 	void					Update(float deltaSeconds);
 	void					Render() const;
+
+	// Committed Changes Framework and Helper Functios
+	void					RenderPreviewChanges() const;
+	bool					HasUncommittedChanges() const;
+	void					CommitChanges();
+	void					RevertChanges();
+
 
 	// Selection Helper Functions
 	void					SetSelection(BlockSelection const& blockSelection);
@@ -42,11 +63,13 @@ public:
 
 	void Update_LookAtBlock();
 
-	// Camera movement - Same as Player (TODO: ENSURE THAT IT IS CONSISTENT WITH THE PLAYER)
+	// Camera Movement and Interaction Helper Functions - Same as Player (TODO: ENSURE THAT IT IS CONSISTENT WITH THE PLAYER)
 	void					Update_CameraMovementInputXY(float deltaSeconds);
 	void					Update_CameraMovementInputXYZ(float deltaSeconds);
 	void					Update_CameraRotation();
 	bool					IsSpeedActivated() const;
+	void					Event_OnBlockBreak();
+	void					Event_OnBlockPlace();
 
 	// Coordinates Validation
 	int						GetIndexFromLocalCoords(IntVec3 const localCoords) const;
@@ -60,14 +83,26 @@ public:
 	void					AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDefinition const& blockDefinition, int spriteSheetDimensionsX, int spriteSheetDimensionsY, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
 	void					AddSelectionBlockFaces(AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
 
-	void					Event_OnBlockBreak();
-	void					Event_OnBlockPlace();
+	SelectionChangeType		GetChangeType(int blockIndex)	const;
+	Rgba8					GetColorFromChange(SelectionChangeType selectionChangeType) const;
+
+	// On Command Helper Functions
+	void OnCommand_commitchanges();
+	void OnCommand_revertchanges();
+
+
+public:
+	// Sender Command list
+	static bool Command_commitchanges(EventArgs& args);
+	static bool Command_revertchanges(EventArgs& args);
 
 private:
 	EditorSystem* m_owner = nullptr;
 
 	// Block Selection Variables
 	BlockSelection m_blockSelection;
+	BlockSelection m_originalBlockSelection;
+
 	bool m_hasSelection = false;
 
 	// Default selection editor's camera's perspective view (should be the same as Player)

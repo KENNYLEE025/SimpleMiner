@@ -64,8 +64,10 @@ public:
 	void			DeleteWorld();
 	void			ChangeWorldGenerationPreset();
 
-	void			AddTextToConsole();
-	
+	void			Prototype_Test();
+	void			Prototype_FooBar(int count);
+	void			Prototype_FooBar2(int count);
+
 	void			Update();
 	void			UpdateGameStateFromKeyboard();
 

@@ -5,6 +5,7 @@
 #include "Game/Player.hpp"
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
+#include "Engine/Core/ErrorWarningAssert.hpp"
 #include "Engine/Core/StringUtils.hpp"
 #include "Engine/Core/VertexUtils.hpp"
 #include "Engine/Input/InputSystem.hpp"
@@ -15,6 +16,8 @@
 #include "Engine/Renderer/SimpleTriangleFont.hpp"
 
 #include "ThirdParty/ImGui/imgui.h"
+
+#include <thread>
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 Game::Game()
@@ -37,18 +40,31 @@ void Game::Startup()
 	m_bitmapFont = g_engine->m_renderer->CreateOrGetBitmapFont("Data/Fonts/SquirrelFixedFont");
 	StartupCameras();
 	InitializeGrid();
-	AddTextToConsole();
+	Prototype_Test();
+	
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void Game::AddTextToConsole()
+void Game::Prototype_Test()
 {
-	if (m_isThesis)
+	
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::Prototype_FooBar(int count)
+{
+	while (count++ > 2)
 	{
-		g_engine->m_console->AddLine("pos1             - Sets position one to the camera's position or user's input for XYZ", DevConsole::COLOR_INFO_MINOR);
-		g_engine->m_console->AddLine("pos2             - Sets position two to the camera's position or user's input for XYZ", DevConsole::COLOR_INFO_MINOR);
-		g_engine->m_console->AddLine("clearpos         - Clears user selection (pos1 and pos2)", DevConsole::COLOR_INFO_MINOR);
-		g_engine->m_console->AddLine("selectioninfo    - Extracts the contents of the user selection that they have created", DevConsole::COLOR_INFO_MINOR);
+		g_engine->m_console->AddLine(Stringf("Prototype_FooBar count: %i", count), DevConsole::COLOR_INFO_MAJOR);
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::Prototype_FooBar2(int count)
+{
+	while (count++ > 2)
+	{
+		g_engine->m_console->AddLine(Stringf("Prototype_FooBar2 count: %i", count), DevConsole::COLOR_INFO_MAJOR);
 	}
 }
 
@@ -602,7 +618,6 @@ void Game::Render_PauseGameState() const
 	g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
 	g_engine->m_renderer->DrawVertexArray((int)textVerts.size(), textVerts.data());
 	g_engine->m_renderer->EndCamera(*m_screenCamera);
-
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -786,8 +801,15 @@ void Game::RenderWorldViewport(AABB2 const& viewport) const
 	RenderPlayer();
 	m_world->Render();
 
-	if (m_editorSystem)	m_editorSystem->Render();
+	if (m_editorSystem)
+	{
+		m_editorSystem->Render();
 
+		if (m_editorSystem->m_selectionEditor)
+		{
+			m_editorSystem->m_selectionEditor->RenderPreviewChanges();
+		}
+	}
 	RenderBasis();
 	RenderBasisLabels();
 

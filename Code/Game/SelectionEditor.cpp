@@ -3,17 +3,24 @@
 #include "Game/Player.hpp"
 #include "Engine/Core/EngineCommon.hpp"
 #include "Engine/Core/Engine.hpp"
+#include "Engine/Core/EventSystem.hpp"
+
+extern SelectionEditor* g_selectionEditor = nullptr;
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 SelectionEditor::SelectionEditor(EditorSystem* owner)
 	: m_owner(owner)
 {
 	InitializeSelectionEditorCamera();
+	SubscribeCommands();
+	g_selectionEditor = this;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 SelectionEditor::~SelectionEditor()
 {
+	UnsubscribeCommands();
+
 	if (m_vertexBuffer)
 	{
 		delete m_vertexBuffer;
@@ -25,6 +32,20 @@ SelectionEditor::~SelectionEditor()
 		delete m_indexBuffer;
 		m_indexBuffer = nullptr;
 	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionEditor::SubscribeCommands()
+{
+	g_engine->m_events->SubscribeEventCallbackFunction("commitchanges", Command_commitchanges);
+	g_engine->m_events->SubscribeEventCallbackFunction("revertchanges", Command_revertchanges);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionEditor::UnsubscribeCommands()
+{
+	g_engine->m_events->UnSubscribeEventCallbackFunction("commitchanges", Command_commitchanges);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("revertchanges", Command_revertchanges);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -105,14 +126,133 @@ void SelectionEditor::Render() const
 	World* world = m_owner->m_game->m_world;
 	if (!world)		return;
 
+	std::vector<Vertex> verts;
+	AddVertsForAABB2D(verts, AABB2(Vec2::ZERO, m_camera.GetOrthoTopRight()), Rgba8::BLACK);
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
+
 	g_engine->m_renderer->BindTexture(world->m_texture);
 	g_engine->m_renderer->DrawIndexedVertexBuffer(m_vertexBuffer, m_indexBuffer, m_indexCount);
+}
+
+//---------------------------o-----------------------------------------------------------------------------------------------------------------------
+void SelectionEditor::RenderPreviewChanges() const
+{
+	if (!m_hasSelection)	return;
+	if (!HasUncommittedChanges())	return;
+
+	std::vector<Vertex> previewChangesVerts;
+	IntVec3 dimensions = m_blockSelection.m_dimensions;
+
+	for (int z = 0; z < dimensions.z; z++)
+	{
+		for (int y = 0; y < dimensions.y; y++)
+		{
+			for (int x = 0; x < dimensions.x; x++)
+			{
+				IntVec3 localCoords(x, y, z);
+				int blockIndex = GetIndexFromLocalCoords(localCoords);
+
+				SelectionChangeType changeType = GetChangeType(blockIndex);
+
+				if (changeType == SELECTION_CHANGE_NONE)	continue;
+
+				IntVec3 worldCoords = m_blockSelection.m_sourceWorldMins + localCoords;
+				Vec3 mins = Vec3((float)worldCoords.x, (float)worldCoords.y, (float)worldCoords.z);
+				Vec3 maxs = mins + Vec3(1.f, 1.f, 1.f);
+
+				Rgba8 previewColor = GetColorFromChange(changeType);
+
+				AddVertsForAABB3D(previewChangesVerts, AABB3(mins, maxs), previewColor);
+			}
+		}
+	}
+
+	if (previewChangesVerts.empty())	return;
+
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_NONE);
+	g_engine->m_renderer->DrawVertexArray((int)previewChangesVerts.size(), previewChangesVerts.data());
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool SelectionEditor::HasUncommittedChanges() const
+{
+	int editedUserSelectionCount = (int)m_blockSelection.m_blockIDs.size();
+	int originalUserSelectionCount = (int)m_originalBlockSelection.m_blockIDs.size();
+	if (editedUserSelectionCount != originalUserSelectionCount)		return true;
+	
+	for (int blockIndex = 0; blockIndex < editedUserSelectionCount; blockIndex++)
+	{
+		if (GetChangeType(blockIndex) != SELECTION_CHANGE_NONE)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionEditor::CommitChanges()
+{
+	if (!m_hasSelection)		return;
+	if (!m_owner)				return;
+	if (!m_owner->m_game)		return;
+	
+	World* world = m_owner->m_game->m_world;
+	if (!world)		return;
+
+	IntVec3 dimensions = m_blockSelection.m_dimensions;
+
+	for (int z = 0; z < dimensions.z; z++)
+	{
+		for (int y = 0; y < dimensions.y; y++)
+		{
+			for (int x = 0; x < dimensions.x; x++)
+			{
+				IntVec3 localCoords = IntVec3(x, y, z);
+				int blockIndex = GetIndexFromLocalCoords(localCoords);
+
+				if (GetChangeType(blockIndex) == SELECTION_CHANGE_NONE)
+				{
+					continue;
+				}
+
+				IntVec3 globalCoords = localCoords + m_blockSelection.m_sourceWorldMins;
+				BlockIterator blockIterator = world->GetBlockIteratorAtGlobalCoords(globalCoords);
+				Block* block = blockIterator.GetBlock();
+				if (!block)		continue;
+
+				block->m_blockData = (unsigned char)m_blockSelection.m_blockIDs[blockIndex];
+
+				Chunk* chunk = blockIterator.m_chunk;
+				if (chunk)
+				{
+					chunk->m_isDirtyChunk = true;
+					chunk->m_needsSaving = true;
+				}
+			}
+		}
+	}
+	m_originalBlockSelection = m_blockSelection;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionEditor::RevertChanges()
+{
+	if (!m_hasSelection)		return;
+	m_blockSelection = m_originalBlockSelection;
+	m_isMeshDirty = true;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::SetSelection(BlockSelection const& blockSelection)
 {
+	m_originalBlockSelection = blockSelection;
 	m_blockSelection = blockSelection;
+
 	m_hasSelection = true;
 	m_isMeshDirty = true;
 
@@ -137,6 +277,7 @@ void SelectionEditor::ClearSelection()
 	m_indexCount = 0;
 
 	m_blockSelection = BlockSelection();
+	m_originalBlockSelection = BlockSelection();
 
 	m_vertexes.clear();
 	m_indexes.clear();
@@ -515,6 +656,132 @@ void SelectionEditor::Event_OnBlockPlace()
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+SelectionChangeType SelectionEditor::GetChangeType(int blockIndex) const
+{
+	if (blockIndex < 0 || blockIndex >= (int)m_originalBlockSelection.m_blockIDs.size() || blockIndex >= (int)m_blockSelection.m_blockIDs.size())
+	{
+		return SELECTION_CHANGE_NONE;
+	}
+
+	BlockID originalBlock = m_originalBlockSelection.m_blockIDs[blockIndex];
+	BlockID editedBlock = m_blockSelection.m_blockIDs[blockIndex];
+
+	if (originalBlock == editedBlock)
+	{
+		// TODO: Add metadata check
+
+		return SELECTION_CHANGE_NONE;
+	}
+
+	if (originalBlock == AIR && editedBlock != AIR)
+	{
+		return SELECTION_CHANGE_ADDED;
+	}
+
+	if (originalBlock != AIR && editedBlock == AIR)
+	{
+		return SELECTION_CHANGE_REMOVED;
+	}
+
+	if (originalBlock != AIR && editedBlock != AIR && originalBlock != editedBlock)
+	{
+		return SELECTION_CHANGE_REPLACED;
+	}
+
+	return SELECTION_CHANGE_NONE;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+Rgba8 SelectionEditor::GetColorFromChange(SelectionChangeType selectionChangeType) const
+{
+	switch (selectionChangeType)
+	{
+		case SELECTION_CHANGE_ADDED:	return Rgba8(127, 255, 255, 255);
+		case SELECTION_CHANGE_METADATA: return Rgba8::ORANGE;
+		case SELECTION_CHANGE_REPLACED: return Rgba8::MAGENTA;
+		case SELECTION_CHANGE_REMOVED:	return Rgba8::RED;
+		case SELECTION_CHANGE_NONE:		return Rgba8::WHITE;
+	}
+	return Rgba8::WHITE;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionEditor::OnCommand_commitchanges()
+{
+	CommitChanges();
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionEditor::OnCommand_revertchanges()
+{
+	RevertChanges();
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool SelectionEditor::Command_commitchanges(EventArgs& args)
+{
+	UNUSED(args);
+	if (!g_selectionEditor)
+	{
+		g_engine->m_console->AddLine("ERROR: g_selectionEditor does not exist", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (!g_selectionEditor->m_owner)
+	{
+		g_engine->m_console->AddLine("ERROR: EditorSystem (owner of SelectionEditor) does not exist", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (!g_selectionEditor->m_owner->m_game)
+	{
+		g_engine->m_console->AddLine("ERROR: Game is not exist", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (!g_selectionEditor->m_owner->m_game->m_world)
+	{
+		g_engine->m_console->AddLine("ERROR: World does not exist", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	g_selectionEditor->OnCommand_commitchanges();
+	return true;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool SelectionEditor::Command_revertchanges(EventArgs& args)
+{
+	UNUSED(args);
+	if (!g_selectionEditor)
+	{
+		g_engine->m_console->AddLine("ERROR: g_selectionEditor does not exist", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (!g_selectionEditor->m_owner)
+	{
+		g_engine->m_console->AddLine("ERROR: EditorSystem (owner of SelectionEditor) does not exist", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (!g_selectionEditor->m_owner->m_game)
+	{
+		g_engine->m_console->AddLine("ERROR: Game is not exist", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (!g_selectionEditor->m_owner->m_game->m_world)
+	{
+		g_engine->m_console->AddLine("ERROR: World does not exist", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	g_selectionEditor->OnCommand_revertchanges();
+	return true;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 Camera& SelectionEditor::GetCamera()
 {
 	return m_camera;
@@ -569,10 +836,7 @@ BlockRaycastResult SelectionEditor::RaycastVsBlocksInLocalSpace(Vec3 const& rayS
 
 		previousBlockCoords = stepInfo.m_blockCoords;
 
-		VoxelRaycastUtils::PerformNextVoxelRaycastStep(
-			stepInfo,
-			hitT,
-			impactNormal);
+		VoxelRaycastUtils::PerformNextVoxelRaycastStep(stepInfo, hitT, impactNormal);
 
 		if (hitT > rayLength)
 		{
