@@ -218,6 +218,7 @@ void ImGUISystem::Update_ImGUI_Docker()
 	{
 		Vec2 viewportMins = Vec2(centralNode->Pos.x, centralNode->Pos.y);
 		Vec2 viewportMaxs(centralNode->Pos.x + centralNode->Size.x, centralNode->Pos.y + centralNode->Size.y);
+		m_mainViewport = AABB2(viewportMins, viewportMaxs);
 	}
 
 	// 3. Submit windows
@@ -318,6 +319,12 @@ AABB2 ImGUISystem::GetNormalizedViewport(AABB2 const& viewport) const
 	Vec2 maxs = Vec2(viewport.m_maxs.x / (float)clientDimensions.x, viewport.m_maxs.y / (float)clientDimensions.y);
 
 	return AABB2(mins, maxs);
+}
+
+//-----------------------------------------------------------------------------------------------
+AABB2 ImGUISystem::GetMainViewport() const
+{
+	return GetNormalizedViewport(m_mainViewport);
 }
 
 //-----------------------------------------------------------------------------------------------

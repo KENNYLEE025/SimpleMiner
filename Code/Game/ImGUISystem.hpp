@@ -57,6 +57,7 @@ public:
 	// Viewport Helper Functions
 	AABB2		GetNormalizedViewport(AABB2 const& viewport) const;
 	AABB2		GetSecondaryViewport() const;
+	AABB2		GetMainViewport() const;
 
 private:
 	ImVec4		ConvertRgba8ToVec4(Rgba8 const& color);
@@ -76,6 +77,8 @@ public:
 
 private:
 	bool m_isDockerInitialized = false;
+
+	AABB2 m_mainViewport;
 
 	// Local space
 	AABB2 m_secondaryViewport;

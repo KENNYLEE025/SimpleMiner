@@ -60,10 +60,10 @@ void SelectionEditor::InitializeSelectionEditorCamera()
 
 		m_camera.SetPerspectiveView(1.f, m_selectionEditorFov, m_selectionEditorZNear, m_selectionEditorZFar);
 
-		Vec3 iBasis(1.f, 0.f, 0.f);
-		Vec3 jBasis(0.f, 1.f, 0.f);
-		Vec3 kBasis(0.f, 0.f, 1.f);
-		Vec3 tBasis(0.f, 0.f, 0.f);
+		Vec3 iBasis = Vec3(1.f, 0.f, 0.f);
+		Vec3 jBasis = Vec3(0.f, 1.f, 0.f);
+		Vec3 kBasis = Vec3(0.f, 0.f, 1.f);
+		Vec3 tBasis = Vec3(0.f, 0.f, 0.f);
 
 		Mat44 cameraToRender;
 		cameraToRender.SetIJKT3D(kBasis, -iBasis, jBasis, tBasis);
@@ -125,11 +125,6 @@ void SelectionEditor::Render() const
 
 	World* world = m_owner->m_game->m_world;
 	if (!world)		return;
-
-	std::vector<Vertex> verts;
-	AddVertsForAABB2D(verts, AABB2(Vec2::ZERO, m_camera.GetOrthoTopRight()), Rgba8::BLACK);
-	g_engine->m_renderer->BindTexture(nullptr);
-	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
 
 	g_engine->m_renderer->BindTexture(world->m_texture);
 	g_engine->m_renderer->DrawIndexedVertexBuffer(m_vertexBuffer, m_indexBuffer, m_indexCount);
@@ -308,6 +303,17 @@ BlockSelection& SelectionEditor::GetSelection()
 void SelectionEditor::SetSelectionEditorViewport(AABB2 const& viewport)
 {
 	m_camera.SetViewport(viewport);
+
+	IntVec2 clientDimensions = g_engine->m_window->GetClientDimensions();
+
+	float viewportWidth = (viewport.m_maxs.x - viewport.m_mins.x) * (float)clientDimensions.x;
+	float viewportHeight = (viewport.m_maxs.y - viewport.m_mins.y) * (float)clientDimensions.y;
+
+	if (viewportHeight <= 0.f)	return;
+
+	float aspect = viewportWidth / viewportHeight;
+
+	m_camera.SetPerspectiveView(aspect, m_selectionEditorFov, m_selectionEditorZNear, m_selectionEditorZFar);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -735,7 +741,7 @@ bool SelectionEditor::Command_commitchanges(EventArgs& args)
 
 	if (!g_selectionEditor->m_owner->m_game)
 	{
-		g_engine->m_console->AddLine("ERROR: Game is not exist", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("ERROR: Game does not exist", DevConsole::COLOR_ERROR);
 		return true;
 	}
 
@@ -746,6 +752,7 @@ bool SelectionEditor::Command_commitchanges(EventArgs& args)
 	}
 
 	g_selectionEditor->OnCommand_commitchanges();
+	g_engine->m_console->AddLine("Changes committed", DevConsole::COLOR_INFO_MINOR);
 	return true;
 }
 
@@ -767,7 +774,7 @@ bool SelectionEditor::Command_revertchanges(EventArgs& args)
 
 	if (!g_selectionEditor->m_owner->m_game)
 	{
-		g_engine->m_console->AddLine("ERROR: Game is not exist", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("ERROR: Game does not exist", DevConsole::COLOR_ERROR);
 		return true;
 	}
 
@@ -778,6 +785,7 @@ bool SelectionEditor::Command_revertchanges(EventArgs& args)
 	}
 
 	g_selectionEditor->OnCommand_revertchanges();
+	g_engine->m_console->AddLine("Changes reverted", DevConsole::COLOR_INFO_MINOR);
 	return true;
 }
 

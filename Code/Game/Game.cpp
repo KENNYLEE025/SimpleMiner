@@ -232,7 +232,7 @@ void Game::Update_InGameState(float deltaSeconds)
 	if (m_canToggleImGUI)
 	{
 		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
-		m_imGuiSystem->Update(deltaSeconds);
+		if (m_imGuiSystem)	m_imGuiSystem->Update(deltaSeconds);
 	}
 	else
 	{
@@ -241,7 +241,7 @@ void Game::Update_InGameState(float deltaSeconds)
 		if (m_mainViewportSpace == VIEWPORT_WORLD)
 		{
 			m_player->Update(deltaSeconds);
-			m_imGuiSystem->Update_ImGui_BlockInfoWidget();
+			if (m_imGuiSystem)	m_imGuiSystem->Update_ImGui_BlockInfoWidget();
 		}
 		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F8))
 		{
@@ -586,8 +586,15 @@ void Game::Render_WorldGenerationMenuState() const
 void Game::Render_InGameState() const
 {
 	Render_MainViewport();
+
 	if (m_canToggleImGUI)
 	{
+		g_engine->m_renderer->ClearDepth();
+		
+		AABB2 secondaryViewport = m_imGuiSystem->GetSecondaryViewport();
+		RenderViewportBackground(secondaryViewport);
+		
+		g_engine->m_renderer->ClearDepth();
 		Render_SecondaryViewport();
 	}
 }
@@ -758,14 +765,19 @@ void Game::RenderDebugChunkInfo() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::Render_MainViewport() const
 {
-	AABB2 mianViewport = AABB2::ZERO_TO_ONE;
+	AABB2 mainViewport = AABB2::ZERO_TO_ONE;
+	if (m_canToggleImGUI && m_imGuiSystem)
+	{
+		mainViewport = m_imGuiSystem->GetMainViewport();
+	}
+
 	if (m_mainViewportSpace == VIEWPORT_WORLD)
 	{
-		RenderWorldViewport(mianViewport);
+		RenderWorldViewport(mainViewport);
 	}
 	else if (m_mainViewportSpace == VIEWPORT_LOCAL)
 	{
-		RenderLocalViewport(mianViewport);
+		RenderLocalViewport(mainViewport);
 	}
 }
 
@@ -825,16 +837,45 @@ void Game::RenderLocalViewport(AABB2 const& viewport) const
 	if (!m_editorSystem)	return;
 
 	SelectionEditor* selectionEditor = m_editorSystem->m_selectionEditor;
-	if (!selectionEditor)	return;
+
+	if (!selectionEditor)				return;
 	if (!selectionEditor->HasSelection())	return;
 
+	// RenderViewportBackground(viewport);
+
+	selectionEditor->SetSelectionEditorViewport(viewport);
 	Camera& camera = selectionEditor->GetCamera();
-	camera.SetViewport(viewport);
 
 	g_engine->m_renderer->BeginCamera(camera);
 	selectionEditor->Render();
 	g_engine->m_renderer->EndCamera(camera);
+}
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::RenderViewportBackground(AABB2 const& viewport) const
+{
+	Vec2 screenDimensions = m_screenCamera->GetOrthoTopRight();
+
+	float screenWidth = screenDimensions.x;
+	float screenHeight = screenDimensions.y;
+
+	float minX = viewport.m_mins.x * screenWidth;
+	float maxX = viewport.m_maxs.x * screenWidth;
+
+	// Viewport Y is top-down.
+	// Screen camera Y is bottom-up.
+	float minY = screenHeight - (viewport.m_maxs.y * screenHeight);
+	float maxY = screenHeight - (viewport.m_mins.y * screenHeight);
+
+	AABB2 backgroundBounds = AABB2(Vec2(minX, minY), Vec2(maxX, maxY));
+
+	std::vector<Vertex> verts;
+	AddVertsForAABB2D(verts, backgroundBounds, Rgba8::BLACK);
+
+	g_engine->m_renderer->BeginCamera(*m_screenCamera);
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
+	g_engine->m_renderer->EndCamera(*m_screenCamera);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

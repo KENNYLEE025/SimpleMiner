@@ -100,6 +100,8 @@ public:
 	void			RenderWorldViewport(AABB2 const& viewport) const;
 	void			RenderLocalViewport(AABB2 const& viewport) const;
 
+	void			RenderViewportBackground(AABB2 const& viewport) const;
+
 
 	void			SetMainViewportSpace(ViewportSpace viewportSpace);
 	void			DeleteLocalSpace();
