@@ -64,10 +64,6 @@ public:
 	void			DeleteWorld();
 	void			ChangeWorldGenerationPreset();
 
-	void			Prototype_Test();
-	void			Prototype_FooBar(int count);
-	void			Prototype_FooBar2(int count);
-
 	void			Update();
 	void			UpdateGameStateFromKeyboard();
 
@@ -105,7 +101,7 @@ public:
 
 	void			SetMainViewportSpace(ViewportSpace viewportSpace);
 	void			DeleteLocalSpace();
-
+	void			SetImGUIShown(bool isShown);
 
 public:
 	/// Make sure to check what class this project is for; SD3 and MT2 go in parallel
@@ -116,7 +112,7 @@ public:
 	Player*					m_player											= nullptr;
 	World*					m_world												= nullptr;
 
-	bool					m_canToggleImGUI									= false;
+	bool					m_isImGUIShown									= false;
 
 	Camera*					m_playerViewCamera									= nullptr;
 	Camera*					m_screenCamera										= nullptr;

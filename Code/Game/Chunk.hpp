@@ -89,6 +89,9 @@ constexpr int			MAX_ACTIVE_CHUNKS			= (2 * CHUNK_ACTIVATION_RADIUS_X) * (2 * CHU
 constexpr uint8_t		CHUNK_FILE_VERSION			= 1;
 constexpr int			CHUNK_FILE_HEADER_SIZE		= 8;
 
+class World;
+
+//-------------------------------------------------------------------------
 struct TerrainColumnData
 {
 	float m_temperature = 0.f;
@@ -97,8 +100,6 @@ struct TerrainColumnData
 	int m_terrainHeight = 0;
 	int m_dirtDepth = 0;
 };
-
-class World;
 
 //-------------------------------------------------------------------------
 class Chunk
@@ -145,10 +146,10 @@ public:
 	bool				IsChunkNamingConventionValid(std::vector<uint8_t> const& buffer) const;
 
 	// Metadata Helper Functions
-	BlockMetadata* GetBlockMetaData(int blockIndex);
-	BlockMetadata const* GetBlockMetadata(int blockIndex) const;
-	BlockMetadata& GetOrCreateBlockMetadata(int blockIndex);
-	TerrainColumnData const* GetTerrainColumnData(IntVec3 const& globalCoords) const;
+	BlockMetadata*				GetBlockMetaData(int blockIndex);
+	BlockMetadata const*		GetBlockMetadata(int blockIndex) const;
+	BlockMetadata&				GetOrCreateBlockMetadata(int blockIndex);
+	TerrainColumnData const*	GetTerrainColumnData(IntVec3 const& globalCoords) const;
 
 private:
 	int					GetIndexFromBlockCoords(IntVec3 const& coords) const;

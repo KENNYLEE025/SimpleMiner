@@ -8,20 +8,6 @@
 #include <string>
 #include <vector>
 
-enum MessageType
-{
-	TEXT_MESSAGE_MINOR,
-	TEXT_MESSAGE_MAJOR,
-	TEXT_WARNING,
-	TEXT_ERROR
-};
-
-struct LogContext
-{
-	std::string m_text;
-	MessageType m_logInfo = TEXT_MESSAGE_MINOR;
-};
-
 class Game;
 
 class ImGUISystem
@@ -42,9 +28,6 @@ public:
 	void		Update_ImGUI_Tools();
 	void		Update_ImGUI_Window();
 	void		Update_ImGUI_Help();
-
-	// Logging Functions
-	void		AddMessageToLog(std::string const& messageText, MessageType type, bool canAddToConsole = true);
 	
 	// ImGUI Widget
 	void		Update_ImGui_BlockInfoWidget();
@@ -61,7 +44,6 @@ public:
 
 private:
 	ImVec4		ConvertRgba8ToVec4(Rgba8 const& color);
-	std::string GetCurrentTimestamp() const;
 
 
 public:
@@ -72,8 +54,6 @@ public:
 	ImFont* m_headingFont = nullptr;
 
 	bool m_canShowLogs = false;
-
-	std::vector<LogContext> m_messageLog;
 
 private:
 	bool m_isDockerInitialized = false;

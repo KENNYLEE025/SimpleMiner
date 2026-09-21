@@ -73,6 +73,5 @@ BlockDefinition* BlockDefinition::GetByID(int id)
 	{
 		if (definition->m_blockID == id)	return definition;
 	}
-
 	return nullptr;
 }

@@ -365,12 +365,30 @@ void Player::Update_PlayerCameraMovementInputXYZ(float deltaSeconds)
 	float moveUpWorld = 0.f;
 
 	float movementSpeed = IsSpeedActivated() ? SPEED_FACTOR : 1.f;
-	if (g_engine->m_input->IsKeyDown('W'))	moveForward += 1.f;
-	if (g_engine->m_input->IsKeyDown('S'))	moveForward -= 1.f;
-	if (g_engine->m_input->IsKeyDown('D'))	moveRight	+= 1.f;
-	if (g_engine->m_input->IsKeyDown('A'))	moveRight	-= 1.f;
-	if (g_engine->m_input->IsKeyDown('Q'))	moveUpWorld += 1.f;
-	if (g_engine->m_input->IsKeyDown('E'))	moveUpWorld -= 1.f;
+	if (g_engine->m_input->IsKeyDown('W'))
+	{
+		moveForward += 1.f;
+	}
+	if (g_engine->m_input->IsKeyDown('S'))
+	{
+		moveForward -= 1.f;
+	}
+	if (g_engine->m_input->IsKeyDown('D'))
+	{
+		moveRight += 1.f;
+	}
+	if (g_engine->m_input->IsKeyDown('A'))
+	{
+		moveRight -= 1.f;
+	}
+	if (g_engine->m_input->IsKeyDown('Q'))
+	{
+		moveUpWorld += 1.f;
+	}
+	if (g_engine->m_input->IsKeyDown('E'))
+	{
+		moveUpWorld -= 1.f;
+	}
 
 	Mat44 orientation = m_orientation.GetAsMatrix_IFwd_JLeft_KUp();
 	Vec3 forward = orientation.GetIBasis3D();

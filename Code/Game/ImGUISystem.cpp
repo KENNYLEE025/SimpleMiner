@@ -4,14 +4,9 @@
 #include "Game/Game.hpp"
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
-#include "Engine/Core/StringUtils.hpp"
 #include "Engine/Math/MathUtils.hpp"
 
 #include "ThirdParty/ImGui/imgui_internal.h"
-
-#include <chrono>
-#include <iomanip>
-#include <sstream>
 
 //-----------------------------------------------------------------------------------------------
 ImGUISystem::ImGUISystem(Game* owner)
@@ -65,26 +60,6 @@ void ImGUISystem::Update_ImGuiStyle()
 	style.Colors[ImGuiCol_Button]			= ConvertRgba8ToVec4(Rgba8(50, 50, 75, 255));
 	style.Colors[ImGuiCol_ButtonHovered]	= ConvertRgba8ToVec4(Rgba8(100, 100, 150, 255));
 	style.Colors[ImGuiCol_ButtonActive]		= ConvertRgba8ToVec4(Rgba8(75, 75, 130, 255));
-}
-
-//-----------------------------------------------------------------------------------------------
-void ImGUISystem::AddMessageToLog(std::string const& messageText, MessageType type, bool canAddToConsole)
-{
-	LogContext context;
-	context.m_logInfo = type;
-	context.m_text = GetCurrentTimestamp() + " " + messageText;
-	m_messageLog.push_back(context);
-
-	if (!canAddToConsole)	return;
-	
-	switch (type)
-	{
-		case TEXT_MESSAGE_MAJOR:	g_engine->m_console->AddLine(messageText, DevConsole::COLOR_INFO_MAJOR);	break;
-		case TEXT_MESSAGE_MINOR:	g_engine->m_console->AddLine(messageText, DevConsole::COLOR_INFO_MINOR);	break;
-		case TEXT_WARNING:			g_engine->m_console->AddLine(messageText, DevConsole::COLOR_WARNING);		break;
-		case TEXT_ERROR:			g_engine->m_console->AddLine(messageText, DevConsole::COLOR_ERROR);			break;
-		default:					g_engine->m_console->AddLine(messageText, DevConsole::COLOR_INFO_MINOR);	break;
-	}
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -237,26 +212,59 @@ void ImGUISystem::Update_ImGUI_Docker()
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_Docker_History()
 {
-	ImGuiStyle& style = ImGui::GetStyle();
 	ImGui::Begin("History");
-	
-	for (int messageIndex = 0; messageIndex < (int)m_messageLog.size(); messageIndex++)
+
+	if (!g_engine || !g_engine->m_console)
 	{
-		std::string text = m_messageLog[messageIndex].m_text;
-		switch (m_messageLog[messageIndex].m_logInfo)
-		{
-			case TEXT_MESSAGE_MINOR:	style.Colors[ImGuiCol_Text] = ConvertRgba8ToVec4(Rgba8::WHITE);		break;
-			case TEXT_WARNING:			style.Colors[ImGuiCol_Text] = ConvertRgba8ToVec4(Rgba8::YELLOW);	break;
-			case TEXT_ERROR:			style.Colors[ImGuiCol_Text] = ConvertRgba8ToVec4(Rgba8::RED);		break;
-			default:					style.Colors[ImGuiCol_Text] = ConvertRgba8ToVec4(Rgba8::GRAY);
-		}
-		ImGui::TextWrapped(text.c_str());
+		ImGui::TextDisabled("DevConsole unavailable");
+		ImGui::End();
+		return;
 	}
 
-	style.Colors[ImGuiCol_Text] = ConvertRgba8ToVec4(Rgba8::WHITE);
+	DevConsole* console = g_engine->m_console;
+	std::vector<DevConsoleLine> const& consoleLines = console->GetLines();
+
+	// Reserve enough room at the bottom for one input row.
+	float inputHeight = ImGui::GetFrameHeightWithSpacing();
+
+	//-------------------------------------------------------------------------------------------
+	// Console History
+	//-------------------------------------------------------------------------------------------
+	ImGui::BeginChild("ConsoleHistory", ImVec2(0.f, -inputHeight), false);
+
+	for (int lineIndex = 0; lineIndex < (int)consoleLines.size(); lineIndex++)
+	{
+		DevConsoleLine const& line = consoleLines[lineIndex];
+		ImVec4 textColor = ConvertRgba8ToVec4(line.m_textColor);
+
+		ImGui::PushStyleColor(ImGuiCol_Text, textColor);
+		std::string formattedText = console->GetFormattedLine(line);
+		ImGui::TextWrapped("%s", formattedText.c_str());
+		ImGui::PopStyleColor();
+	}
+
+	ImGui::EndChild();
+
+	//-------------------------------------------------------------------------------------------
+	// Console Input
+	//-------------------------------------------------------------------------------------------
+	static char commandBuffer[256] = "";
+
+	ImGui::SetNextItemWidth(-1.f);
+
+	bool commandSubmitted = ImGui::InputTextWithHint("##ConsoleInput", "Enter command...", commandBuffer, sizeof(commandBuffer), ImGuiInputTextFlags_EnterReturnsTrue);
+
+	if (commandSubmitted)
+	{
+		if (commandBuffer[0] != '\0')
+		{
+			console->SubmitCommand(commandBuffer);
+			commandBuffer[0] = '\0';
+		}
+	}
+
 	ImGui::End();
 }
-
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_Docker_SecondaryViewport()
 {
@@ -294,21 +302,6 @@ ImVec4 ImGUISystem::ConvertRgba8ToVec4(Rgba8 const& color)
 	result.z = RangeMapClamped((float)color.b, 0.f, 255.f, 0.f, 1.f);
 	result.w = RangeMapClamped((float)color.a, 0.f, 255.f, 0.f, 1.f);
 	return result;
-}
-
-//-----------------------------------------------------------------------------------------------
-std::string ImGUISystem::GetCurrentTimestamp() const
-{
-	std::chrono::system_clock::time_point currentTime = std::chrono::system_clock::now();
-	std::time_t currentTimeT = std::chrono::system_clock::to_time_t(currentTime);
-
-	std::tm localTime = {};
-	localtime_s(&localTime, &currentTimeT);
-
-	std::ostringstream formattedTime;
-	formattedTime << std::put_time(&localTime, "%Y-%m-%d %H:%M:%S");
-
-	return formattedTime.str();
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -354,7 +347,7 @@ void ImGUISystem::Update_ImGUI_File()
 	{
 		if (ImGui::MenuItem("Close GUI"))
 		{
-			m_owner->m_canToggleImGUI = false;
+			m_owner->SetImGUIShown(false);	
 		}
 
 		if (ImGui::MenuItem("Close Program"))

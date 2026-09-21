@@ -318,7 +318,7 @@ void SelectionManager::OnCommand_pos1(EventArgs& args)
 	{
 		selectionPosition = Chunk::GetGlobalCoords(player->m_position);
 
-		m_owner->m_imGuiSystem->AddMessageToLog(Stringf("Position 1 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), MessageType::TEXT_MESSAGE_MINOR);
+		g_engine->m_console->AddLine(Stringf("Position 1 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
 		
 		SetSelectionPositionOne(selectionPosition);
 		PrintVoxelVolumeSelection();
@@ -333,7 +333,7 @@ void SelectionManager::OnCommand_pos1(EventArgs& args)
 		selectionPosition.y = args.GetValue("y", 0);
 		selectionPosition.z = args.GetValue("z", 0);
 
-		m_owner->m_imGuiSystem->AddMessageToLog(Stringf("Position 1 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), MessageType::TEXT_MESSAGE_MINOR);
+		g_engine->m_console->AddLine(Stringf("Position 1 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z),  DevConsole::COLOR_INFO_MINOR);
 
 		SetSelectionPositionOne(selectionPosition);
 		PrintVoxelVolumeSelection();
@@ -362,7 +362,7 @@ void SelectionManager::OnCommand_pos2(EventArgs& args)
 	{
 		selectionPosition = Chunk::GetGlobalCoords(player->m_position);
 
-		m_owner->m_imGuiSystem->AddMessageToLog(Stringf("Position 2 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), MessageType::TEXT_MESSAGE_MINOR);
+		g_engine->m_console->AddLine(Stringf("Position 2 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z),  DevConsole::COLOR_INFO_MINOR);
 		
 		SetSelectionPositionTwo(selectionPosition);
 		PrintVoxelVolumeSelection();
@@ -377,7 +377,7 @@ void SelectionManager::OnCommand_pos2(EventArgs& args)
 		selectionPosition.y = args.GetValue("y", 0);
 		selectionPosition.z = args.GetValue("z", 0);
 		
-		m_owner->m_imGuiSystem->AddMessageToLog(Stringf("Position 2 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), MessageType::TEXT_MESSAGE_MINOR);
+		g_engine->m_console->AddLine(Stringf("Position 2 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z),  DevConsole::COLOR_INFO_MINOR);
 		
 		SetSelectionPositionTwo(selectionPosition);
 		PrintVoxelVolumeSelection();
@@ -393,7 +393,7 @@ void SelectionManager::OnCommand_pos2(EventArgs& args)
 void SelectionManager::OnCommand_clearpos()
 {
 	ClearSelection();
-	m_owner->m_imGuiSystem->AddMessageToLog("pos1 and pos2 cleared", MessageType::TEXT_MESSAGE_MINOR);
+	g_engine->m_console->AddLine("pos1 and pos2 cleared",  DevConsole::COLOR_INFO_MINOR);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -401,7 +401,7 @@ void SelectionManager::OnCommand_selectioninfo()
 {
 	if (!HasValidSelection())
 	{
-		m_owner->m_imGuiSystem->AddMessageToLog("ERROR: Make a selection first (pos1 and pos2) before using this command", MessageType::TEXT_ERROR);
+		g_engine->m_console->AddLine("ERROR: Make a selection first (pos1 and pos2) before using this command", DevConsole::COLOR_ERROR);
 	}
 	m_owner->PrintBars();
 	PrintBoxPositions();
@@ -423,15 +423,15 @@ void SelectionManager::PrintBoxVolumeDimensions()
 {
 	if (!HasValidSelection())	return;
 	IntVec3 selectionDimensions = GetUserSelectionDimensions();
-	m_owner->m_imGuiSystem->AddMessageToLog(Stringf("Selection Box Dimensions: %i x %i x %i", selectionDimensions.x, selectionDimensions.y, selectionDimensions.z), MessageType::TEXT_MESSAGE_MINOR);
+	g_engine->m_console->AddLine(Stringf("Selection Box Dimensions: %i x %i x %i", selectionDimensions.x, selectionDimensions.y, selectionDimensions.z),  DevConsole::COLOR_INFO_MINOR);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::PrintBoxPositions()
 {
 	if (!HasValidSelection())	return;
-	m_owner->m_imGuiSystem->AddMessageToLog(Stringf("Position 1 Coords: %i, %i, %i", m_positionOne.x, m_positionOne.y, m_positionOne.z), MessageType::TEXT_MESSAGE_MINOR);
-	m_owner->m_imGuiSystem->AddMessageToLog(Stringf("Position 2 Coords: %i, %i, %i", m_positionTwo.x, m_positionTwo.y, m_positionTwo.z), MessageType::TEXT_MESSAGE_MINOR);
+	g_engine->m_console->AddLine(Stringf("Position 1 Coords: %i, %i, %i", m_positionOne.x, m_positionOne.y, m_positionOne.z),  DevConsole::COLOR_INFO_MINOR);
+	g_engine->m_console->AddLine(Stringf("Position 2 Coords: %i, %i, %i", m_positionTwo.x, m_positionTwo.y, m_positionTwo.z),  DevConsole::COLOR_INFO_MINOR);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -440,7 +440,7 @@ void SelectionManager::PrintExtractedBlocksInfo()
 	if (!HasExtractedSelection())	return;
 	if (m_selection.m_blockIDs.empty())
 	{
-		m_owner->m_imGuiSystem->AddMessageToLog("No blocks extracted", MessageType::TEXT_MESSAGE_MINOR);
+		g_engine->m_console->AddLine("No blocks extracted",  DevConsole::COLOR_INFO_MINOR);
 	}
 
 	int const BLOCK_ID_SIZE = 256;			//TODO Find a way to make this more scalable as we may have more than 256 blockIDs
@@ -459,7 +459,7 @@ void SelectionManager::PrintExtractedBlocksInfo()
 		BlockDefinition* blockDefinition = BlockDefinition::GetByID((BlockID)blockIDIndex);
 		if (!blockDefinition)		continue;
 
-		m_owner->m_imGuiSystem->AddMessageToLog(Stringf("%s: %i", blockDefinition->m_name.c_str(), count), MessageType::TEXT_MESSAGE_MINOR);
+		g_engine->m_console->AddLine(Stringf("%s: %i", blockDefinition->m_name.c_str(), count),  DevConsole::COLOR_INFO_MINOR);
 	}
 }
 

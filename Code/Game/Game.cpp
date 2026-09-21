@@ -40,32 +40,6 @@ void Game::Startup()
 	m_bitmapFont = g_engine->m_renderer->CreateOrGetBitmapFont("Data/Fonts/SquirrelFixedFont");
 	StartupCameras();
 	InitializeGrid();
-	Prototype_Test();
-	
-}
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-void Game::Prototype_Test()
-{
-	
-}
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-void Game::Prototype_FooBar(int count)
-{
-	while (count++ > 2)
-	{
-		g_engine->m_console->AddLine(Stringf("Prototype_FooBar count: %i", count), DevConsole::COLOR_INFO_MAJOR);
-	}
-}
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-void Game::Prototype_FooBar2(int count)
-{
-	while (count++ > 2)
-	{
-		g_engine->m_console->AddLine(Stringf("Prototype_FooBar2 count: %i", count), DevConsole::COLOR_INFO_MAJOR);
-	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -224,33 +198,73 @@ void Game::Update()
 	}
 }
 
-//--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::Update_InGameState(float deltaSeconds)
 {
-	if (!m_player)	return;
-	
-	if (m_canToggleImGUI)
+	if (!m_player)
+	{
+		return;
+	}
+
+	//----------------------------------------------------------------------
+	// ImGui
+	//----------------------------------------------------------------------
+
+	if (m_isImGUIShown)
 	{
 		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
-		if (m_imGuiSystem)	m_imGuiSystem->Update(deltaSeconds);
+
+		if (m_imGuiSystem)
+		{
+			m_imGuiSystem->Update(deltaSeconds);
+		}
 	}
 	else
 	{
-		//TODO: Refactor
 		g_engine->m_input->SetCursorMode(CursorMode::FPS);
-		if (m_mainViewportSpace == VIEWPORT_WORLD)
+	}
+
+	//----------------------------------------------------------------------
+	// Player
+	//----------------------------------------------------------------------
+
+	bool canProcessPlayerInput = true;
+
+	if (m_isImGUIShown)
+	{
+		ImGuiIO const& io = ImGui::GetIO();
+
+		// Do not control player while actively typing into an ImGui text field.
+		if (io.WantTextInput)
 		{
-			m_player->Update(deltaSeconds);
-			if (m_imGuiSystem)	m_imGuiSystem->Update_ImGui_BlockInfoWidget();
-		}
-		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F8))
-		{
-			RegenerateWorld();
+			canProcessPlayerInput = false;
 		}
 	}
 
-	if (m_world)	m_world->Update(deltaSeconds);
-	if (m_editorSystem)		m_editorSystem->Update(deltaSeconds);
+	if (canProcessPlayerInput &&
+		m_mainViewportSpace == VIEWPORT_WORLD)
+	{
+		m_player->Update(deltaSeconds);
+	}
+
+	//----------------------------------------------------------------------
+	// Normal Game Update
+	//----------------------------------------------------------------------
+
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F8))
+	{
+		RegenerateWorld();
+	}
+
+	if (m_world)
+	{
+		m_world->Update(deltaSeconds);
+	}
+
+	if (m_editorSystem)
+	{
+		m_editorSystem->Update(deltaSeconds);
+	}
+
 	Update_DebugKeyboard(deltaSeconds);
 }
 
@@ -291,7 +305,15 @@ void Game::Update_WorldGenerationMenuState(float deltaSeconds)
 void Game::Update_DebugKeyboard(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
-	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F1))	m_canToggleImGUI = !m_canToggleImGUI;
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC) && m_isImGUIShown)
+	{
+		SetImGUIShown(false);	
+		g_engine->m_input->HandleKeyPressed(KEYCODE_ESC);
+	}
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F1))
+	{
+		SetImGUIShown(!m_isImGUIShown);
+	}
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F2))	m_canRenderDebugChunkInfo = !m_canRenderDebugChunkInfo;
 
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F3))
@@ -348,7 +370,7 @@ void Game::UpdateGameStateFromKeyboard()
 	}
 	else if (m_gameState == GAME)
 	{
-		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC))
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC) && !m_isImGUIShown)
 		{
 			m_gameState = m_isThesis ? PAUSED_GAME : ATTRACT;
 			g_engine->m_input->HandleKeyReleased(KEYCODE_ESC);
@@ -587,7 +609,7 @@ void Game::Render_InGameState() const
 {
 	Render_MainViewport();
 
-	if (m_canToggleImGUI)
+	if (m_isImGUIShown)
 	{
 		g_engine->m_renderer->ClearDepth();
 		
@@ -766,10 +788,6 @@ void Game::RenderDebugChunkInfo() const
 void Game::Render_MainViewport() const
 {
 	AABB2 mainViewport = AABB2::ZERO_TO_ONE;
-	if (m_canToggleImGUI && m_imGuiSystem)
-	{
-		mainViewport = m_imGuiSystem->GetMainViewport();
-	}
 
 	if (m_mainViewportSpace == VIEWPORT_WORLD)
 	{
@@ -784,7 +802,7 @@ void Game::Render_MainViewport() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::Render_SecondaryViewport() const
 {
-	if (!m_canToggleImGUI)	return;
+	if (!m_isImGUIShown)	return;
 	if (!m_imGuiSystem)		return;
 
 	AABB2 secondaryViewport = m_imGuiSystem->GetSecondaryViewport();
@@ -885,12 +903,9 @@ void Game::SetMainViewportSpace(ViewportSpace viewportSpace)
 	{
 		if (!m_editorSystem)		return;
 
-		SelectionEditor* selectionEditor =
-			m_editorSystem->m_selectionEditor;
-
+		SelectionEditor* selectionEditor = m_editorSystem->m_selectionEditor;
 		if (!selectionEditor)					return;
 		if (!selectionEditor->HasSelection())	return;
-		
 	}
 
 	m_mainViewportSpace = viewportSpace;
@@ -910,5 +925,25 @@ void Game::DeleteLocalSpace()
 	if (m_mainViewportSpace == VIEWPORT_LOCAL)
 	{
 		m_mainViewportSpace = VIEWPORT_WORLD;
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Game::SetImGUIShown(bool isImGUIShown)
+{
+	if (m_isImGUIShown == isImGUIShown)	return;
+
+	m_isImGUIShown = isImGUIShown;
+
+	if (m_isImGUIShown)
+	{
+		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
+	}
+	else
+	{
+		// Release ImGui keyboard focus.
+		ImGui::SetWindowFocus(nullptr);
+
+		g_engine->m_input->SetCursorMode(CursorMode::FPS);
 	}
 }

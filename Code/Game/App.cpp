@@ -151,31 +151,6 @@ void App::UpdateInputFromKeyboard()
 		m_game->m_gameClock.SetTimeScale(1.0);
 	}
 
-	if (g_engine->m_input->WasKeyJustPressed('P'))
-	{
-		m_game->m_gameClock.TogglePause();
-		if (m_game->m_gameClock.GetIsPaused() == false)
-		{
-			m_game->m_gameClock.SetTimeScale(1.0);
-		}
-		else
-		{
-			m_game->m_gameClock.SetTimeScale(0.0);
-		}
-
-	}
-	if (g_engine->m_input->WasKeyJustPressed('O'))
-	{
-		m_game->m_gameClock.SingleStepFrame();
-		
-	}
-	// if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F8) && m_game->m_gameState == GAME)			
-	// {
-	// 	delete m_game;
-	// 	m_game = nullptr;
-	// 	m_game = new Game();
-	// }
-
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC) && m_game->m_gameState == ATTRACT)
 	{
 		FireEvent("quit");

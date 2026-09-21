@@ -30,6 +30,7 @@ enum SpectatorMode
 class Player
 {
 public:
+	Player() = default;
 	Player(Game* owner);
 	~Player();
 
@@ -42,8 +43,6 @@ public:
 	void Update_BlockSelection();
 	void Update_LookAtBlock();
 	void Update_WorldInteraction();
-
-	void Update_OnPositionChange();
 
 	void Update_OnBlockBreak_Raycast();
 	void Update_OnBlockPlace_Raycast();

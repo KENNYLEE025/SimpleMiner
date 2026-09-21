@@ -20,6 +20,7 @@ class Chunk;
 class BlockIterator;
 class Player;
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 struct BlockInfo
 {
 	bool m_isValid = false;
@@ -27,7 +28,7 @@ struct BlockInfo
 	IntVec3 m_worldCoords = IntVec3::ZERO;
 	BlockID m_blockID = AIR;
 
-	std::string m_blockName = "";
+	std::string m_blockName;
 
 	bool m_isSolid   = false;
 	bool m_isOpaque  = false;
