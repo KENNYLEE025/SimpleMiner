@@ -18,7 +18,7 @@ public:
 	static BlockDefinition* GetByID(int id);
 
 public:
-	std::string m_name = "";
+	std::string m_name;
 	
 	int m_blockID = 0;
 

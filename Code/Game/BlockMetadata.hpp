@@ -2,8 +2,7 @@
 
 #include "Engine/Core/Rgba8.hpp"
 
-#include <stdint.h>
-
+//-------------------------------------------------------------------------
 enum BlockFaceRotation : uint8_t
 {
 	BLOCK_ROTATION_0,
@@ -12,6 +11,7 @@ enum BlockFaceRotation : uint8_t
 	BLOCK_ROTATION_270
 };
 
+//-------------------------------------------------------------------------
 struct BlockMetadata
 {
 	Rgba8 m_tint = Rgba8::WHITE;

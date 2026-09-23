@@ -1,11 +1,12 @@
 #pragma once
 
-#include <vector>
-
 #include "Game/Player.hpp"
+
+#include <vector>
 
 class Block;
 
+//-------------------------------------------------------------------------
 class InventorySystem : public Player
 {
 public:
@@ -22,6 +23,7 @@ public:
 	void Render() const;
 
 	void Render_Hotbar() const;
+	void Render_BlockList() const;
 
 private:
 	void ClearInventory();

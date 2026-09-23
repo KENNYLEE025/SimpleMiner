@@ -1,3 +1,5 @@
+<!-- TODO: Add meta for all BlockDefinitions if applicable -->
+
 <Definitions>
 	<BlockDefinition id="0"			name="Air"				isVisible="false"	isSolid="false" isOpaque="false"/>
 
@@ -136,6 +138,71 @@
 		eastSpriteCoords="18, 11"
 		westSpriteCoords="18, 11"/>
 
+	<BlockDefinition id="19"	name="Sponge"				isVisible="true"	isSolid="true"	isOpaque="true"
+		topSpriteCoords="8, 7"
+		bottomSpriteCoords="8, 7"
+		sideSpriteCoords="8, 7"
+		northSpriteCoords="8, 7"
+		southSpriteCoords="8, 7"
+		eastSpriteCoords="8, 7"
+		westSpriteCoords="8, 7"/>
+	
+	<BlockDefinition id="20"	name="Glass"				isVisible="true"	isSolid="true"	isOpaque="false"
+		topSpriteCoords="7, 4"
+		bottomSpriteCoords="7, 4"
+		sideSpriteCoords="7, 4"
+		northSpriteCoords="7, 4"
+		southSpriteCoords="7, 4"
+		eastSpriteCoords="7, 4"
+		westSpriteCoords="7, 4"/>
+	
+	<BlockDefinition id="21"	name="Lapis"				isVisible="true"	isSolid="true"	isOpaque="true"
+		topSpriteCoords="12, 29"
+		bottomSpriteCoords="12, 29"
+		sideSpriteCoords="12, 29"
+		northSpriteCoords="12, 29"
+		southSpriteCoords="12, 29"
+		eastSpriteCoords="12, 29"
+		westSpriteCoords="12, 29"/>
+	
+	<BlockDefinition id="22"	name="LapisBlock"				isVisible="true"	isSolid="true"	isOpaque="true"
+		topSpriteCoords="12, 28"
+		bottomSpriteCoords="12, 28"
+		sideSpriteCoords="12, 28"
+		northSpriteCoords="12, 28"
+		southSpriteCoords="12, 28"
+		eastSpriteCoords="12, 28"
+		westSpriteCoords="12, 28"/>
+
+	<!-- Dispenser ID 23-->
+
+	<BlockDefinition id="24"	name="Sandstone"				isVisible="true"	isSolid="true"	isOpaque="true"
+		topSpriteCoords="18, 8"
+		bottomSpriteCoords="18, 8"
+		sideSpriteCoords="18, 8"
+		northSpriteCoords="18, 8"
+		southSpriteCoords="18, 8"
+		eastSpriteCoords="18, 8"
+		westSpriteCoords="18, 8"/>
+
+	<BlockDefinition id="35"	name="Wool"				isVisible="true"	isSolid="true"	isOpaque="true"
+		topSpriteCoords="15, 5"
+		bottomSpriteCoords="15, 5"
+		sideSpriteCoords="15, 5"
+		northSpriteCoords="15, 5"
+		southSpriteCoords="15, 5"
+		eastSpriteCoords="15, 5"
+		westSpriteCoords="15, 5"/>
+	
+	<BlockDefinition id="35"	name="GoldBlock"				isVisible="true"	isSolid="true"	isOpaque="true"
+		topSpriteCoords="14, 28"
+		bottomSpriteCoords="14, 28"
+		sideSpriteCoords="14, 28"
+		northSpriteCoords="14, 28"
+		southSpriteCoords="14, 28"
+		eastSpriteCoords="14, 28"
+		westSpriteCoords="14, 28"/>
+	
 	<BlockDefinition id="49"	name="Obsidian"			isVisible="true"	isSolid="true"	isOpaque="true"
 		topSpriteCoords="19, 11"
 		bottomSpriteCoords="19, 11"

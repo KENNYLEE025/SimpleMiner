@@ -27,6 +27,8 @@ App::App()
 	config.m_renderConfig.m_renderType = RenderingType::DIRECTX11;
 	config.m_imguiConfig.m_isEnabled = true;
 
+	config.m_jobSystemConfig.m_isEnabled = true;
+
 	g_app = this;
 	g_engine = new Engine(config);
 	m_game = new Game();
@@ -132,12 +134,8 @@ void App::Render() const
 //-------------------------------------------------------------------------
 void App::TestNewFunction()
 {
-	std::vector<uint8_t> t;
-	std::string n = "Data/TestFile.txt";
-	FileUtils f;
-	int x = f.FileReadToBuffer(t, n);
-	x;
- }
+ 
+}
 
 //-------------------------------------------------------------------------
 void App::UpdateInputFromKeyboard()
@@ -155,4 +153,4 @@ void App::UpdateInputFromKeyboard()
 	{
 		FireEvent("quit");
 	}
-} 
+}

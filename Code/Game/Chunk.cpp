@@ -25,7 +25,7 @@ Chunk::Chunk(World* owner, IntVec2 chunkCoords)
 	
 	m_blocks = new Block[BLOCKS_PER_CHUNK];
 
-	m_isActive = true;
+	m_isActive = false;
 	m_isDirtyChunk = true;
 	m_needsSaving = false;
 }
@@ -880,6 +880,7 @@ void Chunk::AddBlocksForChunk_Default(std::vector<VertexPCUTBN>& verts, std::vec
 
 }
 
+//-------------------------------------------------------------------------
 void Chunk::AddBlocksForChunk_PerFace(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, Rgba8 const& tint)
 {
 	//             D O-----------O H

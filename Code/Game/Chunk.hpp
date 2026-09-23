@@ -1,17 +1,19 @@
 #pragma once
 
- #include "Game/Block.hpp"
- #include "Game/BlockDefinition.hpp"
- #include "Game/BlockIterator.hpp"
- #include "Game/BlockMetadata.hpp"
- #include "Game/Game.hpp"
- #include "Engine/Renderer/Renderer.hpp"
- #include "Engine/Core/Vertex.hpp"
- #include "Engine/Math/AABB2.hpp"
- #include "Engine/Math/AABB3.hpp"
- #include "Engine/Math/IntVec2.hpp"
- #include "Engine/Math/IntVec3.hpp"
+#include "Game/Block.hpp"
+#include "Game/BlockDefinition.hpp"
+#include "Game/BlockIterator.hpp"
+#include "Game/BlockMetadata.hpp"
+#include "Game/ChunkState.hpp"
+#include "Game/Game.hpp"
+#include "Engine/Renderer/Renderer.hpp"
+#include "Engine/Core/Vertex.hpp"
+#include "Engine/Math/AABB2.hpp"
+#include "Engine/Math/AABB3.hpp"
+#include "Engine/Math/IntVec2.hpp"
+#include "Engine/Math/IntVec3.hpp"
 
+#include <atomic>
 #include <vector>
 
 // Chunk Properties
@@ -196,6 +198,8 @@ public:
 	Chunk* m_eastNeighbor = nullptr;
 	Chunk* m_southNeighbor = nullptr;
 	Chunk* m_westNeighbor = nullptr;
+
+	std::atomic<ChunkState> m_state = ChunkState::MISSING;
 
 private:
 	// Thesis related

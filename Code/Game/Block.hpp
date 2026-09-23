@@ -33,6 +33,7 @@ enum BlockID
 	CHISELED_STONE_BRICKS = 98
 };
 
+//-------------------------------------------------------------------------
 class Block
 {
 public:

@@ -111,6 +111,9 @@
     <ClCompile Include="ChunkGenerationJob.cpp">
       <Filter>Gameplay\GameRelatedJobs</Filter>
     </ClCompile>
+    <ClCompile Include="ChunkState.hpp">
+      <Filter>Gameplay\GameRelatedJobs</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="App.hpp">

@@ -8,6 +8,10 @@
 
 #include "ThirdParty/ImGui/imgui_internal.h"
 
+const Rgba8 ImGUISystem::IMGUI_USERTEXT = Rgba8::WHITE;
+const Rgba8 ImGUISystem::IMGUI_INFO_MINOR = Rgba8::GRAY;
+const Rgba8 ImGUISystem::IMGUI_INFO_MAJOR = Rgba8::WHITE;
+
 //-----------------------------------------------------------------------------------------------
 ImGUISystem::ImGUISystem(Game* owner)
 	: m_owner(owner)
@@ -265,6 +269,7 @@ void ImGUISystem::Update_ImGUI_Docker_History()
 
 	ImGui::End();
 }
+
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_Docker_SecondaryViewport()
 {

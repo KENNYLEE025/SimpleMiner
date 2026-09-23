@@ -196,6 +196,7 @@
     <ClCompile Include="BlockSelection.hpp" />
     <ClCompile Include="Chunk.cpp" />
     <ClCompile Include="ChunkGenerationJob.cpp" />
+    <ClCompile Include="ChunkState.hpp" />
     <ClCompile Include="ClipboardManager.cpp" />
     <ClCompile Include="EditorSystem.cpp" />
     <ClCompile Include="Game.cpp" />

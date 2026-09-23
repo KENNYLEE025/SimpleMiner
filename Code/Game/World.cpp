@@ -1,9 +1,10 @@
 #include "Game/World.hpp"
 
 #include "Game/BlockIterator.hpp"
-
+#include "Game/ChunkGenerationJob.hpp"
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
+#include "Engine/Core/ErrorWarningAssert.hpp"
 #include "Engine/Math/IntVec2.hpp"
 #include "Engine/Math/MathUtils.hpp"
 
@@ -16,6 +17,8 @@ World::World(Game* owner, Player* player, unsigned int seed)
 	m_spriteSheet = new SpriteSheet(*m_texture, IntVec2(30, 20));
 
 	m_seed = seed;
+
+	InitializeSkybox();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -27,6 +30,14 @@ World::~World()
 	m_spriteSheet = nullptr;
 
 	m_texture = nullptr;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void World::InitializeSkybox()
+{
+	m_skyboxTexture = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/GalaxySkybox.png");
+	GUARANTEE_RECOVERABLE(m_skyboxTexture, "Unable to load skybox texture, defaulting to default solid color sky");
+
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -46,6 +57,8 @@ void World::AddChunks_Legacy()
 void World::Update(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
+
+	ProcessCompletedChunkJobs();
 
 	Vec2 playerPositionXY = Vec2(m_player->m_position.x, m_player->m_position.y);
 
@@ -78,6 +91,7 @@ void World::Update(float deltaSeconds)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::Render() const
 {
+	Render_Skybox();
 	for (std::pair<IntVec2 const, Chunk*> const& chunkIndex : m_activeChunks)
 	{
 		Chunk* chunk = chunkIndex.second;
@@ -226,6 +240,7 @@ void World::DeactivateChunk(Chunk* chunk)
 	delete chunk;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::DeactivateAllChunks()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 {
@@ -254,6 +269,8 @@ BlockIterator World::GetBlockIteratorAtGlobalCoords(IntVec3 const& globalCoords)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 Chunk* World::CreateAndGetNewChunkNearPlayer(Vec2 const& playerPositionXY)
 {
+	
+
 	int playerChunkX = (int)floorf(playerPositionXY.x / (float)CHUNK_SIZE_X);
 	int playerChunkY = (int)floorf(playerPositionXY.y / (float)CHUNK_SIZE_Y);
 
@@ -271,7 +288,8 @@ Chunk* World::CreateAndGetNewChunkNearPlayer(Vec2 const& playerPositionXY)
 		{
 			IntVec2 currentCoords = IntVec2(startCoords.x + x, startCoords.y + y);
 
-			if (IsChunkActive(currentCoords))	continue;
+			if (IsChunkActive(currentCoords))				continue;
+			if (IsChunkQueuedForActivation(currentCoords))	continue;
 
 			Vec2 chunkCenter = Vec2(currentCoords.x * CHUNK_SIZE_X + CHUNK_SIZE_X * 0.5f, currentCoords.y * CHUNK_SIZE_Y + CHUNK_SIZE_Y * 0.5f);
 			float distanceSquared = GetDistanceSquared2D(playerPositionXY, chunkCenter);
@@ -294,12 +312,17 @@ Chunk* World::CreateAndGetNewChunkNearPlayer(Vec2 const& playerPositionXY)
 		newChunk->GenerateBlocks();
 	}
 	
+	newChunk->m_state = ChunkState::CONSTRUCTING;
 	newChunk->m_isActive = true;
 	newChunk->m_isDirtyChunk = true;
 	newChunk->m_needsSaving = false;
 
 	m_activeChunks[nearestChunkCoords] = newChunk;	
-	HookChunkNeighbors(newChunk);
+
+	newChunk->m_state = ChunkState::ACTIVATING_QUEUED_GENERATE;
+
+	ChunkGenerationJob* generationJob = new ChunkGenerationJob(newChunk);
+	g_engine->m_jobSystem->QueueJob(generationJob);
 	return newChunk;
 }
 
@@ -532,4 +555,205 @@ BlockDefinition* World::GetBlockByName(BlockID blockID) const
 		case CHISELED_STONE_BRICKS:		return BlockDefinition::GetByName("ChiseledBrick");
 		default:						return nullptr;
 	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void World::Render_Skybox() const
+{
+	if (!m_owner)			return;
+	if (!m_skyboxTexture)	return;
+	if (!m_player)			return;
+	
+	Vec3 playerCenter = m_player->GetCamera().GetPosition();
+	float skyboxSize = 50.f;
+
+	Vec3 mins = playerCenter - Vec3(skyboxSize, skyboxSize, skyboxSize);
+	Vec3 maxs = playerCenter + Vec3(skyboxSize, skyboxSize, skyboxSize);
+
+	AABB2 frontUVs = GetSkyboxTileUVs(0, 1);
+	AABB2 rightUVs = FlipUForSkybox(GetSkyboxTileUVs(1, 1));
+	AABB2 backUVs = GetSkyboxTileUVs(2, 1);
+	AABB2 leftUVs = FlipUForSkybox(GetSkyboxTileUVs(2, 0));
+	AABB2 topUVs = FlipVForSkybox(GetSkyboxTileUVs(1, 0));
+	AABB2 bottomUVs = FlipUForSkybox(GetSkyboxTileUVs(0, 0));
+
+	RotatedUVs topRotatedUVs = GetRotatedUVsFromAABB2(topUVs, 90);
+	RotatedUVs bottomRotatedUVs = GetRotatedUVsFromAABB2(bottomUVs, 270);
+
+	std::vector<Vertex> verts;
+
+	g_engine->m_renderer->SetBlendMode(BlendMode::OPAQUE);
+	g_engine->m_renderer->SetDepthMode(DepthMode::DISABLED);
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_NONE);
+	g_engine->m_renderer->SetModelConstants(Mat44(), Rgba8::WHITE);
+	g_engine->m_renderer->BindShader(nullptr);
+	g_engine->m_renderer->BindTexture(m_skyboxTexture);
+
+	// Vertex creation for UVs
+	Vec3 frontTopLeft		= Vec3(maxs.x, maxs.y, maxs.z);
+	Vec3 frontTopRight		= Vec3(maxs.x, mins.y, maxs.z);
+	Vec3 frontBottomRight	= Vec3(maxs.x, mins.y, mins.z);
+	Vec3 frontBottomLeft	= Vec3(maxs.x, maxs.y, mins.z);
+
+	Vec3 backTopLeft		= Vec3(mins.x, mins.y, maxs.z);
+	Vec3 backTopRight		= Vec3(mins.x, maxs.y, maxs.z);
+	Vec3 backBottomRight	= Vec3(mins.x, maxs.y, mins.z);
+	Vec3 backBottomLeft		= Vec3(mins.x, mins.y, mins.z);
+
+	AddVertsForQuad3D(verts, frontBottomLeft, frontBottomRight, frontTopRight, frontTopLeft, Rgba8::WHITE, frontUVs);		// Front +X
+	AddVertsForQuad3D(verts, backBottomLeft, backBottomRight, backTopRight, backTopLeft, Rgba8::WHITE, backUVs);			// Back -X
+	AddVertsForQuad3D(verts, frontBottomLeft, backBottomRight, backTopRight, frontTopLeft, Rgba8::WHITE, leftUVs);			// Left +Y
+	AddVertsForQuad3D(verts, backBottomLeft, frontBottomRight, frontTopRight, backTopLeft, Rgba8::WHITE, rightUVs);			// Right -Y
+	AddVertsForSkyboxQuad3D(verts, backTopRight, backTopLeft, frontTopRight, frontTopLeft, topRotatedUVs);					// Top +Z
+	AddVertsForSkyboxQuad3D(verts, backBottomLeft, backBottomRight, frontBottomLeft, frontBottomRight, bottomRotatedUVs);	// Bottom -Z
+
+	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
+
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
+	g_engine->m_renderer->SetDepthMode(DepthMode::READ_WRITE_LESS_EQUAL);
+	g_engine->m_renderer->SetBlendMode(BlendMode::ALPHA);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+AABB2 World::GetSkyboxTileUVs(int skyBoxTileX, int skyBoxTileY) const
+{
+	if (!m_owner)	return AABB2();
+	if (!m_player)	return AABB2();
+
+	float textureWidth = 3072.f;
+	float textureHeight = 2048.f;
+	float tileSize = 1024.f;
+
+	float pixelLeft		= (float)skyBoxTileX * tileSize;
+	float pixelTop		= (float)skyBoxTileY * tileSize;
+	float pixelRight	= pixelLeft + tileSize;
+	float pixelBottom	= pixelTop + tileSize;
+
+	float uMin = pixelLeft / textureWidth;
+	float uMax = pixelRight / textureWidth;
+	float vMin = 1.f - (pixelBottom / textureHeight);
+	float vMax = 1.f - (pixelTop / textureHeight);
+
+	Vec2 uvMins = Vec2(uMin, vMin);
+	Vec2 uvMaxs = Vec2(uMax, vMax);
+
+	return AABB2(uvMins, uvMaxs);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+AABB2 World::FlipUForSkybox(AABB2 const& uvs) const
+{
+	return AABB2(Vec2(uvs.m_maxs.x, uvs.m_mins.y), Vec2(uvs.m_mins.x, uvs.m_maxs.y));
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+AABB2 World::FlipVForSkybox(AABB2 const& uvs) const
+{
+	return AABB2(Vec2(uvs.m_mins.x, uvs.m_maxs.y), Vec2(uvs.m_maxs.x, uvs.m_mins.y));
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void World::AddVertsForSkyboxQuad3D(std::vector<Vertex>& verts, Vec3 const& bottomLeft, Vec3 const& bottomRight, Vec3 const& topRight, Vec3 const& topLeft, RotatedUVs const& uvs) const
+{
+	verts.push_back(Vertex(bottomLeft, Rgba8::WHITE, uvs.m_bottomLeft));
+	verts.push_back(Vertex(bottomRight, Rgba8::WHITE, uvs.m_bottomRight));
+	verts.push_back(Vertex(topRight, Rgba8::WHITE, uvs.m_topRight));
+
+	verts.push_back(Vertex(bottomLeft, Rgba8::WHITE, uvs.m_bottomLeft));
+	verts.push_back(Vertex(topRight, Rgba8::WHITE, uvs.m_topRight));
+	verts.push_back(Vertex(topLeft, Rgba8::WHITE, uvs.m_topLeft));
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+RotatedUVs World::GetRotatedUVsFromAABB2(AABB2 const& uvs, int rotationDegrees) const
+{
+	Vec2 bottomLeft = uvs.m_mins;
+	Vec2 topRight = uvs.m_maxs;
+	Vec2 bottomRight = Vec2(topRight.x, bottomLeft.y);
+	Vec2 topLeft = Vec2(bottomLeft.x, topRight.y);
+
+	int normalizedRotation = rotationDegrees % 360;
+	if (normalizedRotation < 0)
+	{
+		normalizedRotation += 360;
+	}
+
+	RotatedUVs rotatedUVs;
+
+	if (normalizedRotation == 0)
+	{
+		rotatedUVs.m_bottomLeft = bottomLeft;
+		rotatedUVs.m_bottomRight = bottomRight;
+		rotatedUVs.m_topRight = topRight;
+		rotatedUVs.m_topLeft = topLeft;
+	}
+	else if (normalizedRotation == 90)
+	{
+		rotatedUVs.m_bottomLeft = bottomRight;
+		rotatedUVs.m_bottomRight = topRight;
+		rotatedUVs.m_topRight = topLeft;
+		rotatedUVs.m_topLeft = bottomLeft;
+	}
+	else if (normalizedRotation == 180)
+	{
+		rotatedUVs.m_bottomLeft = topRight;
+		rotatedUVs.m_bottomRight = topLeft;
+		rotatedUVs.m_topRight = bottomLeft;
+		rotatedUVs.m_topLeft = bottomRight;
+	}
+	else if (normalizedRotation == 270)
+	{
+		rotatedUVs.m_bottomLeft = topLeft;
+		rotatedUVs.m_bottomRight = bottomLeft;
+		rotatedUVs.m_topRight = bottomRight;
+		rotatedUVs.m_topLeft = topRight;
+	}
+	else
+	{
+		// Fallback: unsupported angle, treat as 0 degrees
+		rotatedUVs.m_bottomLeft = bottomLeft;
+		rotatedUVs.m_bottomRight = bottomRight;
+		rotatedUVs.m_topRight = topRight;
+		rotatedUVs.m_topLeft = topLeft;
+	}
+
+	return rotatedUVs;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void World::ProcessCompletedChunkJobs()
+{
+	Job* completedJob = g_engine->m_jobSystem->RetrieveCompletedJob();
+	if (!completedJob)	return;
+
+	ChunkGenerationJob* generationJob = dynamic_cast<ChunkGenerationJob*>(completedJob);
+	if (generationJob)
+	{
+		Chunk* chunk = generationJob->m_chunk;
+
+		if (chunk &&
+			chunk->m_state == ChunkState::ACTIVATING_GENERATE_COMPLETE)
+		{
+			IntVec2 chunkCoords = chunk->m_chunkCoords;
+
+			m_chunksBeingActivated.erase(chunkCoords);
+
+			m_activeChunks[chunkCoords] = chunk;
+
+			chunk->m_isActive = true;
+			chunk->m_isDirtyChunk = true;
+			chunk->m_needsSaving = false;
+
+			HookChunkNeighbors(chunk);
+
+			chunk->m_state = ChunkState::ACTIVE;
+		}
+	}
+	delete completedJob;
+}
+
+bool World::IsChunkQueuedForActivation(IntVec2 const& chunkCoords) const
+{
+	return m_chunksBeingActivated.find(chunkCoords) != m_chunksBeingActivated.end();
 }

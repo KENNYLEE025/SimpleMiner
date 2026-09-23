@@ -45,7 +45,6 @@ public:
 private:
 	ImVec4		ConvertRgba8ToVec4(Rgba8 const& color);
 
-
 public:
 	Game* m_owner;
 
@@ -54,6 +53,11 @@ public:
 	ImFont* m_headingFont = nullptr;
 
 	bool m_canShowLogs = false;
+
+public:
+	static const Rgba8 IMGUI_USERTEXT;
+	static const Rgba8 IMGUI_INFO_MINOR;
+	static const Rgba8 IMGUI_INFO_MAJOR;
 
 private:
 	bool m_isDockerInitialized = false;
