@@ -3,6 +3,7 @@
 #include "Game/Game.hpp"
 #include "Game/BlockIterator.hpp"
 #include "Game/BlockRaycastResult.hpp"
+#include "Game/InventorySystem.hpp"
 #include "Engine/Core/EventSystem.hpp"
 #include "Engine/Renderer/Camera.hpp"
 
@@ -37,12 +38,13 @@ public:
 	void SubscribeFunctions();
 
 	void InitializeDefaultPlayerProperties();
-	void InitializeHotbar();
+	void InitializeInventorySystem();
 
 	void Update(float deltaSeconds);
 	void Update_BlockSelection();
 	void Update_LookAtBlock();
 	void Update_WorldInteraction();
+	void Update_InventoryToggle();
 
 	void Update_OnBlockBreak_Raycast();
 	void Update_OnBlockPlace_Raycast();
@@ -78,6 +80,8 @@ private:
 
 public:
 	Game*						m_game;
+
+	InventorySystem*			m_inventorySystem			= nullptr;
 	std::vector<Block*>			m_availableBlocks;
 	Block*						m_selectedBlock				= nullptr;
 	

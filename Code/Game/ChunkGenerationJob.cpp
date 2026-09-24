@@ -2,8 +2,8 @@
 
 
 ChunkGenerationJob::ChunkGenerationJob(Chunk* chunk)
+	: m_chunk(chunk)
 {
-	m_chunk = chunk;
 }
 
 void ChunkGenerationJob::Execute()

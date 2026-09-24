@@ -15,6 +15,13 @@
 
 constexpr unsigned int	GAME_SEED = 0u;
 
+constexpr int MAX_GENERATION_JOBS_IN_FLIGHT = 128;
+constexpr int MAX_GENERATION_JOBS_SUBMITTED_PER_FRAME = 8;
+constexpr int MAX_COMPLETED_CHUNK_JOBS_PER_FRAME = 16;
+constexpr int MAX_LOAD_JOBS_IN_FLIGHT = 4;
+constexpr int MAX_SAVE_JOBS_IN_FLIGHT = 4;
+constexpr int MAX_CHUNK_MESH_BUILDS_PER_FRAME = 4;
+
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 class Game;
 class Chunk;
@@ -71,7 +78,6 @@ public:
 	bool				IsChunkActive(IntVec2 const& chunkCoords) const;
 	void				DeactivateChunk(Chunk* chunk);
 	void				DeactivateAllChunks();
-	Chunk*				CreateAndGetNewChunkNearPlayer(Vec2 const& playerPositionXY);
 	Chunk*				FindDirtyChunk();
 	Chunk*				FindFarthestChunk();
 	Chunk*				GetChunkAtCoords(IntVec2 const& chunkCoords) const;
@@ -88,7 +94,6 @@ public:
 	BlockIterator		GetBlockIteratorAtGlobalCoords(IntVec3 const& globalCoords) const;
 	BlockDefinition*	GetBlockByName(BlockID blockID) const;
 
-
 private:
 	// Sky-box functions
 	AABB2				GetSkyboxTileUVs(int skyBoxTileX, int skyBoxTileY) const;
@@ -99,19 +104,56 @@ private:
 
 	// Thread and Job System Related Helper Functions
 	void				ProcessCompletedChunkJobs();
-	bool				IsChunkQueuedForActivation(IntVec2 const& chunkCoords) const;
+	
+	void				SubmitQueuedGenerationJobs(Vec2 const& playerPositionXY);
+	void				SubmitQueuedLoadJobs(Vec2 const& playerPositionXY);
+	void				SubmitQueuedSaveJobs();
+
+	void				ActivateChunk(Chunk* chunk);
+
+	int					FindNearestQueuedChunkIndex(std::vector<Chunk*> const& chunks, Vec2 const& playerPositionXY) const;
+
+	// Chunk Mesh Rebuild Functions
+	void				BuildQueuedChunkMeshes(Vec2 const& playerPositionXY);
+
+	void				RemoveChunkFromMeshRebuildQueue(IntVec2 const& chunkCoords);
+	bool				DidPlayerEnterNewChunk(Vec2 const& playerPositionXY);
+
+	void				QueueChunksForActivation(Vec2 const& playerPositionXY);
+
+	void				RemoveFarQueuedActivationChunks(Vec2 const& playerPositionXY);
+
+	void				QueueDirtyChunksForMeshRebuild(Vec2 const& playerPositionXY);
+	void				RemoveFarQueuedMeshRebuilds(Vec2 const& playerPositionXY);
+
+	bool				IsChunkBeingActivated(IntVec2 const& chunkCoords) const;
+	bool				IsChunkBeingDeactivated(IntVec2 const& chunkCoords) const;
 
 public:
 	unsigned int				m_seed = GAME_SEED;
 
 	Game*						m_owner = nullptr;
 	Player*						m_player = nullptr;
-	
-	std::map<IntVec2, Chunk*>	m_activeChunks;
-	std::map<IntVec2, Chunk*>	m_chunksBeingActivated;
 
 	Texture*					m_texture = nullptr;
 	SpriteSheet*				m_spriteSheet = nullptr;
 
 	Texture* m_skyboxTexture = nullptr;
+	
+	std::map<IntVec2, Chunk*>	m_activeChunks;
+	std::map<IntVec2, Chunk*>	m_chunksBeingActivated;
+	std::map<IntVec2, Chunk*>	m_chunksBeingDeactivated;
+
+	std::vector<Chunk*>			m_chunksQueuedForGeneration;
+	std::vector<Chunk*>			m_chunksQueuedForLoad;
+	std::vector<Chunk*>			m_chunksQueuedForSave;
+
+	std::vector<IntVec2>		m_chunkCoordsQueuedForMeshRebuild;
+
+	int							m_numGenerationJobsInFlight = 0;
+	int							m_numLoadJobsInFlight = 0;
+	int							m_numSaveJobsInFlight = 0;
+
+	IntVec2 m_lastPlayerChunkCoords = IntVec2::ZERO;
+	bool m_hasQueuedInitialChunks = false;
 };

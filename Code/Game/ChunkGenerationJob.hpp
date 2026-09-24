@@ -8,6 +8,8 @@ class ChunkGenerationJob : public Job
 {
 public:
 	ChunkGenerationJob(Chunk* chunk);
+	virtual ~ChunkGenerationJob() = default;
+
 	virtual void Execute();
 
 public:

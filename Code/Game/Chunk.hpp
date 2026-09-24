@@ -144,6 +144,7 @@ public:
 	// Chunk Saving Functions
 	bool				SaveChunkToFile() const;
 	bool				LoadChunkFromFile();
+	bool				DoesChunkFileExist() const;
 	std::string			GetChunkFilePath() const;
 	bool				IsChunkNamingConventionValid(std::vector<uint8_t> const& buffer) const;
 
@@ -173,6 +174,8 @@ public:
 	bool						m_isActive = false;
 	bool						m_isDirtyChunk = true;
 	bool						m_needsSaving = false;
+	
+	bool						m_isQueuedForMeshRebuild = false;
 
 	IntVec2						m_chunkCoords;
 	IntVec3						m_chunkPosition;

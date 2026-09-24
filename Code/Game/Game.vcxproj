@@ -196,11 +196,13 @@
     <ClCompile Include="BlockSelection.hpp" />
     <ClCompile Include="Chunk.cpp" />
     <ClCompile Include="ChunkGenerationJob.cpp" />
+    <ClCompile Include="ChunkSavingJob.cpp" />
     <ClCompile Include="ChunkState.hpp" />
     <ClCompile Include="ClipboardManager.cpp" />
     <ClCompile Include="EditorSystem.cpp" />
     <ClCompile Include="Game.cpp" />
     <ClCompile Include="GameCommon.cpp" />
+    <ClCompile Include="ChunkLoadingJob.cpp" />
     <ClCompile Include="ImGUISystem.cpp" />
     <ClCompile Include="InventorySystem.cpp" />
     <ClCompile Include="Main_Windows.cpp" />
@@ -219,6 +221,8 @@
     <ClInclude Include="BlockRaycastResult.hpp" />
     <ClInclude Include="Chunk.hpp" />
     <ClInclude Include="ChunkGenerationJob.hpp" />
+    <ClInclude Include="ChunkLoadingJob.hpp" />
+    <ClInclude Include="ChunkSavingJob.hpp" />
     <ClInclude Include="ClipboardManager.hpp" />
     <ClInclude Include="EditorSystem.hpp" />
     <ClInclude Include="EngineBuildPreferences.hpp" />

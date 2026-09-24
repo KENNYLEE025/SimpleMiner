@@ -37,6 +37,11 @@ public:
 	void		Update_ImGUI_Docker_History();
 	void		Update_ImGUI_Docker_SecondaryViewport();
 
+	// Hotbar and Inventory Functions
+	void		Update_ImGUI_Hotbar();
+
+	void		Update_ImGui_Inventory();
+
 	// Viewport Helper Functions
 	AABB2		GetNormalizedViewport(AABB2 const& viewport) const;
 	AABB2		GetSecondaryViewport() const;

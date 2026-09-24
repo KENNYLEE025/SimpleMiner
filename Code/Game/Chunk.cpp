@@ -67,6 +67,7 @@ void Chunk::Update(float deltaSeconds)
 //-------------------------------------------------------------------------
 void Chunk::Render() const
 {
+
 	if (m_vertexBuffer && m_indexBuffer && m_indexCount > 0)
 	{
 		g_engine->m_renderer->BindTexture(m_owner->m_texture);
@@ -1164,4 +1165,21 @@ TerrainColumnData const* Chunk::GetTerrainColumnData(IntVec3 const& globalCoords
 	}
 
 	return &m_terrainColumnData[indexXY];
+}
+
+//-------------------------------------------------------------------------
+bool Chunk::DoesChunkFileExist() const
+{
+	std::string chunkFilePath = GetChunkFilePath();
+
+	FILE* file = nullptr;
+	fopen_s(&file, chunkFilePath.c_str(), "rb");
+
+	if (!file)
+	{
+		return false;
+	}
+
+	fclose(file);
+	return true;
 }

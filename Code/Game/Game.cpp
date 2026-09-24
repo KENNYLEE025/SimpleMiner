@@ -1,11 +1,9 @@
 ﻿#include "Game/Game.hpp"
 
-#include "Game/App.hpp"
 #include "Game/Block.hpp"
 #include "Game/Player.hpp"
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
-#include "Engine/Core/ErrorWarningAssert.hpp"
 #include "Engine/Core/StringUtils.hpp"
 #include "Engine/Core/VertexUtils.hpp"
 #include "Engine/Input/InputSystem.hpp"
@@ -16,8 +14,6 @@
 #include "Engine/Renderer/SimpleTriangleFont.hpp"
 
 #include "ThirdParty/ImGui/imgui.h"
-
-#include <thread>
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 Game::Game()
@@ -205,10 +201,7 @@ void Game::Update_InGameState(float deltaSeconds)
 		return;
 	}
 
-	//----------------------------------------------------------------------
 	// ImGui
-	//----------------------------------------------------------------------
-
 	if (m_isImGUIShown)
 	{
 		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
@@ -221,12 +214,11 @@ void Game::Update_InGameState(float deltaSeconds)
 	else
 	{
 		g_engine->m_input->SetCursorMode(CursorMode::FPS);
+		m_imGuiSystem->Update_ImGui_BlockInfoWidget();
+		m_imGuiSystem->Update_ImGUI_Hotbar();
 	}
 
-	//----------------------------------------------------------------------
 	// Player
-	//----------------------------------------------------------------------
-
 	bool canProcessPlayerInput = true;
 
 	if (m_isImGUIShown)
@@ -240,16 +232,12 @@ void Game::Update_InGameState(float deltaSeconds)
 		}
 	}
 
-	if (canProcessPlayerInput &&
-		m_mainViewportSpace == VIEWPORT_WORLD)
+	if (canProcessPlayerInput && m_mainViewportSpace == VIEWPORT_WORLD)
 	{
 		m_player->Update(deltaSeconds);
 	}
 
-	//----------------------------------------------------------------------
 	// Normal Game Update
-	//----------------------------------------------------------------------
-
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F8))
 	{
 		RegenerateWorld();
@@ -619,6 +607,8 @@ void Game::Render_InGameState() const
 		g_engine->m_renderer->ClearDepth();
 		Render_SecondaryViewport();
 	}
+
+	Render_InGameState_ScreenCameraUI();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -657,6 +647,17 @@ void Game::Render_GameStateUI() const
 	{
 		RenderDebugChunkInfo();
 	}
+}
+
+void Game::Render_InGameState_ScreenCameraUI() const
+{
+	// Reset camera (TODO: Refactor this part to be in a more relevant place for inventory system rendering
+	if (!m_player)	return;
+	if (!m_player->m_inventorySystem)	return;
+	g_engine->m_renderer->BeginCamera(*m_screenCamera);
+	m_player->m_inventorySystem->Render();
+	g_engine->m_renderer->EndCamera(*m_screenCamera);
+
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -767,17 +768,44 @@ void Game::RenderDebugChunkInfo() const
 	AABB2 camera		= AABB2(Vec2::ZERO, m_screenCamera->GetOrthoTopRight());
 	Vec2 textPosition	= Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 40.f);
 	float fontSize		= 10.f;
+	
+	
 	int numActiveChunks = (int)m_world->m_activeChunks.size();
-	int numVertexes		= 0;
-	int numIndexes		= 0;
+	int numVertexes = 0;
+	int numIndexes = 0;
+	int numChunksWithVertexBuffers = 0;
+	int numChunksWithIndexBuffers = 0;
 
-	for (std::pair<IntVec2 const, Chunk*> const& chunk : m_world->m_activeChunks)
+	for (std::pair<IntVec2 const, Chunk*> const& chunkPair :
+		m_world->m_activeChunks)
 	{
-		numVertexes += (int)chunk.second->m_vertexes.size();
-		numIndexes += (int)chunk.second->m_indexes.size();
+		Chunk* chunk = chunkPair.second;
+		if (!chunk)
+		{
+			continue;
+		}
+
+		numVertexes += (int)chunk->m_vertexes.size();
+		numIndexes += (int)chunk->m_indexes.size();
+
+		if (chunk->m_vertexBuffer)
+		{
+			numChunksWithVertexBuffers++;
+		}
+
+		if (chunk->m_indexBuffer)
+		{
+			numChunksWithIndexBuffers++;
+		}
 	}
 
-	std::string text = Stringf("Active chunks: %i, Num Vertexes: %i, Num Indexes: %i", numActiveChunks, numVertexes, numIndexes);
+	std::string text = Stringf(
+		"Active: %i | Verts: %i | Indices: %i | VB: %i | IB: %i",
+		numActiveChunks,
+		numVertexes,
+		numIndexes,
+		numChunksWithVertexBuffers,
+		numChunksWithIndexBuffers);
 
 	m_bitmapFont->AddVertsForText2D(verts, text, textPosition, fontSize, Rgba8::WHITE);
 	g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());

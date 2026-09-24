@@ -177,8 +177,8 @@
 	<!-- Dispenser ID 23-->
 
 	<BlockDefinition id="24"	name="Sandstone"				isVisible="true"	isSolid="true"	isOpaque="true"
-		topSpriteCoords="18, 8"
-		bottomSpriteCoords="18, 8"
+		topSpriteCoords="20, 8"
+		bottomSpriteCoords="19, 8"
 		sideSpriteCoords="18, 8"
 		northSpriteCoords="18, 8"
 		southSpriteCoords="18, 8"
@@ -193,15 +193,15 @@
 		southSpriteCoords="15, 5"
 		eastSpriteCoords="15, 5"
 		westSpriteCoords="15, 5"/>
-	
-	<BlockDefinition id="35"	name="GoldBlock"				isVisible="true"	isSolid="true"	isOpaque="true"
+
+	<!-- BlockDefinition id="35"	name="GoldBlock"				isVisible="true"	isSolid="true"	isOpaque="true"
 		topSpriteCoords="14, 28"
 		bottomSpriteCoords="14, 28"
 		sideSpriteCoords="14, 28"
 		northSpriteCoords="14, 28"
 		southSpriteCoords="14, 28"
 		eastSpriteCoords="14, 28"
-		westSpriteCoords="14, 28"/>
+		westSpriteCoords="14, 28"/> -->
 	
 	<BlockDefinition id="49"	name="Obsidian"			isVisible="true"	isSolid="true"	isOpaque="true"
 		topSpriteCoords="19, 11"

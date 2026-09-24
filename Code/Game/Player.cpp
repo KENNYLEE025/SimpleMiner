@@ -13,7 +13,7 @@ Player::Player(Game* owner)
 	: m_game(owner)
 {
 	InitializeDefaultPlayerProperties();
-	InitializeHotbar();
+	InitializeInventorySystem();
 	SubscribeFunctions();
 	g_player = this;
 }
@@ -54,13 +54,9 @@ void Player::InitializeDefaultPlayerProperties()
 }
 
 //-------------------------------------------------------------------------
-void Player::InitializeHotbar()
+void Player::InitializeInventorySystem()
 {
-	m_availableBlocks.push_back(new Block(GLOWSTONE));
-	m_availableBlocks.push_back(new Block(COBBLESTONE));
-	m_availableBlocks.push_back(new Block(CHISELED_STONE_BRICKS));
-
-	m_selectedBlock = m_availableBlocks[0];
+	m_inventorySystem = new	InventorySystem(this);
 }
 
 //-------------------------------------------------------------------------
@@ -72,27 +68,63 @@ void Player::Update(float deltaSeconds)
 	Update_LookAtBlock();
 	Update_WorldInteraction();
 	Update_BlockSelection();
+	Update_InventoryToggle();
 }
 
 //-------------------------------------------------------------------------
 void Player::Render() const
 {
+	m_inventorySystem->Render();
 }
 
 //-------------------------------------------------------------------------
 void Player::Update_BlockSelection()
 {
+	if (!m_inventorySystem)	return;
+
 	if (g_engine->m_input->WasKeyJustPressed('1'))
 	{
-		m_selectedBlock = m_availableBlocks[0];
+		m_inventorySystem->SelectHotbarSlot(0);
 	}
+
 	if (g_engine->m_input->WasKeyJustPressed('2'))
 	{
-		m_selectedBlock = m_availableBlocks[1];
+		m_inventorySystem->SelectHotbarSlot(1);
 	}
+
 	if (g_engine->m_input->WasKeyJustPressed('3'))
 	{
-		m_selectedBlock = m_availableBlocks[2];
+		m_inventorySystem->SelectHotbarSlot(2);
+	}
+
+	if (g_engine->m_input->WasKeyJustPressed('4'))
+	{
+		m_inventorySystem->SelectHotbarSlot(3);
+	}
+
+	if (g_engine->m_input->WasKeyJustPressed('5'))
+	{
+		m_inventorySystem->SelectHotbarSlot(4);
+	}
+
+	if (g_engine->m_input->WasKeyJustPressed('6'))
+	{
+		m_inventorySystem->SelectHotbarSlot(5);
+	}
+
+	if (g_engine->m_input->WasKeyJustPressed('7'))
+	{
+		m_inventorySystem->SelectHotbarSlot(6);
+	}
+
+	if (g_engine->m_input->WasKeyJustPressed('8'))
+	{
+		m_inventorySystem->SelectHotbarSlot(7);
+	}
+
+	if (g_engine->m_input->WasKeyJustPressed('9'))
+	{
+		m_inventorySystem->SelectHotbarSlot(8);
 	}
 }
 
@@ -136,6 +168,15 @@ void Player::Update_WorldInteraction()
 }
 
 //-------------------------------------------------------------------------
+void Player::Update_InventoryToggle()
+{
+	if (g_engine->m_input->WasKeyJustPressed('I'))		//TODO CHANGE TO E
+	{
+		m_inventorySystem->m_isOpen = !m_inventorySystem->m_isOpen;
+	}
+}
+
+//-------------------------------------------------------------------------
 void Player::Update_OnBlockBreak_Raycast()
 {
 	if (!m_game)	return;
@@ -163,15 +204,18 @@ void Player::Update_OnBlockPlace_Raycast()
 {
 	if (!m_game)	return;
 	if (!m_game->m_world)	return;
+	if (!m_inventorySystem)	return;
 	if (!m_blockRaycastResult.m_didImpact)	return;
-	if (!m_selectedBlock)	return;
 	
+	unsigned char selectedBlockID = m_inventorySystem->GetSelectedBlockID();
+	if (selectedBlockID == AIR)		return;
+
 	BlockIterator blockIterator = m_game->m_world->GetBlockIteratorAtGlobalCoords(m_blockRaycastResult.m_previousBlockCoords);
 
 	Block* block = blockIterator.GetBlock();
 	if (!block)	return;
 
-	block->m_blockData = m_selectedBlock->m_blockData;
+	block->m_blockData = selectedBlockID;
 	
 	Chunk* chunk = blockIterator.m_chunk;
 	if (chunk)
@@ -314,6 +358,7 @@ bool Player::Command_setfov(EventArgs& args)
 	}
 
 	g_player->OnCommand_setfov(args);
+	return true;
 }
 
 //-------------------------------------------------------------------------

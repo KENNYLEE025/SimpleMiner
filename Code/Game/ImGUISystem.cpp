@@ -43,7 +43,6 @@ void ImGUISystem::Update(float deltaSeconds)
 	UNUSED(deltaSeconds);
 	Update_ImGuiStyle();
 	Update_MainMenuBar();
-	Update_ImGui_BlockInfoWidget();
 	Update_ImGUI_Docker();
 }
 
@@ -294,6 +293,95 @@ void ImGUISystem::Update_ImGUI_Docker_SecondaryViewport()
 
 	m_secondaryViewport = AABB2(Vec2(contentMins.x, contentMins.y), Vec2(contentMaxs.x, contentMaxs.y));
 	m_isSecondaryViewportHovered = ImGui::IsWindowHovered();
+
+	ImGui::End();
+}
+
+//-----------------------------------------------------------------------------------------------
+void ImGUISystem::Update_ImGUI_Hotbar()
+{
+ 	Player* player = m_owner->m_player;
+	if (!player)		return;
+
+	InventorySystem* inventory = player->m_inventorySystem;
+	if (!inventory)		return;
+
+	ImGui::Begin("Hotbar");
+	int selectedHotbarSlotIndex = inventory->GetGetSelectedHotbarSlotIndex();
+
+	for (int slotIndex = 0; slotIndex < InventorySystem::HOTBAR_SLOT_COUNT; slotIndex++)
+	{
+		InventorySlot const* slot = inventory->GetHotbarSlot(slotIndex);
+		if (!slot)	continue;
+
+		ImGui::PushID(slotIndex);
+
+		std::string buttonText;
+
+		if (slot->IsEmpty())
+		{
+			buttonText = std::to_string(slotIndex + 1) + "\nEmpty";
+		}
+		else
+		{
+			buttonText = std::to_string(slotIndex + 1) + "\nID " + std::to_string(slot->m_blockID);
+		}
+
+		if (slotIndex == selectedHotbarSlotIndex)
+		{
+			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.25f, 0.55f, 0.90f, 1.f));
+		}
+
+		if (ImGui::Button(buttonText.c_str(), ImVec2(70.f, 70.f)))
+		{
+			inventory->SelectHotbarSlot(slotIndex);
+		}
+
+		if (slotIndex == selectedHotbarSlotIndex)
+		{
+			ImGui::PopStyleColor();
+		}
+
+		ImGui::PopID();
+
+		if (slotIndex < InventorySystem::HOTBAR_SLOT_COUNT - 1)
+		{
+			ImGui::SameLine();
+		}
+	}
+
+	ImGui::End();
+}
+
+//-----------------------------------------------------------------------------------------------
+void ImGUISystem::Update_ImGui_Inventory()
+{
+	Player* player = m_owner->m_player;
+	if (!player)	return;
+
+	InventorySystem* inventory = player->m_inventorySystem;
+	if (!inventory)	return;
+
+	ImGui::Begin("Inventory");
+
+	std::vector<InventorySlot> const& slots = inventory->GetInventorySlots();
+
+	int columnCount = 8;
+
+	for (int inventoryIndex = 0; inventoryIndex < (int)slots.size(); inventoryIndex++)
+	{
+		InventorySlot const& slot = slots[inventoryIndex];
+
+		ImGui::PushID(inventoryIndex);
+		std::string blockText ="Block\nID " + std::to_string(slot.m_blockID);
+		ImGui::Button(blockText.c_str(), ImVec2(70.f, 70.f));
+		ImGui::PopID();
+
+		if ((inventoryIndex + 1) % columnCount != 0)
+		{
+			ImGui::SameLine();
+		}
+	}
 
 	ImGui::End();
 }

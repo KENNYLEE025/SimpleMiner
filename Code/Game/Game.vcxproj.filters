@@ -114,6 +114,12 @@
     <ClCompile Include="ChunkState.hpp">
       <Filter>Gameplay\GameRelatedJobs</Filter>
     </ClCompile>
+    <ClCompile Include="ChunkLoadingJob.cpp">
+      <Filter>Gameplay\GameRelatedJobs</Filter>
+    </ClCompile>
+    <ClCompile Include="ChunkSavingJob.cpp">
+      <Filter>Gameplay\GameRelatedJobs</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="App.hpp">
@@ -174,6 +180,12 @@
       <Filter>Gameplay\PlayerSystems</Filter>
     </ClInclude>
     <ClInclude Include="ChunkGenerationJob.hpp">
+      <Filter>Gameplay\GameRelatedJobs</Filter>
+    </ClInclude>
+    <ClInclude Include="ChunkLoadingJob.hpp">
+      <Filter>Gameplay\GameRelatedJobs</Filter>
+    </ClInclude>
+    <ClInclude Include="ChunkSavingJob.hpp">
       <Filter>Gameplay\GameRelatedJobs</Filter>
     </ClInclude>
   </ItemGroup>

@@ -2,6 +2,8 @@
 
 #include "Game/BlockIterator.hpp"
 #include "Game/ChunkGenerationJob.hpp"
+#include "Game/ChunkLoadingJob.hpp"
+#include "Game/ChunkSavingJob.hpp"
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
 #include "Engine/Core/ErrorWarningAssert.hpp"
@@ -53,7 +55,6 @@ void World::AddChunks_Legacy()
 	// m_activeChunks.push_back(new Chunk(this, IntVec2(0, 1)));
 }
 
-//--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::Update(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
@@ -62,32 +63,30 @@ void World::Update(float deltaSeconds)
 
 	Vec2 playerPositionXY = Vec2(m_player->m_position.x, m_player->m_position.y);
 
-	// Dirty Chunk check
-	Chunk* dirtyChunk = FindDirtyChunk();
-
-	if (dirtyChunk)
+	// Chunk activation
+	if (DidPlayerEnterNewChunk(playerPositionXY))
 	{
-		dirtyChunk->AddVertsForBlocksPerChunk_Default();
-		dirtyChunk->m_isDirtyChunk = false;
-		return;
+		RemoveFarQueuedActivationChunks(playerPositionXY);
+		QueueChunksForActivation(playerPositionXY);
 	}
 
-	// Activation Chunk check
-	if ((int)m_activeChunks.size() < MAX_ACTIVE_CHUNKS)
-	{
-		Chunk* newChunk = CreateAndGetNewChunkNearPlayer(playerPositionXY);
-		if (newChunk)	return;
-	}
+	// Submit chunk jobs
+	SubmitQueuedLoadJobs(playerPositionXY);
+	SubmitQueuedGenerationJobs(playerPositionXY);
+	SubmitQueuedSaveJobs();
 
-	// Deactivate Furthest Chunk
+	// Mesh rebuilding -- main thread only
+	QueueDirtyChunksForMeshRebuild(playerPositionXY);
+	RemoveFarQueuedMeshRebuilds(playerPositionXY);
+	BuildQueuedChunkMeshes(playerPositionXY);
+
+	// Chunk deactivation
 	Chunk* farthestChunk = FindFarthestChunk();
 	if (farthestChunk)
 	{
 		DeactivateChunk(farthestChunk);
-		return;
 	}
 }
-
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::Render() const
 {
@@ -227,16 +226,24 @@ bool World::IsChunkActive(IntVec2 const& chunkCoords) const
 void World::DeactivateChunk(Chunk* chunk)
 {
 	if (!chunk)		return;
-
+	
 	IntVec2 chunkCoords = chunk->m_chunkCoords;
+
+	RemoveChunkFromMeshRebuildQueue(chunkCoords);
+	chunk->m_isQueuedForMeshRebuild = false;
 	UnhookChunkNeighbors(chunk);
 	m_activeChunks.erase(chunkCoords);
+	chunk->m_isActive = false;
 
 	if (chunk->m_needsSaving)
 	{
-		chunk->SaveChunkToFile();
+		chunk->m_state = ChunkState::DEACTIVATING_QUEUED_SAVE;
+		m_chunksBeingDeactivated[chunkCoords] = chunk;
+		m_chunksQueuedForSave.push_back(chunk);
+		return;
 	}
 
+	chunk->m_state = ChunkState::DECONSTRUCTING;
 	delete chunk;
 }
 
@@ -264,66 +271,6 @@ BlockIterator World::GetBlockIteratorAtGlobalCoords(IntVec3 const& globalCoords)
 
 	int blockIndex = chunk->GlobalCoordsToIndex(globalCoords);
 	return BlockIterator(chunk, blockIndex);
-}
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-Chunk* World::CreateAndGetNewChunkNearPlayer(Vec2 const& playerPositionXY)
-{
-	
-
-	int playerChunkX = (int)floorf(playerPositionXY.x / (float)CHUNK_SIZE_X);
-	int playerChunkY = (int)floorf(playerPositionXY.y / (float)CHUNK_SIZE_Y);
-
-	IntVec2 playerChunkCoords = IntVec2(playerChunkX, playerChunkY);
-
-	IntVec2 startCoords = IntVec2(playerChunkCoords.x - CHUNK_ACTIVATION_RADIUS_X, playerChunkCoords.y - CHUNK_ACTIVATION_RADIUS_Y);
-
-	IntVec2 nearestChunkCoords;
-	float minimumDistanceSquared = FLT_MAX;
-	float activationRangeSquared = (float)(CHUNK_ACTIVATION_RANGE * CHUNK_ACTIVATION_RANGE);
-
-	for (int y = 0; y <= 2 * CHUNK_ACTIVATION_RADIUS_Y; y++)
-	{
-		for (int x = 0; x <= 2 * CHUNK_ACTIVATION_RADIUS_X; x++)
-		{
-			IntVec2 currentCoords = IntVec2(startCoords.x + x, startCoords.y + y);
-
-			if (IsChunkActive(currentCoords))				continue;
-			if (IsChunkQueuedForActivation(currentCoords))	continue;
-
-			Vec2 chunkCenter = Vec2(currentCoords.x * CHUNK_SIZE_X + CHUNK_SIZE_X * 0.5f, currentCoords.y * CHUNK_SIZE_Y + CHUNK_SIZE_Y * 0.5f);
-			float distanceSquared = GetDistanceSquared2D(playerPositionXY, chunkCenter);
-
-			if (distanceSquared > activationRangeSquared)	continue;
-
-			if (distanceSquared < minimumDistanceSquared)
-			{
-				minimumDistanceSquared = distanceSquared;
-				nearestChunkCoords = currentCoords;
-			}
-		}
-	}
-
-	if (minimumDistanceSquared == FLT_MAX)	return nullptr;
-
-	Chunk* newChunk = new Chunk(this, nearestChunkCoords);
-	if (!newChunk->LoadChunkFromFile())
-	{
-		newChunk->GenerateBlocks();
-	}
-	
-	newChunk->m_state = ChunkState::CONSTRUCTING;
-	newChunk->m_isActive = true;
-	newChunk->m_isDirtyChunk = true;
-	newChunk->m_needsSaving = false;
-
-	m_activeChunks[nearestChunkCoords] = newChunk;	
-
-	newChunk->m_state = ChunkState::ACTIVATING_QUEUED_GENERATE;
-
-	ChunkGenerationJob* generationJob = new ChunkGenerationJob(newChunk);
-	g_engine->m_jobSystem->QueueJob(generationJob);
-	return newChunk;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -724,36 +671,446 @@ RotatedUVs World::GetRotatedUVsFromAABB2(AABB2 const& uvs, int rotationDegrees) 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::ProcessCompletedChunkJobs()
 {
-	Job* completedJob = g_engine->m_jobSystem->RetrieveCompletedJob();
-	if (!completedJob)	return;
+	int jobsProcessedThisFrame = 0;
 
-	ChunkGenerationJob* generationJob = dynamic_cast<ChunkGenerationJob*>(completedJob);
-	if (generationJob)
+	while (jobsProcessedThisFrame < MAX_COMPLETED_CHUNK_JOBS_PER_FRAME)
 	{
-		Chunk* chunk = generationJob->m_chunk;
+		Job* completedJob = g_engine->m_jobSystem->RetrieveCompletedJob();
+		if (!completedJob)	break;
 
-		if (chunk &&
-			chunk->m_state == ChunkState::ACTIVATING_GENERATE_COMPLETE)
+		// Generation
+		ChunkGenerationJob* generationJob = dynamic_cast<ChunkGenerationJob*>(completedJob);
+
+		if (generationJob)
 		{
-			IntVec2 chunkCoords = chunk->m_chunkCoords;
+			if (m_numGenerationJobsInFlight > 0)
+			{
+				m_numGenerationJobsInFlight--;
+			}
 
-			m_chunksBeingActivated.erase(chunkCoords);
+			Chunk* chunk = generationJob->m_chunk;
+			if (chunk && chunk->m_state == ChunkState::ACTIVATING_GENERATE_COMPLETE)
+			{
+				// Generated chunks do not exist on disk yet.
+				chunk->m_needsSaving = true;
+				ActivateChunk(chunk);
+			}
 
-			m_activeChunks[chunkCoords] = chunk;
-
-			chunk->m_isActive = true;
-			chunk->m_isDirtyChunk = true;
-			chunk->m_needsSaving = false;
-
-			HookChunkNeighbors(chunk);
-
-			chunk->m_state = ChunkState::ACTIVE;
+			delete completedJob;
+			jobsProcessedThisFrame++;
+			continue;
 		}
+
+		//----------------------------------------------------------------------
+		// Loading
+		//----------------------------------------------------------------------
+
+		ChunkLoadingJob* loadingJob = dynamic_cast<ChunkLoadingJob*>(completedJob);
+
+		if (loadingJob)
+		{
+			if (m_numLoadJobsInFlight > 0)
+			{
+				m_numLoadJobsInFlight--;
+			}
+
+			Chunk* chunk = loadingJob->m_chunk;
+			if (chunk && chunk->m_state == ChunkState::ACTIVATING_LOAD_COMPLETE)
+			{
+				if (loadingJob->m_loadSucceeded)
+				{
+					// Successfully loaded from disk.
+					chunk->m_needsSaving = false;
+					ActivateChunk(chunk);
+				}
+				else
+				{
+					// File was missing/corrupt/unreadable.
+					// Reuse the same Chunk and fall back to generation.
+					chunk->m_state = ChunkState::ACTIVATING_QUEUED_GENERATE;
+					m_chunksQueuedForGeneration.push_back(chunk);
+				}
+			}
+
+			delete completedJob;
+			jobsProcessedThisFrame++;
+			continue;
+		}
+
+		// Saving
+		ChunkSavingJob* savingJob = dynamic_cast<ChunkSavingJob*>(completedJob);
+		if (savingJob)
+		{
+			if (m_numSaveJobsInFlight > 0)
+			{
+				m_numSaveJobsInFlight--;
+			}
+
+			Chunk* chunk = savingJob->m_chunk;
+			if (chunk && chunk->m_state == ChunkState::DEACTIVATING_SAVE_COMPLETE)
+			{
+				IntVec2 chunkCoords = chunk->m_chunkCoords;
+				m_chunksBeingDeactivated.erase(chunkCoords);
+				chunk->m_state = ChunkState::DECONSTRUCTING;
+				delete chunk;
+			}
+
+			delete completedJob;
+			jobsProcessedThisFrame++;
+			continue;
+		}
+
+		// Unknown Job type
+		delete completedJob;
+		jobsProcessedThisFrame++;
 	}
-	delete completedJob;
 }
 
-bool World::IsChunkQueuedForActivation(IntVec2 const& chunkCoords) const
+int World::FindNearestQueuedChunkIndex(std::vector<Chunk*> const& chunks, Vec2 const& playerPositionXY) const
+{
+	int nearestIndex = -1;
+	float nearestDistanceSquared = FLT_MAX;
+
+	for (int index = 0; index < (int)chunks.size(); index++)
+	{
+		Chunk* chunk = chunks[index];
+		if (!chunk)		continue;
+		
+		Vec3 chunkCenter3D = chunk->m_chunkBounds.GetCenter();
+		Vec2 chunkCenterXY = Vec2(chunkCenter3D.x, chunkCenter3D.y);
+		float distanceSquared = GetDistanceSquared2D(playerPositionXY, chunkCenterXY);
+		if (distanceSquared < nearestDistanceSquared)
+		{
+			nearestDistanceSquared = distanceSquared;
+			nearestIndex = index;
+		}
+	}
+
+	return nearestIndex;
+}
+
+void World::SubmitQueuedGenerationJobs(Vec2 const& playerPositionXY)
+{
+	int jobsSubmittedThisFrame = 0;
+
+	while (m_numGenerationJobsInFlight < MAX_GENERATION_JOBS_IN_FLIGHT && jobsSubmittedThisFrame < MAX_GENERATION_JOBS_SUBMITTED_PER_FRAME)
+	{
+		if (m_chunksQueuedForGeneration.empty())	break;
+
+		int nearestIndex = FindNearestQueuedChunkIndex(m_chunksQueuedForGeneration, playerPositionXY);
+		if (nearestIndex < 0)	break;
+
+		Chunk* chunk = m_chunksQueuedForGeneration[nearestIndex];
+		m_chunksQueuedForGeneration.erase(m_chunksQueuedForGeneration.begin() + nearestIndex);
+		if (!chunk)		continue;
+
+		ChunkGenerationJob* generationJob = new ChunkGenerationJob(chunk);
+
+		g_engine->m_jobSystem->QueueJob(generationJob);
+
+		m_numGenerationJobsInFlight++;
+		jobsSubmittedThisFrame++;
+	}
+}
+
+void World::SubmitQueuedLoadJobs(Vec2 const& playerPositionXY)
+{
+	while (m_numLoadJobsInFlight < MAX_LOAD_JOBS_IN_FLIGHT)
+	{
+		if (m_chunksQueuedForLoad.empty())	break;
+
+		int nearestIndex = FindNearestQueuedChunkIndex(m_chunksQueuedForLoad, playerPositionXY);
+		if (nearestIndex < 0)	break;
+
+		Chunk* chunk = m_chunksQueuedForLoad[nearestIndex];
+		m_chunksQueuedForLoad.erase(m_chunksQueuedForLoad.begin() + nearestIndex);
+		if (!chunk)		continue;
+
+		ChunkLoadingJob* loadingJob = new ChunkLoadingJob(chunk);
+		g_engine->m_jobSystem->QueueJob(loadingJob);
+		m_numLoadJobsInFlight++;
+	}
+}
+
+void World::SubmitQueuedSaveJobs()
+{
+	while (m_numSaveJobsInFlight < MAX_SAVE_JOBS_IN_FLIGHT)
+	{
+		if (m_chunksQueuedForSave.empty())	break;
+
+		Chunk* chunk = m_chunksQueuedForSave.front();
+		m_chunksQueuedForSave.erase(m_chunksQueuedForSave.begin());
+		if (!chunk)		continue;
+
+		ChunkSavingJob* savingJob = new ChunkSavingJob(chunk);
+		g_engine->m_jobSystem->QueueJob(savingJob);
+		m_numSaveJobsInFlight++;
+	}
+}
+
+void World::BuildQueuedChunkMeshes(Vec2 const& playerPositionXY)
+{
+	int meshesBuiltThisFrame = 0;
+
+	while (meshesBuiltThisFrame < MAX_CHUNK_MESH_BUILDS_PER_FRAME)
+	{
+		if (m_chunkCoordsQueuedForMeshRebuild.empty())	break;
+
+		int nearestIndex = -1;
+		float nearestDistanceSquared = FLT_MAX;
+
+		for (int index = 0; index < (int)m_chunkCoordsQueuedForMeshRebuild.size(); index++)
+		{
+			IntVec2 chunkCoords = m_chunkCoordsQueuedForMeshRebuild[index];
+
+			Chunk* chunk = GetChunkAtCoords(chunkCoords);
+			if (!chunk)		continue;
+
+			Vec3 chunkCenter = chunk->m_chunkBounds.GetCenter();
+			Vec2 chunkCenterXY = Vec2(chunkCenter.x, chunkCenter.y);
+			float distanceSquared = GetDistanceSquared2D(playerPositionXY, chunkCenterXY);
+
+			if (distanceSquared < nearestDistanceSquared)
+			{
+				nearestDistanceSquared = distanceSquared;
+				nearestIndex = index;
+			}
+		}
+
+		if (nearestIndex < 0)	break;
+
+		IntVec2 chunkCoords = m_chunkCoordsQueuedForMeshRebuild[nearestIndex];
+		m_chunkCoordsQueuedForMeshRebuild.erase(m_chunkCoordsQueuedForMeshRebuild.begin() + nearestIndex);
+
+		Chunk* chunk = GetChunkAtCoords(chunkCoords);
+
+		if (!chunk)		continue;
+		chunk->m_isQueuedForMeshRebuild = false;
+
+		if (!chunk->m_isDirtyChunk)		continue;
+
+		chunk->AddVertsForBlocksPerChunk_Default();
+		chunk->m_isDirtyChunk = false;
+		meshesBuiltThisFrame++;
+	}
+}
+
+void World::RemoveChunkFromMeshRebuildQueue(IntVec2 const& chunkCoords)
+{
+	for (int index = (int)m_chunkCoordsQueuedForMeshRebuild.size() - 1; index >= 0; index--)
+	{
+		if (m_chunkCoordsQueuedForMeshRebuild[index] == chunkCoords)
+		{
+			m_chunkCoordsQueuedForMeshRebuild.erase(m_chunkCoordsQueuedForMeshRebuild.begin() + index);
+		}
+	}
+}
+
+bool World::DidPlayerEnterNewChunk(Vec2 const& playerPositionXY)
+{
+	int playerChunkX = (int)floorf(playerPositionXY.x / (float)CHUNK_SIZE_X);
+	int playerChunkY = (int)floorf(playerPositionXY.y / (float)CHUNK_SIZE_Y);
+
+	IntVec2 playerChunkCoords = IntVec2(playerChunkX, playerChunkY);
+
+	if (!m_hasQueuedInitialChunks)
+	{
+		m_lastPlayerChunkCoords = playerChunkCoords;
+		m_hasQueuedInitialChunks = true;
+		return true;
+	}
+
+	if (playerChunkCoords != m_lastPlayerChunkCoords)
+	{
+		m_lastPlayerChunkCoords = playerChunkCoords;
+		return true;
+	}
+
+	return false;
+}
+
+void World::QueueChunksForActivation(Vec2 const& playerPositionXY)
+{
+	int playerChunkX = (int)floorf(playerPositionXY.x / (float)CHUNK_SIZE_X);
+	int playerChunkY = (int)floorf(playerPositionXY.y / (float)CHUNK_SIZE_Y);
+
+	IntVec2 playerChunkCoords = IntVec2(playerChunkX, playerChunkY);
+	IntVec2 startCoords = IntVec2(playerChunkCoords.x - CHUNK_ACTIVATION_RADIUS_X, playerChunkCoords.y - CHUNK_ACTIVATION_RADIUS_Y);
+
+	float activationRangeSquared = (float)(CHUNK_ACTIVATION_RANGE * CHUNK_ACTIVATION_RANGE);
+
+	for (int y = 0; y <= 2 * CHUNK_ACTIVATION_RADIUS_Y; y++)
+	{
+		for (int x = 0; x <= 2 * CHUNK_ACTIVATION_RADIUS_X; x++)
+		{
+			IntVec2 chunkCoords = IntVec2 (startCoords.x + x, startCoords.y + y);
+
+			if (IsChunkActive(chunkCoords))				continue;
+			if (IsChunkBeingActivated(chunkCoords))		continue;
+			if (IsChunkBeingDeactivated(chunkCoords))	continue;
+
+			Vec2 chunkCenter = Vec2(chunkCoords.x * CHUNK_SIZE_X + CHUNK_SIZE_X * 0.5f, chunkCoords.y * CHUNK_SIZE_Y + CHUNK_SIZE_Y * 0.5f);
+
+			float distanceSquared = GetDistanceSquared2D(playerPositionXY, chunkCenter);
+			if (distanceSquared > activationRangeSquared)	continue;
+
+			int totalChunksBeingActivated = (int)m_activeChunks.size() + (int)m_chunksBeingActivated.size();
+			if (totalChunksBeingActivated >= MAX_ACTIVE_CHUNKS)		return;
+			
+			Chunk* chunk = new Chunk(this, chunkCoords);
+			chunk->m_state = ChunkState::CONSTRUCTING;
+			chunk->m_isActive = false;
+			chunk->m_isDirtyChunk = false;
+			chunk->m_needsSaving = false;
+
+			m_chunksBeingActivated[chunkCoords] = chunk;
+
+			if (chunk->DoesChunkFileExist())
+			{
+				chunk->m_state = ChunkState::ACTIVATING_QUEUED_LOAD;
+				m_chunksQueuedForLoad.push_back(chunk);
+			}
+			else
+			{
+				chunk->m_state = ChunkState::ACTIVATING_QUEUED_GENERATE;
+				m_chunksQueuedForGeneration.push_back(chunk);
+			}
+		}
+	}
+}
+
+void World::RemoveFarQueuedActivationChunks(Vec2 const& playerPositionXY)
+{
+	float activationRangeSquared = (float)(CHUNK_ACTIVATION_RANGE * CHUNK_ACTIVATION_RANGE);
+
+	// Generation queue
+	for (int index = (int)m_chunksQueuedForGeneration.size() - 1; index >= 0; index--)
+	{
+		Chunk* chunk = m_chunksQueuedForGeneration[index];
+		if (!chunk)
+		{
+			m_chunksQueuedForGeneration.erase(m_chunksQueuedForGeneration.begin() + index);
+			continue;
+		}
+
+		Vec3 center3D = chunk->m_chunkBounds.GetCenter();
+		Vec2 centerXY = Vec2(center3D.x, center3D.y);
+
+		float distanceSquared = GetDistanceSquared2D(playerPositionXY, centerXY);
+		if (distanceSquared <= activationRangeSquared)		continue;
+		
+		IntVec2 chunkCoords = chunk->m_chunkCoords;
+		m_chunksQueuedForGeneration.erase(m_chunksQueuedForGeneration.begin() + index);
+		m_chunksBeingActivated.erase(chunkCoords);
+		chunk->m_state = ChunkState::DECONSTRUCTING;
+		delete chunk;
+	}
+
+	// Load queue
+	for (int index =(int)m_chunksQueuedForLoad.size() - 1; index >= 0; index--)
+	{
+		Chunk* chunk = m_chunksQueuedForLoad[index];
+		if (!chunk)
+		{
+			m_chunksQueuedForLoad.erase(m_chunksQueuedForLoad.begin() + index);
+			continue;
+		}
+
+		Vec3 center3D = chunk->m_chunkBounds.GetCenter();
+		Vec2 centerXY = Vec2(center3D.x, center3D.y);
+
+		float distanceSquared = GetDistanceSquared2D(playerPositionXY, centerXY);
+		if (distanceSquared <= activationRangeSquared)		continue;
+
+		IntVec2 chunkCoords = chunk->m_chunkCoords;
+
+		m_chunksQueuedForLoad.erase(m_chunksQueuedForLoad.begin() + index);
+		m_chunksBeingActivated.erase(chunkCoords);
+
+		chunk->m_state = ChunkState::DECONSTRUCTING;
+
+		delete chunk;
+	}
+}
+
+//-------------------------------------------------------------------------
+void World::QueueDirtyChunksForMeshRebuild(Vec2 const& playerPositionXY)
+{
+	float deactivationRangeSquared = (float)(CHUNK_DEACTIVATION_RANGE * CHUNK_DEACTIVATION_RANGE);
+
+	for (std::pair<IntVec2 const, Chunk*> const& chunkPair : m_activeChunks)
+	{
+		Chunk* chunk = chunkPair.second;
+
+		if (!chunk)								continue;
+		if (!chunk->m_isDirtyChunk)				continue;
+		if (chunk->m_isQueuedForMeshRebuild)	continue;
+
+		Vec3 chunkCenter3D = chunk->m_chunkBounds.GetCenter();
+		Vec2 chunkCenterXY(chunkCenter3D.x, chunkCenter3D.y);
+		float distanceSquared = GetDistanceSquared2D(playerPositionXY, chunkCenterXY);
+		if (distanceSquared > deactivationRangeSquared)		continue;
+
+		m_chunkCoordsQueuedForMeshRebuild.push_back(chunk->m_chunkCoords);
+		chunk->m_isQueuedForMeshRebuild = true;
+	}
+}
+
+//-------------------------------------------------------------------------
+void World::RemoveFarQueuedMeshRebuilds(Vec2 const& playerPositionXY)
+{
+	float deactivationRangeSquared = (float)(CHUNK_DEACTIVATION_RANGE * CHUNK_DEACTIVATION_RANGE);
+
+	for (int index = (int)m_chunkCoordsQueuedForMeshRebuild.size() - 1; index >= 0; index--)
+	{
+		IntVec2 chunkCoords = m_chunkCoordsQueuedForMeshRebuild[index];
+
+		Chunk* chunk = GetChunkAtCoords(chunkCoords);
+
+		if (!chunk)
+		{
+			m_chunkCoordsQueuedForMeshRebuild.erase(m_chunkCoordsQueuedForMeshRebuild.begin() + index);
+			continue;
+		}
+
+		Vec3 center3D = chunk->m_chunkBounds.GetCenter();
+		Vec2 chunkCenter = Vec2(center3D.x, center3D.y);
+		float distanceSquared = GetDistanceSquared2D(playerPositionXY, chunkCenter);
+
+		if (distanceSquared > deactivationRangeSquared)
+		{
+			m_chunkCoordsQueuedForMeshRebuild.erase( m_chunkCoordsQueuedForMeshRebuild.begin() + index);
+			chunk->m_isQueuedForMeshRebuild = false;
+		}
+	}
+}
+
+//-------------------------------------------------------------------------
+bool World::IsChunkBeingActivated(IntVec2 const& chunkCoords) const
 {
 	return m_chunksBeingActivated.find(chunkCoords) != m_chunksBeingActivated.end();
+}
+
+//-------------------------------------------------------------------------
+bool World::IsChunkBeingDeactivated(IntVec2 const& chunkCoords) const
+{
+	return m_chunksBeingDeactivated.find(chunkCoords) != m_chunksBeingDeactivated.end();
+}
+
+//-------------------------------------------------------------------------
+void World::ActivateChunk(Chunk* chunk)
+{
+	if (!chunk)	return;
+	IntVec2 chunkCoords = chunk->m_chunkCoords;
+
+	m_chunksBeingActivated.erase(chunkCoords);
+
+	m_activeChunks[chunkCoords] = chunk;
+
+	chunk->m_isActive = true;
+	chunk->m_isDirtyChunk = true;
+
+	HookChunkNeighbors(chunk);
+
+	chunk->m_state = ChunkState::ACTIVE;
 }

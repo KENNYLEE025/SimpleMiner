@@ -82,6 +82,7 @@ public:
 	void			Render_PauseGameState() const;
 
 	void			Render_GameStateUI() const;
+	void			Render_InGameState_ScreenCameraUI() const;
 	void			Render_GameInfoUI() const;
 	void			Render_GameInfoUI_ViewportWorld() const;
 	void			Render_GameInfoUI_ViewportLocal() const;
