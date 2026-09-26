@@ -63,8 +63,13 @@ void Game::StartGame()
 
 	AddPlayerToScene();
 	AddWorld();
+
+	if (m_player && m_player->m_inventorySystem)	m_player->m_inventorySystem->InitializeInventoryUI();
+
 	m_imGuiSystem = new ImGUISystem(this);
 	m_editorSystem = new EditorSystem(this, m_imGuiSystem);	// Immediately starts up without needing to use Game::Startup() function
+
+
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -210,6 +215,10 @@ void Game::Update_InGameState(float deltaSeconds)
 		{
 			m_imGuiSystem->Update(deltaSeconds);
 		}
+	}
+	else if (m_player->m_inventorySystem->m_isOpen)
+	{
+		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
 	}
 	else
 	{

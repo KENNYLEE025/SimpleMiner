@@ -26,12 +26,70 @@ World::World(Game* owner, Player* player, unsigned int seed)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 World::~World()
 {
-	DeactivateAllChunks();
+	Shutdown();
 
 	delete m_spriteSheet;
 	m_spriteSheet = nullptr;
 
 	m_texture = nullptr;
+
+	m_skyboxTexture = nullptr;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void World::Startup()
+{
+
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void World::Shutdown()
+{
+	if (m_isShuttingDown)
+	{
+		return;
+	}
+
+	m_isShuttingDown = true;
+
+	// 1. Deactivate every ACTIVE chunk
+	DeactivateAllChunks();
+
+	// 2. Destroy activation requests that have NOT been submitted to JobSystem.
+	for (int index = (int)m_chunksQueuedForGeneration.size() - 1; index >= 0; index--)
+	{
+		Chunk* chunk = m_chunksQueuedForGeneration[index];
+		if (!chunk)		continue;
+
+		m_chunksBeingActivated.erase(chunk->m_chunkCoords);
+		chunk->m_state = ChunkState::DECONSTRUCTING;
+		delete chunk;
+	}
+	m_chunksQueuedForGeneration.clear();
+
+	for (int index = (int)m_chunksQueuedForLoad.size() - 1; index >= 0; index--)
+	{
+		Chunk* chunk = m_chunksQueuedForLoad[index];
+
+		if (!chunk)		continue;
+
+		m_chunksBeingActivated.erase(chunk->m_chunkCoords);
+		chunk->m_state = ChunkState::DECONSTRUCTING;
+		delete chunk;
+	}
+	m_chunksQueuedForLoad.clear();
+
+	// 3. Finish any already-submitted generation/loading jobs and all saves.
+	while (m_numGenerationJobsInFlight > 0 || m_numLoadJobsInFlight > 0 ||	m_numSaveJobsInFlight > 0 || !m_chunksQueuedForSave.empty())
+	{
+		SubmitQueuedSaveJobs();
+		ProcessCompletedChunkJobs();
+		std::this_thread::yield();
+	}
+
+	// 4. One last drain for anything completed during the previous iteration.
+	ProcessCompletedChunkJobs();
+	m_chunkCoordsQueuedForMeshRebuild.clear();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -43,18 +101,6 @@ void World::InitializeSkybox()
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void World::AddChunks_Legacy()
-{
-	// m_activeChunks.push_back(new Chunk(this, IntVec2(0, 0)));
-	// m_activeChunks.push_back(new Chunk(this, IntVec2(2, 0)));
-	// m_activeChunks.push_back(new Chunk(this, IntVec2(2, 1)));
-	// m_activeChunks.push_back(new Chunk(this, IntVec2(2, -1)));
-	// 
-	// m_activeChunks.push_back(new Chunk(this, IntVec2(1, 0)));
-	// m_activeChunks.push_back(new Chunk(this, IntVec2(1, 1)));
-	// m_activeChunks.push_back(new Chunk(this, IntVec2(0, 1)));
-}
-
 void World::Update(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
@@ -87,6 +133,7 @@ void World::Update(float deltaSeconds)
 		DeactivateChunk(farthestChunk);
 	}
 }
+
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::Render() const
 {
@@ -691,9 +738,17 @@ void World::ProcessCompletedChunkJobs()
 			Chunk* chunk = generationJob->m_chunk;
 			if (chunk && chunk->m_state == ChunkState::ACTIVATING_GENERATE_COMPLETE)
 			{
-				// Generated chunks do not exist on disk yet.
-				chunk->m_needsSaving = true;
-				ActivateChunk(chunk);
+				if (m_isShuttingDown)
+				{
+					m_chunksBeingActivated.erase(chunk->m_chunkCoords);
+					chunk->m_state = ChunkState::DECONSTRUCTING;
+					delete chunk;
+				}
+				else
+				{
+					chunk->m_needsSaving = false;
+					ActivateChunk(chunk);
+				}
 			}
 
 			delete completedJob;
@@ -701,10 +756,7 @@ void World::ProcessCompletedChunkJobs()
 			continue;
 		}
 
-		//----------------------------------------------------------------------
-		// Loading
-		//----------------------------------------------------------------------
-
+		// Loading Job
 		ChunkLoadingJob* loadingJob = dynamic_cast<ChunkLoadingJob*>(completedJob);
 
 		if (loadingJob)
@@ -717,7 +769,13 @@ void World::ProcessCompletedChunkJobs()
 			Chunk* chunk = loadingJob->m_chunk;
 			if (chunk && chunk->m_state == ChunkState::ACTIVATING_LOAD_COMPLETE)
 			{
-				if (loadingJob->m_loadSucceeded)
+				if (m_isShuttingDown)
+				{
+					m_chunksBeingActivated.erase(chunk->m_chunkCoords);
+					chunk->m_state = ChunkState::DECONSTRUCTING;
+					delete chunk;
+				}
+				else if (loadingJob->m_loadSucceeded)
 				{
 					// Successfully loaded from disk.
 					chunk->m_needsSaving = false;
@@ -766,6 +824,7 @@ void World::ProcessCompletedChunkJobs()
 	}
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 int World::FindNearestQueuedChunkIndex(std::vector<Chunk*> const& chunks, Vec2 const& playerPositionXY) const
 {
 	int nearestIndex = -1;
@@ -789,6 +848,7 @@ int World::FindNearestQueuedChunkIndex(std::vector<Chunk*> const& chunks, Vec2 c
 	return nearestIndex;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::SubmitQueuedGenerationJobs(Vec2 const& playerPositionXY)
 {
 	int jobsSubmittedThisFrame = 0;
@@ -813,6 +873,7 @@ void World::SubmitQueuedGenerationJobs(Vec2 const& playerPositionXY)
 	}
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::SubmitQueuedLoadJobs(Vec2 const& playerPositionXY)
 {
 	while (m_numLoadJobsInFlight < MAX_LOAD_JOBS_IN_FLIGHT)
@@ -832,6 +893,7 @@ void World::SubmitQueuedLoadJobs(Vec2 const& playerPositionXY)
 	}
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::SubmitQueuedSaveJobs()
 {
 	while (m_numSaveJobsInFlight < MAX_SAVE_JOBS_IN_FLIGHT)
@@ -848,6 +910,7 @@ void World::SubmitQueuedSaveJobs()
 	}
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::BuildQueuedChunkMeshes(Vec2 const& playerPositionXY)
 {
 	int meshesBuiltThisFrame = 0;
@@ -895,6 +958,7 @@ void World::BuildQueuedChunkMeshes(Vec2 const& playerPositionXY)
 	}
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::RemoveChunkFromMeshRebuildQueue(IntVec2 const& chunkCoords)
 {
 	for (int index = (int)m_chunkCoordsQueuedForMeshRebuild.size() - 1; index >= 0; index--)
@@ -906,6 +970,7 @@ void World::RemoveChunkFromMeshRebuildQueue(IntVec2 const& chunkCoords)
 	}
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool World::DidPlayerEnterNewChunk(Vec2 const& playerPositionXY)
 {
 	int playerChunkX = (int)floorf(playerPositionXY.x / (float)CHUNK_SIZE_X);
@@ -929,6 +994,7 @@ bool World::DidPlayerEnterNewChunk(Vec2 const& playerPositionXY)
 	return false;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::QueueChunksForActivation(Vec2 const& playerPositionXY)
 {
 	int playerChunkX = (int)floorf(playerPositionXY.x / (float)CHUNK_SIZE_X);
@@ -979,6 +1045,7 @@ void World::QueueChunksForActivation(Vec2 const& playerPositionXY)
 	}
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::RemoveFarQueuedActivationChunks(Vec2 const& playerPositionXY)
 {
 	float activationRangeSquared = (float)(CHUNK_ACTIVATION_RANGE * CHUNK_ACTIVATION_RANGE);
@@ -1007,7 +1074,7 @@ void World::RemoveFarQueuedActivationChunks(Vec2 const& playerPositionXY)
 	}
 
 	// Load queue
-	for (int index =(int)m_chunksQueuedForLoad.size() - 1; index >= 0; index--)
+	for (int index = (int)m_chunksQueuedForLoad.size() - 1; index >= 0; index--)
 	{
 		Chunk* chunk = m_chunksQueuedForLoad[index];
 		if (!chunk)
@@ -1033,7 +1100,7 @@ void World::RemoveFarQueuedActivationChunks(Vec2 const& playerPositionXY)
 	}
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::QueueDirtyChunksForMeshRebuild(Vec2 const& playerPositionXY)
 {
 	float deactivationRangeSquared = (float)(CHUNK_DEACTIVATION_RANGE * CHUNK_DEACTIVATION_RANGE);
@@ -1056,7 +1123,7 @@ void World::QueueDirtyChunksForMeshRebuild(Vec2 const& playerPositionXY)
 	}
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::RemoveFarQueuedMeshRebuilds(Vec2 const& playerPositionXY)
 {
 	float deactivationRangeSquared = (float)(CHUNK_DEACTIVATION_RANGE * CHUNK_DEACTIVATION_RANGE);
@@ -1085,19 +1152,19 @@ void World::RemoveFarQueuedMeshRebuilds(Vec2 const& playerPositionXY)
 	}
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool World::IsChunkBeingActivated(IntVec2 const& chunkCoords) const
 {
 	return m_chunksBeingActivated.find(chunkCoords) != m_chunksBeingActivated.end();
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool World::IsChunkBeingDeactivated(IntVec2 const& chunkCoords) const
 {
 	return m_chunksBeingDeactivated.find(chunkCoords) != m_chunksBeingDeactivated.end();
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::ActivateChunk(Chunk* chunk)
 {
 	if (!chunk)	return;

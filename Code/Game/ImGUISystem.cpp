@@ -307,7 +307,7 @@ void ImGUISystem::Update_ImGUI_Hotbar()
 	if (!inventory)		return;
 
 	ImGui::Begin("Hotbar");
-	int selectedHotbarSlotIndex = inventory->GetGetSelectedHotbarSlotIndex();
+	int selectedHotbarSlotIndex = inventory->GetSelectedHotbarSlotIndex();
 
 	for (int slotIndex = 0; slotIndex < InventorySystem::HOTBAR_SLOT_COUNT; slotIndex++)
 	{
@@ -318,7 +318,7 @@ void ImGUISystem::Update_ImGUI_Hotbar()
 
 		std::string buttonText;
 
-		if (slot->IsEmpty())
+		if (slot->m_blockID == AIR)
 		{
 			buttonText = std::to_string(slotIndex + 1) + "\nEmpty";
 		}

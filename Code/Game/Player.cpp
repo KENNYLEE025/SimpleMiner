@@ -62,13 +62,19 @@ void Player::InitializeInventorySystem()
 //-------------------------------------------------------------------------
 void Player::Update(float deltaSeconds)
 {
-	ApplyPlayerCameraMovementViaInput(deltaSeconds);
-	Update_SpectatorMode();
-	m_camera.SetPositionAndOrientation(m_position, m_orientation);
-	Update_LookAtBlock();
-	Update_WorldInteraction();
-	Update_BlockSelection();
 	Update_InventoryToggle();
+
+	if (m_inventorySystem)	m_inventorySystem->Update(deltaSeconds);
+
+	if (!m_inventorySystem->m_isOpen)
+	{
+		ApplyPlayerCameraMovementViaInput(deltaSeconds);
+		Update_SpectatorMode();
+		m_camera.SetPositionAndOrientation(m_position, m_orientation);
+		Update_LookAtBlock();
+		Update_WorldInteraction();
+		Update_BlockSelection();
+	}
 }
 
 //-------------------------------------------------------------------------

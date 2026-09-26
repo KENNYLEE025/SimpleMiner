@@ -87,6 +87,9 @@ void Chunk::Render() const
 //-------------------------------------------------------------------------
 void Chunk::GenerateBlocks()
 {
+	if (!m_owner)	return;
+	if (!m_owner->m_owner)	return;
+
 	switch (m_owner->m_owner->m_worldGenerationType)
 	{
 		case WORLD_SUPERFLAT:	GenerateBlocksForChunk_Superflat(m_chunkCoords);	break;

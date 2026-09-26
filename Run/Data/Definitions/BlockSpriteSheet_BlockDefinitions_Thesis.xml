@@ -123,20 +123,20 @@
 	<BlockDefinition id="17"	name="Wood"				isVisible="true"	isSolid="true"	isOpaque="true"
 		topSpriteCoords="17, 11"
 		bottomSpriteCoords="17, 11"
-		sideSpriteCoords="18, 11"
-		northSpriteCoords="18, 11"
-		southSpriteCoords="18, 11"
-		eastSpriteCoords="18, 11"
-		westSpriteCoords="18, 11"/>
+		sideSpriteCoords="16, 11"
+		northSpriteCoords="16, 11"
+		southSpriteCoords="16, 11"
+		eastSpriteCoords="16, 11"
+		westSpriteCoords="16, 11"/>
 
 	<BlockDefinition id="18"	name="Leaves"				isVisible="true"	isSolid="true"	isOpaque="true"
-		topSpriteCoords="17, 11"
-		bottomSpriteCoords="17, 11"
-		sideSpriteCoords="18, 11"
-		northSpriteCoords="18, 11"
-		southSpriteCoords="18, 11"
-		eastSpriteCoords="18, 11"
-		westSpriteCoords="18, 11"/>
+		topSpriteCoords="0, 4"
+		bottomSpriteCoords="0, 4"
+		sideSpriteCoords="0, 4"
+		northSpriteCoords="0, 4"
+		southSpriteCoords="0, 4"
+		eastSpriteCoords="0, 4"
+		westSpriteCoords="0, 4"/>
 
 	<BlockDefinition id="19"	name="Sponge"				isVisible="true"	isSolid="true"	isOpaque="true"
 		topSpriteCoords="8, 7"
@@ -157,22 +157,22 @@
 		westSpriteCoords="7, 4"/>
 	
 	<BlockDefinition id="21"	name="Lapis"				isVisible="true"	isSolid="true"	isOpaque="true"
-		topSpriteCoords="12, 29"
-		bottomSpriteCoords="12, 29"
-		sideSpriteCoords="12, 29"
-		northSpriteCoords="12, 29"
-		southSpriteCoords="12, 29"
-		eastSpriteCoords="12, 29"
-		westSpriteCoords="12, 29"/>
+		topSpriteCoords="29, 13"
+		bottomSpriteCoords="29, 13"
+		sideSpriteCoords="29, 13"
+		northSpriteCoords="29, 13"
+		southSpriteCoords="29, 13"
+		eastSpriteCoords="29, 13"
+		westSpriteCoords="29, 13"/>
 	
 	<BlockDefinition id="22"	name="LapisBlock"				isVisible="true"	isSolid="true"	isOpaque="true"
-		topSpriteCoords="12, 28"
-		bottomSpriteCoords="12, 28"
-		sideSpriteCoords="12, 28"
-		northSpriteCoords="12, 28"
-		southSpriteCoords="12, 28"
-		eastSpriteCoords="12, 28"
-		westSpriteCoords="12, 28"/>
+		topSpriteCoords="28, 13"
+		bottomSpriteCoords="28, 13"
+		sideSpriteCoords="28, 13"
+		northSpriteCoords="28, 13"
+		southSpriteCoords="28, 13"
+		eastSpriteCoords="28, 13"
+		westSpriteCoords="28, 13"/>
 
 	<!-- Dispenser ID 23-->
 
@@ -194,14 +194,14 @@
 		eastSpriteCoords="15, 5"
 		westSpriteCoords="15, 5"/>
 
-	<!-- BlockDefinition id="35"	name="GoldBlock"				isVisible="true"	isSolid="true"	isOpaque="true"
-		topSpriteCoords="14, 28"
-		bottomSpriteCoords="14, 28"
-		sideSpriteCoords="14, 28"
-		northSpriteCoords="14, 28"
-		southSpriteCoords="14, 28"
-		eastSpriteCoords="14, 28"
-		westSpriteCoords="14, 28"/> -->
+	<BlockDefinition id="41"	name="GoldBlock"				isVisible="true"	isSolid="true"	isOpaque="true"
+		topSpriteCoords="28, 14"
+		bottomSpriteCoords="28, 14"
+		sideSpriteCoords="28, 14"
+		northSpriteCoords="28, 14"
+		southSpriteCoords="28, 14"
+		eastSpriteCoords="28, 14"
+		westSpriteCoords="28, 14"/>
 	
 	<BlockDefinition id="49"	name="Obsidian"			isVisible="true"	isSolid="true"	isOpaque="true"
 		topSpriteCoords="19, 11"

@@ -13,14 +13,17 @@
 
 #include <map>
 
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 constexpr unsigned int	GAME_SEED = 0u;
 
-constexpr int MAX_GENERATION_JOBS_IN_FLIGHT = 128;
-constexpr int MAX_GENERATION_JOBS_SUBMITTED_PER_FRAME = 8;
-constexpr int MAX_COMPLETED_CHUNK_JOBS_PER_FRAME = 16;
-constexpr int MAX_LOAD_JOBS_IN_FLIGHT = 4;
-constexpr int MAX_SAVE_JOBS_IN_FLIGHT = 4;
-constexpr int MAX_CHUNK_MESH_BUILDS_PER_FRAME = 4;
+constexpr int			MAX_GENERATION_JOBS_IN_FLIGHT = 128;
+constexpr int			MAX_GENERATION_JOBS_SUBMITTED_PER_FRAME = 8;
+constexpr int			MAX_COMPLETED_CHUNK_JOBS_PER_FRAME = 16;
+constexpr int			MAX_LOAD_JOBS_IN_FLIGHT = 4;
+constexpr int			MAX_SAVE_JOBS_IN_FLIGHT = 4;
+constexpr int			MAX_CHUNK_MESH_BUILDS_PER_FRAME = 4;
+
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 class Game;
@@ -28,8 +31,8 @@ class Chunk;
 class BlockIterator;
 class Player;
 
-//----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-// Skybox
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 struct RotatedUVs
 {
 	Vec2 m_bottomLeft;
@@ -38,20 +41,22 @@ struct RotatedUVs
 	Vec2 m_topLeft;
 };
 
+
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 struct BlockInfo
 {
-	bool m_isValid = false;
+	bool		m_isValid = false;
 
-	IntVec3 m_worldCoords = IntVec3::ZERO;
-	BlockID m_blockID = AIR;
+	IntVec3		m_worldCoords = IntVec3::ZERO;
+	BlockID		m_blockID = AIR;
 
-	std::string m_blockName;
+	std::string	m_blockName;
 
-	bool m_isSolid   = false;
-	bool m_isOpaque  = false;
-	bool m_isVisible = false;
+	bool		m_isSolid = false;
+	bool		m_isOpaque = false;
+	bool		m_isVisible = false;
 };
+
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 class World
@@ -59,101 +64,108 @@ class World
 public:
 	World(Game* owner, Player* player, unsigned int seed = GAME_SEED);
 	~World();
-	
+
+	// Lifecycle Functions
+	void				Startup();
+	void				Shutdown();
+
 	// Initialization Functions
 	void				InitializeSkybox();
 
-	// Legacy Functions (used in older assignments)
-	void				AddChunks_Legacy();
-	
 	// Update and Render Functions
 	void				Update(float deltaSeconds);
-	
 	void				Render() const;
 	void				Render_Skybox() const;
-	
+
 	// Chunk Management Functions
 	void				HookChunkNeighbors(Chunk* chunk);
 	void				UnhookChunkNeighbors(Chunk* chunk);
-	bool				IsChunkActive(IntVec2 const& chunkCoords) const;
 	void				DeactivateChunk(Chunk* chunk);
 	void				DeactivateAllChunks();
+
+	// Chunk Query Functions
+	bool				IsChunkActive(IntVec2 const& chunkCoords) const;
 	Chunk*				FindDirtyChunk();
 	Chunk*				FindFarthestChunk();
 	Chunk*				GetChunkAtCoords(IntVec2 const& chunkCoords) const;
 
-	// Block Extraction Helper Functions
+	// Block Query Functions
 	BlockInfo			GetBlockAtLocalCoords(IntVec3 const& globalCoords) const;
-
-	// Raycast Utilities
-	BlockRaycastResult	RaycastVsBlocks(Vec3 const& rayStart, Vec3 const& rayForwardNormal, float rayLength) const;
-	bool				InitializeVoxelRaycastStepInfo(Vec3 const& rayStart, Vec3 const& rayForwardNormal, VoxelRaycastStepInfo& stepInfo) const;
-	void				PerformNextVoxelRaycastStep(VoxelRaycastStepInfo& stepInfo, float& outHitT, Vec3& outImpactNormal) const;
-
-	// Block Iterator Helper Functions
 	BlockIterator		GetBlockIteratorAtGlobalCoords(IntVec3 const& globalCoords) const;
 	BlockDefinition*	GetBlockByName(BlockID blockID) const;
 
+	// Raycast Functions
+	BlockRaycastResult	RaycastVsBlocks(Vec3 const& rayStart, Vec3 const& rayForwardNormal, float rayLength) const;
+
 private:
-	// Sky-box functions
+	// Chunk Streaming Functions
+	void				QueueChunksForActivation(Vec2 const& playerPositionXY);
+	void				RemoveFarQueuedActivationChunks(Vec2 const& playerPositionXY);
+	bool				DidPlayerEnterNewChunk(Vec2 const& playerPositionXY);
+
+	// Chunk Activation and Deactivation Functions
+	void				ActivateChunk(Chunk* chunk);
+	bool				IsChunkBeingActivated(IntVec2 const& chunkCoords) const;
+	bool				IsChunkBeingDeactivated(IntVec2 const& chunkCoords) const;
+
+	// Chunk Job Functions
+	void				ProcessCompletedChunkJobs();
+	void				SubmitQueuedGenerationJobs(Vec2 const& playerPositionXY);
+	void				SubmitQueuedLoadJobs(Vec2 const& playerPositionXY);
+	void				SubmitQueuedSaveJobs();
+	int					FindNearestQueuedChunkIndex(std::vector<Chunk*> const& chunks, Vec2 const& playerPositionXY) const;
+
+	// Chunk Mesh Rebuild Functions
+	void				QueueDirtyChunksForMeshRebuild(Vec2 const& playerPositionXY);
+	void				RemoveFarQueuedMeshRebuilds(Vec2 const& playerPositionXY);
+	void				BuildQueuedChunkMeshes(Vec2 const& playerPositionXY);
+	void				RemoveChunkFromMeshRebuildQueue(IntVec2 const& chunkCoords);
+
+	// Raycast Helper Functions
+	bool				InitializeVoxelRaycastStepInfo(Vec3 const& rayStart, Vec3 const& rayForwardNormal, VoxelRaycastStepInfo& stepInfo) const;
+	void				PerformNextVoxelRaycastStep(VoxelRaycastStepInfo& stepInfo, float& outHitT, Vec3& outImpactNormal) const;
+
+	// Skybox Helper Functions
 	AABB2				GetSkyboxTileUVs(int skyBoxTileX, int skyBoxTileY) const;
 	AABB2				FlipUForSkybox(AABB2 const& uvs) const;
 	AABB2				FlipVForSkybox(AABB2 const& uvs) const;
 	void				AddVertsForSkyboxQuad3D(std::vector<Vertex>& verts, Vec3 const& bottomLeft, Vec3 const& bottomRight, Vec3 const& topRight, Vec3 const& topLeft, RotatedUVs const& uvs) const;
 	RotatedUVs			GetRotatedUVsFromAABB2(AABB2 const& uvs, int rotationDegrees) const;
 
-	// Thread and Job System Related Helper Functions
-	void				ProcessCompletedChunkJobs();
-	
-	void				SubmitQueuedGenerationJobs(Vec2 const& playerPositionXY);
-	void				SubmitQueuedLoadJobs(Vec2 const& playerPositionXY);
-	void				SubmitQueuedSaveJobs();
-
-	void				ActivateChunk(Chunk* chunk);
-
-	int					FindNearestQueuedChunkIndex(std::vector<Chunk*> const& chunks, Vec2 const& playerPositionXY) const;
-
-	// Chunk Mesh Rebuild Functions
-	void				BuildQueuedChunkMeshes(Vec2 const& playerPositionXY);
-
-	void				RemoveChunkFromMeshRebuildQueue(IntVec2 const& chunkCoords);
-	bool				DidPlayerEnterNewChunk(Vec2 const& playerPositionXY);
-
-	void				QueueChunksForActivation(Vec2 const& playerPositionXY);
-
-	void				RemoveFarQueuedActivationChunks(Vec2 const& playerPositionXY);
-
-	void				QueueDirtyChunksForMeshRebuild(Vec2 const& playerPositionXY);
-	void				RemoveFarQueuedMeshRebuilds(Vec2 const& playerPositionXY);
-
-	bool				IsChunkBeingActivated(IntVec2 const& chunkCoords) const;
-	bool				IsChunkBeingDeactivated(IntVec2 const& chunkCoords) const;
-
 public:
-	unsigned int				m_seed = GAME_SEED;
+	// World Properties
+	unsigned int				m_seed							= GAME_SEED;
 
-	Game*						m_owner = nullptr;
-	Player*						m_player = nullptr;
+	Game*						m_owner							= nullptr;
+	Player*						m_player						= nullptr;
 
-	Texture*					m_texture = nullptr;
-	SpriteSheet*				m_spriteSheet = nullptr;
+	// World Rendering
+	Texture*					m_texture						= nullptr;
+	SpriteSheet*				m_spriteSheet					= nullptr;
+	Texture*					m_skyboxTexture					= nullptr;
 
-	Texture* m_skyboxTexture = nullptr;
-	
+	// Active Chunk Management
 	std::map<IntVec2, Chunk*>	m_activeChunks;
 	std::map<IntVec2, Chunk*>	m_chunksBeingActivated;
 	std::map<IntVec2, Chunk*>	m_chunksBeingDeactivated;
 
+	// Chunk Job Queues
 	std::vector<Chunk*>			m_chunksQueuedForGeneration;
 	std::vector<Chunk*>			m_chunksQueuedForLoad;
 	std::vector<Chunk*>			m_chunksQueuedForSave;
 
+	// Chunk Mesh Rebuild Queue
 	std::vector<IntVec2>		m_chunkCoordsQueuedForMeshRebuild;
 
-	int							m_numGenerationJobsInFlight = 0;
-	int							m_numLoadJobsInFlight = 0;
-	int							m_numSaveJobsInFlight = 0;
+	// Chunk Job State
+	int							m_numGenerationJobsInFlight		= 0;
+	int							m_numLoadJobsInFlight			= 0;
+	int							m_numSaveJobsInFlight			= 0;
 
-	IntVec2 m_lastPlayerChunkCoords = IntVec2::ZERO;
-	bool m_hasQueuedInitialChunks = false;
+	// Chunk Streaming State
+	IntVec2						m_lastPlayerChunkCoords			= IntVec2::ZERO;
+	bool						m_hasQueuedInitialChunks		= false;
+
+	// World State
+	bool						m_isShuttingDown				= false;
 };
