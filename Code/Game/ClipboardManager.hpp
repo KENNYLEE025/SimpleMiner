@@ -1,9 +1,11 @@
 #pragma once
 
-#include "Game/Block.hpp"
+#include "Game/BlockSelection.hpp"
 #include "Engine/Core/EventSystem.hpp"
 
 class EditorSystem;
+
+struct IntVec3;
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 class ClipboardManager
@@ -20,11 +22,23 @@ public:
 
 	void OnCommand_copy();
 	void OnCommand_clearclipboard();
+	void OnCommand_paste(IntVec3 const& pastePlayerOrigin);
+	void OnCommand_move(IntVec3 const& moveCoords);
+
+	bool HasClipboard() const;
 
 public:
 	static bool Command_copy(EventArgs& args);
 	static bool Command_clearclipboard(EventArgs& args);
+	static bool Command_paste(EventArgs& args);
+	static bool Command_move(EventArgs& args);
 
 public:
-	std::vector<Block*> m_blocksInClipboard;
+	EditorSystem* m_owner = nullptr;
+
+private:
+	BlockSelection m_clipboard;
+	IntVec3 m_copyPlayerOrigin = IntVec3::ZERO;
+
+	bool m_hasClipboard = false;
 };

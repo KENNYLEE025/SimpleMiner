@@ -152,8 +152,8 @@ void SelectionManager::ExtractSelection()
 	unsigned long int totalBlocks = selectionDimensions.x * selectionDimensions.y * selectionDimensions.z;
 	
 	// Reset selection strcut
-	m_selection.m_blockIDs.clear();
-	m_selection.m_blockIDs.resize(totalBlocks);
+	m_selection.m_blockProperties.clear();
+	m_selection.m_blockProperties.resize(totalBlocks);
 
 	// Populate Selection
 	m_selection.m_dimensions = selectionDimensions;
@@ -176,7 +176,7 @@ void SelectionManager::ExtractSelection()
 				if (!block) continue;
 
 				int localIndex = x + selectionDimensions.x * y + selectionDimensions.x * selectionDimensions.y * z;
-				m_selection.m_blockIDs[localIndex] = (BlockID)block->m_blockData;
+				m_selection.m_blockProperties[localIndex].m_blockID = (BlockID)block->m_blockData;
 			}
 		}
 	}
@@ -438,15 +438,17 @@ void SelectionManager::PrintBoxPositions()
 void SelectionManager::PrintExtractedBlocksInfo()
 {
 	if (!HasExtractedSelection())	return;
-	if (m_selection.m_blockIDs.empty())
+	if (m_selection.m_blockProperties.empty())
 	{
 		g_engine->m_console->AddLine("No blocks extracted",  DevConsole::COLOR_INFO_MINOR);
 	}
 
 	int const BLOCK_ID_SIZE = 256;			//TODO Find a way to make this more scalable as we may have more than 256 blockIDs
 	int blockIDCount[BLOCK_ID_SIZE] = {0};	// Set ALL to zero
-	for (BlockID blockID : m_selection.m_blockIDs)
+	
+	for (BlockProperties blockProperty : m_selection.m_blockProperties)
 	{
+		int blockID = blockProperty.m_blockID;
 		blockIDCount[blockID]++;
 	}
 

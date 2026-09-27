@@ -2,6 +2,8 @@
 
 #include "Engine/Core/Rgba8.hpp"
 
+#include <cstdint>
+
 //-------------------------------------------------------------------------
 enum BlockFaceRotation : uint8_t
 {

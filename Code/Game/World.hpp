@@ -94,6 +94,9 @@ public:
 	BlockIterator		GetBlockIteratorAtGlobalCoords(IntVec3 const& globalCoords) const;
 	BlockDefinition*	GetBlockByName(BlockID blockID) const;
 
+	// Blcok Management Functions
+	bool				GetSuccessfulStatus_SetBlockAtGlobalCoords(IntVec3 const& globalCoords, BlockID blocKID);		// Validity check to ensure that block placement works
+
 	// Raycast Functions
 	BlockRaycastResult	RaycastVsBlocks(Vec3 const& rayStart, Vec3 const& rayForwardNormal, float rayLength) const;
 

@@ -174,8 +174,8 @@ void SelectionEditor::RenderPreviewChanges() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 bool SelectionEditor::HasUncommittedChanges() const
 {
-	int editedUserSelectionCount = (int)m_blockSelection.m_blockIDs.size();
-	int originalUserSelectionCount = (int)m_originalBlockSelection.m_blockIDs.size();
+	int editedUserSelectionCount = (int)m_blockSelection.m_blockProperties.size();
+	int originalUserSelectionCount = (int)m_originalBlockSelection.m_blockProperties.size();
 	if (editedUserSelectionCount != originalUserSelectionCount)		return true;
 	
 	for (int blockIndex = 0; blockIndex < editedUserSelectionCount; blockIndex++)
@@ -220,7 +220,7 @@ void SelectionEditor::CommitChanges()
 				Block* block = blockIterator.GetBlock();
 				if (!block)		continue;
 
-				block->m_blockData = (unsigned char)m_blockSelection.m_blockIDs[blockIndex];
+				block->m_blockData = (unsigned char)m_blockSelection.m_blockProperties[blockIndex].m_blockID;
 
 				Chunk* chunk = blockIterator.m_chunk;
 				if (chunk)
@@ -445,11 +445,11 @@ BlockID SelectionEditor::GetBlockIDAtLocalCoords(IntVec3 const& localCoords) con
 
 	int blockIndex = GetIndexFromLocalCoords(localCoords);
 
-	if (blockIndex < 0 || blockIndex >= (int)m_blockSelection.m_blockIDs.size())
+	if (blockIndex < 0 || blockIndex >= (int)m_blockSelection.m_blockProperties.size())
 	{
 		return AIR;
 	}
-	return m_blockSelection.m_blockIDs[blockIndex];
+	return m_blockSelection.m_blockProperties[blockIndex].m_blockID;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -635,9 +635,9 @@ void SelectionEditor::Event_OnBlockBreak()
 	if (!AreLocalCoordsValid(blockCoords))	return;
 
 	int blockIndex = GetIndexFromLocalCoords(blockCoords);
-	if (blockIndex < 0 || blockIndex >= (int)m_blockSelection.m_blockIDs.size())	return;
+	if (blockIndex < 0 || blockIndex >= (int)m_blockSelection.m_blockProperties.size())	return;
 
-	m_blockSelection.m_blockIDs[blockIndex] = AIR;
+	m_blockSelection.m_blockProperties[blockIndex].m_blockID = AIR;
 	m_isMeshDirty = true;
 }
 
@@ -655,22 +655,22 @@ void SelectionEditor::Event_OnBlockPlace()
 	if (!AreLocalCoordsValid(blockCoords))	return;
 
 	int blockIndex = GetIndexFromLocalCoords(blockCoords);
-	if (blockIndex < 0 || blockIndex >= (int)m_blockSelection.m_blockIDs.size())	return;
+	if (blockIndex < 0 || blockIndex >= (int)m_blockSelection.m_blockProperties.size())	return;
 
-	m_blockSelection.m_blockIDs[blockIndex] = (BlockID)player->m_selectedBlock->m_blockData;
+	m_blockSelection.m_blockProperties[blockIndex].m_blockID = (BlockID)player->m_selectedBlock->m_blockData;
 	m_isMeshDirty = true;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 SelectionChangeType SelectionEditor::GetChangeType(int blockIndex) const
 {
-	if (blockIndex < 0 || blockIndex >= (int)m_originalBlockSelection.m_blockIDs.size() || blockIndex >= (int)m_blockSelection.m_blockIDs.size())
+	if (blockIndex < 0 || blockIndex >= (int)m_originalBlockSelection.m_blockProperties.size() || blockIndex >= (int)m_blockSelection.m_blockProperties.size())
 	{
 		return SELECTION_CHANGE_NONE;
 	}
 
-	BlockID originalBlock = m_originalBlockSelection.m_blockIDs[blockIndex];
-	BlockID editedBlock = m_blockSelection.m_blockIDs[blockIndex];
+	BlockID originalBlock = m_originalBlockSelection.m_blockProperties[blockIndex].m_blockID;
+	BlockID editedBlock = m_blockSelection.m_blockProperties[blockIndex].m_blockID;
 
 	if (originalBlock == editedBlock)
 	{

@@ -552,6 +552,23 @@ BlockDefinition* World::GetBlockByName(BlockID blockID) const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+bool World::GetSuccessfulStatus_SetBlockAtGlobalCoords(IntVec3 const& globalCoords, BlockID blocKID)
+{
+	BlockIterator iterator = GetBlockIteratorAtGlobalCoords(globalCoords);
+	Block* block = iterator.GetBlock();
+	if (!block)		return false;
+
+	block->m_blockData = (unsigned char)blocKID;
+
+	Chunk* chunk = iterator.m_chunk;
+	if (!chunk)		return true;
+
+	chunk->m_isDirtyChunk = true;
+	chunk->m_needsSaving = true;
+	return true;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::Render_Skybox() const
 {
 	if (!m_owner)			return;

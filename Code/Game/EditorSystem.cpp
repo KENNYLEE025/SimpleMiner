@@ -10,7 +10,7 @@ EditorSystem::EditorSystem(Game* game, ImGUISystem* imGuiSystem)
 	// Construction
 	m_selectionEditor = new SelectionEditor(this);
 	m_selectionManager = new SelectionManager(this);
-
+	m_clipboardManager = new ClipboardManager(this);
 	// Startup all Game-Related Subsystems
 
 	// Subscribe 
@@ -27,6 +27,12 @@ EditorSystem::~EditorSystem()
 	// Shutdown all Game-Related Subsystem
 
 	// Destruction
+	if (m_clipboardManager)
+	{
+		delete m_clipboardManager;
+		m_clipboardManager = nullptr;
+	}
+	
 	if (m_selectionManager)
 	{
 		delete m_selectionManager;
@@ -45,6 +51,7 @@ void EditorSystem::Update(float deltaSeconds)
 {
 	if (m_selectionEditor)		m_selectionEditor->Update(deltaSeconds);
 	if (m_selectionManager)		m_selectionManager->Update(deltaSeconds);
+	if (m_clipboardManager)		m_clipboardManager->Update(deltaSeconds);
 }
 
 //-------------------------------------------------------------------------

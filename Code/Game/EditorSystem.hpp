@@ -1,10 +1,12 @@
 #pragma once
 
+#include "Game/ClipboardManager.hpp"
 #include "Game/Game.hpp"
+#include "Game/ImGuiSystem.hpp"
 #include "Game/SelectionEditor.hpp"
 #include "Game/SelectionManager.hpp"
-#include "Game/ImGuiSystem.hpp"
 
+class ClipboardManager;
 class Game;
 class ImGuiSystem;
 class Player;
@@ -35,4 +37,5 @@ public:
 	// Ownership Variables
 	SelectionManager* m_selectionManager = nullptr;
 	SelectionEditor* m_selectionEditor = nullptr;
+	ClipboardManager* m_clipboardManager = nullptr;
 };
