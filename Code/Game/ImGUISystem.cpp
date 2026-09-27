@@ -456,6 +456,55 @@ void ImGUISystem::Update_ImGUI_Edit()
 {
 	if (ImGui::BeginMenu("Edit"))
 	{
+		if (ImGui::MenuItem("Cut"))
+		{
+			if (!IsClipboardManagerValid())
+			{
+				g_engine->m_console->AddLine("ERROR: Clipboard Manager does not exist", DevConsole::COLOR_ERROR);
+				return;
+			}
+
+
+		}
+		if (ImGui::MenuItem("Copy"))
+		{
+			if (!IsClipboardManagerValid())
+			{
+				g_engine->m_console->AddLine("ERROR: Clipboard Manager does not exist", DevConsole::COLOR_ERROR);
+				return;
+			}
+
+			Player* player = m_owner->m_player;
+			if (!player)		return;
+
+			m_owner->m_editorSystem->m_clipboardManager->OnCommand_copy();
+		}
+		if (ImGui::MenuItem("Paste"))
+		{
+			if (!IsClipboardManagerValid())
+			{
+				g_engine->m_console->AddLine("ERROR: Clipboard Manager does not exist", DevConsole::COLOR_ERROR);
+				return;
+			}
+		}
+		if (ImGui::MenuItem("Move"))
+		{
+			if (!IsClipboardManagerValid())
+			{
+				g_engine->m_console->AddLine("ERROR: Clipboard Manager does not exist", DevConsole::COLOR_ERROR);
+				return;
+			}
+
+		}
+		if (ImGui::MenuItem("Clear Clipboard"))
+		{
+			if (!IsClipboardManagerValid())
+			{
+				g_engine->m_console->AddLine("ERROR: Clipboard Manager does not exist", DevConsole::COLOR_ERROR);
+				return;
+			}
+
+		}
 		ImGui::EndMenu();
 	}
 }
@@ -485,4 +534,13 @@ void ImGUISystem::Update_ImGUI_Help()
 	{
 		ImGui::EndMenu();
 	}
+}
+
+//-----------------------------------------------------------------------------------------------
+bool ImGUISystem::IsClipboardManagerValid() const
+{
+	if (!m_owner)										return false;
+	if (!m_owner->m_editorSystem)						return false;
+	if (!m_owner->m_editorSystem->m_clipboardManager)	return false;
+	return true;
 }

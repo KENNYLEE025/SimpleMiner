@@ -28,6 +28,7 @@ public:
 	void		Update_ImGUI_Tools();
 	void		Update_ImGUI_Window();
 	void		Update_ImGUI_Help();
+
 	
 	// ImGUI Widget
 	void		Update_ImGui_BlockInfoWidget();
@@ -48,6 +49,10 @@ public:
 	AABB2		GetMainViewport() const;
 
 private:
+	// Validation Check Functions - Subsystems
+	bool		IsClipboardManagerValid() const;
+
+	// Miscellaneous Helper Functions
 	ImVec4		ConvertRgba8ToVec4(Rgba8 const& color);
 
 public:

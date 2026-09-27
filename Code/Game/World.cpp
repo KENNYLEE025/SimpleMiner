@@ -552,20 +552,19 @@ BlockDefinition* World::GetBlockByName(BlockID blockID) const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool World::GetSuccessfulStatus_SetBlockAtGlobalCoords(IntVec3 const& globalCoords, BlockID blocKID)
+void World::SetBlockAtGlobalCoords(IntVec3 const& globalCoords, BlockID blocKID)
 {
 	BlockIterator iterator = GetBlockIteratorAtGlobalCoords(globalCoords);
 	Block* block = iterator.GetBlock();
-	if (!block)		return false;
+	if (!block)		return;
 
 	block->m_blockData = (unsigned char)blocKID;
 
 	Chunk* chunk = iterator.m_chunk;
-	if (!chunk)		return true;
+	if (!chunk)		return;
 
 	chunk->m_isDirtyChunk = true;
 	chunk->m_needsSaving = true;
-	return true;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
