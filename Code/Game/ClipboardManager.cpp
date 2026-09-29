@@ -171,10 +171,12 @@ void ClipboardManager::OnCommand_move(IntVec3 const& moveOffsetCoords)
 		return;
 	}
 
+	// Get a snapshot of the selection before modifying the world
 	BlockSelection selectionToMove = *blockSelection;
 	IntVec3 dimensions = selectionToMove.m_dimensions;
 	IntVec3 sourceMins = selectionToMove.m_sourceWorldMins;
 
+	// Set to air
 	for (int z = 0; z < dimensions.z; z++)
 	{
 		for (int y = 0; y < dimensions.y; y++)
@@ -189,6 +191,7 @@ void ClipboardManager::OnCommand_move(IntVec3 const& moveOffsetCoords)
 		}
 	}
 
+	// Calculate and place the saved selection at the new location
 	IntVec3 destinationMins = sourceMins + moveOffsetCoords;
 	for (int z = 0; z < dimensions.z; z++)
 	{
@@ -212,6 +215,185 @@ void ClipboardManager::OnCommand_move(IntVec3 const& moveOffsetCoords)
 bool ClipboardManager::HasClipboard() const
 {
 	return m_hasClipboard;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+BlockSelection ClipboardManager::GetClipboard() const
+{
+	return m_clipboard;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void ClipboardManager::FlipClipboard(char flipDirection)
+{
+	if (!m_hasClipboard)
+	{
+		return;
+	}
+
+	BlockSelection originalClipboard = m_clipboard;
+	BlockSelection flippedClipboard = originalClipboard;
+
+	IntVec3 dimensions = originalClipboard.m_dimensions;
+
+	// Flip block contents
+	for (int z = 0; z < dimensions.z; z++)
+	{
+		for (int y = 0; y < dimensions.y; y++)
+		{
+			for (int x = 0; x < dimensions.x; x++)
+			{
+				int sourceX = x;
+				int sourceY = y;
+				int sourceZ = z;
+
+				if (flipDirection == 'x')
+				{
+					sourceX = dimensions.x - 1 - x;
+				}
+				else if (flipDirection == 'y')
+				{
+					sourceY = dimensions.y - 1 - y;
+				}
+				else if (flipDirection == 'z')
+				{
+					sourceZ = dimensions.z - 1 - z;
+				}
+
+				int sourceIndex = sourceX + (dimensions.x * sourceY) + (dimensions.x * dimensions.y * sourceZ);
+				int destinationIndex = x + (dimensions.x * y) + (dimensions.x * dimensions.y * z);
+
+				flippedClipboard.m_blockProperties[destinationIndex] = originalClipboard.m_blockProperties[sourceIndex];
+			}
+		}
+	}
+
+	// Mirror the clipboard's position around the player's copy origin.
+	IntVec3 oldMins = originalClipboard.m_sourceWorldMins;
+	IntVec3 oldMaxs = originalClipboard.m_sourceWorldMaxs;
+
+	IntVec3 newMins = oldMins;
+	IntVec3 newMaxs = oldMaxs;
+
+	if (flipDirection == 'x')
+	{
+		newMins.x = (2 * m_copyPlayerOrigin.x) - oldMaxs.x;
+		newMaxs.x = (2 * m_copyPlayerOrigin.x) - oldMins.x;
+	}
+	else if (flipDirection == 'y')
+	{
+		newMins.y = (2 * m_copyPlayerOrigin.y) - oldMaxs.y;
+		newMaxs.y = (2 * m_copyPlayerOrigin.y) - oldMins.y;
+	}
+	else if (flipDirection == 'z')
+	{
+		newMins.z = (2 * m_copyPlayerOrigin.z) - oldMaxs.z;
+		newMaxs.z = (2 * m_copyPlayerOrigin.z) - oldMins.z;
+	}
+
+	flippedClipboard.m_sourceWorldMins = newMins;
+	flippedClipboard.m_sourceWorldMaxs = newMaxs;
+
+	m_clipboard = flippedClipboard;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void ClipboardManager::RotateClipboard(int degrees)
+{
+	int rotationDegrees = degrees;
+	if (rotationDegrees < 0)
+	{
+		rotationDegrees += 360;
+	}
+	if (rotationDegrees != 90 && rotationDegrees != 180 && rotationDegrees != 270)
+	{
+		g_engine->m_console->AddLine("ClipboardManager: Cannot rotate by non-multiples of 90 degrees", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	BlockSelection originalClipboard = m_clipboard;
+	BlockSelection rotatedClipboard = originalClipboard;
+
+	IntVec3 oldDimensions = originalClipboard.m_dimensions;
+	IntVec3 newDimensions = oldDimensions;
+
+	if (rotationDegrees == 90 || rotationDegrees == 270)
+	{
+		newDimensions.x = oldDimensions.y;
+		newDimensions.y = oldDimensions.x;
+	}
+
+	rotatedClipboard.m_dimensions = newDimensions;
+	rotatedClipboard.m_blockProperties.clear();
+	rotatedClipboard.m_blockProperties.resize(newDimensions.x * newDimensions.y * newDimensions.z);
+
+	// Rotate block contents
+	for (int z = 0; z < oldDimensions.z; z++)
+	{
+		for (int y = 0; y < oldDimensions.y; y++)
+		{
+			for (int x = 0; x < oldDimensions.x; x++)
+			{
+				int sourceIndex = x + (oldDimensions.x * y) + (oldDimensions.x * oldDimensions.y * z);
+				int destinationX = x;
+				int destinationY = y;
+
+				if (rotationDegrees == 90)
+				{
+					destinationX = oldDimensions.y - 1 - y;
+					destinationY = x;
+				}
+				else if (rotationDegrees == 180)
+				{
+					destinationX = oldDimensions.x - 1 - x;
+					destinationY = oldDimensions.y - 1 - y;
+				}
+				else if (rotationDegrees == 270)
+				{
+					destinationX = y;
+					destinationY = oldDimensions.x - 1 - x;
+				}
+
+				int destinationIndex = destinationX + (newDimensions.x * destinationY) + (newDimensions.x * newDimensions.y * z);
+				rotatedClipboard.m_blockProperties[destinationIndex] = originalClipboard.m_blockProperties[sourceIndex];
+			}
+		}
+	}
+
+	// Rotate clipboard position around the player's copy origin.
+	IntVec3 oldOffset = originalClipboard.m_sourceWorldMins - m_copyPlayerOrigin;
+	IntVec3 newOffset = oldOffset;
+
+	if (rotationDegrees == 270)
+	{
+		newOffset.x = -(oldOffset.y + oldDimensions.y - 1);
+		newOffset.y = oldOffset.x;
+	}
+	else if (rotationDegrees == 180)
+	{
+		newOffset.x = -(oldOffset.x + oldDimensions.x - 1);
+		newOffset.y = -(oldOffset.y + oldDimensions.y - 1);
+	}
+	else if (rotationDegrees == 90)
+	{
+		newOffset.x = oldOffset.y;
+		newOffset.y = -(oldOffset.x + oldDimensions.x - 1);
+	}
+
+	IntVec3 newMins = m_copyPlayerOrigin + newOffset;
+	IntVec3 newMaxs = IntVec3(newMins.x + newDimensions.x - 1, newMins.y + newDimensions.y - 1, newMins.z + newDimensions.z - 1);
+
+	rotatedClipboard.m_sourceWorldMins = newMins;
+	rotatedClipboard.m_sourceWorldMaxs = newMaxs;
+
+	m_clipboard = rotatedClipboard;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void ClipboardManager::SetClipboard(BlockSelection const& blockSelectionClipboard)
+{
+	m_clipboard = blockSelectionClipboard;
+	m_hasClipboard = true;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

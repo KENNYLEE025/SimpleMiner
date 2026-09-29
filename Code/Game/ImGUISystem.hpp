@@ -29,6 +29,8 @@ public:
 	void		Update_ImGUI_Window();
 	void		Update_ImGUI_Help();
 
+	// ImGUI World Management Debug Breakdown Functions
+	void		Update_ImGUI_WorldGenerationSettings();
 	
 	// ImGUI Widget
 	void		Update_ImGui_BlockInfoWidget();

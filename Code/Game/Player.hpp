@@ -20,6 +20,8 @@ static float const MAX_ROLL_DEGREES = 45.f;
 class BlockIterator;
 class Game;
 
+struct AABB3;
+
 //-------------------------------------------------------------------------
 enum SpectatorMode
 {
@@ -44,6 +46,7 @@ public:
 	void Update_BlockSelection();
 	void Update_LookAtBlock();
 	void Update_WorldInteraction();
+	void Update_WorldEditInteraction();
 	void Update_InventoryToggle();
 
 	void Update_OnBlockBreak_Raycast();
@@ -51,21 +54,33 @@ public:
 	void Update_OnBlockBreak_BelowPlayer();
 	void Update_OnBlockPlace_BelowPlayer();
 
+
+
 	void Update_SpectatorMode();
 
 	void Render() const;
+	void Render_LookAtBlock_Outline() const;
 
+	// Outline Block Functions
+	// TODO: Maybe make this a centralized function
+	void AddOutlineAABB3VertsForLookAtBlock(std::vector<Vertex>& verts, AABB3 const& block, float const& lineThickness) const;
+	
+	// Camera Helper Functions
 	Camera& GetCamera();
 	Camera const& GetCamera() const;
 
+	// Player Position Helper Functions
 	Vec3 GetForward() const;
 
+	// On Command Functions
 	void OnCommand_settint(EventArgs& args);
 	void OnCommand_setfov(EventArgs& args);
+	void OnCommand_wand(EventArgs& args);
 
 public:
 	static bool Command_settint(EventArgs& args);
 	static bool Command_setfov(EventArgs& args);
+	static bool Command_wand(EventArgs& args);
 
 private:
 	void ApplyPlayerCameraMovementViaInput(float deltaSeconds);
@@ -96,6 +111,8 @@ public:
 	float						m_lookAtBlockRange			= 10.f;
 
 	BlockRaycastResult			m_blockRaycastResult;
+
+	bool						m_isWandMode = false;
 
 	// Default player perspective view
 	float						m_fov						= 60.f;

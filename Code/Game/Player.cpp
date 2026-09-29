@@ -2,6 +2,7 @@
 
 #include "Game/Game.hpp"
 #include "Engine/Core/Engine.hpp"
+#include "Engine/Core/EngineCommon.hpp"
 #include "Engine/Core/Rgba8.hpp"
 #include "Engine/Window/Window.hpp"
 #include "Engine/Math/MathUtils.hpp"
@@ -28,6 +29,8 @@ Player::~Player()
 void Player::SubscribeFunctions()
 {
 	g_engine->m_events->SubscribeEventCallbackFunction("settint", Command_settint);
+	g_engine->m_events->SubscribeEventCallbackFunction("setfov", Command_setfov);
+	g_engine->m_events->SubscribeEventCallbackFunction("wand", Command_wand);
 }
 
 //-------------------------------------------------------------------------
@@ -72,7 +75,14 @@ void Player::Update(float deltaSeconds)
 		Update_SpectatorMode();
 		m_camera.SetPositionAndOrientation(m_position, m_orientation);
 		Update_LookAtBlock();
-		Update_WorldInteraction();
+		if (!m_isWandMode)
+		{
+			Update_WorldInteraction();
+		}
+		else
+		{
+			Update_WorldEditInteraction();
+		}
 		Update_BlockSelection();
 	}
 }
@@ -80,7 +90,27 @@ void Player::Update(float deltaSeconds)
 //-------------------------------------------------------------------------
 void Player::Render() const
 {
-	m_inventorySystem->Render();
+	Render_LookAtBlock_Outline();
+	if (m_inventorySystem)	m_inventorySystem->Render();
+}
+
+//-------------------------------------------------------------------------
+void Player::Render_LookAtBlock_Outline() const
+{
+	if (!m_blockRaycastResult.m_didImpact)		return;
+
+	IntVec3 blockCoords = m_blockRaycastResult.m_impactBlockCoords;
+	Vec3 blockMins = Vec3((float)blockCoords.x, (float)blockCoords.y, (float)blockCoords.z);
+	Vec3 blockMaxs = blockMins + Vec3(1.f, 1.f, 1.f);
+	AABB3 blockBounds = AABB3(blockMins, blockMaxs);
+
+	std::vector<Vertex> verts;
+	float lineThickness = 0.01f;
+
+	AddOutlineAABB3VertsForLookAtBlock(verts, blockBounds, lineThickness);
+
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
 }
 
 //-------------------------------------------------------------------------
@@ -164,12 +194,27 @@ void Player::Update_WorldInteraction()
 	{
 		if (m_game->m_isThesis)
 		{
-			Update_OnBlockPlace_Raycast();
+				Update_OnBlockPlace_Raycast();
 		}
 		else
 		{
 			Update_OnBlockPlace_BelowPlayer();
 		}
+	}
+}
+
+//-------------------------------------------------------------------------
+void Player::Update_WorldEditInteraction()
+{
+	if (!m_isWandMode)		return;
+
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON))
+	{
+		g_engine->m_events->FireEvent("pos1");
+	}
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_RIGHT_MOUSE_BUTTON))
+	{
+		g_engine->m_events->FireEvent("pos2");
 	}
 }
 
@@ -282,6 +327,41 @@ void Player::Update_OnBlockPlace_BelowPlayer()
 }
 
 //-------------------------------------------------------------------------
+void Player::AddOutlineAABB3VertsForLookAtBlock(std::vector<Vertex>& verts, AABB3 const& block, float const& lineThickness) const
+{
+	Vec3 minsA = Vec3(block.m_mins.x - lineThickness, block.m_mins.y - lineThickness, block.m_mins.z - lineThickness);
+	Vec3 minsB = Vec3(block.m_mins.x - lineThickness, block.m_mins.y - lineThickness, block.m_maxs.z - lineThickness);
+	Vec3 minsC = Vec3(block.m_mins.x - lineThickness, block.m_maxs.y - lineThickness, block.m_mins.z - lineThickness);
+	Vec3 minsD = Vec3(block.m_mins.x - lineThickness, block.m_maxs.y - lineThickness, block.m_maxs.z - lineThickness);
+	Vec3 minsE = Vec3(block.m_maxs.x - lineThickness, block.m_mins.y - lineThickness, block.m_mins.z - lineThickness);
+	Vec3 minsF = Vec3(block.m_maxs.x - lineThickness, block.m_mins.y - lineThickness, block.m_maxs.z - lineThickness);
+	Vec3 minsG = Vec3(block.m_maxs.x - lineThickness, block.m_maxs.y - lineThickness, block.m_mins.z - lineThickness);
+	Vec3 minsH = Vec3(block.m_maxs.x - lineThickness, block.m_maxs.y - lineThickness, block.m_maxs.z - lineThickness);
+					  							  							  
+	Vec3 maxsA = Vec3(block.m_mins.x + lineThickness, block.m_mins.y + lineThickness, block.m_mins.z + lineThickness);
+	Vec3 maxsB = Vec3(block.m_mins.x + lineThickness, block.m_mins.y + lineThickness, block.m_maxs.z + lineThickness);
+	Vec3 maxsC = Vec3(block.m_mins.x + lineThickness, block.m_maxs.y + lineThickness, block.m_mins.z + lineThickness);
+	Vec3 maxsD = Vec3(block.m_mins.x + lineThickness, block.m_maxs.y + lineThickness, block.m_maxs.z + lineThickness);
+	Vec3 maxsE = Vec3(block.m_maxs.x + lineThickness, block.m_mins.y + lineThickness, block.m_mins.z + lineThickness);
+	Vec3 maxsF = Vec3(block.m_maxs.x + lineThickness, block.m_mins.y + lineThickness, block.m_maxs.z + lineThickness);
+	Vec3 maxsG = Vec3(block.m_maxs.x + lineThickness, block.m_maxs.y + lineThickness, block.m_mins.z + lineThickness);
+	Vec3 maxsH = Vec3(block.m_maxs.x + lineThickness, block.m_maxs.y + lineThickness, block.m_maxs.z + lineThickness);
+
+	AddVertsForAABB3D(verts, AABB3(minsA, maxsC), Rgba8::BLACK);
+	AddVertsForAABB3D(verts, AABB3(minsA, maxsE), Rgba8::BLACK);
+	AddVertsForAABB3D(verts, AABB3(minsA, maxsB), Rgba8::BLACK);
+	AddVertsForAABB3D(verts, AABB3(minsB, maxsD), Rgba8::BLACK);
+	AddVertsForAABB3D(verts, AABB3(minsB, maxsF), Rgba8::BLACK);
+	AddVertsForAABB3D(verts, AABB3(minsC, maxsD), Rgba8::BLACK);
+	AddVertsForAABB3D(verts, AABB3(minsC, maxsG), Rgba8::BLACK);
+	AddVertsForAABB3D(verts, AABB3(minsD, maxsH), Rgba8::BLACK);
+	AddVertsForAABB3D(verts, AABB3(minsE, maxsF), Rgba8::BLACK);
+	AddVertsForAABB3D(verts, AABB3(minsE, maxsG), Rgba8::BLACK);
+	AddVertsForAABB3D(verts, AABB3(minsF, maxsH), Rgba8::BLACK);
+	AddVertsForAABB3D(verts, AABB3(minsG, maxsH), Rgba8::BLACK);
+}
+
+//-------------------------------------------------------------------------
 Camera& Player::GetCamera()
 {
 	return m_camera;
@@ -315,6 +395,13 @@ void Player::OnCommand_setfov(EventArgs& args)
 {
 	float fov = GetClamped(args.GetValue("fov", m_fov), 30.f, 110.f);	// Minecraft's standard FOV range
 	m_fov = fov;
+}
+
+//-------------------------------------------------------------------------
+void Player::OnCommand_wand(EventArgs& args)
+{
+	UNUSED(args);
+	m_isWandMode = !m_isWandMode;
 }
 
 //-------------------------------------------------------------------------
@@ -364,6 +451,18 @@ bool Player::Command_setfov(EventArgs& args)
 	}
 
 	g_player->OnCommand_setfov(args);
+	return true;
+}
+
+//-------------------------------------------------------------------------
+bool Player::Command_wand(EventArgs& args)
+{
+	if (!g_player)
+	{
+		g_engine->m_console->AddLine("ERROR: g_player is not initialized", DevConsole::COLOR_ERROR);
+		return true;
+	}
+	g_player->OnCommand_wand(args);
 	return true;
 }
 

@@ -52,6 +52,8 @@ public:
 	void					OnCommand_pos2(EventArgs& args);
 	void					OnCommand_clearpos();
 	void					OnCommand_selectioninfo();
+	void					OnCommand_flip(EventArgs& args);
+	void					OnCommand_rotate(EventArgs& args);
 
 	// Selection Debug Info
 	void					PrintVoxelVolumeSelection();
@@ -69,6 +71,9 @@ public:
 	static bool				Command_pos2(EventArgs& args);
 	static bool				Command_clearpos(EventArgs& args);
 	static bool				Command_selectioninfo(EventArgs& args);
+	static bool				Command_flip(EventArgs& args);
+	static bool				Command_rotate(EventArgs& args);
+
 
 public:
 	EditorSystem* m_owner;

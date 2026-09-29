@@ -52,6 +52,9 @@
     <Filter Include="Gameplay\GameRelatedJobs">
       <UniqueIdentifier>{1dd850ea-f113-47a4-b3fc-ee225ebff0c5}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Gameplay\StampGeneration">
+      <UniqueIdentifier>{68b281b0-94b8-4c0f-ba3b-8315ea026c42}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="App.cpp">
@@ -120,6 +123,9 @@
     <ClCompile Include="ChunkSavingJob.cpp">
       <Filter>Gameplay\GameRelatedJobs</Filter>
     </ClCompile>
+    <ClCompile Include="TreeStamp.cpp">
+      <Filter>Gameplay\StampGeneration</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="App.hpp">
@@ -187,6 +193,9 @@
     </ClInclude>
     <ClInclude Include="ChunkSavingJob.hpp">
       <Filter>Gameplay\GameRelatedJobs</Filter>
+    </ClInclude>
+    <ClInclude Include="TreeStamp.hpp">
+      <Filter>Gameplay\StampGeneration</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

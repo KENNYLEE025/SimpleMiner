@@ -16,6 +16,8 @@ EditorSystem::EditorSystem(Game* game, ImGUISystem* imGuiSystem)
 	// Subscribe 
 	SubscribeEvents();
 	if (m_selectionManager)		m_selectionManager->SubscribeEvents();
+	if (m_selectionEditor)		m_selectionManager->SubscribeEvents();
+	if (m_clipboardManager)		m_selectionManager->SubscribeEvents();
 }
 
 //-------------------------------------------------------------------------

@@ -91,6 +91,11 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 		metadata = chunk->GetBlockMetadata(blockIterator.m_index);
 	}
 
+	Camera* screenCamera = m_owner->m_screenCamera;
+	AABB2 screenBox = AABB2(screenCamera->GetOrthoBottomLeft(), screenCamera->GetOrthoTopRight());
+	ImGui::SetNextWindowPos(ImVec2(1600.f, 1300.f));		//TODO Make this consistent with the camera dimensions 
+	
+		
 	ImGui::Begin("Block Info");
 
 	// Block Information
@@ -464,7 +469,10 @@ void ImGUISystem::Update_ImGUI_Edit()
 				return;
 			}
 
+			Player* player = m_owner->m_player;
+			if (!player)		return;
 
+			m_owner->m_editorSystem->m_clipboardManager->OnCommand_cut();
 		}
 		if (ImGui::MenuItem("Copy"))
 		{
@@ -486,6 +494,12 @@ void ImGUISystem::Update_ImGUI_Edit()
 				g_engine->m_console->AddLine("ERROR: Clipboard Manager does not exist", DevConsole::COLOR_ERROR);
 				return;
 			}
+
+			Player* player = m_owner->m_player;
+			if (!player)		return;
+
+			IntVec3 pasteCoords = Chunk::GetGlobalCoords(player->m_position);
+			m_owner->m_editorSystem->m_clipboardManager->OnCommand_paste(pasteCoords);
 		}
 		if (ImGui::MenuItem("Move"))
 		{
@@ -504,6 +518,7 @@ void ImGUISystem::Update_ImGUI_Edit()
 				return;
 			}
 
+			m_owner->m_editorSystem->m_clipboardManager->OnCommand_clearclipboard();
 		}
 		ImGui::EndMenu();
 	}
@@ -534,6 +549,11 @@ void ImGUISystem::Update_ImGUI_Help()
 	{
 		ImGui::EndMenu();
 	}
+}
+
+//-----------------------------------------------------------------------------------------------
+void ImGUISystem::Update_ImGUI_WorldGenerationSettings()
+{
 }
 
 //-----------------------------------------------------------------------------------------------

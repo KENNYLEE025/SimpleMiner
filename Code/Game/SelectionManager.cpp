@@ -26,6 +26,8 @@ void SelectionManager::SubscribeEvents()
 	g_engine->m_events->SubscribeEventCallbackFunction("pos2", Command_pos2);
 	g_engine->m_events->SubscribeEventCallbackFunction("clearpos", Command_clearpos);
 	g_engine->m_events->SubscribeEventCallbackFunction("selectioninfo", Command_selectioninfo);
+	g_engine->m_events->SubscribeEventCallbackFunction("flip", Command_flip);
+	g_engine->m_events->SubscribeEventCallbackFunction("rotate", Command_rotate);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -412,6 +414,91 @@ void SelectionManager::OnCommand_selectioninfo()
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::OnCommand_flip(EventArgs& args)
+{
+	if (!m_owner)
+	{
+		g_engine->m_console->AddLine("ERROR: EditorSystem is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	ClipboardManager* clipboardManager = m_owner->m_clipboardManager;
+	if (!clipboardManager)
+	{
+		g_engine->m_console->AddLine("ERROR: ClipboardManager is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+	if (!clipboardManager->HasClipboard())
+	{
+		g_engine->m_console->AddLine("ERROR: Provide a region and copy first before using flip", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	if (!args.HasKey("flip"))
+	{
+		g_engine->m_console->AddLine("ERROR: Provide a flip direction", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: flip flip=x", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: flip flip=y", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: flip flip=z", DevConsole::COLOR_ERROR);
+		return;
+	}
+	
+	char flipDirection = args.GetValue("flip", ' ');		//TODO: Make this a better name for flip direction
+	if (flipDirection != 'x' && flipDirection != 'y' && flipDirection != 'z')
+	{
+		g_engine->m_console->AddLine("ERROR: Invalid character for flip direction", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: flip flip=x", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: flip flip=y", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: flip flip=z", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	clipboardManager->FlipClipboard(flipDirection);
+	g_engine->m_console->AddLine(Stringf("Successfully flipped clipboard in the %c axis", flipDirection), DevConsole::COLOR_INFO_MINOR);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::OnCommand_rotate(EventArgs& args)
+{
+	if (!m_owner)
+	{
+		g_engine->m_console->AddLine("ERROR: EditorSystem is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	ClipboardManager* clipboardManager = m_owner->m_clipboardManager;
+	if (!clipboardManager)
+	{
+		g_engine->m_console->AddLine("ERROR: ClipboardManager is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+	if (!clipboardManager->HasClipboard())
+	{
+		g_engine->m_console->AddLine("ERROR: Provide a region and copy first before using flip", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	if (!args.HasKey("rotate"))
+	{
+		g_engine->m_console->AddLine("ERROR: Provide a rotation", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: rotate rotate=90", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: rotate rotate=-90", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	int rotationDegrees = args.GetValue("rotate", 0);
+	if (rotationDegrees % 90 != 0)
+	{
+		g_engine->m_console->AddLine("ERROR: Rotation must be a multiple of 90 degrees", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	clipboardManager->RotateClipboard(rotationDegrees);
+	g_engine->m_console->AddLine(Stringf("Successfully rotated the clipboard %i degrees"), DevConsole::COLOR_INFO_MINOR);
+	g_engine->m_console->AddLine(Stringf("Note: All rotations are clockwise"), DevConsole::COLOR_INFO_MINOR);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::PrintVoxelVolumeSelection()
 {
 	if (!HasValidSelection())	return;
@@ -536,5 +623,33 @@ bool SelectionManager::Command_selectioninfo(EventArgs& args)
 	}
 
 	g_selectionManager->OnCommand_selectioninfo();
+	return true;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool SelectionManager::Command_flip(EventArgs& args)
+{
+	UNUSED(args);
+	if (!g_selectionManager)
+	{
+		g_engine->m_console->AddLine("ERROR: g_selectionManager is not instantiated", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	g_selectionManager->OnCommand_flip(args);
+	return true;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool SelectionManager::Command_rotate(EventArgs& args)
+{
+	UNUSED(args);
+	if (!g_selectionManager)
+	{
+		g_engine->m_console->AddLine("ERROR: g_selectionManager is not instantiated", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	g_selectionManager->OnCommand_rotate(args);
 	return true;
 }

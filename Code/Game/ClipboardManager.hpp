@@ -20,13 +20,19 @@ public:
 	void Update(float deltaSeconds);
 	void Render() const;
 
+	// Clipboard Helper Functions
+	bool				HasClipboard() const;
+	void				SetClipboard(BlockSelection const& blockSelectionClipboard);
+	BlockSelection		GetClipboard() const;
+	void				FlipClipboard(char flipDirection);
+
+	void				RotateClipboard(int degrees);
+
 	void OnCommand_cut();
 	void OnCommand_copy();
 	void OnCommand_clearclipboard();
 	void OnCommand_paste(IntVec3 const& pastePlayerOrigin);
 	void OnCommand_move(IntVec3 const& moveOffsetCoords);
-
-	bool HasClipboard() const;
 
 public:
 	static bool Command_cut(EventArgs& args);

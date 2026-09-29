@@ -483,7 +483,7 @@ void Chunk::AddVertsForBlocksPerChunk_Default()
 	m_debugVertexes.clear();
 	m_debugIndexes.clear();
 
-	AddOutlineAABB3ForChunk(m_debugVertexes, m_debugIndexes, m_chunkBounds);
+	AddOutlineAABB3VertsForChunk(m_debugVertexes, m_debugIndexes, m_chunkBounds);
 
 	if (m_debugVertexBuffer)
 	{
@@ -749,7 +749,7 @@ void Chunk::GenerateBlocksForChunk_Legacy(IntVec2 chunkCoords)
 	m_indexCount = (unsigned int)m_indexes.size();
 
 	// Each chunk also owns a debug CPU-side vertex array and GPU-side vertex buffer, along with index buffers, drawn with a single draw call per chunk per frame.
-	AddOutlineAABB3ForChunk(m_debugVertexes, m_debugIndexes, m_chunkBounds);
+	AddOutlineAABB3VertsForChunk(m_debugVertexes, m_debugIndexes, m_chunkBounds);
 
 	unsigned int debugVertexBufferSize = sizeof(VertexPCUTBN) * (unsigned int)m_debugVertexes.size();
 	unsigned int debugVertexStride = sizeof(VertexPCUTBN);
@@ -972,7 +972,7 @@ void Chunk::AddBlocksForChunk_PerFace(std::vector<VertexPCUTBN>& verts, std::vec
 }
 
 //-------------------------------------------------------------------------
-void Chunk::AddOutlineAABB3ForChunk(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& chunkBox)
+void Chunk::AddOutlineAABB3VertsForChunk(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& chunkBox)
 {
 	//             D O-----------O H
 	//              /|          /|
