@@ -28,18 +28,18 @@ public:
 
 	void				RotateClipboard(int degrees);
 
-	void OnCommand_cut();
-	void OnCommand_copy();
-	void OnCommand_clearclipboard();
-	void OnCommand_paste(IntVec3 const& pastePlayerOrigin);
-	void OnCommand_move(IntVec3 const& moveOffsetCoords);
+	void				OnCommand_cut();
+	void				OnCommand_copy();
+	void				OnCommand_clearclipboard();
+	void				OnCommand_paste(IntVec3 const& pastePlayerOrigin);
+	void				OnCommand_move(IntVec3 const& moveOffsetCoords);
 
 public:
-	static bool Command_cut(EventArgs& args);
-	static bool Command_copy(EventArgs& args);
-	static bool Command_clearclipboard(EventArgs& args);
-	static bool Command_paste(EventArgs& args);
-	static bool Command_move(EventArgs& args);
+	static bool			Command_cut(EventArgs& args);
+	static bool			Command_copy(EventArgs& args);
+	static bool			Command_clearclipboard(EventArgs& args);
+	static bool			Command_paste(EventArgs& args);
+	static bool			Command_move(EventArgs& args);
 
 public:
 	EditorSystem* m_owner = nullptr;

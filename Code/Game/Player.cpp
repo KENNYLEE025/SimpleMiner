@@ -110,7 +110,9 @@ void Player::Render_LookAtBlock_Outline() const
 	AddOutlineAABB3VertsForLookAtBlock(verts, blockBounds, lineThickness);
 
 	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::WIREFRAME_CULL_BACK);
 	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_NONE);
 }
 
 //-------------------------------------------------------------------------
@@ -207,14 +209,20 @@ void Player::Update_WorldInteraction()
 void Player::Update_WorldEditInteraction()
 {
 	if (!m_isWandMode)		return;
+	IntVec3 lookAtCoords = GetPlayerLookAtCoords();
+	
+	EventArgs args;
+	args.SetValue("x", Stringf("%i", lookAtCoords.x));
+	args.SetValue("y", Stringf("%i", lookAtCoords.y));
+	args.SetValue("z", Stringf("%i", lookAtCoords.z));
 
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON))
 	{
-		g_engine->m_events->FireEvent("pos1");
+		if (lookAtCoords != NO_RAYCAST_RESULT)		g_engine->m_events->FireEvent("pos1", args);
 	}
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_RIGHT_MOUSE_BUTTON))
 	{
-		g_engine->m_events->FireEvent("pos2");
+		if (lookAtCoords != NO_RAYCAST_RESULT)		g_engine->m_events->FireEvent("pos2", args);
 	}
 }
 
@@ -240,7 +248,7 @@ void Player::Update_OnBlockBreak_Raycast()
 	Block* block = blockIterator.GetBlock();
 	if (!block)	return;
 
-	block->m_blockData = AIR;
+	block->m_blockID = AIR;
 
 	Chunk* chunk = blockIterator.m_chunk;
 	if (chunk)
@@ -266,7 +274,7 @@ void Player::Update_OnBlockPlace_Raycast()
 	Block* block = blockIterator.GetBlock();
 	if (!block)	return;
 
-	block->m_blockData = selectedBlockID;
+	block->m_blockID = selectedBlockID;
 	
 	Chunk* chunk = blockIterator.m_chunk;
 	if (chunk)
@@ -290,7 +298,7 @@ void Player::Update_OnBlockBreak_BelowPlayer()
 	Block* block = blockIterator.GetBlock();
 	if (!block)	return;
 
-	block->m_blockData = AIR;
+	block->m_blockID = AIR;
 
 	Chunk* chunk = blockIterator.m_chunk;
 	if (chunk)
@@ -314,9 +322,9 @@ void Player::Update_OnBlockPlace_BelowPlayer()
 
 	Block* aboveBlock = aboveIterator.GetBlock();
 	if (!aboveBlock)	return;
-	if (aboveBlock->m_blockData != AIR)	return;
+	if (aboveBlock->m_blockID != AIR)	return;
 
-	aboveBlock->m_blockData = m_selectedBlock->m_blockData;
+	aboveBlock->m_blockID = m_selectedBlock->m_blockID;
 
 	Chunk* chunk = aboveIterator.m_chunk;
 	if (chunk)
@@ -401,7 +409,27 @@ void Player::OnCommand_setfov(EventArgs& args)
 void Player::OnCommand_wand(EventArgs& args)
 {
 	UNUSED(args);
+	// std::string rawText = args.GetValue("mode", "");
+	// if (rawText.empty())
+	// {
+	// 	g_engine->m_console->AddLine("Provide a mode for wand mode", DevConsole::COLOR_ERROR);
+	// 	g_engine->m_console->AddLine("Usage: wand mode=camerapos", DevConsole::COLOR_ERROR);
+	// 	g_engine->m_console->AddLine("Usage: wand mode=lookat", DevConsole::COLOR_ERROR);
+	// 	g_engine->m_console->AddLine("Usage: wand mode=off", DevConsole::COLOR_ERROR);
+	// 	return;
+	// }
+	// 
+	// if (rawText != "camerapos" && rawText != "lookat" && rawText != "off")
+	// {
+	// 	g_engine->m_console->AddLine("ERROR: Invalid wand mode", DevConsole::COLOR_ERROR);
+	// 	g_engine->m_console->AddLine("Usage: wand mode=camerapos", DevConsole::COLOR_ERROR);
+	// 	g_engine->m_console->AddLine("Usage: wand mode=lookat", DevConsole::COLOR_ERROR);
+	// 	g_engine->m_console->AddLine("Usage: wand mode=off", DevConsole::COLOR_ERROR);
+	// 	return;
+	// }
+
 	m_isWandMode = !m_isWandMode;
+	g_engine->m_console->AddLine("Wand mode: " + m_isWandMode ? "ON" : "OFF", DevConsole::COLOR_INFO_MINOR);
 }
 
 //-------------------------------------------------------------------------
@@ -597,11 +625,18 @@ BlockIterator Player::GetHighestSolidBlockBelowPlayer() const
 		BlockIterator blockIterator = m_game->m_world->GetBlockIteratorAtGlobalCoords(blockCoords);
 		Block* block = blockIterator.GetBlock();
 
-		if (block && block->m_blockData != AIR)
+		if (block && block->m_blockID != AIR)
 		{
 			return blockIterator;
 		}
 	}
 
 	return BlockIterator(nullptr, -1);
+}
+
+//-------------------------------------------------------------------------
+IntVec3 Player::GetPlayerLookAtCoords() const
+{
+	if (!m_blockRaycastResult.m_didImpact)		return NO_RAYCAST_RESULT;
+	return m_blockRaycastResult.m_impactBlockCoords;
 }

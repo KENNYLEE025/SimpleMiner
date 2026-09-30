@@ -39,6 +39,21 @@ BlockDefinition::~BlockDefinition()
 }
 
 //-------------------------------------------------------------------------
+void BlockDefinition::ParseVariant(XmlElement const& element)
+{
+	// <Variants></Variants> check
+	XmlElement const* variantsElement = element.FirstChildElement("Variants");
+	if (!variantsElement)	return;
+
+	// <Variant></Variant> element check
+	XmlElement const* variantElement = variantsElement->FirstChildElement("Variant");
+	while (variantElement != nullptr)
+	{
+		m_variant;
+	}
+}
+
+//-------------------------------------------------------------------------
 void BlockDefinition::InitializeDefinitions(char const* xmlFilePath)
 {
 	XmlDocument doc;

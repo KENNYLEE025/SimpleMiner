@@ -54,8 +54,6 @@ public:
 	void Update_OnBlockBreak_BelowPlayer();
 	void Update_OnBlockPlace_BelowPlayer();
 
-
-
 	void Update_SpectatorMode();
 
 	void Render() const;
@@ -93,6 +91,8 @@ private:
 
 	BlockIterator GetHighestSolidBlockBelowPlayer() const;
 
+	IntVec3 GetPlayerLookAtCoords() const;
+
 public:
 	Game*						m_game;
 
@@ -104,7 +104,7 @@ public:
 
 	Camera						m_camera;
 	SpectatorMode				m_spectatorMode				= FREECAM_XYZ;
-	
+
 	Vec3						m_position;
 	EulerAngles					m_orientation;
 
@@ -118,4 +118,8 @@ public:
 	float						m_fov						= 60.f;
 	float						m_zNear						= 0.1f;
 	float						m_zFar						= 1000.f;
+
+private:
+	// This may be good for now but we might make it the same way as 1.18+'s cave generation where the z value may be negative. Ensure that this is maintained properly
+	IntVec3 const				NO_RAYCAST_RESULT = IntVec3(-1, -1, -1);
 };

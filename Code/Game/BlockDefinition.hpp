@@ -11,6 +11,8 @@ public:
 	BlockDefinition(XmlElement const& element);
 	~BlockDefinition();
 
+	void ParseVariant(XmlElement const& element);
+
 public:
 	static void InitializeDefinitions(char const* xmlFilePath);
 
@@ -21,6 +23,7 @@ public:
 	std::string m_name;
 	
 	int m_blockID = 0;
+	int m_variant = 0;
 
 	bool m_isVisible = false;
 	bool m_isSolid = false;

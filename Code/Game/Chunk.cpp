@@ -190,7 +190,7 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 				Vec3 globalBlockMins = Vec3((float)globalCoords.x, (float)globalCoords.y, (float)globalCoords.z);
 				Vec3 globalBlockMaxs = Vec3(globalBlockMins.x + 1.f, globalBlockMins.y + 1.f, globalBlockMins.z + 1.f);
 				
-				unsigned char& blockData = m_blocks[index].m_blockData;
+				unsigned char& blockData = m_blocks[index].m_blockID;
 
 				int terrainHeight	= m_terrainColumnData[indexXY].m_terrainHeight;
 				int dirtDepth = m_terrainColumnData[indexXY].m_dirtDepth;
@@ -329,7 +329,7 @@ void Chunk::GenerateBlocksForChunk_Superflat(IntVec2 chunkCoords)
 				Vec3 globalBlockMins = Vec3((float)globalCoords.x, (float)globalCoords.y, (float)globalCoords.z);
 				Vec3 globalBlockMaxs = Vec3(globalBlockMins.x + 1.f, globalBlockMins.y + 1.f, globalBlockMins.z + 1.f);
 
-				unsigned char& blockData = m_blocks[index].m_blockData;
+				unsigned char& blockData = m_blocks[index].m_blockID;
 				blockData = AIR;
 
 				if (z == 1)
@@ -373,7 +373,7 @@ void Chunk::AddVertsForBlocksPerChunk_Default()
 		BlockIterator blockIterator(this, blockIndex);
 		Block* block = blockIterator.GetBlock();
 
-		if (block == nullptr || block->m_blockData == AIR)	continue;
+		if (block == nullptr || block->m_blockID == AIR)	continue;
 
 		BlockDefinition* blockDefinition = nullptr;
 
@@ -386,11 +386,11 @@ void Chunk::AddVertsForBlocksPerChunk_Default()
 
 		if (m_owner->m_owner->m_isThesis)
 		{
-			blockDefinition = BlockDefinition::GetByID((int)block->m_blockData);
+			blockDefinition = BlockDefinition::GetByID((int)block->m_blockID);
 		}
 		else
 		{
-			blockDefinition = m_owner->GetBlockByName((BlockID)block->m_blockData);
+			blockDefinition = m_owner->GetBlockByName((BlockID)block->m_blockID);
 		}
 
 		if (blockDefinition == nullptr)	continue;
@@ -408,12 +408,12 @@ void Chunk::AddVertsForBlocksPerChunk_Default()
 		Block* topBlock		= blockIterator.GetTopNeighbor().GetBlock();
 		Block* bottomBlock	= blockIterator.GetBottomNeighbor().GetBlock();
 
-		bool canAddEastSide		= eastBlock == nullptr	 || eastBlock->m_blockData == AIR;
-		bool canAddWestSide		= westBlock == nullptr	 || westBlock->m_blockData == AIR;
-		bool canAddNorthSide	= northBlock == nullptr  || northBlock->m_blockData == AIR;
-		bool canAddSouthSide	= southBlock == nullptr  || southBlock->m_blockData == AIR;
-		bool canAddTopSide		= topBlock == nullptr	 || topBlock->m_blockData == AIR;
-		bool canAddBottomSide	= bottomBlock == nullptr || bottomBlock->m_blockData == AIR;
+		bool canAddEastSide		= eastBlock == nullptr	 || eastBlock->m_blockID == AIR;
+		bool canAddWestSide		= westBlock == nullptr	 || westBlock->m_blockID == AIR;
+		bool canAddNorthSide	= northBlock == nullptr  || northBlock->m_blockID == AIR;
+		bool canAddSouthSide	= southBlock == nullptr  || southBlock->m_blockID == AIR;
+		bool canAddTopSide		= topBlock == nullptr	 || topBlock->m_blockID == AIR;
+		bool canAddBottomSide	= bottomBlock == nullptr || bottomBlock->m_blockID == AIR;
 
 		Vec2 topBlockTextureMins	= Vec2((float)blockDefinition->m_topSpriteCoords.x / (float)spriteSheetDimensionsX, (float)blockDefinition->m_topSpriteCoords.y / (float)spriteSheetDimensionsY);
 		Vec2 topBlockTextureMaxs	= Vec2((float)(blockDefinition->m_topSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(blockDefinition->m_topSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
@@ -538,10 +538,10 @@ bool Chunk::SaveChunkToFile() const
 
 	while (blockIndex < BLOCKS_PER_CHUNK)
 	{
-		uint8_t blockType = m_blocks[blockIndex].m_blockData;
+		uint8_t blockType = m_blocks[blockIndex].m_blockID;
 		uint8_t runLength = 1;
 
-		while (blockIndex + runLength < BLOCKS_PER_CHUNK && runLength < 255 && m_blocks[blockIndex + runLength].m_blockData == blockType)
+		while (blockIndex + runLength < BLOCKS_PER_CHUNK && runLength < 255 && m_blocks[blockIndex + runLength].m_blockID == blockType)
 		{
 			runLength++;
 		}
@@ -586,7 +586,7 @@ bool Chunk::LoadChunkFromFile()
 
 		for (int runIndex = 0; runIndex < runLength; runIndex++)
 		{
-			m_blocks[blockIndex].m_blockData = blockType;
+			m_blocks[blockIndex].m_blockID = blockType;
 			blockIndex++;
 		}
 	}
@@ -676,7 +676,7 @@ void Chunk::GenerateBlocksForChunk_Legacy(IntVec2 chunkCoords)
 				Vec3 globalBlockMaxs = Vec3(globalBlockMins.x + 1.f, globalBlockMins.y + 1.f, globalBlockMins.z + 1.f);
 				BlockDefinition* definition = nullptr;
 
-				unsigned char& blockData = m_blocks[blockIndex].m_blockData;
+				unsigned char& blockData = m_blocks[blockIndex].m_blockID;
 
 				if (z == terrainHeightZ)
 				{

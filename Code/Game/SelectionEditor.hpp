@@ -87,17 +87,17 @@ public:
 	Rgba8					GetColorFromChange(SelectionChangeType selectionChangeType) const;
 
 	// On Command Helper Functions
-	void OnCommand_commitchanges();
-	void OnCommand_revertchanges();
+	void					OnCommand_commitchanges();
+	void					OnCommand_revertchanges();
 
 
 public:
 	// Sender Command list
-	static bool Command_commitchanges(EventArgs& args);
-	static bool Command_revertchanges(EventArgs& args);
+	static bool				Command_commitchanges(EventArgs& args);
+	static bool				Command_revertchanges(EventArgs& args);
 
 private:
-	EditorSystem* m_owner = nullptr;
+	EditorSystem*			m_owner = nullptr;
 
 	// Block Selection Variables
 	BlockSelection m_blockSelection;

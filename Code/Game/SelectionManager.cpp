@@ -178,7 +178,7 @@ void SelectionManager::ExtractSelection()
 				if (!block) continue;
 
 				int localIndex = x + selectionDimensions.x * y + selectionDimensions.x * selectionDimensions.y * z;
-				m_selection.m_blockProperties[localIndex].m_blockID = (BlockID)block->m_blockData;
+				m_selection.m_blockProperties[localIndex].m_blockID = (BlockID)block->m_blockID;
 			}
 		}
 	}

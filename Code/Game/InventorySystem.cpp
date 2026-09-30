@@ -244,6 +244,55 @@ void InventorySystem::Update(float deltaSeconds)
 		InventorySlot& slot = m_inventorySlots[slotIndex];
 		slot.m_isHovered = slot.m_buttonBounds.IsPointInside(mousePosition);
 	}
+
+	Update_PlayerSelection();
+}
+
+//-------------------------------------------------------------------------
+void InventorySystem::Update_PlayerSelection()
+{
+	if (!m_isOpen)	return;
+
+	int hoveredInventorySlotIndex = -1;
+
+	for (int inventorySlotIndex = 0; inventorySlotIndex < (int)m_inventorySlots.size(); inventorySlotIndex++)
+	{
+		if (m_inventorySlots[inventorySlotIndex].m_isHovered)
+		{
+			hoveredInventorySlotIndex = inventorySlotIndex;
+			break;
+		}
+	}
+
+	if (hoveredInventorySlotIndex == -1)	return;
+
+	int hotbarSlotIndex = -1;
+
+	if (g_engine->m_input->WasKeyJustPressed('1'))		hotbarSlotIndex = 0;
+	else if (g_engine->m_input->WasKeyJustPressed('2'))	hotbarSlotIndex = 1;
+	else if (g_engine->m_input->WasKeyJustPressed('3'))	hotbarSlotIndex = 2;
+	else if (g_engine->m_input->WasKeyJustPressed('4'))	hotbarSlotIndex = 3;
+	else if (g_engine->m_input->WasKeyJustPressed('5'))	hotbarSlotIndex = 4;
+	else if (g_engine->m_input->WasKeyJustPressed('6'))	hotbarSlotIndex = 5;
+	else if (g_engine->m_input->WasKeyJustPressed('7'))	hotbarSlotIndex = 6;
+	else if (g_engine->m_input->WasKeyJustPressed('8'))	hotbarSlotIndex = 7;
+	else if (g_engine->m_input->WasKeyJustPressed('9'))	hotbarSlotIndex = 8;
+
+	if (hotbarSlotIndex == -1)	return;
+
+	InventorySlot const& inventorySlot = m_inventorySlots[hoveredInventorySlotIndex];
+	SetHotbarSlot(hotbarSlotIndex, inventorySlot.m_blockID, inventorySlot.m_stackCount);
+	m_selectedHotbarSlotIndex = hotbarSlotIndex;
+}
+
+//-------------------------------------------------------------------------
+void InventorySystem::SetHotbarSlot(int hotbarSlotIndex, unsigned char blockID, int stackCount)
+{
+	if (hotbarSlotIndex < 0)	return;
+	if (hotbarSlotIndex >= HOTBAR_SLOT_COUNT)	return;
+
+	m_hotbarSlots[hotbarSlotIndex].m_blockID = blockID;
+	m_hotbarSlots[hotbarSlotIndex].m_stackCount = stackCount;
 }
 
 //-------------------------------------------------------------------------

@@ -238,7 +238,7 @@ BlockInfo World::GetBlockAtLocalCoords(IntVec3 const& globalCoords) const
 
 	if (!block) return blockInfo;
 
-	BlockID blockID = (BlockID)block->m_blockData;
+	BlockID blockID = (BlockID)block->m_blockID;
 	BlockDefinition* blockDefinition = nullptr;
 	
 	if (m_owner->m_isThesis)
@@ -404,7 +404,7 @@ BlockRaycastResult World::RaycastVsBlocks(Vec3 const& rayStart, Vec3 const& rayF
 	BlockIterator startingIterator = GetBlockIteratorAtGlobalCoords(stepInfo.m_blockCoords);
 	Block* startingBlock = startingIterator.GetBlock();
 
-	if (startingBlock && startingBlock->m_blockData != AIR)
+	if (startingBlock && startingBlock->m_blockID != AIR)
 	{
 		result.m_didImpact = true;
 		result.m_impactDistance = 0.f;
@@ -431,7 +431,7 @@ BlockRaycastResult World::RaycastVsBlocks(Vec3 const& rayStart, Vec3 const& rayF
 		BlockIterator blockIterator = GetBlockIteratorAtGlobalCoords(stepInfo.m_blockCoords);
 		Block* block = blockIterator.GetBlock();
 
-		if (!block || block->m_blockData == AIR)	continue;
+		if (!block || block->m_blockID == AIR)	continue;
 
 		result.m_didImpact = true;
 		result.m_impactDistance = hitT;
@@ -558,7 +558,7 @@ void World::SetBlockAtGlobalCoords(IntVec3 const& globalCoords, BlockID blocKID)
 	Block* block = iterator.GetBlock();
 	if (!block)		return;
 
-	block->m_blockData = (unsigned char)blocKID;
+	block->m_blockID = (unsigned char)blocKID;
 
 	Chunk* chunk = iterator.m_chunk;
 	if (!chunk)		return;

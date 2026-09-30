@@ -27,16 +27,21 @@ public:
 	InventorySystem(Player* owner);
 	~InventorySystem();
 
-	void ImportBlocksToInventory_Default();
+	// Startup Helper Functions
+	void		ImportBlocksToInventory_Default();
+	void		InitializeInventoryUI();
 
 	// void Render_InventoryBackground() const;
 
 	void Update(float deltaSeconds);
+	void Update_PlayerSelection();
 
-	void SelectHotbarSlot(int slotIndex);
-	void InitializeInventoryUI();
-	int GetSelectedHotbarSlotIndex() const;
-	unsigned char GetSelectedBlockID() const;
+	void SetHotbarSlot(int hotbarSlotIndex, unsigned char blockID, int stackCount);
+
+	// Selected Block Helper Functions
+	void			SelectHotbarSlot(int slotIndex);
+	int				GetSelectedHotbarSlotIndex() const;
+	unsigned char	GetSelectedBlockID() const;
 
 	InventorySlot const* GetHotbarSlot(int slotIndex) const;
 	InventorySlot* GetHotbarSlot(int slotIndex);

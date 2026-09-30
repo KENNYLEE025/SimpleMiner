@@ -46,14 +46,14 @@
     <Filter Include="EditorSystem\Structs">
       <UniqueIdentifier>{6028be16-e386-43a1-bb48-702f906f6394}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Gameplay\PlayerSystems">
-      <UniqueIdentifier>{3e55af36-fdab-4c5e-ae7c-eb09f48f798d}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Gameplay\GameRelatedJobs">
       <UniqueIdentifier>{1dd850ea-f113-47a4-b3fc-ee225ebff0c5}</UniqueIdentifier>
     </Filter>
     <Filter Include="Gameplay\StampGeneration">
       <UniqueIdentifier>{68b281b0-94b8-4c0f-ba3b-8315ea026c42}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Gameplay\PlayerSystems">
+      <UniqueIdentifier>{3e55af36-fdab-4c5e-ae7c-eb09f48f798d}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -255,6 +255,9 @@
       <Filter>RUN_FILES\Definitions\SDWork</Filter>
     </Xml>
     <Xml Include="..\..\Run\Data\Definitions\BlockSpriteSheet_BlockDefinitions_Thesis.xml">
+      <Filter>RUN_FILES\Definitions\ThesisWork</Filter>
+    </Xml>
+    <Xml Include="..\..\Run\Data\Definitions\BlockSpriteSheet_BlockDefinitions_Thesis_Updated.xml">
       <Filter>RUN_FILES\Definitions\ThesisWork</Filter>
     </Xml>
   </ItemGroup>

@@ -42,8 +42,10 @@ class Block
 public:
 	Block() = default;
 	Block(unsigned char blockData);
+	Block(unsigned char blockData, unsigned char variant);
 	~Block();
 
 public:
-	unsigned char m_blockData = 0;
+	unsigned char m_blockID = 0;
+	unsigned char m_variant = 0;
 };

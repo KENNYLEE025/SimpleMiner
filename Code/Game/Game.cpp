@@ -219,6 +219,7 @@ void Game::Update_InGameState(float deltaSeconds)
 	else if (m_player->m_inventorySystem->m_isOpen)
 	{
 		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
+		m_imGuiSystem->Update_ImGUI_Hotbar();
 	}
 	else
 	{
@@ -456,15 +457,15 @@ void Game::Render_GameInfoUI_ViewportWorld() const
 	std::string blockInteractonText = "[LMB] = Dig | [RMB] = Use ";
 	std::string currentBlockText;
 	Vec2 blockInteractonTextPosition = Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 20.f);
-	if (m_player->m_selectedBlock->m_blockData == GLOWSTONE)
+	if (m_player->m_selectedBlock->m_blockID == GLOWSTONE)
 	{
 		currentBlockText = "Glowstone";
 	}
-	else if (m_player->m_selectedBlock->m_blockData == COBBLESTONE)
+	else if (m_player->m_selectedBlock->m_blockID == COBBLESTONE)
 	{
 		currentBlockText = "Cobblestone";
 	}
-	else if (m_player->m_selectedBlock->m_blockData == CHISELED_STONE_BRICKS)
+	else if (m_player->m_selectedBlock->m_blockID == CHISELED_STONE_BRICKS)
 	{
 		currentBlockText = "Chiseled Brick";
 	}

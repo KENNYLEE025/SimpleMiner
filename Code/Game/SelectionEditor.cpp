@@ -220,7 +220,7 @@ void SelectionEditor::CommitChanges()
 				Block* block = blockIterator.GetBlock();
 				if (!block)		continue;
 
-				block->m_blockData = (unsigned char)m_blockSelection.m_blockProperties[blockIndex].m_blockID;
+				block->m_blockID = (unsigned char)m_blockSelection.m_blockProperties[blockIndex].m_blockID;
 
 				Chunk* chunk = blockIterator.m_chunk;
 				if (chunk)
@@ -657,7 +657,7 @@ void SelectionEditor::Event_OnBlockPlace()
 	int blockIndex = GetIndexFromLocalCoords(blockCoords);
 	if (blockIndex < 0 || blockIndex >= (int)m_blockSelection.m_blockProperties.size())	return;
 
-	m_blockSelection.m_blockProperties[blockIndex].m_blockID = (BlockID)player->m_selectedBlock->m_blockData;
+	m_blockSelection.m_blockProperties[blockIndex].m_blockID = (BlockID)player->m_selectedBlock->m_blockID;
 	m_isMeshDirty = true;
 }
 
