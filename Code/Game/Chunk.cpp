@@ -93,12 +93,13 @@ void Chunk::GenerateBlocks()
 	switch (m_owner->m_owner->m_worldGenerationType)
 	{
 		case WORLD_SUPERFLAT:	GenerateBlocksForChunk_Superflat(m_chunkCoords);	break;
-	 	case WORLD_DEFAULT:		GenerateBlocksForChunk_Default(m_chunkCoords);		break;
+	 	case WORLD_ALPHA:		GenerateBlocksForChunk_Alpha(m_chunkCoords);		break;
+		case WORLD_DEFAULT:		GenerateBlocksForChunk_Default(m_chunkCoords);		break;
 	}
 }
 
 //-------------------------------------------------------------------------
-void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
+void Chunk::GenerateBlocksForChunk_Alpha(IntVec2 chunkCoords)
 {
 	m_chunkPosition = IntVec3(chunkCoords.x * CHUNK_SIZE_X, chunkCoords.y * CHUNK_SIZE_Y, 0);
 	int spriteSheetDimensionsX = m_owner->m_spriteSheet->GetSpritesPerRow();
@@ -144,7 +145,7 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 			float hill					= SmoothStep3(RangeMap(rawHill, -1, 1, 0, 1));
 			float ocean					= Compute2dPerlinNoise(globalX_Float, globalY_Float, OCEANESS_NOISE_SCALE, OCEANESS_NOISE_OCTAVES, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, oceanSeed);
 			float rawTerrain			= Compute2dPerlinNoise(globalX_Float, globalY_Float, TERRAIN_NOISE_SCALE, TERRAIN_NOISE_OCTAVES, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, terrainSeed);
-			float terrainHeight_Float	= DEFAULT_TERRAIN_HEIGHT + hill * RangeMap(abs(rawTerrain), 0.f, 1.f, -RIVER_DEPTH, DEFAULT_TERRAIN_HEIGHT);
+			float terrainHeight_Float	= (float)DEFAULT_TERRAIN_HEIGHT + hill * RangeMap(abs(rawTerrain), 0.f, 1.f, -RIVER_DEPTH, DEFAULT_TERRAIN_HEIGHT);
 			float oceanBlend			= 0.f;
 
 			if (ocean > OCEAN_START_THRESHOLD)
@@ -360,7 +361,87 @@ void Chunk::GenerateBlocksForChunk_Superflat(IntVec2 chunkCoords)
 }
 
 //-------------------------------------------------------------------------
-void Chunk::AddVertsForBlocksPerChunk_Default()
+void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
+{
+	m_chunkPosition = IntVec3(chunkCoords.x * CHUNK_SIZE_X, chunkCoords.y * CHUNK_SIZE_Y, 0);
+
+	int columnCount = CHUNK_SIZE_X * CHUNK_SIZE_Y;
+	m_terrainColumnData.resize(columnCount);
+
+	// Terrain Generation
+	for (int y = 0; y < CHUNK_SIZE_Y; y++)
+	{
+		for (int x = 0; x < CHUNK_SIZE_X; x++)
+		{
+			float globalX = (float)(chunkCoords.x * CHUNK_SIZE_X + x);
+			float globalY = (float)(chunkCoords.y * CHUNK_SIZE_Y + y);
+
+			int columnIndex = y * CHUNK_SIZE_X + x;
+
+			TerrainColumnData& columnData =
+				m_terrainColumnData[columnIndex];
+
+#pragma region TerrainGeneration
+
+			unsigned int seed = m_owner->m_seed;
+
+			float rawDensityNoise = 0.f;
+
+			if (m_isDensityNoiseEnabled)
+			{
+				rawDensityNoise		= Compute2dPerlinNoise(globalX, globalY, m_densityNoiseScale, m_densityNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed);
+			}
+
+			float rawContinentNoise		= Compute2dPerlinNoise(globalX, globalY, m_continentNoiseScale, m_continentNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed + 1);
+			float rawErosionNoise		= Compute2dPerlinNoise(globalX, globalY, m_erosionNoiseScale, m_erosionNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed + 2);
+			float rawWeirdnessNoise		= Compute2dPerlinNoise(globalX, globalY, m_pvNoiseScale, m_pvNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed + 3);
+			float rawTemperatureNoise	= Compute2dPerlinNoise(globalX, globalY, m_temperatureNoiseScale, m_temperatureNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed + 4);
+			float rawHumidityNoise		= Compute2dPerlinNoise(globalX, globalY, m_humidityNoiseScale, m_humidityNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed + 5);
+			float peaksAndValleys		= 1.f - AbsValue(3.f * AbsValue(rawWeirdnessNoise) - 2.f);
+
+			columnData.m_density			= rawDensityNoise;
+			columnData.m_continentalness	= rawContinentNoise;
+			columnData.m_erosion			= rawErosionNoise;
+			columnData.m_weirdness			= rawWeirdnessNoise;
+			columnData.m_peaksAndValleys	= peaksAndValleys;
+			columnData.m_temperature		= rawTemperatureNoise;
+			columnData.m_humidity			= rawHumidityNoise;
+
+			columnData.m_terrainHeight = (int)floorf((float)m_densityTerrainHeight + rawDensityNoise * m_densityTerrainAmplitude);
+
+#pragma endregion TerrainGeneration
+		}
+	}
+
+	for (int z = 0; z < CHUNK_SIZE_Z; z++)
+	{
+		for (int y = 0; y < CHUNK_SIZE_Y; y++)
+		{
+			for (int x = 0; x < CHUNK_SIZE_X; x++)
+			{
+				IntVec3 localCoords = IntVec3(x, y, z);
+				IntVec3 globalCoords = GetGlobalCoords(chunkCoords, localCoords);
+				int blockIndex = LocalCoordsToIndex(localCoords);
+				int columnIndex = y * CHUNK_SIZE_X + x;
+				int terrainHeight = m_terrainColumnData[columnIndex].m_terrainHeight;
+				unsigned char& blockID = m_blocks[blockIndex].m_blockID;
+				
+#pragma region BlockPlacement
+				blockID = globalCoords.z <= terrainHeight ? STONE : AIR;
+				
+				// Sea Level Overlap
+				if (m_isSeaEnabled && globalCoords.z < m_seaLevel && blockID == AIR)
+				{
+					blockID = WATER;
+				}
+#pragma endregion BlockPlacement
+			}
+		}
+	}
+}
+
+//-------------------------------------------------------------------------
+void Chunk::AddVertsForBlocksPerChunk()
 {
 	m_indexes.clear();
 	m_vertexes.clear();
@@ -1168,6 +1249,45 @@ TerrainColumnData const* Chunk::GetTerrainColumnData(IntVec3 const& globalCoords
 	}
 
 	return &m_terrainColumnData[indexXY];
+}
+
+//-------------------------------------------------------------------------
+ErosionCategory Chunk::GetErosionCategory(float rawErosionValue)
+{
+	if (rawErosionValue < MIN_EROSION_L1) return E0;
+	if (rawErosionValue < MIN_EROSION_L2) return E1;
+	if (rawErosionValue < MIN_EROSION_L3) return E2;
+	if (rawErosionValue < MIN_EROSION_L4) return E3;
+	if (rawErosionValue < MIN_EROSION_L5) return E4;
+	if (rawErosionValue < MIN_EROSION_L6) return E5;
+	return E6;
+}
+
+HumidityCategory Chunk::GetHumidityCategory(float value)
+{
+	if (value < MIN_HUMIDITY_L1) return H0;
+	if (value < MIN_HUMIDITY_L2) return H1;
+	if (value < MIN_HUMIDITY_L3) return H2;
+	if (value < MIN_HUMIDITY_L4) return H3;
+	return H4;
+}
+
+TemperatureCategory Chunk::GetTemperatureCategory(float value)
+{
+	if (value < MIN_TEMPERATURE_L1) return T0;
+	if (value < MIN_TEMPERATURE_L2) return T1;
+	if (value < MIN_TEMPERATURE_L3) return T2;
+	if (value < MIN_TEMPERATURE_L4) return T3;
+	return T4;
+}
+//-------------------------------------------------------------------------
+PeaksAndValleysCategory Chunk::GetPeaksAndValleysCategory(float rawPeaksAndValleysValue)
+{
+	if (rawPeaksAndValleysValue < MIN_PEAKS_AND_VALLEYS_L1) return VALLEYS;
+	if (rawPeaksAndValleysValue < MIN_PEAKS_AND_VALLEYS_L2) return LOW;
+	if (rawPeaksAndValleysValue < MIN_PEAKS_AND_VALLEYS_L3) return MID;
+	if (rawPeaksAndValleysValue < MIN_PEAKS_AND_VALLEYS_L4) return HIGH;
+	return PEAKS;
 }
 
 //-------------------------------------------------------------------------

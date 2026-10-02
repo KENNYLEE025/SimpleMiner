@@ -30,8 +30,9 @@ enum GameStates
 //-----------------------------------------------------------------------------------------------
 enum WorldGenerationType
 {
-	WORLD_DEFAULT,
-	WORLD_SUPERFLAT
+	WORLD_ALPHA,
+	WORLD_SUPERFLAT,
+	WORLD_DEFAULT
 };
 
 //-----------------------------------------------------------------------------------------------
@@ -113,20 +114,20 @@ public:
 	Player*					m_player											= nullptr;
 	World*					m_world												= nullptr;
 
-	bool					m_isImGUIShown									= false;
+	bool					m_isImGUIShown										= false;
 
 	Camera*					m_playerViewCamera									= nullptr;
 	Camera*					m_screenCamera										= nullptr;
 
 	Clock					m_gameClock;
 
-	bool					m_canRenderDebugChunkInfo = false;
+	bool					m_canRenderDebugChunkInfo							 = false;
 
 	// Game's "Engine" related functions
 	ImGUISystem*			m_imGuiSystem = nullptr;
 	EditorSystem*			m_editorSystem = nullptr;
 
-	WorldGenerationType		m_worldGenerationType = WORLD_DEFAULT;
+	WorldGenerationType		m_worldGenerationType = WORLD_ALPHA;
 	ViewportSpace			m_mainViewportSpace = VIEWPORT_WORLD;
 
 protected:

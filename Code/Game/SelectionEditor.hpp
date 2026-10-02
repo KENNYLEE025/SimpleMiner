@@ -13,6 +13,7 @@
 
 class EditorSystem;
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 enum SelectionChangeType
 {
 	SELECTION_CHANGE_NONE,
@@ -58,6 +59,8 @@ public:
 	Camera const&			GetCamera() const;
 	BlockRaycastResult		RaycastVsBlocksInLocalSpace(Vec3 const& rayStart, Vec3 const& rayForwardNormal, float rayLength) const;
 	void					SetSelectionEditorViewport(AABB2 const& viewport);
+	void					SetSelectionEditorViewportDimensions(IntVec2 const& dimensions);
+	void					FrameCameraToSelection();
 	Vec3					GetUserSelectionCameraPosition() const;
 	EulerAngles				GetUserSelectionCameraOrientation() const;
 
@@ -89,7 +92,6 @@ public:
 	// On Command Helper Functions
 	void					OnCommand_commitchanges();
 	void					OnCommand_revertchanges();
-
 
 public:
 	// Sender Command list

@@ -93,7 +93,7 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 
 	Camera* screenCamera = m_owner->m_screenCamera;
 	AABB2 screenBox = AABB2(screenCamera->GetOrthoBottomLeft(), screenCamera->GetOrthoTopRight());
-	ImGui::SetNextWindowPos(ImVec2(1600.f, 1300.f));		//TODO Make this consistent with the camera dimensions 
+	ImGui::SetNextWindowPos(ImVec2(1600.f, 1100.f));		//TODO Make this consistent with the camera dimensions 
 	
 		
 	ImGui::Begin("Block Info");
@@ -118,7 +118,13 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 		ImGui::Text("Temperature: %.3f", terrainData->m_temperature);
 		ImGui::Text("Humidity: %.3f", terrainData->m_humidity);
 		ImGui::Text("Terrain Height: %i", terrainData->m_terrainHeight);
-		ImGui::Text( "Dirt Depth: %i", terrainData->m_dirtDepth);
+		ImGui::Text("Dirt Depth: %i", terrainData->m_dirtDepth);
+		ImGui::Spacing();
+		ImGui::Text("Density: %.3f", terrainData->m_density);
+		ImGui::Text("Continentialness: %.3f", terrainData->m_continentalness);
+		ImGui::Text("Erosion: %.3f", terrainData->m_erosion);
+		ImGui::Text("Weirdness: %.3f", terrainData->m_weirdness);
+		ImGui::Text("Peaks and Valleys: %.3f", terrainData->m_peaksAndValleys);
 	}
 	else
 	{
@@ -295,7 +301,7 @@ void ImGUISystem::Update_ImGUI_Docker_SecondaryViewport()
 	ImVec2 contentMins = ImGui::GetCursorScreenPos();
 	ImVec2 contentSize = ImGui::GetContentRegionAvail();
 	ImVec2 contentMaxs = ImVec2(contentMins.x + contentSize.x, contentMins.y + contentSize.y);
-
+	
 	m_secondaryViewport = AABB2(Vec2(contentMins.x, contentMins.y), Vec2(contentMaxs.x, contentMaxs.y));
 	m_isSecondaryViewportHovered = ImGui::IsWindowHovered();
 

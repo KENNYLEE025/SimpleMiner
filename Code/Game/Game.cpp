@@ -160,13 +160,13 @@ void Game::DeleteWorld()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::ChangeWorldGenerationPreset()
 {
-	if (m_worldGenerationType == WORLD_DEFAULT)
+	if (m_worldGenerationType == WORLD_ALPHA)
 	{
-		m_worldGenerationType = WORLD_SUPERFLAT;
+		m_worldGenerationType = WORLD_DEFAULT;
 	}
 	else
 	{
-		m_worldGenerationType = WORLD_DEFAULT;
+		m_worldGenerationType = WORLD_ALPHA;
 	}
 }
 
@@ -199,6 +199,7 @@ void Game::Update()
 	}
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::Update_InGameState(float deltaSeconds)
 {
 	if (!m_player)
@@ -368,7 +369,7 @@ void Game::UpdateGameStateFromKeyboard()
 	}
 	else if (m_gameState == GAME)
 	{
-		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC) && !m_isImGUIShown)
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC) && !m_isImGUIShown && !m_player->m_inventorySystem->m_isOpen)
 		{
 			m_gameState = m_isThesis ? PAUSED_GAME : ATTRACT;
 			g_engine->m_input->HandleKeyReleased(KEYCODE_ESC);
@@ -588,8 +589,9 @@ void Game::Render_WorldGenerationMenuState() const
 
 	switch (m_worldGenerationType)
 	{
-		case WORLD_DEFAULT:			worldGenerationTypeText = "Default";	break;
+		case WORLD_ALPHA:			worldGenerationTypeText = "Alpha";		break;
 		case WORLD_SUPERFLAT:		worldGenerationTypeText = "Superflat";	break;
+		case WORLD_DEFAULT:			worldGenerationTypeText = "Default";	break;
 	}
 	std::string worldGenerationRawText = "World Generation Type: " + worldGenerationTypeText;
 
@@ -659,6 +661,7 @@ void Game::Render_GameStateUI() const
 	}
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::Render_InGameState_ScreenCameraUI() const
 {
 	// Reset camera (TODO: Refactor this part to be in a more relevant place for inventory system rendering

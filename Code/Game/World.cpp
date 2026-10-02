@@ -97,7 +97,6 @@ void World::InitializeSkybox()
 {
 	m_skyboxTexture = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/GalaxySkybox.png");
 	GUARANTEE_RECOVERABLE(m_skyboxTexture, "Unable to load skybox texture, defaulting to default solid color sky");
-
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -968,7 +967,7 @@ void World::BuildQueuedChunkMeshes(Vec2 const& playerPositionXY)
 
 		if (!chunk->m_isDirtyChunk)		continue;
 
-		chunk->AddVertsForBlocksPerChunk_Default();
+		chunk->AddVertsForBlocksPerChunk();
 		chunk->m_isDirtyChunk = false;
 		meshesBuiltThisFrame++;
 	}

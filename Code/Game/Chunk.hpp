@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "Game/Block.hpp"
 #include "Game/BlockDefinition.hpp"
@@ -16,9 +16,12 @@
 #include <atomic>
 #include <vector>
 
-// Chunk Properties
-constexpr int			CHUNK_BITS_X				= 4;
-constexpr int			CHUNK_BITS_Y				= 4;
+class World;
+
+//---------------------------------------------------------------------------------------------------------------------------------
+// Chunk Properties Variable Constants
+constexpr int			CHUNK_BITS_X				= 4;	// Default: 4
+constexpr int			CHUNK_BITS_Y				= 4;	// Default: 4
 constexpr int			CHUNK_BITS_Z				= 7;
 
 constexpr int			CHUNK_SIZE_X				= 1 << CHUNK_BITS_X;
@@ -34,10 +37,34 @@ constexpr int			CHUNK_MASK_Y				= CHUNK_MAX_Y << CHUNK_BITS_X;
 constexpr int			CHUNK_MASK_Z				= CHUNK_MAX_Z << (CHUNK_BITS_X + CHUNK_BITS_Y);
 constexpr int			BLOCKS_PER_CHUNK			= CHUNK_SIZE_X * CHUNK_SIZE_Y * CHUNK_SIZE_Z;
 
+//---------------------------------------------------------------------------------------------------------------------------------
+// Chunk Config Variable Constants
+constexpr int			CHUNK_ACTIVATION_RANGE		= 320;		///TODO CHANGE To 320 BY DEFAULT
+constexpr int			CHUNK_DEACTIVATION_RANGE	= CHUNK_ACTIVATION_RANGE + CHUNK_SIZE_X + CHUNK_SIZE_Y;
+constexpr int			CHUNK_ACTIVATION_RADIUS_X	= 1 + (CHUNK_ACTIVATION_RANGE / CHUNK_SIZE_X);
+constexpr int			CHUNK_ACTIVATION_RADIUS_Y	= 1 + (CHUNK_ACTIVATION_RANGE / CHUNK_SIZE_Y);
+constexpr int			MAX_ACTIVE_CHUNKS			= (2 * CHUNK_ACTIVATION_RADIUS_X) * (2 * CHUNK_ACTIVATION_RADIUS_Y);
+
+//---------------------------------------------------------------------------------------------------------------------------------
+// Ore Chance Variable Constants
+constexpr float			COAL_CHANCE					= 0.05f;
+constexpr float			IRON_CHANCE					= 0.02f;
+constexpr float			GOLD_CHANCE					= 0.005f;
+constexpr float			DIAMOND_CHANCE				= 0.0001f;
+constexpr int			OBSIDIAN_Z					= 1;
+constexpr int			LAVA_Z						= 0;
+
+//---------------------------------------------------------------------------------------------------------------------------------
+// Chunk File Version Variables
+constexpr uint8_t		CHUNK_FILE_VERSION			= 1;
+constexpr int			CHUNK_FILE_HEADER_SIZE		= 8;
+
+//---------------------------------------------------------------------------------------------------------------------------------
+#pragma region AlphaSeedGeneration
 constexpr float			DEFAULT_OCTAVE_PERSISTANCE	= 0.5f;
 constexpr float			DEFAULT_NOISE_OCTAVE_SCALE	= 2.0f;
 
-constexpr float			DEFAULT_TERRAIN_HEIGHT		= 64.0f;
+constexpr int			DEFAULT_TERRAIN_HEIGHT		= 64;
 constexpr float			RIVER_DEPTH					= 8.0f;
 constexpr float			TERRAIN_NOISE_SCALE			= 200.0f;
 constexpr unsigned int	TERRAIN_NOISE_OCTAVES		= 5u;
@@ -74,24 +101,93 @@ constexpr float			MIN_SAND_DEPTH_HUMIDITY		= 0.4f;
 constexpr float			MAX_SAND_DEPTH_HUMIDITY		= 0.0f;
 constexpr float			SAND_DEPTH_MIN				= 0.0f;
 constexpr float			SAND_DEPTH_MAX				= 6.0f;
+#pragma endregion AlphaSeedGeneration
 
-constexpr float			COAL_CHANCE					= 0.05f;
-constexpr float			IRON_CHANCE					= 0.02f;
-constexpr float			GOLD_CHANCE					= 0.005f;
-constexpr float			DIAMOND_CHANCE				= 0.0001f;
-constexpr int			OBSIDIAN_Z					= 1;
-constexpr int			LAVA_Z						= 0;
+//---------------------------------------------------------------------------------------------------------------------------------
+#pragma region DefaultTerrainGeneration
+// Temperature is a noise parameter used only in biome generation and does not affect terrain generation.
+// Temperature values are divided into 5 levels.
+// The corresponding ranges from level 0 to level 4 are: -1.0~-0.45, -0.45~-0.15, -0.15~0.2, 0.2~0.55, 0.55~1.0.
+constexpr float			MIN_TEMPERATURE_L0 = -1.f;
+constexpr float			MIN_TEMPERATURE_L1 = -0.45f;
+constexpr float			MIN_TEMPERATURE_L2 = -0.15f;
+constexpr float			MIN_TEMPERATURE_L3 = 0.2f;
+constexpr float			MIN_TEMPERATURE_L4 = 0.55f;
+constexpr float			MAX_TEMPERATURE_L4 = 1.f;
 
-constexpr int			CHUNK_ACTIVATION_RANGE		= 320;
-constexpr int			CHUNK_DEACTIVATION_RANGE	= CHUNK_ACTIVATION_RANGE + CHUNK_SIZE_X + CHUNK_SIZE_Y;
-constexpr int			CHUNK_ACTIVATION_RADIUS_X	= 1 + (CHUNK_ACTIVATION_RANGE / CHUNK_SIZE_X);
-constexpr int			CHUNK_ACTIVATION_RADIUS_Y	= 1 + (CHUNK_ACTIVATION_RANGE / CHUNK_SIZE_Y);
-constexpr int			MAX_ACTIVE_CHUNKS			= (2 * CHUNK_ACTIVATION_RADIUS_X) * (2 * CHUNK_ACTIVATION_RADIUS_Y);
+// Humidity (also known as vegetation) is a noise parameter used only in biome generation and does not affect terrain generation.
+// Humidity values are also divided into 5 levels.
+// The corresponding ranges from level 0 to level 4 are: -1.0~-0.35, -0.35~-0.1, -0.1~0.1, 0.1~0.3, 0.3~1.0.
+constexpr float			MIN_HUMIDITY_L0 = -1.f;
+constexpr float			MIN_HUMIDITY_L1 = -0.35f;
+constexpr float			MIN_HUMIDITY_L2 = -0.1f;
+constexpr float			MIN_HUMIDITY_L3 = 0.1f;
+constexpr float			MIN_HUMIDITY_L4 = 0.3f;
+constexpr float			MAX_HUMIDITY_L4 = 1.f;
 
-constexpr uint8_t		CHUNK_FILE_VERSION			= 1;
-constexpr int			CHUNK_FILE_HEADER_SIZE		= 8;
+// Continentalness (also known as continents) is used to decide between ocean/beach/land biomes.
+// Higher values correspond to more inland biomes.
+constexpr float			CONTINENTIALNESS_L0 = -1.2f;
+constexpr float			CONTINENTIALNESS_L1 = -1.05f;
+constexpr float			CONTINENTIALNESS_L2 = -0.455f;
+constexpr float			CONTINENTIALNESS_L3 = -0.19f;
+constexpr float			CONTINENTIALNESS_L4 = -0.11f;
+constexpr float			CONTINENTIALNESS_L5 = 0.03f;
+constexpr float			CONTINENTIALNESS_L6 = 0.3f;
+constexpr float			CONTINENTIALNESS_L7 = 1.0f;
 
-class World;
+// Erosion is used to decide between flat and mountainous terrain. 
+// When erosion is high the landscape is generally flat, and where erosion is low the landscape is hilly. 
+// Areas with low erosion also tend to generate meadows, snowy slopes, stony peaks, jagged peaks, and frozen peaks. 
+// Erosion values are divided into 7 levels. 
+// The corresponding ranges from level 0 to level 6 are: -1.0~-0.78, -0.78~-0.375, -0.375~-0.2225, -0.2225~0.05, 0.05~0.45, 0.45~0.55, 0.55~1.0.
+constexpr float			MIN_EROSION_L0 = -1.0f;
+constexpr float			MIN_EROSION_L1 = -0.78f;
+constexpr float			MIN_EROSION_L2 = -0.375f;
+constexpr float			MIN_EROSION_L3 = -0.2225f;
+constexpr float			MIN_EROSION_L4 = 0.05f;
+constexpr float			MIN_EROSION_L5 = 0.45f;
+constexpr float			MIN_EROSION_L6 = 0.55f;
+constexpr float			MAX_EROSION_L6 = 1.0f;
+
+// The PV (peaks and valleys, aka. ridges folded) value is calculated through the formula 
+// 1 − abs(3 *abs(weirdness)) - 2.
+constexpr float			MIN_PEAKS_AND_VALLEYS_L0 = -1.f;
+constexpr float			MIN_PEAKS_AND_VALLEYS_L1 = -0.85f;
+constexpr float			MIN_PEAKS_AND_VALLEYS_L2 = -0.2f;
+constexpr float			MIN_PEAKS_AND_VALLEYS_L3 = 0.2f;
+constexpr float			MIN_PEAKS_AND_VALLEYS_L4 = 0.7f;
+constexpr float			MAX_PEAKS_AND_VALLEYS_L4 = 1.f;
+
+#pragma endregion DefaultTerrainGeneration
+
+//-------------------------------------------------------------------------
+enum ErosionCategory
+{
+	E0, E1, E2, E3, E4, E5, E6
+};
+
+//-------------------------------------------------------------------------
+enum HumidityCategory
+{
+	H0, H1, H2, H3, H4
+};
+
+//-------------------------------------------------------------------------
+enum TemperatureCategory
+{
+	T0, T1, T2, T3, T4
+};
+
+//-------------------------------------------------------------------------
+enum PeaksAndValleysCategory
+{
+	VALLEYS,
+	LOW,
+	MID,
+	HIGH,
+	PEAKS
+};
 
 //-------------------------------------------------------------------------
 struct TerrainColumnData
@@ -101,6 +197,12 @@ struct TerrainColumnData
 
 	int m_terrainHeight = 0;
 	int m_dirtDepth = 0;
+
+	float m_density = 0.f;
+	float m_continentalness = 0.f;
+	float m_erosion = 0.f;
+	float m_weirdness = 0.f;
+	float m_peaksAndValleys = 0.f;
 };
 
 //-------------------------------------------------------------------------
@@ -134,12 +236,13 @@ public:
 
 	// Chunk Generation Functions
 	void						GenerateBlocks();
-	void						GenerateBlocksForChunk_Default(IntVec2 chunkCoords);
+	void						GenerateBlocksForChunk_Alpha(IntVec2 chunkCoords);
 	void						GenerateBlocksForChunk_Superflat(IntVec2 chunkCoords);
+	void						GenerateBlocksForChunk_Default(IntVec2 chunkCoords);
 	void						GenerateBlocksForChunk_Legacy(IntVec2 chunkCoords);
 
 	// Verts Helper Functions
-	void						AddVertsForBlocksPerChunk_Default();
+	void						AddVertsForBlocksPerChunk();
 
 	// Chunk Saving Functions
 	bool						SaveChunkToFile() const;
@@ -155,8 +258,16 @@ public:
 	TerrainColumnData const*	GetTerrainColumnData(IntVec3 const& globalCoords) const;
 
 private:
+	// Terrain Helper Functions
+	ErosionCategory				GetErosionCategory(float rawErosionValue);
+	HumidityCategory			GetHumidityCategory(float rawHumidtyValue);
+	TemperatureCategory			GetTemperatureCategory(float rawTemperatureValue);
+	PeaksAndValleysCategory		GetPeaksAndValleysCategory(float rawPeaksAndValleysValue);
+
+	// Conversion Helper Functions
 	int							GetIndexFromBlockCoords(IntVec3 const& coords) const;
 
+	// Adding Chunk Verts
 	void						AddBlocksForChunk_Legacy(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, 
 									AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox, Rgba8 const& tint = Rgba8::WHITE);
 	void						AddBlocksForChunk_Default(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, 
@@ -166,22 +277,69 @@ private:
 									AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox,
 									bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, Rgba8 const& tint = Rgba8::WHITE);
 	
+	// Chunk Outline Verts Helper Functions
 	void						AddOutlineAABB3VertsForChunk(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block);
+
+public:
+	// Density Variables
+	bool						m_isDensityNoiseEnabled = true;
+	float						m_densityNoiseScale = 64.f;
+	unsigned int				m_densityNoiseOctaves = 4;
+	int							m_densityTerrainHeight = DEFAULT_TERRAIN_HEIGHT;
+	float						m_densityTerrainAmplitude = 23.f;
+	float						m_densityBiasPerZ = 0.031f;
+
+	// Continent Variables
+	float						m_continentNoiseScale = 1024.f;
+	unsigned int				m_continentNoiseOctaves = 4;
+	int							m_continentTerrainHeight = 16;
+	float						m_continentSquashingBiasPerZ = 0.031f;
+	// TODO Add Height Offset Enabled and Squashing Factor Enabled booleans and chart
+
+	// Erosion Variables
+	float						m_erosionNoiseScale = 256.f;
+	unsigned int				m_erosionNoiseOctaves = 4;
+	int							m_erosionTerrainHeight = 16;
+	float						m_erosionSquashingBiasPerZ = 0.008f;
+	// TODO Add Height Offset Enabled and Squashing Factor Enabled booleans and chart
+
+	// Peaks and Valleys (PV) Variables
+	float						m_pvNoiseScale = 256.f;
+	unsigned int				m_pvNoiseOctaves = 4;
+	int							m_pvTerrainHeight = 16;
+	float 						m_pvSquashingBiasPerZ = 0.008f;
+	// TODO Add Height Offset Enabled and Squashing Factor Enabled booleans and chart
+
+	// Temperature Variables
+	float						m_temperatureNoiseScale = 256.f;
+	unsigned int				m_temperatureNoiseOctaves = 2;
+
+	// Humidity Variables
+	float						m_humidityNoiseScale = 256.f;
+	unsigned int				m_humidityNoiseOctaves = 3;
+
+	// Sea Level
+	bool m_isSeaEnabled = true;
+	int m_seaLevel = 63;
+	
+	// Other Settings
+	bool m_isBlockReplacementEnabled = true;
+	bool m_isTreeGenerationEnabled = true;
 
 public:
 	World*						m_owner;
 
-	bool						m_isActive = false;
-	bool						m_isDirtyChunk = true;
-	bool						m_needsSaving = false;
+	bool						m_isActive					= false;
+	bool						m_isDirtyChunk				= true;
+	bool						m_needsSaving				= false;
 	
-	bool						m_isQueuedForMeshRebuild = false;
+	bool						m_isQueuedForMeshRebuild	= false;
 
 	IntVec2						m_chunkCoords;
 	IntVec3						m_chunkPosition;
 	AABB3						m_chunkBounds;
 
-	Block*						m_blocks = nullptr;
+	Block*						m_blocks					= nullptr;
 
 	std::vector<VertexPCUTBN>	m_vertexes;
 	std::vector<unsigned int>	m_indexes;
@@ -189,20 +347,20 @@ public:
 	std::vector<VertexPCUTBN>	m_debugVertexes;
 	std::vector<unsigned int>	m_debugIndexes;
 
-	VertexBuffer*				m_vertexBuffer = nullptr;
-	IndexBuffer*				m_indexBuffer = nullptr;
-	int							m_indexCount = 0;
+	VertexBuffer*				m_vertexBuffer				= nullptr;
+	IndexBuffer*				m_indexBuffer				= nullptr;
+	int							m_indexCount				= 0;
 
-	VertexBuffer*				m_debugVertexBuffer = nullptr;
-	IndexBuffer*				m_debugIndexBuffer = nullptr;
-	int							m_debugIndexCount = 0;
+	VertexBuffer*				m_debugVertexBuffer			= nullptr;
+	IndexBuffer*				m_debugIndexBuffer			= nullptr;
+	int							m_debugIndexCount			= 0;
 
-	Chunk* m_northNeighbor = nullptr;
-	Chunk* m_eastNeighbor = nullptr;
-	Chunk* m_southNeighbor = nullptr;
-	Chunk* m_westNeighbor = nullptr;
+	Chunk*						m_northNeighbor				= nullptr;
+	Chunk*						m_eastNeighbor				= nullptr;
+	Chunk*						m_southNeighbor				= nullptr;
+	Chunk*						m_westNeighbor				= nullptr;
 
-	std::atomic<ChunkState> m_state = ChunkState::MISSING;
+	std::atomic<ChunkState>		m_state						= ChunkState::MISSING;
 
 private:
 	// Thesis related

@@ -251,7 +251,8 @@ void SelectionEditor::SetSelection(BlockSelection const& blockSelection)
 	m_hasSelection = true;
 	m_isMeshDirty = true;
 
-	// TODO: Frame Camera to User Selection
+
+	FrameCameraToSelection();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -314,6 +315,49 @@ void SelectionEditor::SetSelectionEditorViewport(AABB2 const& viewport)
 	float aspect = viewportWidth / viewportHeight;
 
 	m_camera.SetPerspectiveView(aspect, m_selectionEditorFov, m_selectionEditorZNear, m_selectionEditorZFar);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionEditor::SetSelectionEditorViewportDimensions(IntVec2 const& dimensions)
+{
+	if (dimensions.x <= 0 || dimensions.y <= 0)	return;
+
+	float aspect = (float)dimensions.x / (float)dimensions.y;
+	m_camera.SetViewport(AABB2::ZERO_TO_ONE);
+	m_camera.SetPerspectiveView(aspect, m_selectionEditorFov, m_selectionEditorZNear, m_selectionEditorZFar
+	);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionEditor::FrameCameraToSelection()
+{
+	if (!m_hasSelection)	return;
+	
+	IntVec3 dimensions = m_blockSelection.m_dimensions;
+	if (dimensions.x <= 0 || dimensions.y <= 0 || dimensions.z <= 0)
+	{
+		return;
+	}
+
+	Vec3 selectionCenter = Vec3((float)dimensions.x * 0.5f, (float)dimensions.y * 0.5f, (float)dimensions.z * 0.5f);
+	float largestDimension = (float)dimensions.x;
+
+	if ((float)dimensions.y > largestDimension)
+	{
+		largestDimension = (float)dimensions.y;
+	}
+
+	if ((float)dimensions.z > largestDimension)
+	{
+		largestDimension = (float)dimensions.z;
+	}
+	
+	// Frame camera 
+	float cameraDistance = largestDimension * 2.f;
+	m_orientation = EulerAngles(45.f, 30.f, 0.f);
+	Vec3 forward = m_orientation.GetForwardDir_IFwd_JLeft_KUp();
+	m_position = selectionCenter - (forward * cameraDistance);
+	m_camera.SetPositionAndOrientation(m_position, m_orientation);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

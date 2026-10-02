@@ -79,4 +79,5 @@ private:
 	// Local space
 	AABB2 m_secondaryViewport;
 	bool m_isSecondaryViewportHovered = false;
+
 };
