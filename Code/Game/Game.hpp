@@ -127,7 +127,7 @@ public:
 	ImGUISystem*			m_imGuiSystem = nullptr;
 	EditorSystem*			m_editorSystem = nullptr;
 
-	WorldGenerationType		m_worldGenerationType = WORLD_ALPHA;
+	WorldGenerationType		m_worldGenerationType = WORLD_DEFAULT;
 	ViewportSpace			m_mainViewportSpace = VIEWPORT_WORLD;
 
 protected:

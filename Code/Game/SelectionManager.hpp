@@ -10,6 +10,21 @@
 
 class EditorSystem;
 
+enum SelectionPoint
+{
+	SELECTION_POINT_BOTTOM_SOUTH_WEST = 0,
+	SELECTION_POINT_BOTTOM_SOUTH_EAST,
+	SELECTION_POINT_BOTTOM_NORTH_EAST,
+	SELECTION_POINT_BOTTOM_NORTH_WEST,
+
+	SELECTION_POINT_TOP_SOUTH_WEST,
+	SELECTION_POINT_TOP_SOUTH_EAST,
+	SELECTION_POINT_TOP_NORTH_EAST,
+	SELECTION_POINT_TOP_NORTH_WEST,
+
+	NUM_SELECTION_POINTS
+};
+
 class SelectionManager
 {
 public:
@@ -27,17 +42,32 @@ public:
 	void					SetSelectionPositionTwo(IntVec3 const& pos2);
 	void					ClearSelection();
 
+	// Position 1 and 2 Functions
 	bool					HasPositionOne() const;
 	bool					HasPositionTwo() const;
 	bool					HasValidSelection() const;
 
+	// Selection Extraction Helper Functions
 	IntVec3					GetSelectionMins() const;
 	IntVec3					GetSelectionMaxs() const;
+
+	// Selection Point Helper Functions
+	IntVec3					GetSelectionPoint(SelectionPoint point) const;
+	void					SetSelectionPoint(SelectionPoint point, IntVec3 const& newPosition);
+
+	// Selection Point Update Functions
+	void					UpdateSelectionExtraction();
+	void					UpdateSelectionPointHover();
+	bool					UpdateInputConsumption_SelectionPointInput();
+	void					UpdateSelectedSelectionPoint();
+
+	AABB3					GetSelectionPointBounds(SelectionPoint point) const;
 
 	//TODO: Change from AABB3 WIREFRAME_CULL_NONE to AABB3 SOLID_CULL_NONE outline 
 	void					RenderPositionOne() const;
 	void					RenderPositionTwo() const;
 	void					RenderSelectionOutline() const;
+	void					RenderSelectionNodes() const;
 
 	// User Selection Box Extraction Functions
 	AABB3					GetUserWorldSelection() const;
@@ -61,10 +91,21 @@ public:
 	void					PrintBoxPositions();
 	void					PrintExtractedBlocksInfo();
 
-	// Selection Extraction Functions
+	// Selection Block Extraction Functions
 	void					ExtractSelection();
+	void					ExtractSelectionPoints();
 	BlockSelection const*	GetExtractedSelection() const;
 	bool					HasExtractedSelection() const;
+
+	// Flipped Selection Point Helper Functions
+	SelectionPoint			GetSelectionPointFlippedX(SelectionPoint point) const;
+	SelectionPoint			GetSelectionPointFlippedY(SelectionPoint point) const;
+	SelectionPoint			GetSelectionPointFlippedZ(SelectionPoint point) const;
+
+	// Input Priority Helper Functions
+	void					DeselectSelectionPoint();
+	bool					IsSelectionPointHovered() const;
+	bool					IsSelectionPointSelected() const;
 
 public:
 	static bool				Command_pos1(EventArgs& args);
@@ -73,7 +114,6 @@ public:
 	static bool				Command_selectioninfo(EventArgs& args);
 	static bool				Command_flip(EventArgs& args);
 	static bool				Command_rotate(EventArgs& args);
-
 
 public:
 	EditorSystem* m_owner;
@@ -90,4 +130,15 @@ private:
 
 	IntVec3 m_positionOne = IntVec3::ZERO;
 	IntVec3 m_positionTwo = IntVec3::ZERO;
+
+	IntVec3 m_selectionPoints[NUM_SELECTION_POINTS];
+
+	SelectionPoint m_hoveredSelectionPoint = NUM_SELECTION_POINTS;
+	SelectionPoint m_selectedSelectionPoint = NUM_SELECTION_POINTS;
+
+	bool m_isSelectionPointHovered = false;
+	bool m_isSelectionPointSelected = false;
+
+	bool m_needsSelectionExtraction = false;
+	bool m_didConsumeSelectionPointInput = false;
 };

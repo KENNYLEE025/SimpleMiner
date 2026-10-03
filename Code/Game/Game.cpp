@@ -64,7 +64,7 @@ void Game::StartGame()
 	AddPlayerToScene();
 	AddWorld();
 
-	if (m_player && m_player->m_inventorySystem)	m_player->m_inventorySystem->InitializeInventoryUI();
+	if (m_player && m_player->m_inventorySystem)	m_player->m_inventorySystem->Update_InventoryUI();
 
 	m_imGuiSystem = new ImGUISystem(this);
 	m_editorSystem = new EditorSystem(this, m_imGuiSystem);	// Immediately starts up without needing to use Game::Startup() function

@@ -44,6 +44,7 @@ public:
 	void		Update_ImGUI_Hotbar();
 
 	void		Update_ImGui_Inventory();
+	void		Update_ImGui_InventorySearch();
 
 	// Viewport Helper Functions
 	AABB2		GetNormalizedViewport(AABB2 const& viewport) const;

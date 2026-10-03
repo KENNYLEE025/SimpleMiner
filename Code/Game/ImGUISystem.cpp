@@ -398,6 +398,23 @@ void ImGUISystem::Update_ImGui_Inventory()
 }
 
 //-----------------------------------------------------------------------------------------------
+void ImGUISystem::Update_ImGui_InventorySearch()
+{
+	if (!m_owner)			return;
+	if (!m_owner->m_player)	return;
+	InventorySystem* inventorySystem = m_owner->m_player->m_inventorySystem;
+	if (!inventorySystem)	return;
+
+	ImGui::Begin("InventorySearch");
+	ImGui::SetNextItemWidth(400.f);
+	if (ImGui::InputTextWithHint("##InventorySearch", "Search blocks...", inventorySystem->m_searchBuffer, sizeof(inventorySystem->m_searchBuffer)))
+	{
+		inventorySystem->SetSearchText(inventorySystem->m_searchBuffer);
+	}
+	ImGui::End();
+}
+
+//-----------------------------------------------------------------------------------------------
 ImVec4 ImGUISystem::ConvertRgba8ToVec4(Rgba8 const& color)
 {
 	ImVec4 result;

@@ -216,22 +216,57 @@ void Player::Update_WorldEditInteraction()
 	args.SetValue("y", Stringf("%i", lookAtCoords.y));
 	args.SetValue("z", Stringf("%i", lookAtCoords.z));
 
+	SelectionManager* selectionManager = nullptr;
+	if (m_game && m_game->m_editorSystem)
+	{
+		selectionManager = m_game->m_editorSystem->m_selectionManager;
+	}
+
+	if (m_game && m_game->m_editorSystem)
+	{
+		selectionManager = m_game->m_editorSystem->m_selectionManager;
+	}
+
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON))
 	{
-		if (lookAtCoords != NO_RAYCAST_RESULT)		g_engine->m_events->FireEvent("pos1", args);
+		// Selection handles get priority over the WorldEdit wand.
+		if (selectionManager)
+		{
+			if (selectionManager->IsSelectionPointHovered() || selectionManager->IsSelectionPointSelected())
+			{
+				return;
+			}
+		}
+
+		if (lookAtCoords != NO_RAYCAST_RESULT)
+		{
+			g_engine->m_events->FireEvent("pos1", args);
+		}
 	}
+
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_RIGHT_MOUSE_BUTTON))
 	{
-		if (lookAtCoords != NO_RAYCAST_RESULT)		g_engine->m_events->FireEvent("pos2", args);
+		if (lookAtCoords != NO_RAYCAST_RESULT)
+		{
+			g_engine->m_events->FireEvent("pos2", args);
+		}
 	}
 }
 
 //-------------------------------------------------------------------------
 void Player::Update_InventoryToggle()
 {
+	// Prioritize ImGui input focus before doing any of what is below this check
+	ImGuiIO& io = ImGui::GetIO();
+	if (io.WantTextInput)	return;
+
 	if (g_engine->m_input->WasKeyJustPressed('I'))		//TODO CHANGE TO E
 	{
 		m_inventorySystem->m_isOpen = !m_inventorySystem->m_isOpen;
+		if (m_inventorySystem->m_isOpen)
+		{
+			m_inventorySystem->Update_InventoryUI();
+		}
 	}
 }
 
@@ -620,7 +655,7 @@ BlockIterator Player::GetHighestSolidBlockBelowPlayer() const
 	}
 
 	for (int z = startZ; z >= 0; z--)
-	{
+	{	
 		IntVec3 blockCoords = IntVec3(cameraCoords.x, cameraCoords.y, z);
 		BlockIterator blockIterator = m_game->m_world->GetBlockIteratorAtGlobalCoords(blockCoords);
 		Block* block = blockIterator.GetBlock();

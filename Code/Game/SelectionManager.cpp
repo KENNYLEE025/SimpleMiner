@@ -4,6 +4,7 @@
 #include "Engine/Core/EngineCommon.hpp"
 #include "Engine/Core/EventSystem.hpp"
 #include "Engine/Core/Vertex.hpp"
+#include <Engine/Math/RaycastUtils.hpp>
 
 extern SelectionManager* g_selectionManager = nullptr;
 
@@ -34,6 +35,16 @@ void SelectionManager::SubscribeEvents()
 void SelectionManager::Update(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
+	
+	m_didConsumeSelectionPointInput = false;
+
+	if (!HasValidSelection())		return;
+
+	UpdateSelectionPointHover();
+	UpdateInputConsumption_SelectionPointInput();
+	UpdateSelectedSelectionPoint();
+	UpdateSelectionExtraction();
+
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -46,6 +57,7 @@ void SelectionManager::Render() const
 	if (!HasValidSelection())	return;
 
 	RenderSelectionOutline();
+	RenderSelectionNodes();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -61,6 +73,49 @@ void SelectionManager::RenderSelectionOutline() const
 	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
 
 	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::RenderSelectionNodes() const
+{
+	if (!HasValidSelection())	return;
+
+	std::vector<Vertex> verts;
+
+	for (int pointIndex = 0; pointIndex < NUM_SELECTION_POINTS; pointIndex++)
+	{
+		SelectionPoint point = (SelectionPoint)pointIndex;
+		AABB3 bounds = GetSelectionPointBounds(point);
+
+		Rgba8 color = Rgba8::YELLOW;
+
+		if (m_isSelectionPointHovered && m_hoveredSelectionPoint == point)
+		{
+			color = Rgba8::WHITE;
+		}
+
+		if (m_isSelectionPointSelected && m_selectedSelectionPoint == point)
+		{
+			color = Rgba8::MAGENTA;
+		}
+
+		AddVertsForAABB3D(verts, bounds, color);
+	}
+
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::WIREFRAME_CULL_NONE);
+	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
+
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+AABB3 SelectionManager::GetSelectionPointBounds(SelectionPoint point) const
+{
+	IntVec3 pointCoords = m_selectionPoints[point];
+	Vec3 selectionPointMins = Vec3((float)pointCoords.x, (float)pointCoords.y, (float)pointCoords.z);
+	Vec3 selectionPointMaxs = selectionPointMins + Vec3(1.f, 1.f, 1.f);
+	return AABB3(selectionPointMins, selectionPointMaxs);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -104,6 +159,12 @@ void SelectionManager::SetSelectionPositionOne(IntVec3 const& pos1)
 {
 	m_positionOne = pos1;
 	m_hasPositionOne = true;
+
+	if (HasValidSelection())
+	{
+		ExtractSelectionPoints();
+		m_needsSelectionExtraction = true;
+	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -111,16 +172,40 @@ void SelectionManager::SetSelectionPositionTwo(IntVec3 const& pos2)
 {
 	m_positionTwo = pos2;
 	m_hasPositionTwo = true;
+
+	if (HasValidSelection())
+	{
+		ExtractSelectionPoints();
+		m_needsSelectionExtraction = true;
+	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::ClearSelection()
 {
+	// Clear Positions and Status Check for Positions
 	m_positionOne = IntVec3::ZERO;
 	m_positionTwo = IntVec3::ZERO;
-
 	m_hasPositionOne = false;
 	m_hasPositionTwo = false;
+
+	// Clear Flags For Block Extraction
+	m_hasExtractedSelection = false;
+	m_needsSelectionExtraction = false;
+
+	// Clear Block Selection Contents
+	m_selection.m_blockProperties.clear();
+	m_selection.m_dimensions = IntVec3::ZERO;
+	m_selection.m_sourceWorldMins = IntVec3::ZERO;
+	m_selection.m_sourceWorldMaxs = IntVec3::ZERO;
+
+	// Clear Selection Point Statuses
+	m_isSelectionPointHovered = false;
+	m_isSelectionPointSelected = false;
+
+	// Clear Selection Points 
+	m_hoveredSelectionPoint = NUM_SELECTION_POINTS;
+	m_selectedSelectionPoint = NUM_SELECTION_POINTS;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -192,6 +277,25 @@ void SelectionManager::ExtractSelection()
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::ExtractSelectionPoints()
+{
+	if (!HasValidSelection())	return;
+
+	IntVec3 selectionMins = GetSelectionMins();
+	IntVec3 selectionMaxs = GetSelectionMaxs();
+
+	m_selectionPoints[SELECTION_POINT_BOTTOM_SOUTH_WEST] = IntVec3(selectionMins.x, selectionMins.y, selectionMins.z);
+	m_selectionPoints[SELECTION_POINT_BOTTOM_SOUTH_EAST] = IntVec3(selectionMaxs.x, selectionMins.y, selectionMins.z);
+	m_selectionPoints[SELECTION_POINT_BOTTOM_NORTH_EAST] = IntVec3(selectionMaxs.x, selectionMaxs.y, selectionMins.z);
+	m_selectionPoints[SELECTION_POINT_BOTTOM_NORTH_WEST] = IntVec3(selectionMins.x, selectionMaxs.y, selectionMins.z);
+	
+	m_selectionPoints[SELECTION_POINT_TOP_SOUTH_WEST] = IntVec3(selectionMins.x, selectionMins.y, selectionMaxs.z);
+	m_selectionPoints[SELECTION_POINT_TOP_SOUTH_EAST] = IntVec3(selectionMaxs.x, selectionMins.y, selectionMaxs.z);
+	m_selectionPoints[SELECTION_POINT_TOP_NORTH_EAST] = IntVec3(selectionMaxs.x, selectionMaxs.y, selectionMaxs.z);
+	m_selectionPoints[SELECTION_POINT_TOP_NORTH_WEST] = IntVec3(selectionMins.x, selectionMaxs.y, selectionMaxs.z);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 BlockSelection const* SelectionManager::GetExtractedSelection() const
 {
 	if (!m_hasExtractedSelection)	return nullptr;
@@ -212,6 +316,88 @@ bool SelectionManager::HasExtractedSelection() const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+SelectionPoint SelectionManager::GetSelectionPointFlippedX(SelectionPoint pointToFlip) const
+{
+	switch (pointToFlip)
+	{
+		case SELECTION_POINT_BOTTOM_SOUTH_WEST:		return SELECTION_POINT_BOTTOM_SOUTH_EAST;
+		case SELECTION_POINT_BOTTOM_SOUTH_EAST:		return SELECTION_POINT_BOTTOM_SOUTH_WEST;
+
+		case SELECTION_POINT_BOTTOM_NORTH_WEST:		return SELECTION_POINT_BOTTOM_NORTH_EAST;
+		case SELECTION_POINT_BOTTOM_NORTH_EAST:		return SELECTION_POINT_BOTTOM_NORTH_WEST;
+
+		case SELECTION_POINT_TOP_SOUTH_WEST:		return SELECTION_POINT_TOP_SOUTH_EAST;
+		case SELECTION_POINT_TOP_SOUTH_EAST:		return SELECTION_POINT_TOP_SOUTH_WEST;
+
+		case SELECTION_POINT_TOP_NORTH_WEST:		return SELECTION_POINT_TOP_NORTH_EAST;
+		case SELECTION_POINT_TOP_NORTH_EAST:		return SELECTION_POINT_TOP_NORTH_WEST;
+
+		default:									return pointToFlip;
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+SelectionPoint SelectionManager::GetSelectionPointFlippedY(SelectionPoint pointToFlip) const
+{
+	switch (pointToFlip)
+	{
+		case SELECTION_POINT_BOTTOM_SOUTH_WEST:		return SELECTION_POINT_BOTTOM_NORTH_WEST;
+		case SELECTION_POINT_BOTTOM_NORTH_WEST:		return SELECTION_POINT_BOTTOM_SOUTH_WEST;
+
+		case SELECTION_POINT_BOTTOM_SOUTH_EAST:		return SELECTION_POINT_BOTTOM_NORTH_EAST;
+		case SELECTION_POINT_BOTTOM_NORTH_EAST:		return SELECTION_POINT_BOTTOM_SOUTH_EAST;
+
+		case SELECTION_POINT_TOP_SOUTH_WEST:		return SELECTION_POINT_TOP_NORTH_WEST;
+		case SELECTION_POINT_TOP_NORTH_WEST:		return SELECTION_POINT_TOP_SOUTH_WEST;
+
+		case SELECTION_POINT_TOP_SOUTH_EAST:		return SELECTION_POINT_TOP_NORTH_EAST;
+		case SELECTION_POINT_TOP_NORTH_EAST:		return SELECTION_POINT_TOP_SOUTH_EAST;
+
+		default:									return pointToFlip;
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+SelectionPoint SelectionManager::GetSelectionPointFlippedZ(SelectionPoint pointToFlip) const
+{
+	switch (pointToFlip)
+	{
+		case SELECTION_POINT_BOTTOM_SOUTH_WEST:		return SELECTION_POINT_TOP_SOUTH_WEST;
+		case SELECTION_POINT_TOP_SOUTH_WEST:		return SELECTION_POINT_BOTTOM_SOUTH_WEST;
+
+		case SELECTION_POINT_BOTTOM_SOUTH_EAST:		return SELECTION_POINT_TOP_SOUTH_EAST;
+		case SELECTION_POINT_TOP_SOUTH_EAST:		return SELECTION_POINT_BOTTOM_SOUTH_EAST;
+
+		case SELECTION_POINT_BOTTOM_NORTH_WEST:		return SELECTION_POINT_TOP_NORTH_WEST;
+		case SELECTION_POINT_TOP_NORTH_WEST:		return SELECTION_POINT_BOTTOM_NORTH_WEST;
+
+		case SELECTION_POINT_BOTTOM_NORTH_EAST:		return SELECTION_POINT_TOP_NORTH_EAST;
+		case SELECTION_POINT_TOP_NORTH_EAST:		return SELECTION_POINT_BOTTOM_NORTH_EAST;
+
+		default:									return pointToFlip;
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::DeselectSelectionPoint()
+{
+	m_selectedSelectionPoint = NUM_SELECTION_POINTS;
+	m_isSelectionPointSelected = false;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool SelectionManager::IsSelectionPointHovered() const
+{
+	return m_isSelectionPointHovered;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool SelectionManager::IsSelectionPointSelected() const
+{
+	return m_isSelectionPointSelected;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 IntVec3 SelectionManager::GetSelectionMins() const
 {
 	IntVec3 mins;
@@ -229,6 +415,233 @@ IntVec3 SelectionManager::GetSelectionMaxs() const
 	maxs.y = GetMax(m_positionOne.y, m_positionTwo.y);
 	maxs.z = GetMax(m_positionOne.z, m_positionTwo.z);
 	return maxs;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+IntVec3 SelectionManager::GetSelectionPoint(SelectionPoint point) const
+{
+	return m_selectionPoints[point];
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::SetSelectionPoint(SelectionPoint point, IntVec3 const& newPosition)
+{
+	if (!HasValidSelection())	return;
+
+	IntVec3 mins = GetSelectionMins();
+	IntVec3 maxs = GetSelectionMaxs();
+
+	switch (point)
+	{
+		case SELECTION_POINT_BOTTOM_SOUTH_WEST:
+			mins.x = newPosition.x;
+			mins.y = newPosition.y;
+			mins.z = newPosition.z;
+			break;
+
+		case SELECTION_POINT_BOTTOM_SOUTH_EAST:
+			maxs.x = newPosition.x;
+			mins.y = newPosition.y;
+			mins.z = newPosition.z;
+			break;
+
+		case SELECTION_POINT_BOTTOM_NORTH_EAST:
+			maxs.x = newPosition.x;
+			maxs.y = newPosition.y;
+			mins.z = newPosition.z;
+			break;
+
+		case SELECTION_POINT_BOTTOM_NORTH_WEST:
+			mins.x = newPosition.x;
+			maxs.y = newPosition.y;
+			mins.z = newPosition.z;
+			break;
+
+		case SELECTION_POINT_TOP_SOUTH_WEST:
+			mins.x = newPosition.x;
+			mins.y = newPosition.y;
+			maxs.z = newPosition.z;
+			break;
+
+		case SELECTION_POINT_TOP_SOUTH_EAST:
+			maxs.x = newPosition.x;
+			mins.y = newPosition.y;
+			maxs.z = newPosition.z;
+			break;
+
+		case SELECTION_POINT_TOP_NORTH_EAST:
+			maxs.x = newPosition.x;
+			maxs.y = newPosition.y;
+			maxs.z = newPosition.z;
+			break;
+
+		case SELECTION_POINT_TOP_NORTH_WEST:
+			mins.x = newPosition.x;
+			maxs.y = newPosition.y;
+			maxs.z = newPosition.z;
+			break;
+	}
+
+	// X flip check
+	if (mins.x > maxs.x)
+	{
+		int temp = mins.x;
+		mins.x = maxs.x;
+		maxs.x = temp;
+
+		m_selectedSelectionPoint = GetSelectionPointFlippedX(m_selectedSelectionPoint);
+	}
+
+	// Y flip check
+	if (mins.y > maxs.y)
+	{
+		int temp = mins.y;
+		mins.y = maxs.y;
+		maxs.y = temp;
+
+		m_selectedSelectionPoint = GetSelectionPointFlippedY(m_selectedSelectionPoint);
+	}
+
+	// Z flip check
+	if (mins.z > maxs.z)
+	{
+		int temp = mins.z;
+		mins.z = maxs.z;
+		maxs.z = temp;
+
+		m_selectedSelectionPoint = GetSelectionPointFlippedZ(m_selectedSelectionPoint);
+	}
+
+	m_positionOne = mins;
+	m_positionTwo = maxs;
+
+	ExtractSelectionPoints();
+	m_needsSelectionExtraction = true;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::UpdateSelectionExtraction()
+{
+	if (!m_needsSelectionExtraction)	return;
+	if (!HasValidSelection())			return;
+
+	ExtractSelection();
+
+	m_needsSelectionExtraction = false;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::UpdateSelectionPointHover()
+{
+	m_isSelectionPointHovered = false;
+	m_hoveredSelectionPoint = NUM_SELECTION_POINTS;
+
+	if (!HasValidSelection())	return;
+	if (!m_owner)				return;
+	if (!m_owner->m_game)		return;
+
+	Player* player = m_owner->m_game->m_player;
+	if (!player)	return;
+
+	Vec3 rayStart = player->m_position;
+	Vec3 rayForward = player->m_orientation.GetForwardDir_IFwd_JLeft_KUp();
+
+	float maxDistance = 20.f;
+	float closestDistance = maxDistance;
+
+	for (int pointIndex = 0; pointIndex < NUM_SELECTION_POINTS; pointIndex++)
+	{
+		SelectionPoint point = (SelectionPoint)pointIndex;
+		AABB3 bounds = GetSelectionPointBounds(point);
+		RaycastResult3D result = RaycastVsAABB3D(rayStart, rayForward, maxDistance, bounds);
+
+		if (!result.m_didImpact)					continue;
+		if (result.m_impactDist >= closestDistance)	continue;
+
+		closestDistance = result.m_impactDist;
+		m_hoveredSelectionPoint = point;
+		m_isSelectionPointHovered = true;
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool SelectionManager::UpdateInputConsumption_SelectionPointInput()
+{
+	if (!g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON))		return false;
+
+	// Clicking a hovered handle selects it.
+	if (m_isSelectionPointHovered)
+	{
+		m_selectedSelectionPoint = m_hoveredSelectionPoint;
+		m_isSelectionPointSelected = true;
+
+		m_didConsumeSelectionPointInput = true;
+		return true;
+	}
+
+	// If a handle was already selected, clicking anywhere else deselects it.
+	if (m_isSelectionPointSelected)
+	{
+		DeselectSelectionPoint();
+		m_didConsumeSelectionPointInput = true;
+		return true;
+	}
+
+	// Nothing selection-related happened.
+	return false;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::UpdateSelectedSelectionPoint()
+{
+	if (!m_isSelectionPointSelected)	return;
+
+	IntVec3 point = GetSelectionPoint(m_selectedSelectionPoint);
+	bool didMovePoint = false;
+
+	// X Axis
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_RIGHTARROW))
+	{
+		point.x++;
+		didMovePoint = true;
+	}
+
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFTARROW))
+	{
+		point.x--;
+		didMovePoint = true;
+	}
+
+	// Y Axis
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_UPARROW))
+	{
+		point.y++;
+		didMovePoint = true;
+	}
+
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_DOWNARROW))
+	{
+		point.y--;
+		didMovePoint = true;
+	}
+
+	// Z Axis
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_PAGE_UP))
+	{
+		point.z++;
+		didMovePoint = true;
+	}
+
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_PAGE_DOWN))
+	{
+		point.z--;
+		didMovePoint = true;
+	}
+
+	if (didMovePoint)
+	{
+		SetSelectionPoint(m_selectedSelectionPoint, point);
+	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -324,7 +737,6 @@ void SelectionManager::OnCommand_pos1(EventArgs& args)
 		
 		SetSelectionPositionOne(selectionPosition);
 		PrintVoxelVolumeSelection();
-		ExtractSelection();
 		return;
 	}
 
@@ -339,7 +751,6 @@ void SelectionManager::OnCommand_pos1(EventArgs& args)
 
 		SetSelectionPositionOne(selectionPosition);
 		PrintVoxelVolumeSelection();
-		ExtractSelection();
 		return;
 	}
 

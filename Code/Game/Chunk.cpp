@@ -375,11 +375,8 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 		{
 			float globalX = (float)(chunkCoords.x * CHUNK_SIZE_X + x);
 			float globalY = (float)(chunkCoords.y * CHUNK_SIZE_Y + y);
-
 			int columnIndex = y * CHUNK_SIZE_X + x;
-
-			TerrainColumnData& columnData =
-				m_terrainColumnData[columnIndex];
+			TerrainColumnData& columnData = m_terrainColumnData[columnIndex];
 
 #pragma region TerrainGeneration
 
@@ -397,17 +394,22 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 			float rawWeirdnessNoise		= Compute2dPerlinNoise(globalX, globalY, m_pvNoiseScale, m_pvNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed + 3);
 			float rawTemperatureNoise	= Compute2dPerlinNoise(globalX, globalY, m_temperatureNoiseScale, m_temperatureNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed + 4);
 			float rawHumidityNoise		= Compute2dPerlinNoise(globalX, globalY, m_humidityNoiseScale, m_humidityNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed + 5);
-			float peaksAndValleys		= 1.f - AbsValue(3.f * AbsValue(rawWeirdnessNoise) - 2.f);
+			float rawPeaksAndValleysNoise		= 1.f - AbsValue(3.f * AbsValue(rawWeirdnessNoise) - 2.f);
 
 			columnData.m_density			= rawDensityNoise;
 			columnData.m_continentalness	= rawContinentNoise;
 			columnData.m_erosion			= rawErosionNoise;
 			columnData.m_weirdness			= rawWeirdnessNoise;
-			columnData.m_peaksAndValleys	= peaksAndValleys;
+			columnData.m_peaksAndValleys	= rawPeaksAndValleysNoise;
 			columnData.m_temperature		= rawTemperatureNoise;
 			columnData.m_humidity			= rawHumidityNoise;
-
 			columnData.m_terrainHeight = (int)floorf((float)m_densityTerrainHeight + rawDensityNoise * m_densityTerrainAmplitude);
+
+			ContinentalnessCategory continentialnessCategory	= GetContinentalnessCategory(rawContinentNoise);
+			ErosionCategory erosionCategory						= GetErosionCategory(rawErosionNoise);
+			HumidityCategory humidityCategory					= GetHumidityCategory(rawTemperatureNoise);
+			TemperatureCategory temperatureCategory				= GetTemperatureCategory(rawTemperatureNoise);
+			PeaksAndValleysCategory peaksAndValleysCategory		= GetPeaksAndValleysCategory(rawPeaksAndValleysNoise);
 
 #pragma endregion TerrainGeneration
 		}
@@ -427,7 +429,7 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 				unsigned char& blockID = m_blocks[blockIndex].m_blockID;
 				
 #pragma region BlockPlacement
-				blockID = globalCoords.z <= terrainHeight ? STONE : AIR;
+				blockID = globalCoords.z <= terrainHeight ? (unsigned char)STONE : (unsigned char)AIR;
 				
 				// Sea Level Overlap
 				if (m_isSeaEnabled && globalCoords.z < m_seaLevel && blockID == AIR)
@@ -1252,6 +1254,18 @@ TerrainColumnData const* Chunk::GetTerrainColumnData(IntVec3 const& globalCoords
 }
 
 //-------------------------------------------------------------------------
+ContinentalnessCategory Chunk::GetContinentalnessCategory(float rawContinentalnessValue)
+{
+	if (rawContinentalnessValue < CONTINENTIALNESS_L1)	return MUSHROOM_FIELDS;
+	if (rawContinentalnessValue < CONTINENTIALNESS_L2)	return DEEP_OCEAN;
+	if (rawContinentalnessValue < CONTINENTIALNESS_L3)	return OCEAN;
+	if (rawContinentalnessValue < CONTINENTIALNESS_L4)	return COAST;
+	if (rawContinentalnessValue < CONTINENTIALNESS_L5)	return NEAR_INLAND;
+	if (rawContinentalnessValue < CONTINENTIALNESS_L6)	return MID_INLAND;
+	return FAR_INLAND;
+}
+
+//-------------------------------------------------------------------------
 ErosionCategory Chunk::GetErosionCategory(float rawErosionValue)
 {
 	if (rawErosionValue < MIN_EROSION_L1) return E0;
@@ -1288,6 +1302,48 @@ PeaksAndValleysCategory Chunk::GetPeaksAndValleysCategory(float rawPeaksAndValle
 	if (rawPeaksAndValleysValue < MIN_PEAKS_AND_VALLEYS_L3) return MID;
 	if (rawPeaksAndValleysValue < MIN_PEAKS_AND_VALLEYS_L4) return HIGH;
 	return PEAKS;
+}
+
+//-------------------------------------------------------------------------
+BiomeType Chunk::GetBiomeTypeCategory(ContinentalnessCategory continentialnessCategory, ErosionCategory erosionCategory, HumidityCategory humidityCategory, TemperatureCategory temperatureCategory, PeaksAndValleysCategory peaksAndValleysCategory)
+{
+	if (IsInlandBiome(continentialnessCategory))
+	{
+		if (peaksAndValleysCategory == VALLEYS)
+		{
+			if (continentialnessCategory == COAST)
+			{
+				// TODO: return beach biomes
+			}
+		}
+		else if (peaksAndValleysCategory == LOW)
+		{
+			if (continentialnessCategory == COAST)
+			{
+				// TODO: return beach biomes
+			}
+		}
+		else if (peaksAndValleysCategory == MID)
+		{
+
+		}
+		else if (peaksAndValleysCategory == HIGH)
+		{
+
+		}
+		else if (peaksAndValleysCategory == PEAKS)
+		{
+
+		}
+	}
+
+	return BiomeType::PLAINS;
+}
+
+//-------------------------------------------------------------------------
+bool Chunk::IsInlandBiome(ContinentalnessCategory continentialnessCategory) const
+{
+	return continentialnessCategory == COAST || continentialnessCategory == NEAR_INLAND || continentialnessCategory == MID_INLAND || continentialnessCategory == FAR_INLAND;
 }
 
 //-------------------------------------------------------------------------

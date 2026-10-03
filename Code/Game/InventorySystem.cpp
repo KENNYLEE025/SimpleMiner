@@ -34,6 +34,8 @@ void InventorySystem::ImportBlocksToInventory_Default()
 
 		m_inventorySlots.push_back(slot);
 	}
+
+	Update_InventorySearch();
 }
 
 //-------------------------------------------------------------------------
@@ -46,16 +48,18 @@ void InventorySystem::SelectHotbarSlot(int slotIndex)
 }
 
 //-------------------------------------------------------------------------
-void InventorySystem::InitializeInventoryUI()
+void InventorySystem::Update_InventoryUI()
 {
+	m_inventoryVerts.clear();
+
 	AABB2 selectionClickBox = AABB2(Vec2(-1.f, -1.f), Vec2(1.f, 1.f));
 	float blockScale = 25.f;
 
 	Camera* screenCamera = m_player->m_game->m_screenCamera;
-	Vec3 cameraMins = Vec3(screenCamera->GetOrthoBottomLeft().x, screenCamera->GetOrthoBottomLeft().y, 0.f);
-	Vec3 cameraMaxs = Vec3(screenCamera->GetOrthoTopRight().x, screenCamera->GetOrthoTopRight().y, 0.f);
-	Vec3 screenCenter = Vec3((cameraMaxs - cameraMins) * 0.5f);
-	Vec2 screenCenterXY = Vec2(screenCenter.x, screenCenter.y);
+	Vec3 cameraMins			= Vec3(screenCamera->GetOrthoBottomLeft().x, screenCamera->GetOrthoBottomLeft().y, 0.f);
+	Vec3 cameraMaxs			= Vec3(screenCamera->GetOrthoTopRight().x, screenCamera->GetOrthoTopRight().y, 0.f);
+	Vec3 screenCenter		= Vec3((cameraMaxs - cameraMins) * 0.5f);
+	Vec2 screenCenterXY		= Vec2(screenCenter.x, screenCenter.y);
 
 	SpriteSheet* spritesheet = m_player->m_game->m_world->m_spriteSheet;
 	GUARANTEE_OR_DIE(spritesheet, "Spritesheet not found; make sure to import it to World.cpp");
@@ -84,27 +88,32 @@ void InventorySystem::InitializeInventoryUI()
 
 	Vec2 spacing = Vec2(10.f, 10.f);
 
-	int blockDefinitionIndex = 1;
-	int blockDefinitionSize = (int)m_inventorySlots.size();
+	int filteredIndex = 0;
+	int filteredInventorySize = (int)m_filteredInventorySlotIndexes.size();
+
 	float spritesPerRow = (float)spritesheet->GetSpritesPerRow();
 	float spritesPerColumn = (float)spritesheet->GetSpritesPerColumn();
+	
 	float iconSize = blockScale * 2.f;
 
 	for (int y = -1; y <= 1; y++)
 	{
 		for (int x = -4; x <= 4; x++)
 		{
-			if (blockDefinitionIndex >= blockDefinitionSize)
+			if (filteredIndex >= filteredInventorySize)
 			{
 				g_engine->m_renderer->BindTexture(nullptr);
 				return;
 			}
 
-			unsigned char blockID = m_inventorySlots[blockDefinitionIndex].m_blockID;
+			int inventoryIndex = m_filteredInventorySlotIndexes[filteredIndex];
+			InventorySlot& inventorySlot = m_inventorySlots[inventoryIndex];
+			unsigned char blockID = inventorySlot.m_blockID;
+
 			BlockDefinition* blockDefinition = BlockDefinition::GetByID(blockID);
 			if (!blockDefinition)
 			{
-				blockDefinitionIndex++;
+				filteredIndex++;
 				continue;
 			}
 
@@ -137,14 +146,13 @@ void InventorySystem::InitializeInventoryUI()
 			Vec2 localBottomLeft = Vec2(-1.f, -1.f) * blockScale + screenCenterXY + Vec2(offsetSpacing.x, offsetSpacing.y);
 			Vec2 localTopRight = Vec2(1.f, 1.f) * blockScale + screenCenterXY + Vec2(offsetSpacing.x, offsetSpacing.y);
 
-			InventorySlot& inventorySlot = m_inventorySlots[blockDefinitionIndex];
 			inventorySlot.m_buttonBounds = AABB2(localBottomLeft, localTopRight);
 
 			AddVertsForQuad2D(m_inventoryVerts, bottomLeftPosition_left, bottomRightPosition_left, topRightPosition_left, topLeftPosition_left, weColor, AABB2(westUVMins, westUVMaxs) );
 			AddVertsForQuad2D(m_inventoryVerts, bottomLeftPosition_top, bottomRightPosition_top, topRightPosition_top, topLeftPosition_top, tbColor, AABB2(topUVMins, topUVMaxs));
 			AddVertsForQuad2D(m_inventoryVerts, bottomLeftPosition_north, bottomRightPosition_north, topRightPosition_north, topLeftPosition_north, nsColor, AABB2(northUVMins, northUVMaxs));
 
-			blockDefinitionIndex++;
+			filteredIndex++;
 		}
 	}
 
@@ -225,6 +233,12 @@ void InventorySystem::InitializeHotbar()
 }
 
 //-------------------------------------------------------------------------
+void InventorySystem::ClearInventory()
+{
+	m_inventorySlots.clear();
+}
+
+//-------------------------------------------------------------------------
 void InventorySystem::Update(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
@@ -241,11 +255,22 @@ void InventorySystem::Update(float deltaSeconds)
 
 	for (int slotIndex = 0; slotIndex < (int)m_inventorySlots.size(); slotIndex++)
 	{
-		InventorySlot& slot = m_inventorySlots[slotIndex];
+		m_inventorySlots[slotIndex].m_isHovered = false;
+	}
+
+	for (int filteredIndex = 0; filteredIndex < (int)m_filteredInventorySlotIndexes.size(); filteredIndex++)
+	{
+		int inventoryIndex = m_filteredInventorySlotIndexes[filteredIndex];
+		InventorySlot& slot = m_inventorySlots[inventoryIndex];
 		slot.m_isHovered = slot.m_buttonBounds.IsPointInside(mousePosition);
 	}
 
 	Update_PlayerSelection();
+
+	if (m_player->m_game->m_imGuiSystem)
+	{
+		m_player->m_game->m_imGuiSystem->Update_ImGui_InventorySearch();
+	}
 }
 
 //-------------------------------------------------------------------------
@@ -255,11 +280,13 @@ void InventorySystem::Update_PlayerSelection()
 
 	int hoveredInventorySlotIndex = -1;
 
-	for (int inventorySlotIndex = 0; inventorySlotIndex < (int)m_inventorySlots.size(); inventorySlotIndex++)
+	for (int filteredIndex = 0; filteredIndex < (int)m_filteredInventorySlotIndexes.size(); filteredIndex++)
 	{
-		if (m_inventorySlots[inventorySlotIndex].m_isHovered)
+		int inventoryIndex = m_filteredInventorySlotIndexes[filteredIndex];
+
+		if (m_inventorySlots[inventoryIndex].m_isHovered)
 		{
-			hoveredInventorySlotIndex = inventorySlotIndex;
+			hoveredInventorySlotIndex = inventoryIndex;
 			break;
 		}
 	}
@@ -268,21 +295,53 @@ void InventorySystem::Update_PlayerSelection()
 
 	int hotbarSlotIndex = -1;
 
-	if (g_engine->m_input->WasKeyJustPressed('1'))		hotbarSlotIndex = 0;
-	else if (g_engine->m_input->WasKeyJustPressed('2'))	hotbarSlotIndex = 1;
-	else if (g_engine->m_input->WasKeyJustPressed('3'))	hotbarSlotIndex = 2;
-	else if (g_engine->m_input->WasKeyJustPressed('4'))	hotbarSlotIndex = 3;
-	else if (g_engine->m_input->WasKeyJustPressed('5'))	hotbarSlotIndex = 4;
-	else if (g_engine->m_input->WasKeyJustPressed('6'))	hotbarSlotIndex = 5;
-	else if (g_engine->m_input->WasKeyJustPressed('7'))	hotbarSlotIndex = 6;
-	else if (g_engine->m_input->WasKeyJustPressed('8'))	hotbarSlotIndex = 7;
-	else if (g_engine->m_input->WasKeyJustPressed('9'))	hotbarSlotIndex = 8;
+	if (g_engine->m_input->WasKeyJustPressed('1'))			hotbarSlotIndex = 0;
+	else if (g_engine->m_input->WasKeyJustPressed('2'))		hotbarSlotIndex = 1;
+	else if (g_engine->m_input->WasKeyJustPressed('3'))		hotbarSlotIndex = 2;
+	else if (g_engine->m_input->WasKeyJustPressed('4'))		hotbarSlotIndex = 3;
+	else if (g_engine->m_input->WasKeyJustPressed('5'))		hotbarSlotIndex = 4;
+	else if (g_engine->m_input->WasKeyJustPressed('6'))		hotbarSlotIndex = 5;
+	else if (g_engine->m_input->WasKeyJustPressed('7'))		hotbarSlotIndex = 6;
+	else if (g_engine->m_input->WasKeyJustPressed('8'))		hotbarSlotIndex = 7;
+	else if (g_engine->m_input->WasKeyJustPressed('9'))		hotbarSlotIndex = 8;
 
 	if (hotbarSlotIndex == -1)	return;
 
 	InventorySlot const& inventorySlot = m_inventorySlots[hoveredInventorySlotIndex];
 	SetHotbarSlot(hotbarSlotIndex, inventorySlot.m_blockID, inventorySlot.m_stackCount);
 	m_selectedHotbarSlotIndex = hotbarSlotIndex;
+}
+
+//-------------------------------------------------------------------------
+void InventorySystem::Update_InventorySearch()
+{
+	m_filteredInventorySlotIndexes.clear();
+
+	for (int inventoryIndex = 0; inventoryIndex < (int)m_inventorySlots.size(); inventoryIndex++)
+	{
+		InventorySlot const& inventorySlot = m_inventorySlots[inventoryIndex];
+		BlockDefinition* blockDefinition = BlockDefinition::GetByID(inventorySlot.m_blockID);
+		if (!blockDefinition)	continue;
+
+		std::string blockName = blockDefinition->m_name;
+		std::string searchText = m_searchText;
+
+		for (int characterIndex = 0; characterIndex < (int)blockName.size(); characterIndex++)
+		{
+			blockName[characterIndex] = (char)tolower(blockName[characterIndex]);
+		}
+
+		for (int characterIndex = 0; characterIndex < (int)searchText.size(); characterIndex++)
+		{
+			searchText[characterIndex] = (char)tolower(searchText[characterIndex]);
+		}
+
+		// If no input was in the serach text OR if we actually found a match (npos = no position)
+		if (searchText.empty() || blockName.find(searchText) != std::string::npos)
+		{
+			m_filteredInventorySlotIndexes.push_back(inventoryIndex);
+		}
+	}
 }
 
 //-------------------------------------------------------------------------
@@ -293,6 +352,14 @@ void InventorySystem::SetHotbarSlot(int hotbarSlotIndex, unsigned char blockID, 
 
 	m_hotbarSlots[hotbarSlotIndex].m_blockID = blockID;
 	m_hotbarSlots[hotbarSlotIndex].m_stackCount = stackCount;
+}
+
+//-------------------------------------------------------------------------
+void InventorySystem::SetSearchText(std::string const& searchText)
+{
+	m_searchText = searchText;
+	Update_InventorySearch();
+	Update_InventoryUI();
 }
 
 //-------------------------------------------------------------------------
@@ -332,9 +399,10 @@ void InventorySystem::Render_BlockList() const
 	// Hover Highlights
 	std::vector<Vertex> hoverVerts;
 
-	for (int slotIndex = 0; slotIndex < (int)m_inventorySlots.size(); slotIndex++)
+	for (int filteredSlotIndex = 0; filteredSlotIndex < (int)m_filteredInventorySlotIndexes.size(); filteredSlotIndex++)
 	{
-		InventorySlot const& slot = m_inventorySlots[slotIndex];
+		int inventoryIndex = m_filteredInventorySlotIndexes[filteredSlotIndex];
+		InventorySlot const& slot = m_inventorySlots[inventoryIndex];
 		if (!slot.m_isHovered)		continue;
 		
 		AddVertsForAABB2D(hoverVerts, slot.m_buttonBounds, HOVER_COLOR);
@@ -347,12 +415,6 @@ void InventorySystem::Render_BlockList() const
 	g_engine->m_renderer->BindTexture(&spritesheet->GetTexture());
 	g_engine->m_renderer->DrawVertexArray((int)m_inventoryVerts.size(), m_inventoryVerts.data());
 	g_engine->m_renderer->BindTexture(nullptr);
-}
-
-//-------------------------------------------------------------------------
-void InventorySystem::ClearInventory()
-{
-	m_inventorySlots.clear();
 }
 
 //-------------------------------------------------------------------------

@@ -4,6 +4,8 @@
 
 #include "Engine/Math/AABB2.hpp"
 #include "Engine/Core/Rgba8.hpp"
+
+#include <string>
 #include <vector>
 
 class Player;
@@ -28,15 +30,18 @@ public:
 	~InventorySystem();
 
 	// Startup Helper Functions
-	void		ImportBlocksToInventory_Default();
-	void		InitializeInventoryUI();
+	void			ImportBlocksToInventory_Default();
 
 	// void Render_InventoryBackground() const;
 
-	void Update(float deltaSeconds);
-	void Update_PlayerSelection();
+	void			Update(float deltaSeconds);
+	void			Update_PlayerSelection();
+	void			Update_InventorySearch();
+	void			Update_InventoryUI();
 
-	void SetHotbarSlot(int hotbarSlotIndex, unsigned char blockID, int stackCount);
+	void			SetHotbarSlot(int hotbarSlotIndex, unsigned char blockID, int stackCount);
+	void			SetSearchText(std::string const& searchText);
+
 
 	// Selected Block Helper Functions
 	void			SelectHotbarSlot(int slotIndex);
@@ -65,7 +70,14 @@ public:
 	Player* m_player = nullptr;
 
 	std::vector<InventorySlot> m_inventorySlots;
+
+	// Search Variables
+	std::vector<int> m_filteredInventorySlotIndexes;
+	char m_searchBuffer[128] = {};						// Buffer from ImGUI for Search
+	std::string m_searchText;							// Actual search
+
 	InventorySlot m_hotbarSlots[HOTBAR_SLOT_COUNT];
+	unsigned int m_startingInventoryIndex = 0;
 
 	int m_selectedHotbarSlotIndex = 0;
 
