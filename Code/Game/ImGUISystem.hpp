@@ -55,6 +55,8 @@ private:
 	// Validation Check Functions - Subsystems
 	bool		IsClipboardManagerValid() const;
 
+	std::string GetBlockDisplayName(unsigned char blockID, unsigned char variant) const;
+
 	// Miscellaneous Helper Functions
 	ImVec4		ConvertRgba8ToVec4(Rgba8 const& color);
 

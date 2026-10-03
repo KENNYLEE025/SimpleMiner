@@ -24,15 +24,36 @@ InventorySystem::~InventorySystem()
 void InventorySystem::ImportBlocksToInventory_Default()
 {
 	ClearInventory();
-	std::vector<unsigned char> defaultBlockIDs = GetDefaultBlockIDs();
-
-	for (int blockIndex = 0; blockIndex < (int)defaultBlockIDs.size(); blockIndex++)
+	
+	for (BlockDefinition* blockDefinition : BlockDefinition::s_definitions)
 	{
-		InventorySlot slot;
-		slot.m_blockID = defaultBlockIDs[blockIndex];
-		slot.m_stackCount = -1;
+		if (!blockDefinition)	continue;
+		if (blockDefinition->m_blockID == AIR)	continue;
 
-		m_inventorySlots.push_back(slot);
+		// Non-variants check
+		if (blockDefinition->m_variants.empty())
+		{
+			InventorySlot slot;
+
+			slot.m_blockID = (unsigned char)blockDefinition->m_blockID;
+			slot.m_variant = 0;
+			slot.m_stackCount = -1;
+
+			m_inventorySlots.push_back(slot);
+		}
+		// Variant checks
+		else
+		{
+			for (BlockVariantDefinition const& variantDefinition : blockDefinition->m_variants)
+			{
+				InventorySlot slot;
+				slot.m_blockID = (unsigned char)blockDefinition->m_blockID;
+				slot.m_variant = variantDefinition.m_variant;
+				slot.m_stackCount = -1;
+
+				m_inventorySlots.push_back(slot);
+			}
+		}
 	}
 
 	Update_InventorySearch();
@@ -117,14 +138,27 @@ void InventorySystem::Update_InventoryUI()
 				continue;
 			}
 
-			Vec2 northUVMins = Vec2((float)blockDefinition->m_northSpriteCoords.x / spritesPerRow, (float)blockDefinition->m_northSpriteCoords.y / spritesPerColumn);
-			Vec2 northUVMaxs = Vec2(((float)blockDefinition->m_northSpriteCoords.x + 1.f) / spritesPerRow, ((float)blockDefinition->m_northSpriteCoords.y + 1.f) / spritesPerColumn);
+			BlockVariantDefinition const* variantDefinition = blockDefinition->GetByVariant(inventorySlot.m_variant);
 
-			Vec2 westUVMins = Vec2((float)blockDefinition->m_westSpriteCoords.x / spritesPerRow, (float)blockDefinition->m_westSpriteCoords.y / spritesPerColumn);
-			Vec2 westUVMaxs = Vec2(((float)blockDefinition->m_westSpriteCoords.x + 1.f) / spritesPerRow, ((float)blockDefinition->m_westSpriteCoords.y + 1.f) / spritesPerColumn);
+			IntVec2 northSpriteCoords = blockDefinition->m_northSpriteCoords;
+			IntVec2 westSpriteCoords = blockDefinition->m_westSpriteCoords;
+			IntVec2 topSpriteCoords = blockDefinition->m_topSpriteCoords;
 
-			Vec2 topUVMins = Vec2((float)blockDefinition->m_topSpriteCoords.x / spritesPerRow, (float)blockDefinition->m_topSpriteCoords.y / spritesPerColumn);
-			Vec2 topUVMaxs = Vec2(((float)blockDefinition->m_topSpriteCoords.x + 1.f) / spritesPerRow, ((float)blockDefinition->m_topSpriteCoords.y + 1.f) / spritesPerColumn);
+			if (variantDefinition)
+			{
+				northSpriteCoords = variantDefinition->m_northSpriteCoords;
+				westSpriteCoords = variantDefinition->m_westSpriteCoords;
+				topSpriteCoords = variantDefinition->m_topSpriteCoords;
+			}
+
+			Vec2 northUVMins = Vec2((float)northSpriteCoords.x / spritesPerRow, (float)northSpriteCoords.y / spritesPerColumn);
+			Vec2 northUVMaxs = Vec2(((float)northSpriteCoords.x + 1.f) / spritesPerRow, ((float)northSpriteCoords.y + 1.f) / spritesPerColumn);
+
+			Vec2 westUVMins = Vec2((float)westSpriteCoords.x / spritesPerRow, (float)westSpriteCoords.y / spritesPerColumn);
+			Vec2 westUVMaxs = Vec2(((float)westSpriteCoords.x + 1.f) / spritesPerRow, ((float)westSpriteCoords.y + 1.f) / spritesPerColumn);
+
+			Vec2 topUVMins = Vec2((float)topSpriteCoords.x / spritesPerRow, (float)topSpriteCoords.y / spritesPerColumn);
+			Vec2 topUVMaxs = Vec2(((float)topSpriteCoords.x + 1.f) / spritesPerRow, ((float)topSpriteCoords.y + 1.f) / spritesPerColumn);
 
 			Vec3 offsetSpacing = Vec3((iconSize + spacing.x) * x, (iconSize + spacing.y) * y, 0.f);
 
@@ -266,11 +300,6 @@ void InventorySystem::Update(float deltaSeconds)
 	}
 
 	Update_PlayerSelection();
-
-	if (m_player->m_game->m_imGuiSystem)
-	{
-		m_player->m_game->m_imGuiSystem->Update_ImGui_InventorySearch();
-	}
 }
 
 //-------------------------------------------------------------------------
@@ -308,7 +337,7 @@ void InventorySystem::Update_PlayerSelection()
 	if (hotbarSlotIndex == -1)	return;
 
 	InventorySlot const& inventorySlot = m_inventorySlots[hoveredInventorySlotIndex];
-	SetHotbarSlot(hotbarSlotIndex, inventorySlot.m_blockID, inventorySlot.m_stackCount);
+	SetHotbarSlot(hotbarSlotIndex, inventorySlot.m_blockID, inventorySlot.m_variant, inventorySlot.m_stackCount);
 	m_selectedHotbarSlotIndex = hotbarSlotIndex;
 }
 
@@ -324,6 +353,12 @@ void InventorySystem::Update_InventorySearch()
 		if (!blockDefinition)	continue;
 
 		std::string blockName = blockDefinition->m_name;
+		BlockVariantDefinition const* variantDefinition = blockDefinition->GetByVariant(inventorySlot.m_variant);
+		if (variantDefinition)
+		{
+			blockName = variantDefinition->m_name;
+		}
+		
 		std::string searchText = m_searchText;
 
 		for (int characterIndex = 0; characterIndex < (int)blockName.size(); characterIndex++)
@@ -345,12 +380,13 @@ void InventorySystem::Update_InventorySearch()
 }
 
 //-------------------------------------------------------------------------
-void InventorySystem::SetHotbarSlot(int hotbarSlotIndex, unsigned char blockID, int stackCount)
+void InventorySystem::SetHotbarSlot(int hotbarSlotIndex, unsigned char blockID, unsigned char variant, int stackCount)
 {
 	if (hotbarSlotIndex < 0)	return;
 	if (hotbarSlotIndex >= HOTBAR_SLOT_COUNT)	return;
 
 	m_hotbarSlots[hotbarSlotIndex].m_blockID = blockID;
+	m_hotbarSlots[hotbarSlotIndex].m_variant = variant;
 	m_hotbarSlots[hotbarSlotIndex].m_stackCount = stackCount;
 }
 
@@ -418,41 +454,8 @@ void InventorySystem::Render_BlockList() const
 }
 
 //-------------------------------------------------------------------------
-std::vector<unsigned char> InventorySystem::GetDefaultBlockIDs() const
+unsigned char InventorySystem::GetSelectedBlockVariant() const
 {
-	// If there are new blocks added, ensure that we have them here
-	// TODO: Refactor to ensure consistency with BlockID's in Block.hpp
-	std::vector<unsigned char> defaultBlockIDs =
-	{
-		AIR,
-		STONE,
-		GRASS_BLOCK,
-		DIRT,
-		COBBLESTONE,
-		PLANK,
-		BEDROCK,
-		WATER,
-		LAVA,
-		SAND,
-		GRAVEL,
-		GOLD_ORE,
-		IRON_ORE,
-		COAL_ORE,
-		WOOD,
-		LEAVES,
-		SPONGE,
-		GLASS,
-		LAPIS_ORE,
-		LAPIS_BLOCK,
-		SANDSTONE,
-		WOOL,
-		GOLD_BLOCK,
-		OBSIDIAN,
-		DIAMOND_ORE,
-		ICE,
-		GLOWSTONE,
-		CHISELED_STONE_BRICKS
-	};
-
-	return defaultBlockIDs;
+	InventorySlot const& selectedSLot = m_hotbarSlots[m_selectedHotbarSlotIndex];
+	return selectedSLot.m_variant;
 }

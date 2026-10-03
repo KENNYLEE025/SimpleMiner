@@ -100,7 +100,6 @@ public:
 
 	void			RenderViewportBackground(AABB2 const& viewport) const;
 
-
 	void			SetMainViewportSpace(ViewportSpace viewportSpace);
 	void			DeleteLocalSpace();
 	void			SetImGUIShown(bool isShown);

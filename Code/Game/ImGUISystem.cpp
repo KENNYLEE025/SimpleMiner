@@ -384,7 +384,10 @@ void ImGUISystem::Update_ImGui_Inventory()
 		InventorySlot const& slot = slots[inventoryIndex];
 
 		ImGui::PushID(inventoryIndex);
-		std::string blockText ="Block\nID " + std::to_string(slot.m_blockID);
+		
+		std::string blockName = GetBlockDisplayName(slot.m_blockID, slot.m_variant);
+		std::string blockText = blockName + "\nID " + std::to_string(slot.m_blockID) + ":" + std::to_string(slot.m_variant);
+
 		ImGui::Button(blockText.c_str(), ImVec2(70.f, 70.f));
 		ImGui::PopID();
 
@@ -586,4 +589,16 @@ bool ImGUISystem::IsClipboardManagerValid() const
 	if (!m_owner->m_editorSystem)						return false;
 	if (!m_owner->m_editorSystem->m_clipboardManager)	return false;
 	return true;
+}
+
+//-----------------------------------------------------------------------------------------------
+std::string ImGUISystem::GetBlockDisplayName(unsigned char blockID, unsigned char variant) const
+{
+	BlockDefinition* const blockDefinition = BlockDefinition::GetByID(blockID);
+	if (!blockDefinition)		return "Unknown";
+
+	BlockVariantDefinition const* variantDefinition = blockDefinition->GetByVariant(variant);
+	if (variantDefinition)		return variantDefinition->m_name;
+
+	return blockDefinition->m_name;
 }

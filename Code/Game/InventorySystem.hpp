@@ -15,6 +15,8 @@ struct Vertex;
 struct InventorySlot
 {
 	unsigned char m_blockID = AIR;
+	unsigned char m_variant = 0;
+
 	int m_stackCount = 0;
 
 	AABB2 m_buttonBounds;
@@ -39,7 +41,7 @@ public:
 	void			Update_InventorySearch();
 	void			Update_InventoryUI();
 
-	void			SetHotbarSlot(int hotbarSlotIndex, unsigned char blockID, int stackCount);
+	void			SetHotbarSlot(int hotbarSlotIndex, unsigned char blockID, unsigned char variant, int stackCount);
 	void			SetSearchText(std::string const& searchText);
 
 
@@ -57,11 +59,11 @@ public:
 	void Render_Hotbar() const;
 	void Render_BlockList() const;
 
+	unsigned char GetSelectedBlockVariant() const;
+
 private:
 	void InitializeHotbar();
 	void ClearInventory();
-
-	std::vector<unsigned char> GetDefaultBlockIDs() const;
 
 public:
 	static int constexpr HOTBAR_SLOT_COUNT = 9;

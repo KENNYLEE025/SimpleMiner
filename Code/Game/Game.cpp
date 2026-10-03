@@ -54,7 +54,7 @@ void Game::StartGame()
 {
 	if (m_isThesis)
 	{
-		BlockDefinition::InitializeDefinitions("Data/Definitions/BlockSpriteSheet_BlockDefinitions_Thesis.xml");
+		BlockDefinition::InitializeDefinitions("Data/Definitions/BlockSpriteSheet_BlockDefinitions_Thesis_Updated.xml");
 	}
 	else
 	{
@@ -68,8 +68,6 @@ void Game::StartGame()
 
 	m_imGuiSystem = new ImGUISystem(this);
 	m_editorSystem = new EditorSystem(this, m_imGuiSystem);	// Immediately starts up without needing to use Game::Startup() function
-
-
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -202,7 +200,7 @@ void Game::Update()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::Update_InGameState(float deltaSeconds)
 {
-	if (!m_player)
+		if (!m_player)
 	{
 		return;
 	}
@@ -221,6 +219,8 @@ void Game::Update_InGameState(float deltaSeconds)
 	{
 		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
 		m_imGuiSystem->Update_ImGUI_Hotbar();
+		m_imGuiSystem->Update_ImGui_Inventory();
+		m_imGuiSystem->Update_ImGui_InventorySearch();
 	}
 	else
 	{
@@ -228,6 +228,7 @@ void Game::Update_InGameState(float deltaSeconds)
 		m_imGuiSystem->Update_ImGui_BlockInfoWidget();
 		m_imGuiSystem->Update_ImGUI_Hotbar();
 	}
+
 
 	// Player
 	bool canProcessPlayerInput = true;
@@ -409,9 +410,9 @@ void Game::RenderPlayer() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::Render_GameInfoUI() const
 {
-	g_engine->m_renderer->BeginCamera(*m_screenCamera);
 	if (!m_player)	return;
 	if (m_gameState != GAME)	return;
+	g_engine->m_renderer->BeginCamera(*m_screenCamera);
 
 	switch (m_mainViewportSpace)
 	{

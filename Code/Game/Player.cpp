@@ -91,7 +91,6 @@ void Player::Update(float deltaSeconds)
 void Player::Render() const
 {
 	Render_LookAtBlock_Outline();
-	if (m_inventorySystem)	m_inventorySystem->Render();
 }
 
 //-------------------------------------------------------------------------
@@ -284,6 +283,7 @@ void Player::Update_OnBlockBreak_Raycast()
 	if (!block)	return;
 
 	block->m_blockID = AIR;
+	block->m_variant = 0;
 
 	Chunk* chunk = blockIterator.m_chunk;
 	if (chunk)
@@ -302,6 +302,7 @@ void Player::Update_OnBlockPlace_Raycast()
 	if (!m_blockRaycastResult.m_didImpact)	return;
 	
 	unsigned char selectedBlockID = m_inventorySystem->GetSelectedBlockID();
+	unsigned char selectedVariant = m_inventorySystem->GetSelectedBlockVariant();
 	if (selectedBlockID == AIR)		return;
 
 	BlockIterator blockIterator = m_game->m_world->GetBlockIteratorAtGlobalCoords(m_blockRaycastResult.m_previousBlockCoords);
@@ -310,7 +311,8 @@ void Player::Update_OnBlockPlace_Raycast()
 	if (!block)	return;
 
 	block->m_blockID = selectedBlockID;
-	
+	block->m_variant = selectedVariant;
+
 	Chunk* chunk = blockIterator.m_chunk;
 	if (chunk)
 	{
@@ -334,6 +336,7 @@ void Player::Update_OnBlockBreak_BelowPlayer()
 	if (!block)	return;
 
 	block->m_blockID = AIR;
+	block->m_blockID = 0;
 
 	Chunk* chunk = blockIterator.m_chunk;
 	if (chunk)
@@ -360,6 +363,7 @@ void Player::Update_OnBlockPlace_BelowPlayer()
 	if (aboveBlock->m_blockID != AIR)	return;
 
 	aboveBlock->m_blockID = m_selectedBlock->m_blockID;
+	aboveBlock->m_variant = m_selectedBlock->m_variant;
 
 	Chunk* chunk = aboveIterator.m_chunk;
 	if (chunk)
