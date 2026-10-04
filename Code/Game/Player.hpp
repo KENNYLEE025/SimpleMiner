@@ -43,19 +43,7 @@ public:
 	void InitializeInventorySystem();
 
 	void Update(float deltaSeconds);
-	void Update_BlockSelection();
-	void Update_LookAtBlock();
-	void Update_WorldInteraction();
-	void Update_WorldEditInteraction();
-	void Update_InventoryToggle();
-
-	void Update_OnBlockBreak_Raycast();
-	void Update_OnBlockPlace_Raycast();
-	void Update_OnBlockBreak_BelowPlayer();
-	void Update_OnBlockPlace_BelowPlayer();
-
-	void Update_SpectatorMode();
-
+	
 	void Render() const;
 	void Render_LookAtBlock_Outline() const;
 
@@ -83,10 +71,31 @@ public:
 private:
 	void ApplyPlayerCameraMovementViaInput(float deltaSeconds);
 
+	// Movement Updates
+	void Update_Movement(float deltaSeconds);
+	void Update_SpectatorMode();
 	void Update_PlayerCameraMovementInputXY(float deltaSeconds);
 	void Update_PlayerCameraMovementInputXYZ(float deltaSeconds);
 	void Update_PlayerRotation();
+	
+	// Gameplay Updates
+	void Update_Gameplay();
+	void Update_LookAtBlock();
+	void Update_WorldInteraction();
+	void Update_WorldEditInteraction();
+	void Update_BlockSelection();
 
+	// Inventory Updates
+	void Update_Inventory(float deltaSeconds);
+	void Update_InventoryToggle();
+
+	// On Event Player Interaction Updates
+	void Update_OnBlockBreak_Raycast();
+	void Update_OnBlockPlace_Raycast();
+	void Update_OnBlockBreak_BelowPlayer();
+	void Update_OnBlockPlace_BelowPlayer();
+
+	// Private Helper Functions
 	bool IsSpeedActivated() const;
 
 	BlockIterator GetHighestSolidBlockBelowPlayer() const;

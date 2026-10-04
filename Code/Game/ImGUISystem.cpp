@@ -8,10 +8,6 @@
 
 #include "ThirdParty/ImGui/imgui_internal.h"
 
-const Rgba8 ImGUISystem::IMGUI_USERTEXT = Rgba8::WHITE;
-const Rgba8 ImGUISystem::IMGUI_INFO_MINOR = Rgba8::GRAY;
-const Rgba8 ImGUISystem::IMGUI_INFO_MAJOR = Rgba8::WHITE;
-
 //-----------------------------------------------------------------------------------------------
 ImGUISystem::ImGUISystem(Game* owner)
 	: m_owner(owner)
@@ -95,7 +91,6 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 	AABB2 screenBox = AABB2(screenCamera->GetOrthoBottomLeft(), screenCamera->GetOrthoTopRight());
 	ImGui::SetNextWindowPos(ImVec2(1600.f, 1100.f));		//TODO Make this consistent with the camera dimensions 
 	
-		
 	ImGui::Begin("Block Info");
 
 	// Block Information
@@ -345,7 +340,7 @@ void ImGUISystem::Update_ImGUI_Hotbar()
 
 		if (ImGui::Button(buttonText.c_str(), ImVec2(70.f, 70.f)))
 		{
-			inventory->SelectHotbarSlot(slotIndex);
+			inventory->SetBlockIndexForHotbarSlot(slotIndex);
 		}
 
 		if (slotIndex == selectedHotbarSlotIndex)

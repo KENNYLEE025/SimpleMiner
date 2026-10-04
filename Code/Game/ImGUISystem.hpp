@@ -69,11 +69,6 @@ public:
 
 	bool m_canShowLogs = false;
 
-public:
-	static const Rgba8 IMGUI_USERTEXT;
-	static const Rgba8 IMGUI_INFO_MINOR;
-	static const Rgba8 IMGUI_INFO_MAJOR;
-
 private:
 	bool m_isDockerInitialized = false;
 
@@ -82,5 +77,4 @@ private:
 	// Local space
 	AABB2 m_secondaryViewport;
 	bool m_isSecondaryViewportHovered = false;
-
 };

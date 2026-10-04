@@ -37,21 +37,31 @@ public:
 	// void Render_InventoryBackground() const;
 
 	void			Update(float deltaSeconds);
+
+	void			Update_InventoryHover();
 	void			Update_PlayerSelection();
 	void			Update_InventorySearch();
+
+	// Updates called from Player
 	void			Update_InventoryUI();
+	void			Update_InventoryScrolling();
+	void			Update_HotbarScrolling();
 
 	void			SetHotbarSlot(int hotbarSlotIndex, unsigned char blockID, unsigned char variant, int stackCount);
 	void			SetSearchText(std::string const& searchText);
 
 
+	// Inventory Helper FUnctions
+
 	// Selected Block Helper Functions
-	void			SelectHotbarSlot(int slotIndex);
-	int				GetSelectedHotbarSlotIndex() const;
 	unsigned char	GetSelectedBlockID() const;
 
-	InventorySlot const* GetHotbarSlot(int slotIndex) const;
-	InventorySlot* GetHotbarSlot(int slotIndex);
+	// Hotbar Helper Functions
+	void					SetBlockIndexForHotbarSlot(int slotIndex);
+	int						GetSelectedHotbarSlotIndex() const;
+	InventorySlot const*	GetHotbarSlot(int slotIndex) const;
+	InventorySlot*			GetHotbarSlot(int slotIndex);
+	void					ChangeSelectedHotbarSlot(int mouseWheelDelta);
 
 	std::vector<InventorySlot> const& GetInventorySlots() const;
 

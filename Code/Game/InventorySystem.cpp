@@ -60,7 +60,7 @@ void InventorySystem::ImportBlocksToInventory_Default()
 }
 
 //-------------------------------------------------------------------------
-void InventorySystem::SelectHotbarSlot(int slotIndex)
+void InventorySystem::SetBlockIndexForHotbarSlot(int slotIndex)
 {
 	if (slotIndex < 0)	return;
 	if (slotIndex >= HOTBAR_SLOT_COUNT) return;
@@ -103,7 +103,7 @@ void InventorySystem::Update_InventoryUI()
 	Vec3 top_br = Vec3::ZERO + screenCenter;
 	Vec3 top_bl = Vec3(-1.f, 0.5f, 0.f) * blockScale + screenCenter;
 
-	Rgba8 tbColor = Rgba8::WHITE;		// Top + Bottom Color
+	Rgba8 tbColor = Rgba8::WHITE;				// Top + Bottom Color
 	Rgba8 weColor = Rgba8(230, 230, 230, 255);	// West + East Color
 	Rgba8 nsColor = Rgba8(200, 200, 200, 255);	// North + South Color
 
@@ -140,47 +140,47 @@ void InventorySystem::Update_InventoryUI()
 
 			BlockVariantDefinition const* variantDefinition = blockDefinition->GetByVariant(inventorySlot.m_variant);
 
-			IntVec2 northSpriteCoords = blockDefinition->m_northSpriteCoords;
-			IntVec2 westSpriteCoords = blockDefinition->m_westSpriteCoords;
-			IntVec2 topSpriteCoords = blockDefinition->m_topSpriteCoords;
+			IntVec2 northSpriteCoords		= blockDefinition->m_northSpriteCoords;
+			IntVec2 westSpriteCoords		= blockDefinition->m_westSpriteCoords;
+			IntVec2 topSpriteCoords			= blockDefinition->m_topSpriteCoords;
 
 			if (variantDefinition)
 			{
-				northSpriteCoords = variantDefinition->m_northSpriteCoords;
-				westSpriteCoords = variantDefinition->m_westSpriteCoords;
-				topSpriteCoords = variantDefinition->m_topSpriteCoords;
+				northSpriteCoords			= variantDefinition->m_northSpriteCoords;
+				westSpriteCoords			= variantDefinition->m_westSpriteCoords;
+				topSpriteCoords				= variantDefinition->m_topSpriteCoords;
 			}
 
-			Vec2 northUVMins = Vec2((float)northSpriteCoords.x / spritesPerRow, (float)northSpriteCoords.y / spritesPerColumn);
-			Vec2 northUVMaxs = Vec2(((float)northSpriteCoords.x + 1.f) / spritesPerRow, ((float)northSpriteCoords.y + 1.f) / spritesPerColumn);
+			Vec2 northUVMins				= Vec2((float)northSpriteCoords.x / spritesPerRow, (float)northSpriteCoords.y / spritesPerColumn);
+			Vec2 northUVMaxs				= Vec2(((float)northSpriteCoords.x + 1.f) / spritesPerRow, ((float)northSpriteCoords.y + 1.f) / spritesPerColumn);
 
-			Vec2 westUVMins = Vec2((float)westSpriteCoords.x / spritesPerRow, (float)westSpriteCoords.y / spritesPerColumn);
-			Vec2 westUVMaxs = Vec2(((float)westSpriteCoords.x + 1.f) / spritesPerRow, ((float)westSpriteCoords.y + 1.f) / spritesPerColumn);
+			Vec2 westUVMins					= Vec2((float)westSpriteCoords.x / spritesPerRow, (float)westSpriteCoords.y / spritesPerColumn);
+			Vec2 westUVMaxs					= Vec2(((float)westSpriteCoords.x + 1.f) / spritesPerRow, ((float)westSpriteCoords.y + 1.f) / spritesPerColumn);
 
-			Vec2 topUVMins = Vec2((float)topSpriteCoords.x / spritesPerRow, (float)topSpriteCoords.y / spritesPerColumn);
-			Vec2 topUVMaxs = Vec2(((float)topSpriteCoords.x + 1.f) / spritesPerRow, ((float)topSpriteCoords.y + 1.f) / spritesPerColumn);
+			Vec2 topUVMins					= Vec2((float)topSpriteCoords.x / spritesPerRow, (float)topSpriteCoords.y / spritesPerColumn);
+			Vec2 topUVMaxs					= Vec2(((float)topSpriteCoords.x + 1.f) / spritesPerRow, ((float)topSpriteCoords.y + 1.f) / spritesPerColumn);
 
-			Vec3 offsetSpacing = Vec3((iconSize + spacing.x) * x, (iconSize + spacing.y) * y, 0.f);
+			Vec3 offsetSpacing				= Vec3((iconSize + spacing.x) * x, (iconSize + spacing.y) * y, 0.f);
 
-			Vec3 bottomLeftPosition_left = left_bl + offsetSpacing;
-			Vec3 bottomRightPosition_left = left_br + offsetSpacing;
-			Vec3 topRightPosition_left = left_tr + offsetSpacing;
-			Vec3 topLeftPosition_left = left_tl + offsetSpacing;
+			Vec3 bottomLeftPosition_left	= left_bl + offsetSpacing;
+			Vec3 bottomRightPosition_left	= left_br + offsetSpacing;
+			Vec3 topRightPosition_left		= left_tr + offsetSpacing;
+			Vec3 topLeftPosition_left		= left_tl + offsetSpacing;
 
-			Vec3 bottomLeftPosition_top = top_bl + offsetSpacing;
-			Vec3 bottomRightPosition_top = top_br + offsetSpacing;
-			Vec3 topRightPosition_top = top_tr + offsetSpacing;
-			Vec3 topLeftPosition_top = top_tl + offsetSpacing;
+			Vec3 bottomLeftPosition_top		= top_bl + offsetSpacing;
+			Vec3 bottomRightPosition_top	= top_br + offsetSpacing;
+			Vec3 topRightPosition_top		= top_tr + offsetSpacing;
+			Vec3 topLeftPosition_top		= top_tl + offsetSpacing;
 
-			Vec3 bottomLeftPosition_north = north_bl + offsetSpacing;
-			Vec3 bottomRightPosition_north = north_br + offsetSpacing;
-			Vec3 topRightPosition_north = north_tr + offsetSpacing;
-			Vec3 topLeftPosition_north = north_tl + offsetSpacing;
+			Vec3 bottomLeftPosition_north	= north_bl + offsetSpacing;
+			Vec3 bottomRightPosition_north	= north_br + offsetSpacing;
+			Vec3 topRightPosition_north		= north_tr + offsetSpacing;
+			Vec3 topLeftPosition_north		= north_tl + offsetSpacing;
 
-			Vec2 localBottomLeft = Vec2(-1.f, -1.f) * blockScale + screenCenterXY + Vec2(offsetSpacing.x, offsetSpacing.y);
-			Vec2 localTopRight = Vec2(1.f, 1.f) * blockScale + screenCenterXY + Vec2(offsetSpacing.x, offsetSpacing.y);
+			Vec2 localBottomLeft			= Vec2(-1.f, -1.f) * blockScale + screenCenterXY + Vec2(offsetSpacing.x, offsetSpacing.y);
+			Vec2 localTopRight				= Vec2(1.f, 1.f) * blockScale + screenCenterXY + Vec2(offsetSpacing.x, offsetSpacing.y);
 
-			inventorySlot.m_buttonBounds = AABB2(localBottomLeft, localTopRight);
+			inventorySlot.m_buttonBounds	= AABB2(localBottomLeft, localTopRight);
 
 			AddVertsForQuad2D(m_inventoryVerts, bottomLeftPosition_left, bottomRightPosition_left, topRightPosition_left, topLeftPosition_left, weColor, AABB2(westUVMins, westUVMaxs) );
 			AddVertsForQuad2D(m_inventoryVerts, bottomLeftPosition_top, bottomRightPosition_top, topRightPosition_top, topLeftPosition_top, tbColor, AABB2(topUVMins, topUVMaxs));
@@ -191,6 +191,26 @@ void InventorySystem::Update_InventoryUI()
 	}
 
 	g_engine->m_renderer->BindTexture(nullptr);
+}
+
+//-------------------------------------------------------------------------
+void InventorySystem::Update_InventoryScrolling()
+{
+	int mouseWheelDelta = g_engine->m_input->GetMouseWheelDelta();
+	if (mouseWheelDelta != 0)
+	{
+		
+	}
+}
+
+//-------------------------------------------------------------------------
+void InventorySystem::Update_HotbarScrolling()
+{
+	int mouseWheelDelta = g_engine->m_input->GetMouseWheelDelta();
+	if (mouseWheelDelta != 0)
+	{
+		ChangeSelectedHotbarSlot(mouseWheelDelta);
+	}
 }
 
 //-------------------------------------------------------------------------
@@ -226,6 +246,27 @@ InventorySlot* InventorySystem::GetHotbarSlot(int slotIndex)
 	}
 
 	return &m_hotbarSlots[slotIndex];
+}
+
+//-------------------------------------------------------------------------
+void InventorySystem::ChangeSelectedHotbarSlot(int mouseWheelDelta)
+{
+	if (mouseWheelDelta > 0)
+	{
+		m_selectedHotbarSlotIndex++;
+		if (m_selectedHotbarSlotIndex >= HOTBAR_SLOT_COUNT)
+		{
+			m_selectedHotbarSlotIndex = 0;
+		}
+	}
+	else if (mouseWheelDelta < 0)
+	{
+		m_selectedHotbarSlotIndex--;
+		if (m_selectedHotbarSlotIndex < 0)
+		{
+			m_selectedHotbarSlotIndex = HOTBAR_SLOT_COUNT - 1;
+		}
+	}
 }
 
 //-------------------------------------------------------------------------
@@ -280,6 +321,13 @@ void InventorySystem::Update(float deltaSeconds)
 	if (!m_player) return;
 	if (!m_player->m_game) return;
 
+	Update_InventoryHover();
+	Update_PlayerSelection();
+}
+
+//-------------------------------------------------------------------------
+void InventorySystem::Update_InventoryHover()
+{
 	Camera* camera = m_player->m_game->m_screenCamera;
 	if (!camera) return;
 
@@ -287,19 +335,19 @@ void InventorySystem::Update(float deltaSeconds)
 	Vec2 normalizedMouseCursorPosition = g_engine->m_window->GetNormalizedMouseUV();
 	Vec2 mousePosition = screenBox.GetPointAtUV(normalizedMouseCursorPosition);
 
+	// Clear Inventory Hover States
 	for (int slotIndex = 0; slotIndex < (int)m_inventorySlots.size(); slotIndex++)
 	{
 		m_inventorySlots[slotIndex].m_isHovered = false;
 	}
 
+	// Update Inventory Hover States
 	for (int filteredIndex = 0; filteredIndex < (int)m_filteredInventorySlotIndexes.size(); filteredIndex++)
 	{
 		int inventoryIndex = m_filteredInventorySlotIndexes[filteredIndex];
 		InventorySlot& slot = m_inventorySlots[inventoryIndex];
 		slot.m_isHovered = slot.m_buttonBounds.IsPointInside(mousePosition);
 	}
-
-	Update_PlayerSelection();
 }
 
 //-------------------------------------------------------------------------

@@ -65,26 +65,37 @@ void Player::InitializeInventorySystem()
 //-------------------------------------------------------------------------
 void Player::Update(float deltaSeconds)
 {
-	Update_InventoryToggle();
+	Update_Inventory(deltaSeconds);
+	if (m_inventorySystem->m_isOpen)	return;
+	
+	Update_Movement(deltaSeconds);
+	Update_Gameplay();
+}
 
-	if (m_inventorySystem)	m_inventorySystem->Update(deltaSeconds);
+//-------------------------------------------------------------------------
+void Player::Update_Movement(float deltaSeconds)
+{
+	ApplyPlayerCameraMovementViaInput(deltaSeconds);
+	Update_SpectatorMode();
 
-	if (!m_inventorySystem->m_isOpen)
+	m_camera.SetPositionAndOrientation(m_position, m_orientation);
+}
+
+//-------------------------------------------------------------------------
+void Player::Update_Gameplay()
+{
+	Update_LookAtBlock();
+
+	if (m_isWandMode)
 	{
-		ApplyPlayerCameraMovementViaInput(deltaSeconds);
-		Update_SpectatorMode();
-		m_camera.SetPositionAndOrientation(m_position, m_orientation);
-		Update_LookAtBlock();
-		if (!m_isWandMode)
-		{
-			Update_WorldInteraction();
-		}
-		else
-		{
-			Update_WorldEditInteraction();
-		}
-		Update_BlockSelection();
+		Update_WorldEditInteraction();
 	}
+	else
+	{
+		Update_WorldInteraction();
+	}
+
+	Update_BlockSelection();
 }
 
 //-------------------------------------------------------------------------
@@ -121,47 +132,47 @@ void Player::Update_BlockSelection()
 
 	if (g_engine->m_input->WasKeyJustPressed('1'))
 	{
-		m_inventorySystem->SelectHotbarSlot(0);
+		m_inventorySystem->SetBlockIndexForHotbarSlot(0);
 	}
 
 	if (g_engine->m_input->WasKeyJustPressed('2'))
 	{
-		m_inventorySystem->SelectHotbarSlot(1);
+		m_inventorySystem->SetBlockIndexForHotbarSlot(1);
 	}
 
 	if (g_engine->m_input->WasKeyJustPressed('3'))
 	{
-		m_inventorySystem->SelectHotbarSlot(2);
+		m_inventorySystem->SetBlockIndexForHotbarSlot(2);
 	}
 
 	if (g_engine->m_input->WasKeyJustPressed('4'))
 	{
-		m_inventorySystem->SelectHotbarSlot(3);
+		m_inventorySystem->SetBlockIndexForHotbarSlot(3);
 	}
 
 	if (g_engine->m_input->WasKeyJustPressed('5'))
 	{
-		m_inventorySystem->SelectHotbarSlot(4);
+		m_inventorySystem->SetBlockIndexForHotbarSlot(4);
 	}
 
 	if (g_engine->m_input->WasKeyJustPressed('6'))
 	{
-		m_inventorySystem->SelectHotbarSlot(5);
+		m_inventorySystem->SetBlockIndexForHotbarSlot(5);
 	}
 
 	if (g_engine->m_input->WasKeyJustPressed('7'))
 	{
-		m_inventorySystem->SelectHotbarSlot(6);
+		m_inventorySystem->SetBlockIndexForHotbarSlot(6);
 	}
 
 	if (g_engine->m_input->WasKeyJustPressed('8'))
 	{
-		m_inventorySystem->SelectHotbarSlot(7);
+		m_inventorySystem->SetBlockIndexForHotbarSlot(7);
 	}
 
 	if (g_engine->m_input->WasKeyJustPressed('9'))
 	{
-		m_inventorySystem->SelectHotbarSlot(8);
+		m_inventorySystem->SetBlockIndexForHotbarSlot(8);
 	}
 }
 
@@ -249,6 +260,16 @@ void Player::Update_WorldEditInteraction()
 		{
 			g_engine->m_events->FireEvent("pos2", args);
 		}
+	}
+}
+
+//-------------------------------------------------------------------------
+void Player::Update_Inventory(float deltaSeconds)
+{
+	Update_InventoryToggle();
+	if (m_inventorySystem->m_isOpen)
+	{
+		m_inventorySystem->Update(deltaSeconds);
 	}
 }
 
