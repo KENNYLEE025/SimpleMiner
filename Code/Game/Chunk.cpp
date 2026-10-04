@@ -456,16 +456,10 @@ void Chunk::AddVertsForBlocksPerChunk()
 		BlockIterator blockIterator(this, blockIndex);
 		Block* block = blockIterator.GetBlock();
 
-		if (block == nullptr || block->m_blockID == AIR)	continue;
+		if (!block || block->m_blockID == AIR) continue;
 
+		// Block Definition
 		BlockDefinition* blockDefinition = nullptr;
-
-		Rgba8 blockTint = Rgba8::WHITE;
-		BlockMetadata* blockMetadata = GetBlockMetaData(blockIndex);
-		if (blockMetadata)
-		{
-			blockTint = blockMetadata->m_tint;
-		}
 
 		if (m_owner->m_owner->m_isThesis)
 		{
@@ -476,61 +470,92 @@ void Chunk::AddVertsForBlocksPerChunk()
 			blockDefinition = m_owner->GetBlockByName((BlockID)block->m_blockID);
 		}
 
-		if (blockDefinition == nullptr)	continue;
+		if (!blockDefinition) continue;
 
+		// Block Variant
+		BlockVariantDefinition const* variantDefinition = blockDefinition->GetByVariant(block->m_variant);
+
+		IntVec2 topSpriteCoords = blockDefinition->m_topSpriteCoords;
+		IntVec2 bottomSpriteCoords = blockDefinition->m_bottomSpriteCoords;
+		IntVec2 sideSpriteCoords = blockDefinition->m_sideSpriteCoords;
+		IntVec2 northSpriteCoords = blockDefinition->m_northSpriteCoords;
+		IntVec2 southSpriteCoords = blockDefinition->m_southSpriteCoords;
+		IntVec2 eastSpriteCoords = blockDefinition->m_eastSpriteCoords;
+		IntVec2 westSpriteCoords = blockDefinition->m_westSpriteCoords;
+
+		if (variantDefinition)
+		{
+			topSpriteCoords = variantDefinition->m_topSpriteCoords;
+			bottomSpriteCoords = variantDefinition->m_bottomSpriteCoords;
+			sideSpriteCoords = variantDefinition->m_sideSpriteCoords;
+			northSpriteCoords = variantDefinition->m_northSpriteCoords;
+			southSpriteCoords = variantDefinition->m_southSpriteCoords;
+			eastSpriteCoords = variantDefinition->m_eastSpriteCoords;
+			westSpriteCoords = variantDefinition->m_westSpriteCoords;
+		}
+
+		// Block Metadata
+		Rgba8 blockTint = Rgba8::WHITE;
+		BlockMetadata* blockMetadata = GetBlockMetaData(blockIndex);
+
+		if (blockMetadata)
+		{
+			blockTint = blockMetadata->m_tint;
+		}
+
+		// Block Bounds
 		IntVec3 localCoords = IndexToLocalCoords(blockIndex);
 		IntVec3 globalCoords = GetGlobalCoords(m_chunkCoords, localCoords);
 
 		Vec3 globalBlockMins = Vec3((float)globalCoords.x, (float)globalCoords.y, (float)globalCoords.z);
 		Vec3 globalBlockMaxs = globalBlockMins + Vec3(1.f, 1.f, 1.f);
 
-		Block* eastBlock	= blockIterator.GetEastNeighbor().GetBlock();
-		Block* westBlock	= blockIterator.GetWestNeighbor().GetBlock();
-		Block* northBlock	= blockIterator.GetNorthNeighbor().GetBlock();
-		Block* southBlock	= blockIterator.GetSouthNeighbor().GetBlock();
-		Block* topBlock		= blockIterator.GetTopNeighbor().GetBlock();
-		Block* bottomBlock	= blockIterator.GetBottomNeighbor().GetBlock();
+		// Neighbor Visibility
+		Block* eastBlock		= blockIterator.GetEastNeighbor().GetBlock();
+		Block* westBlock		= blockIterator.GetWestNeighbor().GetBlock();
+		Block* northBlock		= blockIterator.GetNorthNeighbor().GetBlock();
+		Block* southBlock		= blockIterator.GetSouthNeighbor().GetBlock();
+		Block* topBlock			= blockIterator.GetTopNeighbor().GetBlock();
+		Block* bottomBlock		= blockIterator.GetBottomNeighbor().GetBlock();
 
-		bool canAddEastSide		= eastBlock == nullptr	 || eastBlock->m_blockID == AIR;
-		bool canAddWestSide		= westBlock == nullptr	 || westBlock->m_blockID == AIR;
-		bool canAddNorthSide	= northBlock == nullptr  || northBlock->m_blockID == AIR;
-		bool canAddSouthSide	= southBlock == nullptr  || southBlock->m_blockID == AIR;
-		bool canAddTopSide		= topBlock == nullptr	 || topBlock->m_blockID == AIR;
-		bool canAddBottomSide	= bottomBlock == nullptr || bottomBlock->m_blockID == AIR;
+		bool canAddEastSide		= CanRenderFaceAgainstNeighbor(eastBlock);
+		bool canAddWestSide		= CanRenderFaceAgainstNeighbor(westBlock);
+		bool canAddNorthSide	= CanRenderFaceAgainstNeighbor(northBlock);
+		bool canAddSouthSide	= CanRenderFaceAgainstNeighbor(southBlock);
+		bool canAddTopSide		= CanRenderFaceAgainstNeighbor(topBlock);
+		bool canAddBottomSide	= CanRenderFaceAgainstNeighbor(bottomBlock);
 
-		Vec2 topBlockTextureMins	= Vec2((float)blockDefinition->m_topSpriteCoords.x / (float)spriteSheetDimensionsX, (float)blockDefinition->m_topSpriteCoords.y / (float)spriteSheetDimensionsY);
-		Vec2 topBlockTextureMaxs	= Vec2((float)(blockDefinition->m_topSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(blockDefinition->m_topSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
-		
-		Vec2 bottomBlockTextureMins = Vec2((float)blockDefinition->m_bottomSpriteCoords.x / (float)spriteSheetDimensionsX, (float)blockDefinition->m_bottomSpriteCoords.y / (float)spriteSheetDimensionsY);
-		Vec2 bottomBlockTextureMaxs = Vec2((float)(blockDefinition->m_bottomSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(blockDefinition->m_bottomSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
-		
-		Vec2 sideBlockTextureMins	= Vec2((float)blockDefinition->m_sideSpriteCoords.x / (float)spriteSheetDimensionsX, (float)blockDefinition->m_sideSpriteCoords.y / (float)spriteSheetDimensionsY);
-		Vec2 sideBlockTextureMaxs	= Vec2((float)(blockDefinition->m_sideSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(blockDefinition->m_sideSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+		// Texture UVs
+		Vec2 topBlockTextureMins = Vec2((float)topSpriteCoords.x / (float)spriteSheetDimensionsX, (float)topSpriteCoords.y / (float)spriteSheetDimensionsY);
+		Vec2 topBlockTextureMaxs = Vec2((float)(topSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(topSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+
+		Vec2 bottomBlockTextureMins = Vec2((float)bottomSpriteCoords.x / (float)spriteSheetDimensionsX, (float)bottomSpriteCoords.y / (float)spriteSheetDimensionsY);
+		Vec2 bottomBlockTextureMaxs = Vec2((float)(bottomSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(bottomSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+
+		Vec2 sideBlockTextureMins = Vec2((float)sideSpriteCoords.x / (float)spriteSheetDimensionsX, (float)sideSpriteCoords.y / (float)spriteSheetDimensionsY);
+		Vec2 sideBlockTextureMaxs = Vec2((float)(sideSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(sideSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
 
 		if (m_owner->m_owner->m_isThesis)
 		{
-			Vec2 northBlockTextureMins = Vec2((float)blockDefinition->m_northSpriteCoords.x / (float)spriteSheetDimensionsX, (float)blockDefinition->m_northSpriteCoords.y / (float)spriteSheetDimensionsY);
-			Vec2 northBlockTextureMaxs = Vec2((float)(blockDefinition->m_northSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(blockDefinition->m_northSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+			Vec2 northBlockTextureMins = Vec2((float)northSpriteCoords.x / (float)spriteSheetDimensionsX, (float)northSpriteCoords.y / (float)spriteSheetDimensionsY);
+			Vec2 northBlockTextureMaxs = Vec2((float)(northSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(northSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
 
-			Vec2 eastBlockTextureMins = Vec2((float)blockDefinition->m_eastSpriteCoords.x / (float)spriteSheetDimensionsX, (float)blockDefinition->m_eastSpriteCoords.y / (float)spriteSheetDimensionsY);
-			Vec2 eastBlockTextureMaxs = Vec2((float)(blockDefinition->m_eastSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(blockDefinition->m_eastSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+			Vec2 southBlockTextureMins = Vec2((float)southSpriteCoords.x / (float)spriteSheetDimensionsX, (float)southSpriteCoords.y / (float)spriteSheetDimensionsY);
+			Vec2 southBlockTextureMaxs = Vec2((float)(southSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(southSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
 
-			Vec2 southBlockTextureMins = Vec2((float)blockDefinition->m_southSpriteCoords.x / (float)spriteSheetDimensionsX, (float)blockDefinition->m_southSpriteCoords.y / (float)spriteSheetDimensionsY);
-			Vec2 southBlockTextureMaxs = Vec2((float)(blockDefinition->m_southSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(blockDefinition->m_southSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+			Vec2 eastBlockTextureMins = Vec2((float)eastSpriteCoords.x / (float)spriteSheetDimensionsX, (float)eastSpriteCoords.y / (float)spriteSheetDimensionsY);
+			Vec2 eastBlockTextureMaxs = Vec2((float)(eastSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(eastSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
 
-			Vec2 westBlockTextureMins = Vec2((float)blockDefinition->m_westSpriteCoords.x / (float)spriteSheetDimensionsX, (float)blockDefinition->m_westSpriteCoords.y / (float)spriteSheetDimensionsY);
-			Vec2 westBlockTextureMaxs = Vec2((float)(blockDefinition->m_westSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(blockDefinition->m_westSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+			Vec2 westBlockTextureMins = Vec2((float)westSpriteCoords.x / (float)spriteSheetDimensionsX, (float)westSpriteCoords.y / (float)spriteSheetDimensionsY);
+			Vec2 westBlockTextureMaxs = Vec2((float)(westSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(westSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
 
-			AddBlocksForChunk_PerFace(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs),
-				AABB2(northBlockTextureMins, northBlockTextureMaxs), AABB2(southBlockTextureMins, southBlockTextureMaxs), AABB2(westBlockTextureMins, westBlockTextureMaxs), AABB2(eastBlockTextureMins, eastBlockTextureMaxs),
-				canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, blockTint);
+			AddBlocksForChunk_PerFace(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(northBlockTextureMins, northBlockTextureMaxs), AABB2(southBlockTextureMins, southBlockTextureMaxs), AABB2(westBlockTextureMins, westBlockTextureMaxs), AABB2(eastBlockTextureMins, eastBlockTextureMaxs), canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, blockTint);
 		}
 		else
 		{
-			AddBlocksForChunk_Default(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(sideBlockTextureMins, sideBlockTextureMaxs),
-				canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide);
+			AddBlocksForChunk_Default(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(sideBlockTextureMins, sideBlockTextureMaxs), canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide);
 		}
- 	}
+	}
 
 	if (m_vertexBuffer)
 	{
@@ -1344,6 +1369,28 @@ BiomeType Chunk::GetBiomeTypeCategory(ContinentalnessCategory continentialnessCa
 bool Chunk::IsInlandBiome(ContinentalnessCategory continentialnessCategory) const
 {
 	return continentialnessCategory == COAST || continentialnessCategory == NEAR_INLAND || continentialnessCategory == MID_INLAND || continentialnessCategory == FAR_INLAND;
+}
+
+//-------------------------------------------------------------------------
+bool Chunk::CanRenderFaceAgainstNeighbor(Block const* neighborBlock) const
+{
+	if (!neighborBlock) return true;
+	if (neighborBlock->m_blockID == AIR) return true;
+
+	BlockDefinition* blockDefinition = nullptr;
+
+	if (m_owner->m_owner->m_isThesis)
+	{
+		blockDefinition = BlockDefinition::GetByID((int)neighborBlock->m_blockID);
+	}
+	else
+	{
+		blockDefinition = m_owner->GetBlockByName((BlockID)neighborBlock->m_blockID);
+	}
+
+	if (!blockDefinition) return true;
+
+	return !blockDefinition->m_isOpaque;
 }
 
 //-------------------------------------------------------------------------

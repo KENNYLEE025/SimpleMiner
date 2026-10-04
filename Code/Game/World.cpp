@@ -251,9 +251,15 @@ BlockInfo World::GetBlockAtLocalCoords(IntVec3 const& globalCoords) const
 
 	if (!blockDefinition)	return blockInfo;
 
+	BlockVariantDefinition const* variantDefinition = blockDefinition->GetByVariant(blockInfo.m_variant);
 	blockInfo.m_isValid = true;
 	blockInfo.m_worldCoords = globalCoords;
 	blockInfo.m_blockID = blockID;
+
+	if (variantDefinition)
+	{
+		blockInfo.m_variant = block->m_variant;
+	}
 	blockInfo.m_blockName = blockDefinition->m_name;
 	blockInfo.m_isSolid = blockDefinition->m_isSolid;
 	blockInfo.m_isOpaque = blockDefinition->m_isOpaque;

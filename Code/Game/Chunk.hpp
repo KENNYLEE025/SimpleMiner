@@ -372,6 +372,7 @@ private:
 	
 	bool						IsInlandBiome(ContinentalnessCategory continentialnessCategory) const;
 
+	bool						CanRenderFaceAgainstNeighbor(Block const* neighborBlock) const;
 
 	// Conversion Helper Functions
 	int							GetIndexFromBlockCoords(IntVec3 const& coords) const;

@@ -31,21 +31,21 @@
 
 	<BlockDefinition id="17" name="Wood" isVisible="true" isSolid="true" isOpaque="true">
 		<Variants>
-			<Variant variant="0" name="OakWood" topSpriteCoords="17, 11" bottomSpriteCoords="17, 11" sideSpriteCoords="16, 11" northSpriteCoords="16, 11" southSpriteCoords="16, 11" eastSpriteCoords="16, 11" westSpriteCoords="16, 11"/>
-			<Variant variant="1" name="SpruceWood" topSpriteCoords="11, 8" bottomSpriteCoords="11, 8" sideSpriteCoords="10, 8" northSpriteCoords="10, 8" southSpriteCoords="10, 8" eastSpriteCoords="10, 8" westSpriteCoords="10, 8"/>
-			<Variant variant="2" name="BirchWood" topSpriteCoords="26, 19" bottomSpriteCoords="26, 19" sideSpriteCoords="25, 19" northSpriteCoords="25, 19" southSpriteCoords="25, 19" eastSpriteCoords="25, 19" westSpriteCoords="25, 19"/>
-			<Variant variant="3" name="JungleWood" topSpriteCoords="26, 13" bottomSpriteCoords="26, 13" sideSpriteCoords="25, 13" northSpriteCoords="25, 13" southSpriteCoords="25, 13" eastSpriteCoords="25, 13" westSpriteCoords="25, 13"/>
-			<Variant variant="4" name="AcaciaWood" topSpriteCoords="1, 19" bottomSpriteCoords="1, 19" sideSpriteCoords="0, 19" northSpriteCoords="0, 19" southSpriteCoords="0, 19" eastSpriteCoords="0, 19" westSpriteCoords="0, 19"/>
-			<Variant variant="5" name="DarkOakWood" topSpriteCoords="1, 15" bottomSpriteCoords="1, 15" sideSpriteCoords="0, 15" northSpriteCoords="0, 15" southSpriteCoords="0, 15" eastSpriteCoords="0, 15" westSpriteCoords="0, 15"/>
-			<Variant variant="6" name="MangroveWood"	topSpriteCoords="11, 11" bottomSpriteCoords="11, 11" sideSpriteCoords="10, 11" northSpriteCoords="10, 11" southSpriteCoords="10, 11" eastSpriteCoords="10, 11" westSpriteCoords="10, 11"/>
+			<Variant variant="0" name="OakWood"			topSpriteCoords="17, 11" bottomSpriteCoords="17, 11" sideSpriteCoords="16, 11" northSpriteCoords="16, 11" southSpriteCoords="16, 11" eastSpriteCoords="16, 11" westSpriteCoords="16, 11"/>
+			<Variant variant="1" name="SpruceWood"		topSpriteCoords="10, 7" bottomSpriteCoords="10, 7" sideSpriteCoords="9, 7" northSpriteCoords="9, 7" southSpriteCoords="9, 7" eastSpriteCoords="9, 7" westSpriteCoords="9, 7"/>
+			<Variant variant="2" name="BirchWood"		topSpriteCoords="26, 19" bottomSpriteCoords="26, 19" sideSpriteCoords="25, 19" northSpriteCoords="25, 19" southSpriteCoords="25, 19" eastSpriteCoords="25, 19" westSpriteCoords="25, 19"/>
+			<Variant variant="3" name="JungleWood"		topSpriteCoords="26, 13" bottomSpriteCoords="26, 13" sideSpriteCoords="25, 13" northSpriteCoords="25, 13" southSpriteCoords="25, 13" eastSpriteCoords="25, 13" westSpriteCoords="25, 13"/>
+			<Variant variant="4" name="AcaciaWood"		topSpriteCoords="1, 19" bottomSpriteCoords="1, 19" sideSpriteCoords="0, 19" northSpriteCoords="0, 19" southSpriteCoords="0, 19" eastSpriteCoords="0, 19" westSpriteCoords="0, 19"/>
+			<Variant variant="5" name="DarkOakWood"		topSpriteCoords="1, 15" bottomSpriteCoords="1, 15" sideSpriteCoords="0, 15" northSpriteCoords="0, 15" southSpriteCoords="0, 15" eastSpriteCoords="0, 15" westSpriteCoords="0, 15"/>
+			<Variant variant="6" name="MangroveWood"	topSpriteCoords="27, 12" bottomSpriteCoords="27, 12" sideSpriteCoords="26, 12" northSpriteCoords="26, 12" southSpriteCoords="26, 12" eastSpriteCoords="26, 12" westSpriteCoords="26, 12"/>
 		</Variants>
 	</BlockDefinition>
 
 	<BlockDefinition id="18" name="Leaves" isVisible="true" isSolid="true" isOpaque="true">
 		<Variants>
-			<Variant variant="0" name="OakLeaves" topSpriteCoords="0, 4" bottomSpriteCoords="0, 4" sideSpriteCoords="0, 4" northSpriteCoords="0, 4" southSpriteCoords="0, 4" eastSpriteCoords="0, 4" westSpriteCoords="0, 4"/>
+			<Variant variant="0" name="OakLeaves"		topSpriteCoords="0, 4" bottomSpriteCoords="0, 4" sideSpriteCoords="0, 4" northSpriteCoords="0, 4" southSpriteCoords="0, 4" eastSpriteCoords="0, 4" westSpriteCoords="0, 4"/>
 			<Variant variant="1" name="SpruceLeaves"	topSpriteCoords="1, 4" bottomSpriteCoords="1, 4" sideSpriteCoords="1, 4" northSpriteCoords="1, 4" southSpriteCoords="1, 4" eastSpriteCoords="1, 4" westSpriteCoords="1, 4"/>
-			<Variant variant="2" name="BirchLeaves" topSpriteCoords="2, 4" bottomSpriteCoords="2, 4" sideSpriteCoords="2, 4" northSpriteCoords="2, 4" southSpriteCoords="2, 4" eastSpriteCoords="2, 4" westSpriteCoords="2, 4"/>
+			<Variant variant="2" name="BirchLeaves"		topSpriteCoords="2, 4" bottomSpriteCoords="2, 4" sideSpriteCoords="2, 4" northSpriteCoords="2, 4" southSpriteCoords="2, 4" eastSpriteCoords="2, 4" westSpriteCoords="2, 4"/>
 			<Variant variant="3" name="JungleLeaves"	topSpriteCoords="3, 4" bottomSpriteCoords="3, 4" sideSpriteCoords="3, 4" northSpriteCoords="3, 4" southSpriteCoords="3, 4" eastSpriteCoords="3, 4" westSpriteCoords="3, 4"/>
 			<Variant variant="4" name="AcaciaLeaves"	topSpriteCoords="4, 4" bottomSpriteCoords="4, 4" sideSpriteCoords="4, 4" northSpriteCoords="4, 4" southSpriteCoords="4, 4" eastSpriteCoords="4, 4" westSpriteCoords="4, 4"/>
 			<Variant variant="5" name="DarkOakLeaves"	topSpriteCoords="5, 4" bottomSpriteCoords="5, 4" sideSpriteCoords="5, 4" northSpriteCoords="5, 4" southSpriteCoords="5, 4" eastSpriteCoords="5, 4" westSpriteCoords="5, 4"/>

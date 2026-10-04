@@ -336,7 +336,7 @@ void Player::Update_OnBlockBreak_BelowPlayer()
 	if (!block)	return;
 
 	block->m_blockID = AIR;
-	block->m_blockID = 0;
+	block->m_variant = 0;
 
 	Chunk* chunk = blockIterator.m_chunk;
 	if (chunk)

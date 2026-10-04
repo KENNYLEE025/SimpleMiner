@@ -43,16 +43,17 @@ struct RotatedUVs
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 struct BlockInfo
 {
-	bool		m_isValid = false;
+	bool			m_isValid = false;
 
-	IntVec3		m_worldCoords = IntVec3::ZERO;
-	BlockID		m_blockID = AIR;
+	IntVec3			m_worldCoords = IntVec3::ZERO;
+	
+	std::string		m_blockName;
+	BlockID			m_blockID = AIR;
+	unsigned char	m_variant = 0;
 
-	std::string	m_blockName;
-
-	bool		m_isSolid = false;
-	bool		m_isOpaque = false;
-	bool		m_isVisible = false;
+	bool			m_isSolid = false;
+	bool			m_isOpaque = false;
+	bool			m_isVisible = false;
 };
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

@@ -100,7 +100,7 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 
 	// Block Information
 	ImGui::Text("Name: %s", blockInfo.m_blockName.c_str());
-	ImGui::Text("ID: %i", (int)blockInfo.m_blockID);
+	ImGui::Text("ID: %i:%i", (int)blockInfo.m_blockID, (int)blockInfo.m_variant);
 	ImGui::Text("Coordinates: %i, %i, %i", blockInfo.m_worldCoords.x, blockInfo.m_worldCoords.y, blockInfo.m_worldCoords.z);
 	ImGui::Text("Solid: %s", blockInfo.m_isSolid ? "true" : "false");
 	ImGui::Text("Opaque: %s", blockInfo.m_isOpaque ? "true" : "false");
