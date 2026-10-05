@@ -60,7 +60,7 @@ void InventorySystem::ImportBlocksToInventory_Default()
 }
 
 //-------------------------------------------------------------------------
-void InventorySystem::SetBlockIndexForHotbarSlot(int slotIndex)
+void InventorySystem::SelectHotbarSlot(int slotIndex)
 {
 	if (slotIndex < 0)	return;
 	if (slotIndex >= HOTBAR_SLOT_COUNT) return;
@@ -109,7 +109,7 @@ void InventorySystem::Update_InventoryUI()
 
 	Vec2 spacing = Vec2(10.f, 10.f);
 
-	int filteredIndex = 0;
+	int filteredIndex = (int)m_startingInventoryIndex;
 	int filteredInventorySize = (int)m_filteredInventorySlotIndexes.size();
 
 	float spritesPerRow = (float)spritesheet->GetSpritesPerRow();
@@ -194,13 +194,79 @@ void InventorySystem::Update_InventoryUI()
 }
 
 //-------------------------------------------------------------------------
+bool InventorySystem::IsOpen() const
+{
+	return m_isOpen;
+}
+
+//-------------------------------------------------------------------------
+void InventorySystem::Open()
+{
+	if (m_isOpen)	return;
+
+	m_isOpen = true;
+	m_startingInventoryIndex = 0;
+	Update_InventoryUI();
+}
+
+//-------------------------------------------------------------------------
+void InventorySystem::Close()
+{
+	m_isOpen = false;
+}
+
+//-------------------------------------------------------------------------
+void InventorySystem::ToggleOpen()
+{
+	if (IsOpen())
+	{
+		Close();
+	}
+	else
+	{
+		Open();
+	}
+}
+
+//-------------------------------------------------------------------------
 void InventorySystem::Update_InventoryScrolling()
 {
 	int mouseWheelDelta = g_engine->m_input->GetMouseWheelDelta();
-	if (mouseWheelDelta != 0)
+
+	if (mouseWheelDelta == 0)	return;
+
+	int filteredInventorySize = (int)m_filteredInventorySlotIndexes.size();
+
+	if (filteredInventorySize <= INVENTORY_VISIBLE_SLOT_COUNT)
 	{
-		
+		m_startingInventoryIndex = 0;
+		return;
 	}
+
+	int maxStartingIndex = filteredInventorySize - INVENTORY_VISIBLE_SLOT_COUNT;
+
+	if (mouseWheelDelta < 0)
+	{
+		m_startingInventoryIndex += INVENTORY_COLUMNS;
+
+		if ((int)m_startingInventoryIndex > maxStartingIndex)
+		{
+			m_startingInventoryIndex = maxStartingIndex;
+		}
+	}
+	else if (mouseWheelDelta > 0)
+	{
+		if (m_startingInventoryIndex >= INVENTORY_COLUMNS)
+		{
+			m_startingInventoryIndex -= INVENTORY_COLUMNS;
+		}
+		else
+		{
+			m_startingInventoryIndex = 0;
+		}
+	}
+
+	Update_InventoryUI();
 }
 
 //-------------------------------------------------------------------------
@@ -317,12 +383,19 @@ void InventorySystem::ClearInventory()
 void InventorySystem::Update(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
-	if (!m_isOpen)	return;
 	if (!m_player) return;
 	if (!m_player->m_game) return;
 
-	Update_InventoryHover();
-	Update_PlayerSelection();
+	if (m_isOpen)
+	{
+		Update_InventoryScrolling();
+		Update_InventoryHover();
+		Update_PlayerSelection();
+		return;
+	}
+
+	Update_HotbarSelection();
+	Update_HotbarScrolling();
 }
 
 //-------------------------------------------------------------------------
@@ -341,8 +414,17 @@ void InventorySystem::Update_InventoryHover()
 		m_inventorySlots[slotIndex].m_isHovered = false;
 	}
 
+	
+	int filteredInventorySize = (int)m_filteredInventorySlotIndexes.size();
+	int visibleEndIndex = (int)m_startingInventoryIndex + INVENTORY_VISIBLE_SLOT_COUNT;
+
+	if (visibleEndIndex > filteredInventorySize)
+	{
+		visibleEndIndex = filteredInventorySize;
+	}
+
 	// Update Inventory Hover States
-	for (int filteredIndex = 0; filteredIndex < (int)m_filteredInventorySlotIndexes.size(); filteredIndex++)
+	for (int filteredIndex = (int)m_startingInventoryIndex; filteredIndex < visibleEndIndex; filteredIndex++)
 	{
 		int inventoryIndex = m_filteredInventorySlotIndexes[filteredIndex];
 		InventorySlot& slot = m_inventorySlots[inventoryIndex];
@@ -357,7 +439,15 @@ void InventorySystem::Update_PlayerSelection()
 
 	int hoveredInventorySlotIndex = -1;
 
-	for (int filteredIndex = 0; filteredIndex < (int)m_filteredInventorySlotIndexes.size(); filteredIndex++)
+	int filteredInventorySize = (int)m_filteredInventorySlotIndexes.size();
+	int visibleEndIndex = (int)m_startingInventoryIndex + INVENTORY_VISIBLE_SLOT_COUNT;
+
+	if (visibleEndIndex > filteredInventorySize)
+	{
+		visibleEndIndex = filteredInventorySize;
+	}
+
+	for (int filteredIndex = (int)m_startingInventoryIndex; filteredIndex < visibleEndIndex; filteredIndex++)
 	{
 		int inventoryIndex = m_filteredInventorySlotIndexes[filteredIndex];
 
@@ -427,6 +517,19 @@ void InventorySystem::Update_InventorySearch()
 	}
 }
 
+//------------------------x-------------------------------------------------
+void InventorySystem::Update_HotbarSelection()
+{
+	int slotIndex = GetPressedHotbarSlotIndex();
+
+	if (slotIndex == -1)
+	{
+		return;
+	}
+
+	SelectHotbarSlot(slotIndex);
+}
+
 //-------------------------------------------------------------------------
 void InventorySystem::SetHotbarSlot(int hotbarSlotIndex, unsigned char blockID, unsigned char variant, int stackCount)
 {
@@ -442,6 +545,7 @@ void InventorySystem::SetHotbarSlot(int hotbarSlotIndex, unsigned char blockID, 
 void InventorySystem::SetSearchText(std::string const& searchText)
 {
 	m_searchText = searchText;
+	m_startingInventoryIndex = 0;
 	Update_InventorySearch();
 	Update_InventoryUI();
 }
@@ -483,9 +587,17 @@ void InventorySystem::Render_BlockList() const
 	// Hover Highlights
 	std::vector<Vertex> hoverVerts;
 
-	for (int filteredSlotIndex = 0; filteredSlotIndex < (int)m_filteredInventorySlotIndexes.size(); filteredSlotIndex++)
+	int filteredInventorySize = (int)m_filteredInventorySlotIndexes.size();
+	int visibleEndIndex = (int)m_startingInventoryIndex + INVENTORY_VISIBLE_SLOT_COUNT;
+
+	if (visibleEndIndex > filteredInventorySize)
 	{
-		int inventoryIndex = m_filteredInventorySlotIndexes[filteredSlotIndex];
+		visibleEndIndex = filteredInventorySize;
+	}
+
+	for (int filteredIndex = (int)m_startingInventoryIndex; filteredIndex < visibleEndIndex; filteredIndex++)
+	{
+		int inventoryIndex = m_filteredInventorySlotIndexes[filteredIndex];
 		InventorySlot const& slot = m_inventorySlots[inventoryIndex];
 		if (!slot.m_isHovered)		continue;
 		
@@ -506,4 +618,20 @@ unsigned char InventorySystem::GetSelectedBlockVariant() const
 {
 	InventorySlot const& selectedSLot = m_hotbarSlots[m_selectedHotbarSlotIndex];
 	return selectedSLot.m_variant;
+}
+
+//-------------------------------------------------------------------------
+int InventorySystem::GetPressedHotbarSlotIndex() const
+{
+	for (int slotIndex = 0; slotIndex < HOTBAR_SLOT_COUNT; slotIndex++)
+	{
+		unsigned char keyCode = (unsigned char)('1' + slotIndex);
+
+		if (g_engine->m_input->WasKeyJustPressed(keyCode))
+		{
+			return slotIndex;
+		}
+	}
+
+	return -1;
 }

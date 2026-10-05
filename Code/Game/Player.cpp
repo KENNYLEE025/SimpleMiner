@@ -22,7 +22,8 @@ Player::Player(Game* owner)
 //-------------------------------------------------------------------------
 Player::~Player()
 {
-
+	delete m_inventorySystem;
+	m_inventorySystem = nullptr;
 }
 
 //-------------------------------------------------------------------------
@@ -66,7 +67,7 @@ void Player::InitializeInventorySystem()
 void Player::Update(float deltaSeconds)
 {
 	Update_Inventory(deltaSeconds);
-	if (m_inventorySystem->m_isOpen)	return;
+	if (m_inventorySystem->IsOpen())	return;
 	
 	Update_Movement(deltaSeconds);
 	Update_Gameplay();
@@ -94,8 +95,6 @@ void Player::Update_Gameplay()
 	{
 		Update_WorldInteraction();
 	}
-
-	Update_BlockSelection();
 }
 
 //-------------------------------------------------------------------------
@@ -123,57 +122,6 @@ void Player::Render_LookAtBlock_Outline() const
 	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::WIREFRAME_CULL_BACK);
 	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
 	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_NONE);
-}
-
-//-------------------------------------------------------------------------
-void Player::Update_BlockSelection()
-{
-	if (!m_inventorySystem)	return;
-
-	if (g_engine->m_input->WasKeyJustPressed('1'))
-	{
-		m_inventorySystem->SetBlockIndexForHotbarSlot(0);
-	}
-
-	if (g_engine->m_input->WasKeyJustPressed('2'))
-	{
-		m_inventorySystem->SetBlockIndexForHotbarSlot(1);
-	}
-
-	if (g_engine->m_input->WasKeyJustPressed('3'))
-	{
-		m_inventorySystem->SetBlockIndexForHotbarSlot(2);
-	}
-
-	if (g_engine->m_input->WasKeyJustPressed('4'))
-	{
-		m_inventorySystem->SetBlockIndexForHotbarSlot(3);
-	}
-
-	if (g_engine->m_input->WasKeyJustPressed('5'))
-	{
-		m_inventorySystem->SetBlockIndexForHotbarSlot(4);
-	}
-
-	if (g_engine->m_input->WasKeyJustPressed('6'))
-	{
-		m_inventorySystem->SetBlockIndexForHotbarSlot(5);
-	}
-
-	if (g_engine->m_input->WasKeyJustPressed('7'))
-	{
-		m_inventorySystem->SetBlockIndexForHotbarSlot(6);
-	}
-
-	if (g_engine->m_input->WasKeyJustPressed('8'))
-	{
-		m_inventorySystem->SetBlockIndexForHotbarSlot(7);
-	}
-
-	if (g_engine->m_input->WasKeyJustPressed('9'))
-	{
-		m_inventorySystem->SetBlockIndexForHotbarSlot(8);
-	}
 }
 
 //-------------------------------------------------------------------------
@@ -266,27 +214,24 @@ void Player::Update_WorldEditInteraction()
 //-------------------------------------------------------------------------
 void Player::Update_Inventory(float deltaSeconds)
 {
+	if (!m_inventorySystem)		return;
+
 	Update_InventoryToggle();
-	if (m_inventorySystem->m_isOpen)
-	{
-		m_inventorySystem->Update(deltaSeconds);
-	}
+	m_inventorySystem->Update(deltaSeconds);	
 }
 
 //-------------------------------------------------------------------------
 void Player::Update_InventoryToggle()
 {
+	if (!m_inventorySystem)		return;
+	
 	// Prioritize ImGui input focus before doing any of what is below this check
 	ImGuiIO& io = ImGui::GetIO();
 	if (io.WantTextInput)	return;
 
 	if (g_engine->m_input->WasKeyJustPressed('I'))		//TODO CHANGE TO E
 	{
-		m_inventorySystem->m_isOpen = !m_inventorySystem->m_isOpen;
-		if (m_inventorySystem->m_isOpen)
-		{
-			m_inventorySystem->Update_InventoryUI();
-		}
+		m_inventorySystem->ToggleOpen();
 	}
 }
 

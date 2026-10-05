@@ -83,7 +83,6 @@ private:
 	void Update_LookAtBlock();
 	void Update_WorldInteraction();
 	void Update_WorldEditInteraction();
-	void Update_BlockSelection();
 
 	// Inventory Updates
 	void Update_Inventory(float deltaSeconds);

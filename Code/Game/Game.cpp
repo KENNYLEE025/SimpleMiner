@@ -64,8 +64,6 @@ void Game::StartGame()
 	AddPlayerToScene();
 	AddWorld();
 
-	if (m_player && m_player->m_inventorySystem)	m_player->m_inventorySystem->Update_InventoryUI();
-
 	m_imGuiSystem = new ImGUISystem(this);
 	m_editorSystem = new EditorSystem(this, m_imGuiSystem);	// Immediately starts up without needing to use Game::Startup() function
 }
@@ -200,35 +198,22 @@ void Game::Update()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::Update_InGameState(float deltaSeconds)
 {
-		if (!m_player)
-	{
-		return;
-	}
+	if (!m_player)		return;
 
 	// ImGui
-	if (m_isImGUIShown)
+	if (m_imGuiSystem)
 	{
-		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
+		m_imGuiSystem->Update(deltaSeconds);
 
-		if (m_imGuiSystem)
+		if (m_imGuiSystem->WantsPointerCursor())
 		{
-			m_imGuiSystem->Update(deltaSeconds);
+			g_engine->m_input->SetCursorMode(CursorMode::POINTER);
+		}
+		else
+		{
+			g_engine->m_input->SetCursorMode(CursorMode::FPS);
 		}
 	}
-	else if (m_player->m_inventorySystem->m_isOpen)
-	{
-		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
-		m_imGuiSystem->Update_ImGUI_Hotbar();
-		m_imGuiSystem->Update_ImGui_Inventory();
-		m_imGuiSystem->Update_ImGui_InventorySearch();
-	}
-	else
-	{
-		g_engine->m_input->SetCursorMode(CursorMode::FPS);
-		m_imGuiSystem->Update_ImGui_BlockInfoWidget();
-		m_imGuiSystem->Update_ImGUI_Hotbar();
-	}
-
 
 	// Player
 	bool canProcessPlayerInput = true;
@@ -237,7 +222,6 @@ void Game::Update_InGameState(float deltaSeconds)
 	{
 		ImGuiIO const& io = ImGui::GetIO();
 
-		// Do not control player while actively typing into an ImGui text field.
 		if (io.WantTextInput)
 		{
 			canProcessPlayerInput = false;
@@ -370,7 +354,7 @@ void Game::UpdateGameStateFromKeyboard()
 	}
 	else if (m_gameState == GAME)
 	{
-		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC) && !m_isImGUIShown && !m_player->m_inventorySystem->m_isOpen)
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC) && !m_isImGUIShown && !m_player->m_inventorySystem->IsOpen())
 		{
 			m_gameState = m_isThesis ? PAUSED_GAME : ATTRACT;
 			g_engine->m_input->HandleKeyReleased(KEYCODE_ESC);

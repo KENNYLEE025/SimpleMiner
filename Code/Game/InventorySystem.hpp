@@ -12,6 +12,11 @@ class Player;
 struct Vertex;
 
 //-------------------------------------------------------------------------
+static int constexpr INVENTORY_COLUMNS = 9;
+static int constexpr INVENTORY_ROWS = 3;
+static int constexpr INVENTORY_VISIBLE_SLOT_COUNT = INVENTORY_COLUMNS * INVENTORY_ROWS;
+
+//-------------------------------------------------------------------------
 struct InventorySlot
 {
 	unsigned char m_blockID = AIR;
@@ -31,33 +36,22 @@ public:
 	InventorySystem(Player* owner);
 	~InventorySystem();
 
-	// Startup Helper Functions
-	void			ImportBlocksToInventory_Default();
-
-	// void Render_InventoryBackground() const;
-
 	void			Update(float deltaSeconds);
 
-	void			Update_InventoryHover();
-	void			Update_PlayerSelection();
-	void			Update_InventorySearch();
-
-	// Updates called from Player
-	void			Update_InventoryUI();
-	void			Update_InventoryScrolling();
-	void			Update_HotbarScrolling();
+	// Inventory Toggle Helper Functions
+	bool			IsOpen() const;
+	void			Open();
+	void			Close();
+	void			ToggleOpen();
 
 	void			SetHotbarSlot(int hotbarSlotIndex, unsigned char blockID, unsigned char variant, int stackCount);
 	void			SetSearchText(std::string const& searchText);
-
-
-	// Inventory Helper FUnctions
 
 	// Selected Block Helper Functions
 	unsigned char	GetSelectedBlockID() const;
 
 	// Hotbar Helper Functions
-	void					SetBlockIndexForHotbarSlot(int slotIndex);
+	void					SelectHotbarSlot(int slotIndex);
 	int						GetSelectedHotbarSlotIndex() const;
 	InventorySlot const*	GetHotbarSlot(int slotIndex) const;
 	InventorySlot*			GetHotbarSlot(int slotIndex);
@@ -65,15 +59,33 @@ public:
 
 	std::vector<InventorySlot> const& GetInventorySlots() const;
 
-	void Render() const;
-	void Render_Hotbar() const;
-	void Render_BlockList() const;
+	void				Render() const;
+	void				Render_Hotbar() const;
+	void				Render_BlockList() const;
 
-	unsigned char GetSelectedBlockVariant() const;
+	unsigned char		GetSelectedBlockVariant() const;
 
 private:
-	void InitializeHotbar();
-	void ClearInventory();
+	// Startup Helper Functions
+	void			ImportBlocksToInventory_Default();
+
+	// Update Functions
+	void			Update_InventoryHover();
+	void			Update_PlayerSelection();
+	void			Update_InventorySearch();
+
+	void			Update_HotbarSelection();
+
+	// Updates called from Player
+	void			Update_InventoryUI();
+	void			Update_InventoryScrolling();
+	void			Update_HotbarScrolling();
+	
+	// Inventory Management Helper Functions
+	void			InitializeHotbar();
+	void			ClearInventory();
+
+	int				GetPressedHotbarSlotIndex() const;
 
 public:
 	static int constexpr HOTBAR_SLOT_COUNT = 9;
@@ -84,20 +96,22 @@ public:
 	std::vector<InventorySlot> m_inventorySlots;
 
 	// Search Variables
-	std::vector<int> m_filteredInventorySlotIndexes;
-	char m_searchBuffer[128] = {};						// Buffer from ImGUI for Search
-	std::string m_searchText;							// Actual search
+	std::vector<int>	m_filteredInventorySlotIndexes;
+	std::string			m_searchText;							// Actual search
 
-	InventorySlot m_hotbarSlots[HOTBAR_SLOT_COUNT];
-	unsigned int m_startingInventoryIndex = 0;
 
-	int m_selectedHotbarSlotIndex = 0;
-
-	bool m_isOpen = false;
 
 private:
 	// Inventory Verts (27 slots for now, will expand more when scrolling feature is created)
 	std::vector<Vertex> m_inventoryVerts;
+	
+	
+	InventorySlot m_hotbarSlots[HOTBAR_SLOT_COUNT];
+	unsigned int m_startingInventoryIndex = 0;
+
+	int m_selectedHotbarSlotIndex = 0;
+	
+	bool m_isOpen = false;
 	
 private:
 	Rgba8 const HOVER_COLOR = Rgba8(255, 255, 0, 127);

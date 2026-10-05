@@ -37,9 +37,48 @@ void ImGUISystem::InitializeFonts()
 void ImGUISystem::Update(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
+
+	if (!m_owner)				return;
+	if (!m_owner->m_player)		return;
+
 	Update_ImGuiStyle();
+
+	if (m_owner->m_isImGUIShown)
+	{
+		Update_EditorUI();
+		return;
+	}
+
+	InventorySystem* inventorySystem = m_owner->m_player->m_inventorySystem;
+	if (inventorySystem && inventorySystem->IsOpen())
+	{
+		Update_InventoryUI();
+		return;
+	}
+
+	Update_GameplayUI();
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::Update_EditorUI()
+{
 	Update_MainMenuBar();
 	Update_ImGUI_Docker();
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::Update_InventoryUI()
+{
+	Update_ImGUI_Hotbar();
+	Update_ImGui_Inventory();
+	Update_ImGui_InventorySearch();
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::Update_GameplayUI()
+{
+	Update_ImGui_BlockInfoWidget();
+	Update_ImGUI_Hotbar();
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -340,7 +379,7 @@ void ImGUISystem::Update_ImGUI_Hotbar()
 
 		if (ImGui::Button(buttonText.c_str(), ImVec2(70.f, 70.f)))
 		{
-			inventory->SetBlockIndexForHotbarSlot(slotIndex);
+			inventory->SelectHotbarSlot(slotIndex);
 		}
 
 		if (slotIndex == selectedHotbarSlotIndex)
@@ -405,9 +444,9 @@ void ImGUISystem::Update_ImGui_InventorySearch()
 
 	ImGui::Begin("InventorySearch");
 	ImGui::SetNextItemWidth(400.f);
-	if (ImGui::InputTextWithHint("##InventorySearch", "Search blocks...", inventorySystem->m_searchBuffer, sizeof(inventorySystem->m_searchBuffer)))
+	if (ImGui::InputTextWithHint("##InventorySearch", "Search blocks...", m_inventorySearchBuffer, sizeof(m_inventorySearchBuffer)))
 	{
-		inventorySystem->SetSearchText(inventorySystem->m_searchBuffer);
+		inventorySystem->SetSearchText(m_inventorySearchBuffer);
 	}
 	ImGui::End();
 }
@@ -431,12 +470,6 @@ AABB2 ImGUISystem::GetNormalizedViewport(AABB2 const& viewport) const
 	Vec2 maxs = Vec2(viewport.m_maxs.x / (float)clientDimensions.x, viewport.m_maxs.y / (float)clientDimensions.y);
 
 	return AABB2(mins, maxs);
-}
-
-//-----------------------------------------------------------------------------------------------
-AABB2 ImGUISystem::GetMainViewport() const
-{
-	return GetNormalizedViewport(m_mainViewport);
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -584,6 +617,19 @@ bool ImGUISystem::IsClipboardManagerValid() const
 	if (!m_owner->m_editorSystem)						return false;
 	if (!m_owner->m_editorSystem->m_clipboardManager)	return false;
 	return true;
+}
+
+//-------------------------------------------------------------------------
+bool ImGUISystem::WantsPointerCursor() const
+{
+	if (!m_owner)					return false;
+	if (m_owner->m_isImGUIShown)	return true;
+	if (!m_owner->m_player)			return false;
+
+	InventorySystem* inventorySystem = m_owner->m_player->m_inventorySystem;
+	if (inventorySystem && inventorySystem->IsOpen())	return true;
+
+	return false;
 }
 
 //-----------------------------------------------------------------------------------------------

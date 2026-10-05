@@ -6,7 +6,6 @@
 #include "ThirdParty/ImGui/imgui.h"
 
 #include <string>
-#include <vector>
 
 class Game;
 
@@ -16,18 +15,36 @@ public:
 	ImGUISystem(Game* owner);
 	~ImGUISystem();
 
-	void		InitializeFonts();
-
 	void		Update(float deltaSeconds);
 
-	// Hotbar Related Functions
+	// Viewport Helper Functions
+	AABB2		GetNormalizedViewport(AABB2 const& viewport) const;
+	AABB2		GetSecondaryViewport() const;
+
+	bool		WantsPointerCursor() const;
+
+private:
+	void		InitializeFonts();
+
 	void		Update_ImGuiStyle();
+
+	// Hotbar Related Update Functions
+	void		Update_EditorUI();
 	void		Update_MainMenuBar();
 	void		Update_ImGUI_File();
 	void		Update_ImGUI_Edit();
 	void		Update_ImGUI_Tools();
 	void		Update_ImGUI_Window();
 	void		Update_ImGUI_Help();
+
+	// Hotbar and Inventory Update Functions
+	void		Update_InventoryUI();
+	void		Update_ImGUI_Hotbar();
+	void		Update_ImGui_Inventory();
+	void		Update_ImGui_InventorySearch();
+
+	// Gameplay UI Update Functions
+	void		Update_GameplayUI();
 
 	// ImGUI World Management Debug Breakdown Functions
 	void		Update_ImGUI_WorldGenerationSettings();
@@ -40,25 +57,12 @@ public:
 	void		Update_ImGUI_Docker_History();
 	void		Update_ImGUI_Docker_SecondaryViewport();
 
-	// Hotbar and Inventory Functions
-	void		Update_ImGUI_Hotbar();
-
-	void		Update_ImGui_Inventory();
-	void		Update_ImGui_InventorySearch();
-
-	// Viewport Helper Functions
-	AABB2		GetNormalizedViewport(AABB2 const& viewport) const;
-	AABB2		GetSecondaryViewport() const;
-	AABB2		GetMainViewport() const;
-
-private:
 	// Validation Check Functions - Subsystems
 	bool		IsClipboardManagerValid() const;
 
-	std::string GetBlockDisplayName(unsigned char blockID, unsigned char variant) const;
-
 	// Miscellaneous Helper Functions
 	ImVec4		ConvertRgba8ToVec4(Rgba8 const& color);
+	std::string GetBlockDisplayName(unsigned char blockID, unsigned char variant) const;
 
 public:
 	Game* m_owner;
@@ -77,4 +81,7 @@ private:
 	// Local space
 	AABB2 m_secondaryViewport;
 	bool m_isSecondaryViewportHovered = false;
+
+	char m_inventorySearchBuffer[128] = {};						// Buffer from ImGUI for Search
+
 };
