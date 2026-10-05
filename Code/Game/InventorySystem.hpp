@@ -57,13 +57,26 @@ public:
 	InventorySlot*			GetHotbarSlot(int slotIndex);
 	void					ChangeSelectedHotbarSlot(int mouseWheelDelta);
 
+	// All Slots in Inventory Helper Functions
 	std::vector<InventorySlot> const& GetInventorySlots() const;
+
+	// Hovered Slot Helper Functions
+	InventorySlot*			GetHoveredInventorySlot();
+	InventorySlot const*	GetHoveredInventorySlot() const;
 
 	void				Render() const;
 	void				Render_Hotbar() const;
+	void				Render_InventoryInfoUI() const;
 	void				Render_BlockList() const;
+	void				Render_BlockInfoOnCursorHovered() const;
 
 	unsigned char		GetSelectedBlockVariant() const;
+
+
+	// Inventory Management Helper Functions
+	void			InitializeHotbar();
+	void			ClearHotbar();
+	void			ClearInventory();
 
 private:
 	// Startup Helper Functions
@@ -80,10 +93,6 @@ private:
 	void			Update_InventoryUI();
 	void			Update_InventoryScrolling();
 	void			Update_HotbarScrolling();
-	
-	// Inventory Management Helper Functions
-	void			InitializeHotbar();
-	void			ClearInventory();
 
 	int				GetPressedHotbarSlotIndex() const;
 
@@ -98,8 +107,6 @@ public:
 	// Search Variables
 	std::vector<int>	m_filteredInventorySlotIndexes;
 	std::string			m_searchText;							// Actual search
-
-
 
 private:
 	// Inventory Verts (27 slots for now, will expand more when scrolling feature is created)

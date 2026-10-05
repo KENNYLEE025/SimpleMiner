@@ -350,6 +350,8 @@ void ImGUISystem::Update_ImGUI_Hotbar()
 
 	InventorySystem* inventory = player->m_inventorySystem;
 	if (!inventory)		return;
+	
+	ImGui::SetNextWindowPos(ImVec2(900.f, 1450.f));
 
 	ImGui::Begin("Hotbar");
 	int selectedHotbarSlotIndex = inventory->GetSelectedHotbarSlotIndex();
@@ -407,6 +409,7 @@ void ImGUISystem::Update_ImGui_Inventory()
 	InventorySystem* inventory = player->m_inventorySystem;
 	if (!inventory)	return;
 
+	ImGui::SetNextWindowPos(ImVec2(1850.f, 100.f));		// TODO: Refactor
 	ImGui::Begin("Inventory");
 
 	std::vector<InventorySlot> const& slots = inventory->GetInventorySlots();
@@ -442,6 +445,7 @@ void ImGUISystem::Update_ImGui_InventorySearch()
 	InventorySystem* inventorySystem = m_owner->m_player->m_inventorySystem;
 	if (!inventorySystem)	return;
 
+	ImGui::SetNextWindowPos(ImVec2(1100.f, 500.f));
 	ImGui::Begin("InventorySearch");
 	ImGui::SetNextItemWidth(400.f);
 	if (ImGui::InputTextWithHint("##InventorySearch", "Search blocks...", m_inventorySearchBuffer, sizeof(m_inventorySearchBuffer)))

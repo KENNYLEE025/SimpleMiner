@@ -973,3 +973,9 @@ void Game::SetImGUIShown(bool isImGUIShown)
 		g_engine->m_input->SetCursorMode(CursorMode::FPS);
 	}
 }
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+BitmapFont* Game::GetBitmapFont() const
+{
+	return m_bitmapFont;
+}

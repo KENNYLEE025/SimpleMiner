@@ -84,6 +84,7 @@ public:
 	void					OnCommand_selectioninfo();
 	void					OnCommand_flip(EventArgs& args);
 	void					OnCommand_rotate(EventArgs& args);
+	void					OnCommand_set(EventArgs& args);
 
 	// Selection Debug Info
 	void					PrintVoxelVolumeSelection();

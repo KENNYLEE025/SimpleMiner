@@ -910,6 +910,20 @@ void SelectionManager::OnCommand_rotate(EventArgs& args)
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::OnCommand_set(EventArgs& args)
+{
+	std::string blockToReplace = args.GetValue("from", "");
+	std::string newBlock = args.GetValue("to", "");
+
+	if (blockToReplace.empty() || newBlock.empty())
+	{
+
+	}
+
+
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::PrintVoxelVolumeSelection()
 {
 	if (!HasValidSelection())	return;

@@ -368,9 +368,9 @@ private:
 	TemperatureCategory			GetTemperatureCategory(float rawTemperatureValue);
 	PeaksAndValleysCategory		GetPeaksAndValleysCategory(float rawPeaksAndValleysValue);
 
-	BiomeType					GetBiomeTypeCategory(ContinentalnessCategory continentialnessCategory, ErosionCategory erosionCategory, HumidityCategory humidityCategory, TemperatureCategory temperatureCategory, PeaksAndValleysCategory peaksAndValleysCategory);
+	BiomeType					GetBiomeTypeCategory(ContinentalnessCategory continentalnessCategory, ErosionCategory erosionCategory, HumidityCategory humidityCategory, TemperatureCategory temperatureCategory, PeaksAndValleysCategory peaksAndValleysCategory);
 	
-	bool						IsInlandBiome(ContinentalnessCategory continentialnessCategory) const;
+	bool						IsInlandBiome(ContinentalnessCategory continentalnessCategory) const;
 
 	bool						CanRenderFaceAgainstNeighbor(Block const* neighborBlock) const;
 

@@ -32,6 +32,7 @@ void Player::SubscribeFunctions()
 	g_engine->m_events->SubscribeEventCallbackFunction("settint", Command_settint);
 	g_engine->m_events->SubscribeEventCallbackFunction("setfov", Command_setfov);
 	g_engine->m_events->SubscribeEventCallbackFunction("wand", Command_wand);
+	g_engine->m_events->SubscribeEventCallbackFunction("clearhotbar", Command_clearhotbar);
 }
 
 //-------------------------------------------------------------------------
@@ -229,7 +230,7 @@ void Player::Update_InventoryToggle()
 	ImGuiIO& io = ImGui::GetIO();
 	if (io.WantTextInput)	return;
 
-	if (g_engine->m_input->WasKeyJustPressed('I'))		//TODO CHANGE TO E
+	if (g_engine->m_input->WasKeyJustPressed('I') || g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC))		//TODO CHANGE TO E INSTEAD OF I
 	{
 		m_inventorySystem->ToggleOpen();
 	}
@@ -438,6 +439,14 @@ void Player::OnCommand_wand(EventArgs& args)
 }
 
 //-------------------------------------------------------------------------
+void Player::OnCommand_clearhotbar(EventArgs& args)
+{
+	UNUSED(args);
+
+	m_inventorySystem->ClearHotbar();
+}
+
+//-------------------------------------------------------------------------
 void Player::Update_SpectatorMode()
 {
 	if (g_engine->m_input->WasKeyJustPressed('C'))
@@ -496,6 +505,18 @@ bool Player::Command_wand(EventArgs& args)
 		return true;
 	}
 	g_player->OnCommand_wand(args);
+	return true;
+}
+
+//-------------------------------------------------------------------------
+bool Player::Command_clearhotbar(EventArgs& args)
+{
+	if (!g_player)
+	{
+		g_engine->m_console->AddLine("ERROR: g_player is not initialized", DevConsole::COLOR_ERROR);
+		return true;
+	}
+	g_player->OnCommand_clearhotbar(args);
 	return true;
 }
 

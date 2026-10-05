@@ -104,6 +104,8 @@ public:
 	void			DeleteLocalSpace();
 	void			SetImGUIShown(bool isShown);
 
+	BitmapFont*		GetBitmapFont() const;
+
 public:
 	/// Make sure to check what class this project is for; SD3 and MT2 go in parallel
 	bool					m_isThesis											= true;

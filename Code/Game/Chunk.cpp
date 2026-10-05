@@ -405,11 +405,11 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 			columnData.m_humidity			= rawHumidityNoise;
 			columnData.m_terrainHeight = (int)floorf((float)m_densityTerrainHeight + rawDensityNoise * m_densityTerrainAmplitude);
 
-			ContinentalnessCategory continentialnessCategory	= GetContinentalnessCategory(rawContinentNoise);
-			ErosionCategory erosionCategory						= GetErosionCategory(rawErosionNoise);
-			HumidityCategory humidityCategory					= GetHumidityCategory(rawTemperatureNoise);
-			TemperatureCategory temperatureCategory				= GetTemperatureCategory(rawTemperatureNoise);
-			PeaksAndValleysCategory peaksAndValleysCategory		= GetPeaksAndValleysCategory(rawPeaksAndValleysNoise);
+			// ContinentalnessCategory continentialnessCategory	= GetContinentalnessCategory(rawContinentNoise);
+			// ErosionCategory erosionCategory						= GetErosionCategory(rawErosionNoise);
+			// HumidityCategory humidityCategory					= GetHumidityCategory(rawTemperatureNoise);
+			// TemperatureCategory temperatureCategory				= GetTemperatureCategory(rawTemperatureNoise);
+			// PeaksAndValleysCategory peaksAndValleysCategory		= GetPeaksAndValleysCategory(rawPeaksAndValleysNoise);
 
 #pragma endregion TerrainGeneration
 		}
@@ -1302,6 +1302,7 @@ ErosionCategory Chunk::GetErosionCategory(float rawErosionValue)
 	return E6;
 }
 
+//-------------------------------------------------------------------------
 HumidityCategory Chunk::GetHumidityCategory(float value)
 {
 	if (value < MIN_HUMIDITY_L1) return H0;
@@ -1311,6 +1312,7 @@ HumidityCategory Chunk::GetHumidityCategory(float value)
 	return H4;
 }
 
+//-------------------------------------------------------------------------
 TemperatureCategory Chunk::GetTemperatureCategory(float value)
 {
 	if (value < MIN_TEMPERATURE_L1) return T0;
@@ -1319,6 +1321,7 @@ TemperatureCategory Chunk::GetTemperatureCategory(float value)
 	if (value < MIN_TEMPERATURE_L4) return T3;
 	return T4;
 }
+
 //-------------------------------------------------------------------------
 PeaksAndValleysCategory Chunk::GetPeaksAndValleysCategory(float rawPeaksAndValleysValue)
 {
@@ -1330,20 +1333,25 @@ PeaksAndValleysCategory Chunk::GetPeaksAndValleysCategory(float rawPeaksAndValle
 }
 
 //-------------------------------------------------------------------------
-BiomeType Chunk::GetBiomeTypeCategory(ContinentalnessCategory continentialnessCategory, ErosionCategory erosionCategory, HumidityCategory humidityCategory, TemperatureCategory temperatureCategory, PeaksAndValleysCategory peaksAndValleysCategory)
+BiomeType Chunk::GetBiomeTypeCategory(ContinentalnessCategory continentalnessCategory, ErosionCategory erosionCategory, HumidityCategory humidityCategory, TemperatureCategory temperatureCategory, PeaksAndValleysCategory peaksAndValleysCategory)
 {
-	if (IsInlandBiome(continentialnessCategory))
+	UNUSED(continentalnessCategory);
+	UNUSED(erosionCategory);
+	UNUSED(temperatureCategory);
+	UNUSED(humidityCategory);
+
+	if (IsInlandBiome(continentalnessCategory))
 	{
 		if (peaksAndValleysCategory == VALLEYS)
 		{
-			if (continentialnessCategory == COAST)
+			if (continentalnessCategory == COAST)
 			{
 				// TODO: return beach biomes
 			}
 		}
 		else if (peaksAndValleysCategory == LOW)
 		{
-			if (continentialnessCategory == COAST)
+			if (continentalnessCategory == COAST)
 			{
 				// TODO: return beach biomes
 			}
@@ -1366,9 +1374,9 @@ BiomeType Chunk::GetBiomeTypeCategory(ContinentalnessCategory continentialnessCa
 }
 
 //-------------------------------------------------------------------------
-bool Chunk::IsInlandBiome(ContinentalnessCategory continentialnessCategory) const
+bool Chunk::IsInlandBiome(ContinentalnessCategory continentalnessCategory) const
 {
-	return continentialnessCategory == COAST || continentialnessCategory == NEAR_INLAND || continentialnessCategory == MID_INLAND || continentialnessCategory == FAR_INLAND;
+	return continentalnessCategory == COAST || continentalnessCategory == NEAR_INLAND || continentalnessCategory == MID_INLAND || continentalnessCategory == FAR_INLAND;
 }
 
 //-------------------------------------------------------------------------
