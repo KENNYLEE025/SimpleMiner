@@ -220,7 +220,9 @@ void SelectionEditor::CommitChanges()
 				Block* block = blockIterator.GetBlock();
 				if (!block)		continue;
 
-				block->m_blockID = (unsigned char)m_blockSelection.m_blockProperties[blockIndex].m_blockID;
+				BlockProperties const& blockProperties = m_blockSelection.m_blockProperties[blockIndex];
+				block->m_blockID = (unsigned char)blockProperties.m_blockID;
+				block->m_variant = blockProperties.m_variant;
 
 				Chunk* chunk = blockIterator.m_chunk;
 				if (chunk)
@@ -523,9 +525,18 @@ void SelectionEditor::RebuildUserSelectionMesh()
 			for (int x = 0; x < dimensions.x; x++)
 			{
 				IntVec3 currentLocalCoords = IntVec3(x, y, z);
-				BlockID blockID = GetBlockIDAtLocalCoords(currentLocalCoords);
+				
+				BlockProperties const* blockProperties = GetBlockPropertiesAtLocalCoords(currentLocalCoords);
+				if (!blockProperties)	continue;
+
+				BlockID blockID = blockProperties->m_blockID;
 				if (blockID == AIR)		continue;
 
+				BlockDefinition* blockDefinition = BlockDefinition::GetByID((int)blockID);
+				if (!blockDefinition)	continue;
+
+				unsigned char blockVariant = blockProperties->m_variant;
+				
 				IntVec3 eastCoords = currentLocalCoords + IntVec3(1, 0, 0);
 				IntVec3 westCoords = currentLocalCoords + IntVec3(-1, 0, 0);
 				IntVec3 northCoords = currentLocalCoords + IntVec3(0, 1, 0);
@@ -533,21 +544,25 @@ void SelectionEditor::RebuildUserSelectionMesh()
 				IntVec3 topCoords = currentLocalCoords + IntVec3(0, 0, 1);
 				IntVec3 bottomCoords = currentLocalCoords + IntVec3(0, 0, -1);
 
-				bool canAddEastSide = GetBlockIDAtLocalCoords(eastCoords) == AIR;
-				bool canAddWestSide = GetBlockIDAtLocalCoords(westCoords) == AIR;
-				bool canAddNorthSide = GetBlockIDAtLocalCoords(northCoords) == AIR;
-				bool canAddSouthSide = GetBlockIDAtLocalCoords(southCoords) == AIR;
-				bool canAddTopSide = GetBlockIDAtLocalCoords(topCoords) == AIR;
-				bool canAddBottomSide = GetBlockIDAtLocalCoords(bottomCoords) == AIR;
+				BlockProperties const* eastBlock = GetBlockPropertiesAtLocalCoords(eastCoords);
+				BlockProperties const* westBlock = GetBlockPropertiesAtLocalCoords(westCoords);
+				BlockProperties const* northBlock = GetBlockPropertiesAtLocalCoords(northCoords);
+				BlockProperties const* southBlock = GetBlockPropertiesAtLocalCoords(southCoords);
+				BlockProperties const* topBlock = GetBlockPropertiesAtLocalCoords(topCoords);
+				BlockProperties const* bottomBlock = GetBlockPropertiesAtLocalCoords(bottomCoords);
+
+				bool canAddEastSide = CanRenderFaceAgainstNeighbor(eastBlock);
+				bool canAddWestSide = CanRenderFaceAgainstNeighbor(westBlock);
+				bool canAddNorthSide = CanRenderFaceAgainstNeighbor(northBlock);
+				bool canAddSouthSide = CanRenderFaceAgainstNeighbor(southBlock);
+				bool canAddTopSide = CanRenderFaceAgainstNeighbor(topBlock);
+				bool canAddBottomSide = CanRenderFaceAgainstNeighbor(bottomBlock);
 
 				Vec3 blockMins = Vec3((float)currentLocalCoords.x, (float)currentLocalCoords.y, (float)currentLocalCoords.z);
 				Vec3 blockMaxs = Vec3(blockMins + Vec3(1.f, 1.f, 1.f));
-				AABB3 blockBounds(blockMins, blockMaxs);
+				AABB3 blockBounds = AABB3(blockMins, blockMaxs);
 
-				BlockDefinition* blockDefinition = BlockDefinition::GetByID((int)blockID);
-				if (!blockDefinition)	continue;
-
-				AddBlockForSelectionMesh(blockBounds, *blockDefinition, spriteSheetDimensionsX, spriteSheetDimensionsY, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide);
+				AddBlockForSelectionMesh(blockBounds, *blockDefinition, blockVariant, spriteSheetDimensionsX, spriteSheetDimensionsY, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide);
 			}
 		}
 	}
@@ -584,25 +599,44 @@ void SelectionEditor::RebuildUserSelectionMesh()
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void SelectionEditor::AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDefinition const& blockDefinition, int spriteSheetDimensionsX, int spriteSheetDimensionsY, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide)
+void SelectionEditor::AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDefinition const& blockDefinition, unsigned char blockVariant, int spriteSheetDimensionsX, int spriteSheetDimensionsY, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide)
 {
-	Vec2 topMins = Vec2((float)blockDefinition.m_topSpriteCoords.x / (float)spriteSheetDimensionsX, (float)(blockDefinition.m_topSpriteCoords.y) / (float)spriteSheetDimensionsY);
-	Vec2 topMaxs = Vec2(((float)blockDefinition.m_topSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)((blockDefinition.m_topSpriteCoords.y + 1.f)) / (float)spriteSheetDimensionsY);
+	IntVec2 topSpriteCoords = blockDefinition.m_topSpriteCoords;
+	IntVec2 bottomSpriteCoords = blockDefinition.m_bottomSpriteCoords;
+	IntVec2 northSpriteCoords = blockDefinition.m_northSpriteCoords;
+	IntVec2 southSpriteCoords = blockDefinition.m_southSpriteCoords;
+	IntVec2 eastSpriteCoords = blockDefinition.m_eastSpriteCoords;
+	IntVec2 westSpriteCoords = blockDefinition.m_westSpriteCoords;
 
-	Vec2 bottomMins = Vec2((float)blockDefinition.m_bottomSpriteCoords.x / (float)spriteSheetDimensionsX, (float)(blockDefinition.m_bottomSpriteCoords.y) / (float)spriteSheetDimensionsY);
-	Vec2 bottomMaxs = Vec2(((float)blockDefinition.m_bottomSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)((blockDefinition.m_bottomSpriteCoords.y + 1.f)) / (float)spriteSheetDimensionsY);
+	BlockVariantDefinition const* variantDefinition = blockDefinition.GetByVariant(blockVariant);
 
-	Vec2 westMins = Vec2((float)blockDefinition.m_westSpriteCoords.x / (float)spriteSheetDimensionsX, (float)(blockDefinition.m_westSpriteCoords.y) / (float)spriteSheetDimensionsY);
-	Vec2 westMaxs = Vec2(((float)blockDefinition.m_westSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)((blockDefinition.m_westSpriteCoords.y + 1.f)) / (float)spriteSheetDimensionsY);
+	if (variantDefinition)
+	{
+		topSpriteCoords		= variantDefinition->m_topSpriteCoords;
+		bottomSpriteCoords	= variantDefinition->m_bottomSpriteCoords;
+		northSpriteCoords	= variantDefinition->m_northSpriteCoords;
+		southSpriteCoords	= variantDefinition->m_southSpriteCoords;
+		eastSpriteCoords	= variantDefinition->m_eastSpriteCoords;
+		westSpriteCoords	= variantDefinition->m_westSpriteCoords;
+	}
 
-	Vec2 eastMins = Vec2((float)blockDefinition.m_eastSpriteCoords.x / (float)spriteSheetDimensionsX, (float)(blockDefinition.m_eastSpriteCoords.y) / (float)spriteSheetDimensionsY);
-	Vec2 eastMaxs = Vec2(((float)blockDefinition.m_eastSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)((blockDefinition.m_eastSpriteCoords.y + 1.f)) / (float)spriteSheetDimensionsY);
+	Vec2 topMins = Vec2((float)topSpriteCoords.x / (float)spriteSheetDimensionsX, (float)(topSpriteCoords.y) / (float)spriteSheetDimensionsY);
+	Vec2 topMaxs = Vec2(((float)topSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, ((float)topSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
 
-	Vec2 northMins = Vec2((float)blockDefinition.m_northSpriteCoords.x / (float)spriteSheetDimensionsX, (float)(blockDefinition.m_northSpriteCoords.y) / (float)spriteSheetDimensionsY);
-	Vec2 northMaxs = Vec2(((float)blockDefinition.m_northSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)((blockDefinition.m_northSpriteCoords.y + 1.f)) / (float)spriteSheetDimensionsY);
+	Vec2 bottomMins = Vec2((float)bottomSpriteCoords.x / (float)spriteSheetDimensionsX, (float)(bottomSpriteCoords.y) / (float)spriteSheetDimensionsY);
+	Vec2 bottomMaxs = Vec2(((float)bottomSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, ((float)bottomSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
 
-	Vec2 southMins = Vec2((float)blockDefinition.m_southSpriteCoords.x / (float)spriteSheetDimensionsX, (float)(blockDefinition.m_southSpriteCoords.y) / (float)spriteSheetDimensionsY);
-	Vec2 southMaxs = Vec2(((float)blockDefinition.m_southSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)((blockDefinition.m_southSpriteCoords.y + 1.f)) / (float)spriteSheetDimensionsY);
+	Vec2 westMins = Vec2((float)westSpriteCoords.x / (float)spriteSheetDimensionsX, (float)(westSpriteCoords.y) / (float)spriteSheetDimensionsY);
+	Vec2 westMaxs = Vec2(((float)westSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, ((float)westSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
+
+	Vec2 eastMins = Vec2((float)eastSpriteCoords.x / (float)spriteSheetDimensionsX, (float)(eastSpriteCoords.y) / (float)spriteSheetDimensionsY);
+	Vec2 eastMaxs = Vec2(((float)eastSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, ((float)eastSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
+
+	Vec2 northMins = Vec2((float)northSpriteCoords.x / (float)spriteSheetDimensionsX, (float)(northSpriteCoords.y) / (float)spriteSheetDimensionsY);
+	Vec2 northMaxs = Vec2(((float)northSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, ((float)northSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
+
+	Vec2 southMins = Vec2((float)southSpriteCoords.x / (float)spriteSheetDimensionsX, (float)(southSpriteCoords.y) / (float)spriteSheetDimensionsY);
+	Vec2 southMaxs = Vec2(((float)southSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, ((float)southSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
 
 	AABB2 topUVs	= AABB2(topMins, topMaxs);
 	AABB2 bottomUVs	= AABB2(bottomMins, bottomMaxs);
@@ -681,7 +715,10 @@ void SelectionEditor::Event_OnBlockBreak()
 	int blockIndex = GetIndexFromLocalCoords(blockCoords);
 	if (blockIndex < 0 || blockIndex >= (int)m_blockSelection.m_blockProperties.size())	return;
 
-	m_blockSelection.m_blockProperties[blockIndex].m_blockID = AIR;
+	BlockProperties& blockProperties = m_blockSelection.m_blockProperties[blockIndex];
+	blockProperties.m_blockID = AIR;
+	blockProperties.m_variant = 0;
+
 	m_isMeshDirty = true;
 }
 
@@ -701,7 +738,14 @@ void SelectionEditor::Event_OnBlockPlace()
 	int blockIndex = GetIndexFromLocalCoords(blockCoords);
 	if (blockIndex < 0 || blockIndex >= (int)m_blockSelection.m_blockProperties.size())	return;
 
-	m_blockSelection.m_blockProperties[blockIndex].m_blockID = (BlockID)player->m_selectedBlock->m_blockID;
+	unsigned char selectedBlockID = player->m_inventorySystem->GetSelectedBlockID();
+	unsigned char selectedVariant = player->m_inventorySystem->GetSelectedBlockVariant();
+	if (selectedBlockID == AIR)	return;
+
+	BlockProperties& blockProperties = m_blockSelection.m_blockProperties[blockIndex];
+	blockProperties.m_blockID = (BlockID)selectedBlockID;
+	blockProperties.m_variant = selectedVariant;
+
 	m_isMeshDirty = true;
 }
 
@@ -713,29 +757,27 @@ SelectionChangeType SelectionEditor::GetChangeType(int blockIndex) const
 		return SELECTION_CHANGE_NONE;
 	}
 
-	BlockID originalBlock = m_originalBlockSelection.m_blockProperties[blockIndex].m_blockID;
-	BlockID editedBlock = m_blockSelection.m_blockProperties[blockIndex].m_blockID;
+	BlockProperties const& originalProperties = m_originalBlockSelection.m_blockProperties[blockIndex];
+	BlockProperties const& editedProperties = m_blockSelection.m_blockProperties[blockIndex];
 
-	if (originalBlock == editedBlock)
-	{
-		// TODO: Add metadata check
-
-		return SELECTION_CHANGE_NONE;
-	}
-
-	if (originalBlock == AIR && editedBlock != AIR)
+	if (originalProperties.m_blockID == AIR && editedProperties.m_blockID != AIR)
 	{
 		return SELECTION_CHANGE_ADDED;
 	}
 
-	if (originalBlock != AIR && editedBlock == AIR)
+	if (originalProperties.m_blockID != AIR && editedProperties.m_blockID == AIR)
 	{
 		return SELECTION_CHANGE_REMOVED;
 	}
 
-	if (originalBlock != AIR && editedBlock != AIR && originalBlock != editedBlock)
+	if (originalProperties.m_blockID != editedProperties.m_blockID)
 	{
 		return SELECTION_CHANGE_REPLACED;
+	}
+
+	if (originalProperties.m_variant != editedProperties.m_variant)
+	{
+		return SELECTION_CHANGE_METADATA;
 	}
 
 	return SELECTION_CHANGE_NONE;
@@ -765,6 +807,17 @@ void SelectionEditor::OnCommand_commitchanges()
 void SelectionEditor::OnCommand_revertchanges()
 {
 	RevertChanges();
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+BlockProperties const* SelectionEditor::GetBlockPropertiesAtLocalCoords(IntVec3 const& localCoords) const
+{
+	if (!AreLocalCoordsValid(localCoords))	return nullptr;
+
+	int blockIndex = GetIndexFromLocalCoords(localCoords);
+	if (blockIndex < 0 || blockIndex >= (int)m_blockSelection.m_blockProperties.size())		return nullptr;
+
+	return &m_blockSelection.m_blockProperties[blockIndex];
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -920,4 +973,16 @@ BlockRaycastResult SelectionEditor::RaycastVsBlocksInLocalSpace(Vec3 const& rayS
 	}
 
 	return result;
+}
+
+//-------------------------------------------------------------------------
+bool SelectionEditor::CanRenderFaceAgainstNeighbor(BlockProperties const* neighborBlock) const
+{
+	if (!neighborBlock)	return true;
+	if (neighborBlock->m_blockID == AIR)	return true;
+
+	BlockDefinition* neighborBlockDefinition = BlockDefinition::GetByID((int)neighborBlock->m_blockID);
+	if (!neighborBlockDefinition)	return true;
+
+	return !neighborBlockDefinition->m_isOpaque;
 }

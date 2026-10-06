@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Game/Block.hpp"
+
 #include "Engine/Core/XmlUtils.hpp"
 #include "Engine/Renderer/Texture.hpp"
 
@@ -31,11 +33,14 @@ public:
 	
 	BlockVariantDefinition const* GetByVariant(unsigned char variant) const;
 
+
 public:
 	static void InitializeDefinitions(char const* xmlFilePath);
 
 	static BlockDefinition* GetByName(std::string const& name);
 	static BlockDefinition* GetByID(int id);
+
+	static bool GetBlockAndVariantByName(std::string const& name, BlockID& out_blockID, unsigned char& out_variant);
 
 public:
 	std::string m_name;

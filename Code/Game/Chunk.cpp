@@ -67,7 +67,6 @@ void Chunk::Update(float deltaSeconds)
 //-------------------------------------------------------------------------
 void Chunk::Render() const
 {
-
 	if (m_vertexBuffer && m_indexBuffer && m_indexCount > 0)
 	{
 		g_engine->m_renderer->BindTexture(m_owner->m_texture);

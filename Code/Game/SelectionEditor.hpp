@@ -58,6 +58,7 @@ public:
 	Camera&					GetCamera();
 	Camera const&			GetCamera() const;
 	BlockRaycastResult		RaycastVsBlocksInLocalSpace(Vec3 const& rayStart, Vec3 const& rayForwardNormal, float rayLength) const;
+	bool					CanRenderFaceAgainstNeighbor(BlockProperties const* neighborBlock) const;
 	void					SetSelectionEditorViewport(AABB2 const& viewport);
 	void					SetSelectionEditorViewportDimensions(IntVec2 const& dimensions);
 	void					FrameCameraToSelection();
@@ -83,7 +84,7 @@ public:
 
 	// Mesh Helper Functions
 	void					RebuildUserSelectionMesh();
-	void					AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDefinition const& blockDefinition, int spriteSheetDimensionsX, int spriteSheetDimensionsY, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
+	void					AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDefinition const& blockDefinition, unsigned char blockVariant, int spriteSheetDimensionsX, int spriteSheetDimensionsY, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
 	void					AddSelectionBlockFaces(AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
 
 	SelectionChangeType		GetChangeType(int blockIndex)	const;
@@ -92,6 +93,8 @@ public:
 	// On Command Helper Functions
 	void					OnCommand_commitchanges();
 	void					OnCommand_revertchanges();
+
+	BlockProperties const* GetBlockPropertiesAtLocalCoords(IntVec3 const& localCoords) const;
 
 public:
 	// Sender Command list

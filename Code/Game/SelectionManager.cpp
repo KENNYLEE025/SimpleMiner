@@ -29,6 +29,8 @@ void SelectionManager::SubscribeEvents()
 	g_engine->m_events->SubscribeEventCallbackFunction("selectioninfo", Command_selectioninfo);
 	g_engine->m_events->SubscribeEventCallbackFunction("flip", Command_flip);
 	g_engine->m_events->SubscribeEventCallbackFunction("rotate", Command_rotate);
+	g_engine->m_events->SubscribeEventCallbackFunction("replace", Command_replace);
+	g_engine->m_events->SubscribeEventCallbackFunction("set", Command_set);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -263,7 +265,11 @@ void SelectionManager::ExtractSelection()
 				if (!block) continue;
 
 				int localIndex = x + selectionDimensions.x * y + selectionDimensions.x * selectionDimensions.y * z;
-				m_selection.m_blockProperties[localIndex].m_blockID = (BlockID)block->m_blockID;
+				
+				BlockProperties& blockProperties = m_selection.m_blockProperties[localIndex];
+
+				blockProperties.m_blockID = (BlockID)block->m_blockID;
+				blockProperties.m_variant = block->m_variant;
 			}
 		}
 	}
@@ -909,18 +915,179 @@ void SelectionManager::OnCommand_rotate(EventArgs& args)
 	g_engine->m_console->AddLine(Stringf("Note: All rotations are clockwise"), DevConsole::COLOR_INFO_MINOR);
 }
 
+//-----------------------------------------------------------------------------------------------
+void SelectionManager::OnCommand_replace(EventArgs& args)
+{
+	if (!HasValidSelection())
+	{
+		g_engine->m_console->AddLine("ERROR: Make a selection first (pos1 and pos2) before using replace", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	if (!m_owner || !m_owner->m_game || !m_owner->m_game->m_world)
+	{
+		g_engine->m_console->AddLine("ERROR: World is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	if (!args.HasKey("from") || !args.HasKey("to"))
+	{
+		g_engine->m_console->AddLine("ERROR: replace requires from= and to=", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: replace from=Stone to=Dirt", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	std::string blockToReplaceName = args.GetValue("from", "");
+	std::string newBlockName = args.GetValue("to", "");
+
+	if (blockToReplaceName.empty() || newBlockName.empty())
+	{
+		g_engine->m_console->AddLine("ERROR: from= and to= cannot be empty", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	std::string blockToReplaceNameLower = ToLower(blockToReplaceName);
+	std::string newBlockNameLower = ToLower(newBlockName);
+
+	BlockID fromBlockID = AIR;
+	unsigned char fromVariant = 0;
+
+	BlockID toBlockID = AIR;
+	unsigned char toVariant = 0;
+
+	bool isFromBlockFound = BlockDefinition::GetBlockAndVariantByName(blockToReplaceName, fromBlockID, fromVariant);
+	bool isToBlockFound = BlockDefinition::GetBlockAndVariantByName(newBlockName, toBlockID, toVariant);
+
+	if (!isFromBlockFound)
+	{
+		g_engine->m_console->AddLine(Stringf("ERROR: Could not find block '%s'", blockToReplaceName.c_str()), DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	if (!isToBlockFound)
+	{
+		g_engine->m_console->AddLine(Stringf("ERROR: Could not find block '%s'", newBlockName.c_str()), DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	World* world = m_owner->m_game->m_world;
+
+	IntVec3 selectionMins = GetSelectionMins();
+	IntVec3 selectionMaxs = GetSelectionMaxs();
+
+	int replacedBlockCount = 0;
+
+	for (int z = selectionMins.z; z <= selectionMaxs.z; z++)
+	{
+		for (int y = selectionMins.y; y <= selectionMaxs.y; y++)
+		{
+			for (int x = selectionMins.x; x <= selectionMaxs.x; x++)
+			{
+				IntVec3 worldCoords = IntVec3(x, y, z);
+				BlockIterator blockIterator = world->GetBlockIteratorAtGlobalCoords(worldCoords);
+				Block* block = blockIterator.GetBlock();
+
+				if (!block)								continue;
+				if (block->m_blockID != fromBlockID)	continue;
+				if (block->m_variant != fromVariant)	continue;
+
+				block->m_blockID = (unsigned char)toBlockID;
+				block->m_variant = toVariant;
+
+				Chunk* chunk = blockIterator.m_chunk;
+				if (chunk)
+				{
+					chunk->m_isDirtyChunk = true;
+					chunk->m_needsSaving = true;
+				}
+
+				replacedBlockCount++;
+			}
+		}
+	}
+
+	ExtractSelection();
+
+	g_engine->m_console->AddLine(Stringf("Replaced %i block(s): %s -> %s", replacedBlockCount, blockToReplaceName.c_str(), newBlockName.c_str()), DevConsole::COLOR_INFO_MINOR);
+}
+
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::OnCommand_set(EventArgs& args)
 {
-	std::string blockToReplace = args.GetValue("from", "");
-	std::string newBlock = args.GetValue("to", "");
-
-	if (blockToReplace.empty() || newBlock.empty())
+	if (!HasValidSelection())
 	{
-
+		g_engine->m_console->AddLine("ERROR: Make a selection first (pos1 and pos2) before using replace", DevConsole::COLOR_ERROR);
+		return;
 	}
 
+	if (!m_owner || !m_owner->m_game || !m_owner->m_game->m_world)
+	{
+		g_engine->m_console->AddLine("ERROR: World is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
 
+	if (!args.HasKey("block"))
+	{
+		g_engine->m_console->AddLine("ERROR: replace requires block=", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: set block=Stone", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	std::string blockToReplaceName = args.GetValue("block", "");
+	if (blockToReplaceName.empty())
+	{
+		g_engine->m_console->AddLine("ERROR: block= cannot be empty", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	std::string blockToReplaceNameLowercase = ToLower(blockToReplaceName);
+
+	BlockID replaceBlockID = AIR;
+	unsigned char blockVariant = 0;
+
+	bool isBlockFound = BlockDefinition::GetBlockAndVariantByName(blockToReplaceName.c_str(), replaceBlockID, blockVariant);
+	if (!isBlockFound)
+	{
+		g_engine->m_console->AddLine(Stringf("ERROR: Could not find block '%s'", blockToReplaceName.c_str()), DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	World* world = m_owner->m_game->m_world;
+
+	IntVec3 selectionMins = GetSelectionMins();
+	IntVec3 selectionMaxs = GetSelectionMaxs();
+
+	int replacedBlockCount = 0;
+
+	for (int z = selectionMins.z; z <= selectionMaxs.z; z++)
+	{
+		for (int y = selectionMins.y; y <= selectionMaxs.y; y++)
+		{
+			for (int x = selectionMins.x; x <= selectionMaxs.x; x++)
+			{
+				IntVec3 worldCoords = IntVec3(x, y, z);
+				BlockIterator blockIterator = world->GetBlockIteratorAtGlobalCoords(worldCoords);
+				Block* block = blockIterator.GetBlock();
+
+				if (!block)								continue;
+
+				block->m_blockID = (unsigned char)replaceBlockID;
+				block->m_variant = blockVariant;
+
+				Chunk* chunk = blockIterator.m_chunk;
+				if (chunk)
+				{
+					chunk->m_isDirtyChunk = true;
+					chunk->m_needsSaving = true;
+				}
+
+				replacedBlockCount++;
+			}
+		}
+	}
+
+	ExtractSelection();
+	g_engine->m_console->AddLine(Stringf("Set selection to %s (%i block(s) affected)", blockToReplaceName.c_str(), replacedBlockCount), DevConsole::COLOR_INFO_MINOR);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1076,5 +1243,55 @@ bool SelectionManager::Command_rotate(EventArgs& args)
 	}
 
 	g_selectionManager->OnCommand_rotate(args);
+	return true;
+}
+
+//-----------------------------------------------------------------------------------------------
+bool SelectionManager::Command_replace(EventArgs& args)
+{
+	if (!g_selectionManager)
+	{
+		g_engine->m_console->AddLine("ERROR: g_selectionManager is not instantiated", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (!g_selectionManager->m_owner)
+	{
+		g_engine->m_console->AddLine("ERROR: Editor System not found", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (!g_selectionManager->m_owner->m_game)
+	{
+		g_engine->m_console->AddLine("ERROR: Game not found", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	g_selectionManager->OnCommand_replace(args);
+	return true;
+}
+
+//-----------------------------------------------------------------------------------------------
+bool SelectionManager::Command_set(EventArgs& args)
+{
+	if (!g_selectionManager)
+	{
+		g_engine->m_console->AddLine("ERROR: g_selectionManager is not instantiated", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (!g_selectionManager->m_owner)
+	{
+		g_engine->m_console->AddLine("ERROR: Editor System not found", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (!g_selectionManager->m_owner->m_game)
+	{
+		g_engine->m_console->AddLine("ERROR: Game not found", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	g_selectionManager->OnCommand_set(args);
 	return true;
 }

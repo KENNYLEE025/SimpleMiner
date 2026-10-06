@@ -10,6 +10,7 @@
 struct BlockProperties
 {
 	BlockID m_blockID = AIR;
+	unsigned char m_variant = 0;
 
 	bool m_hasMetadata = false;
 	BlockMetadata m_metadata;

@@ -120,3 +120,37 @@ BlockVariantDefinition const* BlockDefinition::GetByVariant(unsigned char varian
 	
 	return nullptr;
 }
+
+//-------------------------------------------------------------------------
+bool BlockDefinition::GetBlockAndVariantByName(std::string const& name, BlockID& out_blockID, unsigned char& out_variant)
+{
+	std::string targetName = ToLower(name);
+
+	for (BlockDefinition* blockDefinition : s_definitions)
+	{
+		if (!blockDefinition)	continue;
+
+		std::string blockName = ToLower(blockDefinition->m_name);
+
+		if (blockName == targetName)
+		{
+			out_blockID = (BlockID)blockDefinition->m_blockID;
+			out_variant = 0;
+			return true;
+		}
+
+		for (BlockVariantDefinition const& variantDefinition : blockDefinition->m_variants)
+		{
+			std::string variantName = ToLower(variantDefinition.m_name);
+
+			if (variantName == targetName)
+			{
+				out_blockID = (BlockID)blockDefinition->m_blockID;
+				out_variant = variantDefinition.m_variant;
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
