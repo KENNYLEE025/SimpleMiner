@@ -395,6 +395,13 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 			float rawHumidityNoise		= Compute2dPerlinNoise(globalX, globalY, m_humidityNoiseScale, m_humidityNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed + 5);
 			float rawPeaksAndValleysNoise		= 1.f - AbsValue(3.f * AbsValue(rawWeirdnessNoise) - 2.f);
 
+			ContinentalnessCategory continentialnessCategory = GetContinentalnessCategory(rawContinentNoise);
+			ErosionCategory			erosionCategory			= GetErosionCategory(rawErosionNoise);
+			HumidityCategory		humidityCategory		= GetHumidityCategory(rawTemperatureNoise);
+			TemperatureCategory		temperatureCategory		= GetTemperatureCategory(rawTemperatureNoise);
+			PeaksAndValleysCategory peaksAndValleysCategory = GetPeaksAndValleysCategory(rawPeaksAndValleysNoise);
+			BiomeType				biomeType				= GetBiomeTypeCategory(continentialnessCategory, erosionCategory, humidityCategory, temperatureCategory, peaksAndValleysCategory);
+
 			columnData.m_density			= rawDensityNoise;
 			columnData.m_continentalness	= rawContinentNoise;
 			columnData.m_erosion			= rawErosionNoise;
@@ -402,13 +409,8 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 			columnData.m_peaksAndValleys	= rawPeaksAndValleysNoise;
 			columnData.m_temperature		= rawTemperatureNoise;
 			columnData.m_humidity			= rawHumidityNoise;
-			columnData.m_terrainHeight = (int)floorf((float)m_densityTerrainHeight + rawDensityNoise * m_densityTerrainAmplitude);
-
-			// ContinentalnessCategory continentialnessCategory	= GetContinentalnessCategory(rawContinentNoise);
-			// ErosionCategory erosionCategory						= GetErosionCategory(rawErosionNoise);
-			// HumidityCategory humidityCategory					= GetHumidityCategory(rawTemperatureNoise);
-			// TemperatureCategory temperatureCategory				= GetTemperatureCategory(rawTemperatureNoise);
-			// PeaksAndValleysCategory peaksAndValleysCategory		= GetPeaksAndValleysCategory(rawPeaksAndValleysNoise);
+			columnData.m_terrainHeight		= (int)floorf((float)m_densityTerrainHeight + rawDensityNoise * m_densityTerrainAmplitude);
+			columnData.m_biomeType			= biomeType;
 
 #pragma endregion TerrainGeneration
 		}
@@ -1332,50 +1334,249 @@ PeaksAndValleysCategory Chunk::GetPeaksAndValleysCategory(float rawPeaksAndValle
 }
 
 //-------------------------------------------------------------------------
-BiomeType Chunk::GetBiomeTypeCategory(ContinentalnessCategory continentalnessCategory, ErosionCategory erosionCategory, HumidityCategory humidityCategory, TemperatureCategory temperatureCategory, PeaksAndValleysCategory peaksAndValleysCategory)
+BiomeType Chunk::GetBiomeTypeCategory(ContinentalnessCategory const& continentalnessCategory, ErosionCategory const& erosionCategory, HumidityCategory const& humidityCategory, TemperatureCategory const& temperatureCategory, PeaksAndValleysCategory const& peaksAndValleysCategory)
 {
-	UNUSED(continentalnessCategory);
-	UNUSED(erosionCategory);
-	UNUSED(temperatureCategory);
-	UNUSED(humidityCategory);
-
-	if (IsInlandBiome(continentalnessCategory))
+	// Ocean Biomes
+	if (!IsInlandBiome(continentalnessCategory))
 	{
-		if (peaksAndValleysCategory == VALLEYS)
+		return GetOceanBiome(temperatureCategory);
+	}
+
+	// Inland Biomes
+	if (peaksAndValleysCategory == VALLEYS)
+	{
+		if (continentalnessCategory == COAST)
 		{
-			if (continentalnessCategory == COAST)
+			return GetBeachBiome(temperatureCategory);
+		}
+		return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
+	}
+	if (peaksAndValleysCategory == LOW)
+	{
+		if (continentalnessCategory == COAST)
+		{
+			return GetBeachBiome(temperatureCategory);
+		}
+		if (continentalnessCategory == NEAR_INLAND)
+		{
+			if (erosionCategory == E0 || erosionCategory == E1)
 			{
-				// TODO: return beach biomes
+				return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
 			}
+			return GetMiddleBiome(temperatureCategory, humidityCategory);
 		}
-		else if (peaksAndValleysCategory == LOW)
+		if (erosionCategory == E2 || erosionCategory == E3)
 		{
-			if (continentalnessCategory == COAST)
+			return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
+		}
+		return GetMiddleBiome(temperatureCategory, humidityCategory);
+	}
+	if (peaksAndValleysCategory == MID)
+	{
+		if (continentalnessCategory == COAST)
+		{
+			if (erosionCategory == E0 || erosionCategory == E1 || erosionCategory == E2)
 			{
-				// TODO: return beach biomes
+				return GetBeachBiome(temperatureCategory);
 			}
+			if (erosionCategory == E3 || erosionCategory == E4)
+			{
+				return GetMiddleBiome(temperatureCategory, humidityCategory);
+			}
+			return GetBeachBiome(temperatureCategory);
 		}
-		else if (peaksAndValleysCategory == MID)
+		if (continentalnessCategory == NEAR_INLAND)
 		{
-
+			if (erosionCategory == E0 || erosionCategory == E1)
+			{
+				return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
+			}
+			return GetMiddleBiome(temperatureCategory, humidityCategory);
 		}
-		else if (peaksAndValleysCategory == HIGH)
+		if (continentalnessCategory == MID_INLAND)
 		{
-
+			if (erosionCategory == E0 || erosionCategory == E1 || erosionCategory == E2 || erosionCategory == E3)
+			{
+				return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
+			}
+			return GetMiddleBiome(temperatureCategory, humidityCategory);
 		}
-		else if (peaksAndValleysCategory == PEAKS)
+		
+		if (erosionCategory == E0 || erosionCategory == E1 || erosionCategory == E3)
 		{
-
+			return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
+		}
+		return GetMiddleBiome(temperatureCategory, humidityCategory);
+		
+	}
+	if (peaksAndValleysCategory == HIGH)
+	{
+		if (continentalnessCategory == COAST)
+		{
+			return GetMiddleBiome(temperatureCategory, humidityCategory);
+		}
+		if (continentalnessCategory == NEAR_INLAND)
+		{
+			if (erosionCategory == E1)
+			{
+				return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
+			}
+			return GetMiddleBiome(temperatureCategory, humidityCategory);
+		}
+		if (continentalnessCategory == MID_INLAND)
+		{
+			if (erosionCategory == E0)
+			{
+				return GetSnowyOrStonyPeakBiome(temperatureCategory);
+			}
+			if (erosionCategory == E3)
+			{
+				return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
+			}
+			return GetMiddleBiome(temperatureCategory, humidityCategory);
 		}
 	}
 
-	return BiomeType::PLAINS;
+	// Peaks And Valleys Category == PEAKS 
+	if (continentalnessCategory == COAST || continentalnessCategory == NEAR_INLAND)
+	{
+		if (erosionCategory == E0)
+		{
+			return GetSnowyOrStonyPeakBiome(temperatureCategory);
+		}
+		if (erosionCategory == E1)
+		{
+			return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
+		}
+		return GetMiddleBiome(temperatureCategory, humidityCategory);
+	}
+	if (continentalnessCategory == MID_INLAND)
+	{
+		if (erosionCategory == E0 || erosionCategory == E1)
+		{
+			return GetSnowyOrStonyPeakBiome(temperatureCategory);
+		}
+		if (erosionCategory == E3)
+		{
+			return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
+		}
+		return GetMiddleBiome(temperatureCategory, humidityCategory);
+	}
+
+	if (erosionCategory == E0 || erosionCategory == E1)
+	{
+		return GetSnowyOrStonyPeakBiome(temperatureCategory);
+	}
+
+	return GetMiddleBiome(temperatureCategory, humidityCategory);
 }
 
 //-------------------------------------------------------------------------
 bool Chunk::IsInlandBiome(ContinentalnessCategory continentalnessCategory) const
 {
 	return continentalnessCategory == COAST || continentalnessCategory == NEAR_INLAND || continentalnessCategory == MID_INLAND || continentalnessCategory == FAR_INLAND;
+}
+
+//-------------------------------------------------------------------------
+BiomeType Chunk::GetBeachBiome(TemperatureCategory temperatureCategory)
+{
+	if (temperatureCategory == T0)		return BiomeType::SNOWY_BEACH;
+	if (temperatureCategory == T4)		return BiomeType::DESERT;
+	return BiomeType::BEACH;
+}
+
+//-------------------------------------------------------------------------
+BiomeType Chunk::GetMiddleOrBadlandBiome(TemperatureCategory temperatureCategory, HumidityCategory humidityCategory)
+{
+	if (temperatureCategory == T4)
+	{
+		return GetBadlandBiome(humidityCategory);
+	}
+	return GetMiddleBiome(temperatureCategory, humidityCategory);
+}
+
+//-------------------------------------------------------------------------
+BiomeType Chunk::GetBadlandBiome(HumidityCategory humidityCategory)
+{
+	if (humidityCategory == H3 || humidityCategory == H4)
+	{
+		return BiomeType::SAVANNA;
+	}
+	return BiomeType::DESERT;
+}
+
+//-------------------------------------------------------------------------
+BiomeType Chunk::GetMiddleBiome(TemperatureCategory temperatureCategory, HumidityCategory humidityCategory)
+{
+	if (temperatureCategory == T0)
+	{
+		if (humidityCategory == H0 || humidityCategory == H1)
+		{
+			return BiomeType::SNOWY_PLAINS;
+		}
+		if (humidityCategory == H2 || humidityCategory == H3)
+		{
+			return BiomeType::SNOWY_TAIGA;
+		}
+		return BiomeType::TAIGA;
+	}
+	if (temperatureCategory == T1)
+	{
+		if (humidityCategory == H0 || humidityCategory == H1)
+		{
+			return BiomeType::PLAINS;
+		}
+		if (humidityCategory == H2)
+		{
+			return BiomeType::FOREST;
+		}
+		return BiomeType::TAIGA;
+	}
+	if (temperatureCategory == T2)
+	{
+		if (humidityCategory == H0 || humidityCategory == H1)
+		{
+			return BiomeType::PLAINS;
+		}
+		if (humidityCategory == H2 || humidityCategory == H3)
+		{
+			return BiomeType::FOREST;
+		}
+		return BiomeType::JUNGLE;
+	}
+	if (temperatureCategory == T3)
+	{
+		if (humidityCategory == H0 || humidityCategory == H1)
+		{
+			return BiomeType::SAVANNA;
+		}
+		if (humidityCategory == H2)
+		{
+			return BiomeType::PLAINS;
+		}
+		return BiomeType::JUNGLE;
+	}
+	return BiomeType::DESERT;
+}
+
+//-------------------------------------------------------------------------
+BiomeType Chunk::GetOceanBiome(TemperatureCategory temperatureCategory)
+{
+	if (temperatureCategory == T0)
+	{
+		return BiomeType::FROZEN_OCEAN;
+	}
+	return BiomeType::OCEAN;
+}
+
+//-------------------------------------------------------------------------
+BiomeType Chunk::GetSnowyOrStonyPeakBiome(TemperatureCategory temperatureCategory)
+{
+	if (temperatureCategory == T0 || temperatureCategory == T1 || temperatureCategory == T2)
+	{
+		return BiomeType::SNOWY_SLOPES;		// SNOWY_PEAKS
+	}
+	return BiomeType::STONY_PEAKS;
 }
 
 //-------------------------------------------------------------------------

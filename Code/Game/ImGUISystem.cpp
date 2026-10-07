@@ -149,6 +149,8 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 	// Terrain Information
 	if (terrainData)
 	{
+		ImGui::Text("Biome: %i", terrainData->m_biomeType);
+		ImGui::Spacing();
 		ImGui::Text("Temperature: %.3f", terrainData->m_temperature);
 		ImGui::Text("Humidity: %.3f", terrainData->m_humidity);
 		ImGui::Text("Terrain Height: %i", terrainData->m_terrainHeight);

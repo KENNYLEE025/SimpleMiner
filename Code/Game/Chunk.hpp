@@ -306,6 +306,8 @@ struct TerrainColumnData
 	float m_erosion = 0.f;
 	float m_weirdness = 0.f;
 	float m_peaksAndValleys = 0.f;
+
+	BiomeType m_biomeType;
 };
 
 //-------------------------------------------------------------------------
@@ -368,8 +370,16 @@ private:
 	TemperatureCategory			GetTemperatureCategory(float rawTemperatureValue);
 	PeaksAndValleysCategory		GetPeaksAndValleysCategory(float rawPeaksAndValleysValue);
 
-	BiomeType					GetBiomeTypeCategory(ContinentalnessCategory continentalnessCategory, ErosionCategory erosionCategory, HumidityCategory humidityCategory, TemperatureCategory temperatureCategory, PeaksAndValleysCategory peaksAndValleysCategory);
-	
+	BiomeType					GetBiomeTypeCategory(ContinentalnessCategory const& continentalnessCategory, ErosionCategory const& erosionCategory, HumidityCategory const& humidityCategory, TemperatureCategory const& temperatureCategory, PeaksAndValleysCategory const& peaksAndValleysCategory);
+
+	BiomeType					GetBeachBiome(TemperatureCategory temperatureCategory);
+	BiomeType					GetMiddleOrBadlandBiome(TemperatureCategory temperatureCategory, HumidityCategory humidityCategory);
+	BiomeType					GetBadlandBiome(HumidityCategory humidityCategory);
+	BiomeType					GetMiddleBiome(TemperatureCategory temperatureCategory, HumidityCategory humidityCategory);
+	BiomeType					GetOceanBiome(TemperatureCategory temperatureCategory);
+	BiomeType					GetSnowyOrStonyPeakBiome(TemperatureCategory temperatureCategory);
+
+
 	bool						IsInlandBiome(ContinentalnessCategory continentalnessCategory) const;
 
 	bool						CanRenderFaceAgainstNeighbor(Block const* neighborBlock) const;
