@@ -7,6 +7,7 @@
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
 #include "Engine/Core/ErrorWarningAssert.hpp"
+#include "Engine/Core/Image.hpp"
 #include "Engine/Math/IntVec2.hpp"
 #include "Engine/Math/MathUtils.hpp"
 
@@ -15,11 +16,8 @@ World::World(Game* owner, Player* player, unsigned int seed)
 	: m_owner(owner)
 	, m_player(player)
 {
-	m_texture = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/MCSpriteSheets.png");
-	m_spriteSheet = new SpriteSheet(*m_texture, IntVec2(30, 20));
-
 	m_seed = seed;
-
+	InitializeTextures();
 	InitializeSkybox();
 }
 
@@ -31,7 +29,7 @@ World::~World()
 	delete m_spriteSheet;
 	m_spriteSheet = nullptr;
 
-	m_texture = nullptr;
+	m_spritesheetTexture = nullptr;
 
 	m_skyboxTexture = nullptr;
 }
@@ -90,6 +88,49 @@ void World::Shutdown()
 	// 4. One last drain for anything completed during the previous iteration.
 	ProcessCompletedChunkJobs();
 	m_chunkCoordsQueuedForMeshRebuild.clear();
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void World::InitializeTextures()
+{
+	// Minecraft block spritesheet
+	m_spritesheetTexture = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/MCSpriteSheets.png");
+	m_spriteSheet = new SpriteSheet(*m_spritesheetTexture, IntVec2(30, 20));
+
+	// Minecraft biome colormaps (GPU textures)
+	m_grassColormapTexture = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/grass.png");
+	m_foliageColormapTexture = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/foliage.png");
+
+	// Minecraft biome colormaps (CPU images)
+	Image grassColormapImage	= Image("Data/Images/grass.png");
+	Image foliageColormapImage	= Image("Data/Images/foliage.png");
+
+	int const COLORMAP_SIZE = 256;
+
+	IntVec2 grassDimensions = grassColormapImage.GetDimensions();
+	IntVec2 foliageDimensions = foliageColormapImage.GetDimensions();
+
+	GUARANTEE_OR_DIE(grassDimensions.x   == COLORMAP_SIZE && grassDimensions.y   == COLORMAP_SIZE, "Grass colormap dimensions must be 256x256");
+	GUARANTEE_OR_DIE(foliageDimensions.x == COLORMAP_SIZE && foliageDimensions.y == COLORMAP_SIZE, "Foliage colormap dimensions must be 256x256");
+
+	// Allocate pixel buffers
+	int pixelCount = COLORMAP_SIZE * COLORMAP_SIZE;
+
+	m_grassColormapPixels.resize(pixelCount);
+	m_foliageColormapPixels.resize(pixelCount);
+
+	// Populate CPU-side colormap buffers
+	for (int y = 0; y < COLORMAP_SIZE; y++)
+	{
+		for (int x = 0; x < COLORMAP_SIZE; x++)
+		{
+			IntVec2 texelCoords(x, y);
+			int pixelIndex = x + y * COLORMAP_SIZE;
+
+			m_grassColormapPixels[pixelIndex] = grassColormapImage.GetTexelColor(texelCoords);
+			m_foliageColormapPixels[pixelIndex] = foliageColormapImage.GetTexelColor(texelCoords);
+		}
+	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -448,6 +489,32 @@ BlockRaycastResult World::RaycastVsBlocks(Vec3 const& rayStart, Vec3 const& rayF
 	}
 
 	return result;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+Rgba8 World::GetGrassColormapColor(IntVec2 const& coords) const
+{
+	int const COLORMAP_SIZE = 256;
+
+	if (coords.x < 0 || coords.x >= COLORMAP_SIZE)							return Rgba8::WHITE;
+	if (coords.y < 0 || coords.y >= COLORMAP_SIZE)							return Rgba8::WHITE;
+	if (m_grassColormapPixels.size() != COLORMAP_SIZE * COLORMAP_SIZE)	return Rgba8::WHITE;
+
+	int pixelIndex = coords.x + coords.y * COLORMAP_SIZE;
+	return m_grassColormapPixels[pixelIndex];
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+Rgba8 World::GetFoliageColormapColor(IntVec2 const& coords) const
+{
+	int const COLORMAP_SIZE = 256;
+	
+	if (coords.x < 0 || coords.x >= COLORMAP_SIZE)							return Rgba8::WHITE;
+	if (coords.y < 0 || coords.y >= COLORMAP_SIZE)							return Rgba8::WHITE;
+	if (m_foliageColormapPixels.size() != COLORMAP_SIZE * COLORMAP_SIZE)	return Rgba8::WHITE;
+
+	int pixelIndex = coords.x + coords.y * COLORMAP_SIZE;
+	return m_foliageColormapPixels[pixelIndex];
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

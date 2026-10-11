@@ -64,6 +64,9 @@ void ImGUISystem::Update_EditorUI()
 {
 	Update_MainMenuBar();
 	Update_ImGUI_Docker();
+
+	Update_ImGUI_Docker_History();
+	Update_ImGUI_Docker_SecondaryViewport();
 }
 
 //-------------------------------------------------------------------------
@@ -149,15 +152,24 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 	// Terrain Information
 	if (terrainData)
 	{
-		ImGui::Text("Biome: %i", terrainData->m_biomeType);
-		ImGui::Spacing();
+		ImGui::Text("Continentalness Category: %i", (int)terrainData->m_continentalnessCategory);
+		ImGui::Text("Erosion Category: E%i", (int)terrainData->m_erosionCategory);
+		ImGui::Text("Temperature Category: T%i", (int)terrainData->m_temperatureCategory);
+		ImGui::Text("Humidity Category: H%i", (int)terrainData->m_humidityCategory);
+		ImGui::Text("Peaks and Valleys Category: %i", (int)terrainData->m_peaksAndValleysCategory);
+		ImGui::Separator();
+
+		ImGui::Text("Biome: %s", terrainData->m_biome.c_str());
+		ImGui::Separator();
+		
 		ImGui::Text("Temperature: %.3f", terrainData->m_temperature);
 		ImGui::Text("Humidity: %.3f", terrainData->m_humidity);
 		ImGui::Text("Terrain Height: %i", terrainData->m_terrainHeight);
 		ImGui::Text("Dirt Depth: %i", terrainData->m_dirtDepth);
-		ImGui::Spacing();
+		ImGui::Separator();
+		
 		ImGui::Text("Density: %.3f", terrainData->m_density);
-		ImGui::Text("Continentialness: %.3f", terrainData->m_continentalness);
+		ImGui::Text("Continentalness: %.3f", terrainData->m_continentalness);
 		ImGui::Text("Erosion: %.3f", terrainData->m_erosion);
 		ImGui::Text("Weirdness: %.3f", terrainData->m_weirdness);
 		ImGui::Text("Peaks and Valleys: %.3f", terrainData->m_peaksAndValleys);
@@ -255,8 +267,6 @@ void ImGUISystem::Update_ImGUI_Docker()
 	ImGui::Text("Tools");
 	ImGui::End();
 
-	Update_ImGUI_Docker_History();
-	Update_ImGUI_Docker_SecondaryViewport();
 }
 
 //-----------------------------------------------------------------------------------------------

@@ -19,6 +19,7 @@ struct BlockMetadata
 	Rgba8 m_tint = Rgba8::WHITE;
 	float m_temperature = 0.f;
 	float m_humidity = 0.f;
+	bool m_hasTintOverride = false;
 
 	BlockFaceRotation m_localNorthRotation	= BLOCK_ROTATION_0;
 	BlockFaceRotation m_localSouthRotation	= BLOCK_ROTATION_0;

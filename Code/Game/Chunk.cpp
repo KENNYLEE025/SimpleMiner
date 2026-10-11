@@ -69,7 +69,7 @@ void Chunk::Render() const
 {
 	if (m_vertexBuffer && m_indexBuffer && m_indexCount > 0)
 	{
-		g_engine->m_renderer->BindTexture(m_owner->m_texture);
+		g_engine->m_renderer->BindTexture(m_owner->m_spritesheetTexture);
 		g_engine->m_renderer->DrawIndexedVertexBuffer(m_vertexBuffer, m_indexBuffer, m_indexCount);
 	}
 
@@ -113,15 +113,6 @@ void Chunk::GenerateBlocksForChunk_Alpha(IntVec2 chunkCoords)
 	unsigned int hillSeed			= temperatureSeed + 1;
 	unsigned int oceanSeed			= hillSeed + 1;
 	unsigned int dirtSeed			= oceanSeed + 1;
-
-	// Allocate per-(x,y) maps
-	//int					reservedSize = CHUNK_SIZE_X * CHUNK_SIZE_Y;
-	//std::vector<int>	heightMapXY(reservedSize);
-	//std::vector<int>	dirtDepthXY(reservedSize);
-	//std::vector<float>	humidityMapXY(reservedSize);
-	//std::vector<float>	temperatureMapXY(reservedSize);
-
-	// Debug Info for storing terrain column data (all contents into one instead of having four separate vectors)
 	
 	int reservedSize = CHUNK_SIZE_X * CHUNK_SIZE_Y; 
 	m_terrainColumnData.resize(reservedSize);
@@ -385,7 +376,7 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 
 			if (m_isDensityNoiseEnabled)
 			{
-				rawDensityNoise		= Compute2dPerlinNoise(globalX, globalY, m_densityNoiseScale, m_densityNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed);
+				rawDensityNoise			= Compute2dPerlinNoise(globalX, globalY, m_densityNoiseScale, m_densityNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed);
 			}
 
 			float rawContinentNoise		= Compute2dPerlinNoise(globalX, globalY, m_continentNoiseScale, m_continentNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed + 1);
@@ -397,7 +388,7 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 
 			ContinentalnessCategory continentialnessCategory = GetContinentalnessCategory(rawContinentNoise);
 			ErosionCategory			erosionCategory			= GetErosionCategory(rawErosionNoise);
-			HumidityCategory		humidityCategory		= GetHumidityCategory(rawTemperatureNoise);
+			HumidityCategory		humidityCategory		= GetHumidityCategory(rawHumidityNoise);
 			TemperatureCategory		temperatureCategory		= GetTemperatureCategory(rawTemperatureNoise);
 			PeaksAndValleysCategory peaksAndValleysCategory = GetPeaksAndValleysCategory(rawPeaksAndValleysNoise);
 			BiomeType				biomeType				= GetBiomeTypeCategory(continentialnessCategory, erosionCategory, humidityCategory, temperatureCategory, peaksAndValleysCategory);
@@ -411,6 +402,7 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 			columnData.m_humidity			= rawHumidityNoise;
 			columnData.m_terrainHeight		= (int)floorf((float)m_densityTerrainHeight + rawDensityNoise * m_densityTerrainAmplitude);
 			columnData.m_biomeType			= biomeType;
+			columnData.m_biome				= GetBiomeNameFromBiomeType(biomeType);;
 
 #pragma endregion TerrainGeneration
 		}
@@ -422,22 +414,51 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 		{
 			for (int x = 0; x < CHUNK_SIZE_X; x++)
 			{
-				IntVec3 localCoords = IntVec3(x, y, z);
+				IntVec3 localCoords(x, y, z);
 				IntVec3 globalCoords = GetGlobalCoords(chunkCoords, localCoords);
+
 				int blockIndex = LocalCoordsToIndex(localCoords);
 				int columnIndex = y * CHUNK_SIZE_X + x;
-				int terrainHeight = m_terrainColumnData[columnIndex].m_terrainHeight;
-				unsigned char& blockID = m_blocks[blockIndex].m_blockID;
-				
-#pragma region BlockPlacement
-				blockID = globalCoords.z <= terrainHeight ? (unsigned char)STONE : (unsigned char)AIR;
-				
-				// Sea Level Overlap
-				if (m_isSeaEnabled && globalCoords.z < m_seaLevel && blockID == AIR)
+
+				TerrainColumnData const& columnData = m_terrainColumnData[columnIndex];
+
+				int terrainHeight = columnData.m_terrainHeight;
+				BiomeType biomeType = columnData.m_biomeType;
+
+				BiomeSurfaceRules rules = GetBiomeSurfaceRules(biomeType, terrainHeight);
+
+				Block& block = m_blocks[blockIndex];
+				block.m_blockID = AIR;
+				block.m_variant = 0;
+
+				// Solid terrain
+				if (globalCoords.z <= terrainHeight)
 				{
-					blockID = WATER;
+					block.m_blockID = STONE;
+
+					// Surface block
+					if (globalCoords.z == terrainHeight)
+					{
+						block.m_blockID = (unsigned char)rules.m_surfaceBlock;
+					}
+					// Subsurface block
+					else if (globalCoords.z > terrainHeight - rules.m_subsurfaceDepth)
+					{
+						block.m_blockID = (unsigned char)rules.m_subsurfaceBlock;
+					}
 				}
-#pragma endregion BlockPlacement
+
+				// Water above terrain
+				else if (m_isSeaEnabled && globalCoords.z < m_seaLevel)
+				{
+					block.m_blockID = WATER;
+
+					// Freeze the topmost water layer when required
+					if (rules.m_canFreezeWaterSurface && globalCoords.z == m_seaLevel - 1)
+					{
+						block.m_blockID = ICE;
+					}
+				}
 			}
 		}
 	}
@@ -495,18 +516,45 @@ void Chunk::AddVertsForBlocksPerChunk()
 			westSpriteCoords = variantDefinition->m_westSpriteCoords;
 		}
 
-		// Block Metadata
-		Rgba8 blockTint = Rgba8::WHITE;
-		BlockMetadata* blockMetadata = GetBlockMetaData(blockIndex);
-
-		if (blockMetadata)
-		{
-			blockTint = blockMetadata->m_tint;
-		}
-
 		// Block Bounds
 		IntVec3 localCoords = IndexToLocalCoords(blockIndex);
 		IntVec3 globalCoords = GetGlobalCoords(m_chunkCoords, localCoords);
+
+		// Block Tint
+		Rgba8 blockTint = Rgba8::WHITE;
+		bool tintTopFaceOnly = false;
+
+		int columnIndex = localCoords.y * CHUNK_SIZE_X + localCoords.x;
+
+		if (columnIndex >= 0 && columnIndex < (int)m_terrainColumnData.size())
+		{
+			TerrainColumnData const& columnData = m_terrainColumnData[columnIndex];
+			BiomeType biomeType = columnData.m_biomeType;
+
+			if (biomeType == BiomeType::UNKNOWN)
+			{
+				biomeType = BiomeType::PLAINS;
+			}
+
+			if (block->m_blockID == GRASS_BLOCK)
+			{
+				blockTint = GetGrassColorFromBiome(biomeType);
+				tintTopFaceOnly = true;
+			}
+			else if (block->m_blockID == LEAVES)
+			{
+				blockTint = GetFoliageColorFromBlock(*block, biomeType);
+			}
+		}
+
+		// Explicit metadata override
+		BlockMetadata const* blockMetadata = GetBlockMetadata(blockIndex);
+
+		if (blockMetadata && blockMetadata->m_hasTintOverride)
+		{
+			blockTint = blockMetadata->m_tint;
+			tintTopFaceOnly = false;
+		}
 
 		Vec3 globalBlockMins = Vec3((float)globalCoords.x, (float)globalCoords.y, (float)globalCoords.z);
 		Vec3 globalBlockMaxs = globalBlockMins + Vec3(1.f, 1.f, 1.f);
@@ -674,8 +722,7 @@ bool Chunk::LoadChunkFromFile()
 	// Open and verify 8-byte file size
 	int bytesRead = FileUtils::FileReadToBuffer(buffer, GetChunkFilePath());
 	if (bytesRead < CHUNK_FILE_HEADER_SIZE)		return false;
-
-	IsChunkNamingConventionValid(buffer);
+	if (!IsChunkNamingConventionValid(buffer))	return false;
 
 	int rleDataSize = bytesRead - CHUNK_FILE_HEADER_SIZE;
 	if ((rleDataSize % 2) != 0)	return false;
@@ -1270,13 +1317,213 @@ TerrainColumnData const* Chunk::GetTerrainColumnData(IntVec3 const& globalCoords
 
 	int indexXY = localCoords.y * CHUNK_SIZE_X + localCoords.x;
 
-	if (indexXY < 0 ||
-		indexXY >= (int)m_terrainColumnData.size())
+	if (indexXY < 0 || indexXY >= (int)m_terrainColumnData.size())
 	{
 		return nullptr;
 	}
 
 	return &m_terrainColumnData[indexXY];
+}
+
+//-------------------------------------------------------------------------
+std::string Chunk::GetBiomeNameFromBiomeType(BiomeType biomeType) const
+{
+	switch (biomeType)
+	{
+		case BiomeType::BADLANDS:			return "Badlands";
+		case BiomeType::SNOWY_PLAINS:		return "Snowy Plains";
+		case BiomeType::SNOWY_SLOPES:		return "Snowy Slopes";
+		case BiomeType::COLD_OCEAN:			return "Cold Ocean";
+		case BiomeType::PLAINS:				return "Plains";
+		case BiomeType::SNOWY_BEACH:		return "Snowy Beach";
+		case BiomeType::DESERT:				return "Desert";
+		case BiomeType::SAVANNA:			return "Savanna";
+		case BiomeType::JUNGLE:				return "Jungle";
+		case BiomeType::DEEP_OCEAN:			return "Deep Ocean";
+		case BiomeType::BEACH:				return "Beach";
+		case BiomeType::OCEAN:				return "Ocean";
+		case BiomeType::TAIGA:				return "Taiga";
+		case BiomeType::SNOWY_TAIGA:		return "Snowy Taiga";
+		case BiomeType::FOREST:				return "Forest";
+		case BiomeType::FROZEN_OCEAN:		return "Frozen Ocean";
+		case BiomeType::STONY_PEAKS:		return "Stony Peaks";
+	}
+	return "Unknown - Not implemented";
+}
+
+//-------------------------------------------------------------------------
+IntVec2 Chunk::GetBiomeColormapCoords(float temperature, float downfall) const
+{
+	// Temperature = Clamp(temp, 0, 1);
+	// Downfall = Clamp(downfall, 0, 1) * Temperature
+	float clampedTemperature = GetClampedZeroToOne(temperature);
+	float clampedDownfall = GetClampedZeroToOne(downfall) * clampedTemperature;
+	
+	int x = (int)((1.f - clampedTemperature) * 255.f);
+	int y = (int)((1.f - clampedDownfall) * 255.f);
+
+	return IntVec2(x, y);
+}
+
+//-------------------------------------------------------------------------
+IntVec2 Chunk::GetFoliageColormapCoords(BiomeType biomeType) const
+{
+	float temperature = GetTemperatureValueFromBiome(biomeType);
+	float downfall = GetDownfallValueFromBiome(biomeType);
+
+	return GetBiomeColormapCoords(temperature, downfall);
+}
+
+//-------------------------------------------------------------------------
+BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHeight)
+{
+	BiomeSurfaceRules rules;
+
+    bool isAboveSeaLevel = terrainHeight >= m_seaLevel;
+
+    switch (biomeType)
+    {
+        // Ocean
+        case BiomeType::OCEAN:
+        case BiomeType::COLD_OCEAN:
+        case BiomeType::LUKEWARM_OCEAN:
+        case BiomeType::WARM_OCEAN:
+            rules.m_surfaceBlock = isAboveSeaLevel ? SAND : DIRT;
+            rules.m_subsurfaceBlock = DIRT;
+            rules.m_subsurfaceDepth = 3;
+            break;
+
+        // Deep Ocean
+        case BiomeType::DEEP_OCEAN:
+        case BiomeType::DEEP_COLD_OCEAN:
+        case BiomeType::DEEP_LUKEWARM_OCEAN:
+            rules.m_surfaceBlock = STONE;
+            rules.m_subsurfaceBlock = STONE;
+            rules.m_subsurfaceDepth = 0;
+
+            if (isAboveSeaLevel)
+            {
+                float temperature = GetTemperatureValueFromBiome(biomeType);
+                rules.m_surfaceBlock = temperature <= 0.15f ? SNOW_BLOCK : SAND;
+            }
+
+            rules.m_canFreezeWaterSurface = GetTemperatureValueFromBiome(biomeType) <= 0.15f;
+            break;
+
+        // Frozen Ocean
+        case BiomeType::FROZEN_OCEAN:
+        case BiomeType::DEEP_FROZEN_OCEAN:
+            rules.m_surfaceBlock = isAboveSeaLevel ? SNOW_BLOCK : STONE;
+            rules.m_subsurfaceBlock = STONE;
+            rules.m_subsurfaceDepth = 0;
+            rules.m_canFreezeWaterSurface = true;
+            break;
+
+        // Beaches
+        case BiomeType::BEACH:
+            rules.m_surfaceBlock = SAND;
+            rules.m_subsurfaceBlock = SAND;
+            rules.m_subsurfaceDepth = 3;
+            break;
+
+        case BiomeType::SNOWY_BEACH:
+            rules.m_surfaceBlock = SNOW_BLOCK;
+            break;
+
+        case BiomeType::STONY_SHORE:
+            rules.m_surfaceBlock = STONE;
+            rules.m_subsurfaceDepth = 0;
+            break;
+
+        // Desert
+        case BiomeType::DESERT:
+            rules.m_surfaceBlock = SAND;
+            rules.m_subsurfaceBlock = SAND;
+            rules.m_subsurfaceDepth = 5;
+            break;
+
+        // Savanna
+        case BiomeType::SAVANNA:
+        case BiomeType::SAVANNA_PLATEAU:
+        case BiomeType::WINDSWEPT_SAVANNA:
+            rules.m_surfaceBlock = GRASS_BLOCK;
+            break;
+
+        // Plains
+        case BiomeType::PLAINS:
+        case BiomeType::SUNFLOWER_PLAINS:
+            rules.m_surfaceBlock = GRASS_BLOCK;
+            break;
+
+        // Snowy Plains
+        case BiomeType::SNOWY_PLAINS:
+        case BiomeType::ICE_SPIKES:
+            rules.m_surfaceBlock = SNOW_BLOCK;
+            rules.m_canFreezeWaterSurface = true;
+            break;
+
+        // Forests
+        case BiomeType::FOREST:
+        case BiomeType::FLOWER_FOREST:
+        case BiomeType::BIRCH_FOREST:
+        case BiomeType::OLD_GROWTH_BIRCH_FOREST:
+        case BiomeType::DARK_FOREST:
+            rules.m_surfaceBlock = GRASS_BLOCK;
+            break;
+
+        // Jungle
+        case BiomeType::JUNGLE:
+        case BiomeType::SPARSE_JUNGLE:
+        case BiomeType::BAMBOO_JUNGLE:
+            rules.m_surfaceBlock = GRASS_BLOCK;
+            break;
+
+        // Taiga
+        case BiomeType::TAIGA:
+        case BiomeType::OLD_GROWTH_PINE_TAIGA:
+        case BiomeType::OLD_GROWTH_SPRUCE_TAIGA:
+            rules.m_surfaceBlock = GRASS_BLOCK;
+            break;
+
+        // Snowy Taiga
+        case BiomeType::SNOWY_TAIGA:
+            rules.m_surfaceBlock = SNOW_BLOCK;
+            rules.m_canFreezeWaterSurface = true;
+            break;
+
+        // Stony Peaks
+        case BiomeType::STONY_PEAKS:
+        case BiomeType::JAGGED_PEAKS:
+            rules.m_surfaceBlock = STONE;
+            rules.m_subsurfaceBlock = STONE;
+            rules.m_subsurfaceDepth = 0;
+            break;
+
+        // Snowy Peaks
+        case BiomeType::FROZEN_PEAKS:
+        case BiomeType::SNOWY_SLOPES:
+        case BiomeType::GROVE:
+            rules.m_surfaceBlock = SNOW_BLOCK;
+            rules.m_subsurfaceBlock = STONE;
+            rules.m_subsurfaceDepth = 0;
+            rules.m_canFreezeWaterSurface = true;
+            break;
+
+        // Badlands
+        case BiomeType::BADLANDS:
+        case BiomeType::WOODED_BADLANDS:
+        case BiomeType::ERODED_BADLANDS:
+            rules.m_surfaceBlock = SAND;
+            rules.m_subsurfaceBlock = SANDSTONE;
+            rules.m_subsurfaceDepth = 4;
+            break;
+
+        // Remaining biomes
+        default:
+            break;
+    }
+
+    return rules;
 }
 
 //-------------------------------------------------------------------------
@@ -1339,7 +1586,7 @@ BiomeType Chunk::GetBiomeTypeCategory(ContinentalnessCategory const& continental
 	// Ocean Biomes
 	if (!IsInlandBiome(continentalnessCategory))
 	{
-		return GetOceanBiome(temperatureCategory);
+		return GetOceanBiome(continentalnessCategory, temperatureCategory);
 	}
 
 	// Inland Biomes
@@ -1349,123 +1596,153 @@ BiomeType Chunk::GetBiomeTypeCategory(ContinentalnessCategory const& continental
 		{
 			return GetBeachBiome(temperatureCategory);
 		}
+
 		return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
 	}
+
 	if (peaksAndValleysCategory == LOW)
 	{
 		if (continentalnessCategory == COAST)
 		{
 			return GetBeachBiome(temperatureCategory);
 		}
+
 		if (continentalnessCategory == NEAR_INLAND)
 		{
-			if (erosionCategory == E0 || erosionCategory == E1)
+			return GetMiddleBiome(temperatureCategory, humidityCategory);
+		}
+
+		if (continentalnessCategory == MID_INLAND || continentalnessCategory == FAR_INLAND)
+		{
+			if (erosionCategory == E0 || erosionCategory == E1 || erosionCategory == E2 || erosionCategory == E3)
 			{
 				return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
 			}
-			return GetMiddleBiome(temperatureCategory, humidityCategory);
 		}
-		if (erosionCategory == E2 || erosionCategory == E3)
-		{
-			return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
-		}
+
 		return GetMiddleBiome(temperatureCategory, humidityCategory);
 	}
+
 	if (peaksAndValleysCategory == MID)
 	{
 		if (continentalnessCategory == COAST)
 		{
-			if (erosionCategory == E0 || erosionCategory == E1 || erosionCategory == E2)
-			{
-				return GetBeachBiome(temperatureCategory);
-			}
 			if (erosionCategory == E3 || erosionCategory == E4)
 			{
 				return GetMiddleBiome(temperatureCategory, humidityCategory);
 			}
+
 			return GetBeachBiome(temperatureCategory);
 		}
+
 		if (continentalnessCategory == NEAR_INLAND)
 		{
 			if (erosionCategory == E0 || erosionCategory == E1)
 			{
 				return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
 			}
+
 			return GetMiddleBiome(temperatureCategory, humidityCategory);
 		}
+
 		if (continentalnessCategory == MID_INLAND)
 		{
 			if (erosionCategory == E0 || erosionCategory == E1 || erosionCategory == E2 || erosionCategory == E3)
 			{
 				return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
 			}
+
 			return GetMiddleBiome(temperatureCategory, humidityCategory);
 		}
-		
-		if (erosionCategory == E0 || erosionCategory == E1 || erosionCategory == E3)
+
+		if (continentalnessCategory == FAR_INLAND)
 		{
-			return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
+			if (erosionCategory == E0 || erosionCategory == E1 || erosionCategory == E3)
+			{
+				return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
+			}
 		}
+
 		return GetMiddleBiome(temperatureCategory, humidityCategory);
-		
 	}
+
 	if (peaksAndValleysCategory == HIGH)
 	{
 		if (continentalnessCategory == COAST)
 		{
 			return GetMiddleBiome(temperatureCategory, humidityCategory);
 		}
+
 		if (continentalnessCategory == NEAR_INLAND)
 		{
 			if (erosionCategory == E1)
 			{
 				return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
 			}
+
 			return GetMiddleBiome(temperatureCategory, humidityCategory);
 		}
+
 		if (continentalnessCategory == MID_INLAND)
 		{
 			if (erosionCategory == E0)
 			{
 				return GetSnowyOrStonyPeakBiome(temperatureCategory);
 			}
+
 			if (erosionCategory == E3)
 			{
 				return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
 			}
+
 			return GetMiddleBiome(temperatureCategory, humidityCategory);
 		}
-	}
 
-	// Peaks And Valleys Category == PEAKS 
-	if (continentalnessCategory == COAST || continentalnessCategory == NEAR_INLAND)
-	{
-		if (erosionCategory == E0)
+		if (continentalnessCategory == FAR_INLAND)
 		{
-			return GetSnowyOrStonyPeakBiome(temperatureCategory);
+			if (erosionCategory == E0)
+			{
+				return GetSnowyOrStonyPeakBiome(temperatureCategory);
+			}
+
+			return GetMiddleBiome(temperatureCategory, humidityCategory);
 		}
-		if (erosionCategory == E1)
-		{
-			return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
-		}
-		return GetMiddleBiome(temperatureCategory, humidityCategory);
-	}
-	if (continentalnessCategory == MID_INLAND)
-	{
-		if (erosionCategory == E0 || erosionCategory == E1)
-		{
-			return GetSnowyOrStonyPeakBiome(temperatureCategory);
-		}
-		if (erosionCategory == E3)
-		{
-			return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
-		}
+
 		return GetMiddleBiome(temperatureCategory, humidityCategory);
 	}
 
-	if (erosionCategory == E0 || erosionCategory == E1)
+	// Peaks
+	if (peaksAndValleysCategory == PEAKS)
 	{
-		return GetSnowyOrStonyPeakBiome(temperatureCategory);
+		if (continentalnessCategory == COAST || continentalnessCategory == NEAR_INLAND)
+		{
+			if (erosionCategory == E0)
+			{
+				return GetSnowyOrStonyPeakBiome(temperatureCategory);
+			}
+
+			if (erosionCategory == E1)
+			{
+				return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
+			}
+
+			return GetMiddleBiome(temperatureCategory, humidityCategory);
+		}
+
+		if (continentalnessCategory == MID_INLAND || continentalnessCategory == FAR_INLAND)
+		{
+			if (erosionCategory == E0 || erosionCategory == E1)
+			{
+				return GetSnowyOrStonyPeakBiome(temperatureCategory);
+			}
+
+			if (continentalnessCategory == MID_INLAND && erosionCategory == E3)
+			{
+				return GetMiddleOrBadlandBiome(temperatureCategory, humidityCategory);
+			}
+
+			return GetMiddleBiome(temperatureCategory, humidityCategory);
+		}
 	}
 
 	return GetMiddleBiome(temperatureCategory, humidityCategory);
@@ -1560,13 +1837,17 @@ BiomeType Chunk::GetMiddleBiome(TemperatureCategory temperatureCategory, Humidit
 }
 
 //-------------------------------------------------------------------------
-BiomeType Chunk::GetOceanBiome(TemperatureCategory temperatureCategory)
+BiomeType Chunk::GetOceanBiome(ContinentalnessCategory continentalnessCategorty, TemperatureCategory temperatureCategory)
 {
-	if (temperatureCategory == T0)
+	if (continentalnessCategorty == DEEP_OCEAN || continentalnessCategorty == MUSHROOM_FIELDS)
 	{
-		return BiomeType::FROZEN_OCEAN;
+		if (temperatureCategory == T0)
+		{
+			return BiomeType::FROZEN_OCEAN;
+		}
+		return BiomeType::DEEP_OCEAN;
 	}
-	return BiomeType::OCEAN;
+	return BiomeType();
 }
 
 //-------------------------------------------------------------------------
@@ -1577,6 +1858,308 @@ BiomeType Chunk::GetSnowyOrStonyPeakBiome(TemperatureCategory temperatureCategor
 		return BiomeType::SNOWY_SLOPES;		// SNOWY_PEAKS
 	}
 	return BiomeType::STONY_PEAKS;
+}
+
+//-------------------------------------------------------------------------
+float Chunk::GetDownfallValueFromBiome(BiomeType biomeType) const
+{
+	// Source: https://minecraft.wiki/w/Biome#List_of_biome_climates
+	switch (biomeType)
+	{
+		// Downfall: 0.0
+		case BiomeType::BADLANDS:
+		case BiomeType::WOODED_BADLANDS:
+		case BiomeType::ERODED_BADLANDS:
+		case BiomeType::DESERT:
+		case BiomeType::WINDSWEPT_SAVANNA:
+		case BiomeType::SAVANNA:
+		case BiomeType::SAVANNA_PLATEAU:
+			return 0.f;
+
+		// Downfall: 0.3
+		case BiomeType::SNOWY_BEACH:
+		case BiomeType::STONY_SHORE:
+		case BiomeType::STONY_PEAKS:
+		case BiomeType::WINDSWEPT_HILLS:
+		case BiomeType::WINDSWEPT_FOREST:
+		case BiomeType::WINDSWEPT_GRAVELLY_HILLS:
+			return 0.3f;
+
+		// Downfall: 0.4
+		case BiomeType::PLAINS:
+		case BiomeType::SUNFLOWER_PLAINS:
+		case BiomeType::SNOWY_TAIGA:
+		case BiomeType::DRIPSTONE_CAVES:
+		case BiomeType::BEACH:
+		case BiomeType::DEEP_DARK:
+			return 0.4f;
+
+		// Downfall: 0.5
+		case BiomeType::OCEAN:
+		case BiomeType::COLD_OCEAN:
+		case BiomeType::LUKEWARM_OCEAN:
+		case BiomeType::WARM_OCEAN:
+		case BiomeType::FROZEN_OCEAN:
+		case BiomeType::DEEP_OCEAN:
+		case BiomeType::DEEP_COLD_OCEAN:
+		case BiomeType::DEEP_LUKEWARM_OCEAN:
+		case BiomeType::DEEP_FROZEN_OCEAN:
+		case BiomeType::RIVER:
+		case BiomeType::FROZEN_RIVER:
+		case BiomeType::SNOWY_PLAINS:
+		case BiomeType::ICE_SPIKES:
+		case BiomeType::LUSH_CAVES:
+			return 0.5f;
+
+		// Downfall: 0.6
+		case BiomeType::BIRCH_FOREST:
+		case BiomeType::OLD_GROWTH_BIRCH_FOREST:
+			return 0.6f;
+
+		// Downfall: 0.8
+		case BiomeType::FOREST:
+		case BiomeType::FLOWER_FOREST:
+		case BiomeType::DARK_FOREST:
+		case BiomeType::PALE_GARDEN:
+		case BiomeType::CHERRY_GROVE:
+		case BiomeType::TAIGA:
+		case BiomeType::OLD_GROWTH_PINE_TAIGA:
+		case BiomeType::OLD_GROWTH_SPRUCE_TAIGA:
+		case BiomeType::MEADOW:
+		case BiomeType::GROVE:
+		case BiomeType::SPARSE_JUNGLE:
+			return 0.8f;
+
+		// Downfall: 0.9
+		case BiomeType::JUNGLE:
+		case BiomeType::BAMBOO_JUNGLE:
+		case BiomeType::SWAMP:
+		case BiomeType::MANGROVE_SWAMP:
+		case BiomeType::SNOWY_SLOPES:
+		case BiomeType::JAGGED_PEAKS:
+		case BiomeType::FROZEN_PEAKS:
+			return 0.9f;
+
+		// Downfall: 1.0
+		case BiomeType::MUSHROOM_FIELDS:
+			return 1.f;
+
+		// Default Downfall: 0.5
+		case BiomeType::UNKNOWN:
+		case BiomeType::NUM_BIOME_TYPES:
+		default:
+			return 0.5f;
+	}
+}
+
+
+//-------------------------------------------------------------------------
+float Chunk::GetTemperatureValueFromBiome(BiomeType biomeType) const
+{
+	// Source: https://minecraft.wiki/w/Biome#List_of_biome_climates
+	switch (biomeType)
+	{
+		// Temperature: -0.7
+		case BiomeType::JAGGED_PEAKS:
+		case BiomeType::FROZEN_PEAKS:
+			return -0.7f;
+
+		// Temperature: -0.5
+		case BiomeType::SNOWY_TAIGA:
+			return -0.5f;
+
+		// Temperature: -0.3
+		case BiomeType::SNOWY_SLOPES:
+			return -0.3f;
+
+		// Temperature: -0.2
+		case BiomeType::GROVE:
+			return -0.2f;
+
+		// Temperature: 0.0
+		case BiomeType::FROZEN_OCEAN:
+		case BiomeType::FROZEN_RIVER:
+		case BiomeType::SNOWY_PLAINS:
+		case BiomeType::ICE_SPIKES:
+			return 0.f;
+
+		// Temperature: 0.05
+		case BiomeType::SNOWY_BEACH:
+			return 0.05f;
+
+		// Temperature: 0.2
+		case BiomeType::STONY_SHORE:
+		case BiomeType::WINDSWEPT_HILLS:
+		case BiomeType::WINDSWEPT_FOREST:
+		case BiomeType::WINDSWEPT_GRAVELLY_HILLS:
+			return 0.2f;
+
+		// Temperature: 0.25
+		case BiomeType::TAIGA:
+			return 0.25f;
+
+		// Temperature: 0.3
+		case BiomeType::OLD_GROWTH_PINE_TAIGA:
+		case BiomeType::OLD_GROWTH_SPRUCE_TAIGA:
+			return 0.3f;
+
+		// Temperature: 0.5
+		case BiomeType::OCEAN:
+		case BiomeType::COLD_OCEAN:
+		case BiomeType::LUKEWARM_OCEAN:
+		case BiomeType::WARM_OCEAN:
+		case BiomeType::DEEP_OCEAN:
+		case BiomeType::DEEP_COLD_OCEAN:
+		case BiomeType::DEEP_LUKEWARM_OCEAN:
+		case BiomeType::DEEP_FROZEN_OCEAN:
+		case BiomeType::RIVER:
+		case BiomeType::MEADOW:
+		case BiomeType::CHERRY_GROVE:
+		case BiomeType::LUSH_CAVES:
+			return 0.5f;
+
+		// Temperature: 0.6
+		case BiomeType::BIRCH_FOREST:
+		case BiomeType::OLD_GROWTH_BIRCH_FOREST:
+			return 0.6f;
+
+		// Temperature: 0.7
+		case BiomeType::FOREST:
+		case BiomeType::FLOWER_FOREST:
+		case BiomeType::DARK_FOREST:
+		case BiomeType::PALE_GARDEN:
+			return 0.7f;
+
+		// Temperature: 0.8
+		case BiomeType::PLAINS:
+		case BiomeType::SUNFLOWER_PLAINS:
+		case BiomeType::SWAMP:
+		case BiomeType::MANGROVE_SWAMP:
+		case BiomeType::BEACH:
+		case BiomeType::DRIPSTONE_CAVES:
+		case BiomeType::DEEP_DARK:
+			return 0.8f;
+
+		// Temperature: 0.9
+		case BiomeType::MUSHROOM_FIELDS:
+			return 0.9f;
+
+		// Temperature: 0.95
+		case BiomeType::JUNGLE:
+		case BiomeType::SPARSE_JUNGLE:
+		case BiomeType::BAMBOO_JUNGLE:
+			return 0.95f;
+
+		// Temperature: 1.0
+		case BiomeType::STONY_PEAKS:
+			return 1.f;
+
+		// Temperature: 1.2
+		case BiomeType::SAVANNA:
+			return 1.2f;
+
+		// Temperature: 1.0
+		case BiomeType::SAVANNA_PLATEAU:
+			return 1.f;
+
+		// Temperature: 2.0
+		case BiomeType::DESERT:
+		case BiomeType::BADLANDS:
+		case BiomeType::WOODED_BADLANDS:
+		case BiomeType::ERODED_BADLANDS:
+		case BiomeType::WINDSWEPT_SAVANNA:
+			return 2.f;
+
+		// Default Temperature: 0.5
+		case BiomeType::UNKNOWN:
+		case BiomeType::NUM_BIOME_TYPES:
+		default:
+			return 0.5f;
+	}
+}
+
+//-------------------------------------------------------------------------
+Rgba8 Chunk::GetFoliageColorFromBiome(BiomeType biomeType) const
+{
+	if (!m_owner)	return Rgba8::WHITE;
+	
+	// Source: https://minecraft.wiki/w/Biome
+	switch (biomeType)
+	{
+		// Badlands foliage
+		case BiomeType::BADLANDS:
+		case BiomeType::WOODED_BADLANDS:
+		case BiomeType::ERODED_BADLANDS:
+			return Rgba8(158, 129, 77, 255);
+
+			// Swamp foliage
+		case BiomeType::SWAMP:
+			return Rgba8(106, 112, 57, 255);
+
+			// Mangrove Swamp foliage
+		case BiomeType::MANGROVE_SWAMP:
+			return Rgba8(141, 177, 39, 255);
+
+			// Cherry Grove foliage
+		case BiomeType::CHERRY_GROVE:
+			return Rgba8(182, 219, 97, 255);
+
+			// Pale Garden foliage
+		case BiomeType::PALE_GARDEN:
+			return Rgba8(135, 141, 118, 255);
+
+			// Normal foliage colormap
+		default:
+			break;
+	}
+
+	IntVec2 colormapCoords = GetFoliageColormapCoords(biomeType);
+
+	return m_owner->GetFoliageColormapColor(colormapCoords);
+}
+
+//-------------------------------------------------------------------------
+Rgba8 Chunk::GetFoliageColorFromBlock(Block const& block, BiomeType biomeType) const
+{
+	if (block.m_blockID != LEAVES)		return Rgba8::WHITE;
+
+	switch (block.m_variant)
+	{
+		// Spruce
+		case 1:
+			return Rgba8(97, 153, 97, 255);
+
+		// Birch
+		case 2:
+			return Rgba8(128, 167, 85, 255);
+
+		// Oak, Jungle, Acacia, Dark Oak, Mangrove
+		case 0:
+		case 3:
+		case 4:
+		case 5:
+		case 6:
+			return GetFoliageColorFromBiome(biomeType);
+
+		default:
+			return Rgba8::WHITE;
+	}
+}
+
+//-------------------------------------------------------------------------
+Rgba8 Chunk::GetGrassColorFromBiome(BiomeType biomeType) const
+{
+	if (!m_owner)
+	{
+		return Rgba8::WHITE;
+	}
+
+	float temperature = GetTemperatureValueFromBiome(biomeType);
+	float downfall = GetDownfallValueFromBiome(biomeType);
+
+	IntVec2 coords = GetBiomeColormapCoords(temperature, downfall);
+
+	return m_owner->GetGrassColormapColor(coords);
 }
 
 //-------------------------------------------------------------------------

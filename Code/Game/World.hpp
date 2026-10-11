@@ -68,6 +68,7 @@ public:
 	void				Shutdown();
 
 	// Initialization Functions
+	void				InitializeTextures();
 	void				InitializeSkybox();
 
 	// Update and Render Functions
@@ -97,6 +98,10 @@ public:
 
 	// Raycast Functions
 	BlockRaycastResult	RaycastVsBlocks(Vec3 const& rayStart, Vec3 const& rayForwardNormal, float rayLength) const;
+
+	// Colormap Helper Functions
+	Rgba8				GetGrassColormapColor(IntVec2 const& coords) const;
+	Rgba8				GetFoliageColormapColor(IntVec2 const& coords) const;
 
 private:
 	// Chunk Streaming Functions
@@ -141,8 +146,10 @@ public:
 	Player*						m_player						= nullptr;
 
 	// World Rendering
-	Texture*					m_texture						= nullptr;
+	Texture*					m_spritesheetTexture			= nullptr;
 	SpriteSheet*				m_spriteSheet					= nullptr;
+	Texture*					m_grassColormapTexture			= nullptr;
+	Texture*					m_foliageColormapTexture		= nullptr;
 	Texture*					m_skyboxTexture					= nullptr;
 
 	// Active Chunk Management
@@ -169,4 +176,7 @@ public:
 
 	// World State
 	bool						m_isShuttingDown				= false;
+
+	std::vector<Rgba8> m_grassColormapPixels;
+	std::vector<Rgba8> m_foliageColormapPixels;
 };

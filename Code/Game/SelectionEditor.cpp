@@ -126,7 +126,7 @@ void SelectionEditor::Render() const
 	World* world = m_owner->m_game->m_world;
 	if (!world)		return;
 
-	g_engine->m_renderer->BindTexture(world->m_texture);
+	g_engine->m_renderer->BindTexture(world->m_spritesheetTexture);
 	g_engine->m_renderer->DrawIndexedVertexBuffer(m_vertexBuffer, m_indexBuffer, m_indexCount);
 }
 

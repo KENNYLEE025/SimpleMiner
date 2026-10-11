@@ -293,8 +293,21 @@ enum PeaksAndValleysCategory
 };
 
 //-------------------------------------------------------------------------
+struct BiomeSurfaceRules
+{
+	BlockID m_surfaceBlock = GRASS_BLOCK;
+	BlockID m_subsurfaceBlock = DIRT;
+
+	int m_subsurfaceDepth = 3;
+	bool m_canFreezeWaterSurface = false;
+};
+
+//-------------------------------------------------------------------------
 struct TerrainColumnData
 {
+	std::string m_biome;
+	BiomeType m_biomeType = BiomeType::UNKNOWN;
+
 	float m_temperature = 0.f;
 	float m_humidity = 0.f;
 
@@ -307,7 +320,11 @@ struct TerrainColumnData
 	float m_weirdness = 0.f;
 	float m_peaksAndValleys = 0.f;
 
-	BiomeType m_biomeType;
+	ContinentalnessCategory m_continentalnessCategory = NEAR_INLAND;
+	ErosionCategory m_erosionCategory = E3;
+	HumidityCategory m_humidityCategory = H2;
+	TemperatureCategory m_temperatureCategory = T2;
+	PeaksAndValleysCategory m_peaksAndValleysCategory = MID;
 };
 
 //-------------------------------------------------------------------------
@@ -360,7 +377,15 @@ public:
 	BlockMetadata*				GetBlockMetaData(int blockIndex);
 	BlockMetadata const*		GetBlockMetadata(int blockIndex) const;
 	BlockMetadata&				GetOrCreateBlockMetadata(int blockIndex);
+	
+	// Terrain Column Data Helper Functions
 	TerrainColumnData const*	GetTerrainColumnData(IntVec3 const& globalCoords) const;
+	std::string					GetBiomeNameFromBiomeType(BiomeType biomeType) const;
+
+	IntVec2						GetBiomeColormapCoords(float temperature, float downfall) const;
+	IntVec2						GetFoliageColormapCoords(BiomeType biomeType) const;
+
+	BiomeSurfaceRules			GetBiomeSurfaceRules(BiomeType biomeType, int terrainHeight);
 
 private:
 	// Terrain Helper Functions
@@ -370,18 +395,24 @@ private:
 	TemperatureCategory			GetTemperatureCategory(float rawTemperatureValue);
 	PeaksAndValleysCategory		GetPeaksAndValleysCategory(float rawPeaksAndValleysValue);
 
+	// Terrain Categorization Helper Functions
+	bool						IsInlandBiome(ContinentalnessCategory continentalnessCategory) const;
 	BiomeType					GetBiomeTypeCategory(ContinentalnessCategory const& continentalnessCategory, ErosionCategory const& erosionCategory, HumidityCategory const& humidityCategory, TemperatureCategory const& temperatureCategory, PeaksAndValleysCategory const& peaksAndValleysCategory);
-
 	BiomeType					GetBeachBiome(TemperatureCategory temperatureCategory);
 	BiomeType					GetMiddleOrBadlandBiome(TemperatureCategory temperatureCategory, HumidityCategory humidityCategory);
 	BiomeType					GetBadlandBiome(HumidityCategory humidityCategory);
 	BiomeType					GetMiddleBiome(TemperatureCategory temperatureCategory, HumidityCategory humidityCategory);
-	BiomeType					GetOceanBiome(TemperatureCategory temperatureCategory);
+	BiomeType					GetOceanBiome(ContinentalnessCategory continentalnessCategorty, TemperatureCategory temperatureCategory);
 	BiomeType					GetSnowyOrStonyPeakBiome(TemperatureCategory temperatureCategory);
 
+	// Color Helper Functions
+	float						GetDownfallValueFromBiome(BiomeType biomeType) const;
+	float						GetTemperatureValueFromBiome(BiomeType biomeType) const;
+	Rgba8						GetFoliageColorFromBiome(BiomeType biomeType) const;
+	Rgba8						GetFoliageColorFromBlock(Block const& block, BiomeType biomeType) const;
+	Rgba8						GetGrassColorFromBiome(BiomeType biomeType) const;
 
-	bool						IsInlandBiome(ContinentalnessCategory continentalnessCategory) const;
-
+	// Mesh Generaiton Helper Functions
 	bool						CanRenderFaceAgainstNeighbor(Block const* neighborBlock) const;
 
 	// Conversion Helper Functions

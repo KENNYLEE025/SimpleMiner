@@ -112,9 +112,11 @@
 
 	<BlockDefinition id="56" name="Diamond" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="26, 15" bottomSpriteCoords="26, 15" sideSpriteCoords="26, 15" northSpriteCoords="26, 15" southSpriteCoords="26, 15" eastSpriteCoords="26, 15" westSpriteCoords="26, 15"/>
 
-	<BlockDefinition id="78" name="Snow" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="5, 1" bottomSpriteCoords="5, 1" sideSpriteCoords="5, 1"/>
+	<BlockDefinition id="78" name="Snow" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="5, 7" bottomSpriteCoords="5, 7" sideSpriteCoords="5, 7" northSpriteCoords="5, 7" southSpriteCoords="5, 7" eastSpriteCoords="5, 7" westSpriteCoords="5, 7"/>
 
 	<BlockDefinition id="79" name="Ice" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="23, 14" bottomSpriteCoords="23, 14" sideSpriteCoords="23, 14" northSpriteCoords="23, 14" southSpriteCoords="23, 14" eastSpriteCoords="23, 14" westSpriteCoords="23, 14"/>
+	
+	<BlockDefinition id="80" name="SnowBlock" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="5, 7" bottomSpriteCoords="5, 7" sideSpriteCoords="5, 7" northSpriteCoords="5, 7" southSpriteCoords="5, 7" eastSpriteCoords="5, 7" westSpriteCoords="5, 7"/>
 
 	<BlockDefinition id="86" name="Pumpkin" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="5, 9" bottomSpriteCoords="5, 9" sideSpriteCoords="4, 9" northSpriteCoords="4, 9" southSpriteCoords="4, 9" eastSpriteCoords="4, 9" westSpriteCoords="4, 9"/>
 	
