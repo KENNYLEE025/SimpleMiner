@@ -335,8 +335,12 @@ public:
 	Chunk(World* owner, IntVec2 chunkCoords);
 	~Chunk();
 
+	// Update Functions
 	void						Update(float deltaSeconds);
+
+	// Render Functions - Public
 	void						Render() const;
+	void						RenderGrassOverlay() const;
 
 	// Utility functions
 	int							LocalCoordsToIndex(const IntVec3& localCoords);
@@ -388,6 +392,7 @@ public:
 	BiomeSurfaceRules			GetBiomeSurfaceRules(BiomeType biomeType, int terrainHeight);
 
 private:
+
 	// Terrain Helper Functions
 	ContinentalnessCategory		GetContinentalnessCategory(float rawContinentalnessValue);
 	ErosionCategory				GetErosionCategory(float rawErosionValue);
@@ -426,11 +431,14 @@ private:
 									bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
 	void						AddBlocksForChunk_PerFace(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block,
 									AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox,
-									bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, Rgba8 const& tint = Rgba8::WHITE);
-	
+									bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, Rgba8 const& baseTint = Rgba8::WHITE, Rgba8 const& topTint = Rgba8::WHITE);
+	void						AddGrassSideOverlayVerts(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block,
+									bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, Rgba8 const& tint);
+
 	// Chunk Outline Verts Helper Functions
 	void						AddOutlineAABB3VertsForChunk(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block);
 
+public:
 public:
 	// Density Variables
 	bool						m_isDensityNoiseEnabled = true;
@@ -492,20 +500,6 @@ public:
 
 	Block*						m_blocks					= nullptr;
 
-	std::vector<VertexPCUTBN>	m_vertexes;
-	std::vector<unsigned int>	m_indexes;
-
-	std::vector<VertexPCUTBN>	m_debugVertexes;
-	std::vector<unsigned int>	m_debugIndexes;
-
-	VertexBuffer*				m_vertexBuffer				= nullptr;
-	IndexBuffer*				m_indexBuffer				= nullptr;
-	int							m_indexCount				= 0;
-
-	VertexBuffer*				m_debugVertexBuffer			= nullptr;
-	IndexBuffer*				m_debugIndexBuffer			= nullptr;
-	int							m_debugIndexCount			= 0;
-
 	Chunk*						m_northNeighbor				= nullptr;
 	Chunk*						m_eastNeighbor				= nullptr;
 	Chunk*						m_southNeighbor				= nullptr;
@@ -513,8 +507,30 @@ public:
 
 	std::atomic<ChunkState>		m_state						= ChunkState::MISSING;
 
+	std::vector<VertexPCUTBN>	m_vertexes;
+	std::vector<unsigned int>	m_indexes;
+
+	std::vector<VertexPCUTBN>	m_debugVertexes;
+	std::vector<unsigned int>	m_debugIndexes;
+
+	VertexBuffer* m_vertexBuffer = nullptr;
+	IndexBuffer* m_indexBuffer = nullptr;
+	int							m_indexCount = 0;
+
+	VertexBuffer* m_debugVertexBuffer = nullptr;
+	IndexBuffer* m_debugIndexBuffer = nullptr;
+	int							m_debugIndexCount = 0;
+
 private:
-	// Thesis related
 	std::map<int, BlockMetadata> m_blockMetadata;
 	std::vector<TerrainColumnData> m_terrainColumnData;
+
+	// Grass will have its separate rendering
+	std::vector<VertexPCUTBN> m_grassOverlayVertexes;
+	std::vector<unsigned int> m_grassOverlayIndexes;
+
+	VertexBuffer* m_grassOverlayVertexBuffer = nullptr;
+	IndexBuffer* m_grassOverlayIndexBuffer = nullptr;
+
+	unsigned int m_grassOverlayIndexCount = 0;
 };

@@ -5,8 +5,8 @@
 
 	<BlockDefinition id="1" name="Stone" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="13, 7" bottomSpriteCoords="13, 7" sideSpriteCoords="13, 7" northSpriteCoords="13, 7" southSpriteCoords="13, 7" eastSpriteCoords="13, 7" westSpriteCoords="13, 7"/>
 
-	<BlockDefinition id="2" name="Grass" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="10, 13" bottomSpriteCoords="10, 13" sideSpriteCoords="23, 5" northSpriteCoords="23, 5" southSpriteCoords="23, 5" eastSpriteCoords="23, 5" westSpriteCoords="23, 5"/>
-
+	<BlockDefinition id="2" name="Grass" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="0, 1" bottomSpriteCoords="28, 15" sideSpriteCoords="28, 15" northSpriteCoords="28, 15" southSpriteCoords="28, 15" eastSpriteCoords="28, 15" westSpriteCoords="28, 15"/>
+	
 	<BlockDefinition id="3" name="Dirt" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="28, 15" bottomSpriteCoords="28, 15" sideSpriteCoords="28, 15" northSpriteCoords="28, 15" southSpriteCoords="28, 15" eastSpriteCoords="28, 15" westSpriteCoords="28, 15"/>
 
 	<BlockDefinition id="4" name="Cobblestone" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="0, 16" bottomSpriteCoords="0, 16" sideSpriteCoords="0, 16" northSpriteCoords="0, 16" southSpriteCoords="0, 16" eastSpriteCoords="0, 16" westSpriteCoords="0, 16"/>

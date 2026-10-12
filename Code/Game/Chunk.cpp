@@ -53,6 +53,16 @@ Chunk::~Chunk()
 		delete m_debugVertexBuffer;
 		m_debugVertexBuffer = nullptr;
 	}
+	if (m_grassOverlayVertexBuffer)
+	{
+		delete m_grassOverlayVertexBuffer;
+		m_grassOverlayVertexBuffer = nullptr;
+	}
+	if (m_grassOverlayIndexBuffer)
+	{
+		delete m_grassOverlayIndexBuffer;
+		m_grassOverlayIndexBuffer = nullptr;
+	}
 
 	delete[] m_blocks;
 	m_blocks = nullptr;
@@ -470,6 +480,9 @@ void Chunk::AddVertsForBlocksPerChunk()
 	m_indexes.clear();
 	m_vertexes.clear();
 
+	m_grassOverlayVertexes.clear();
+	m_grassOverlayIndexes.clear();
+
 	int spriteSheetDimensionsX = m_owner->m_spriteSheet->GetSpritesPerRow();
 	int spriteSheetDimensionsY = m_owner->m_spriteSheet->GetSpritesPerColumn();
 
@@ -520,41 +533,66 @@ void Chunk::AddVertsForBlocksPerChunk()
 		IntVec3 localCoords = IndexToLocalCoords(blockIndex);
 		IntVec3 globalCoords = GetGlobalCoords(m_chunkCoords, localCoords);
 
+
 		// Block Tint
-		Rgba8 blockTint = Rgba8::WHITE;
-		bool tintTopFaceOnly = false;
+		Rgba8 baseTint = Rgba8::WHITE;
+		Rgba8 grassTint = Rgba8::WHITE;
+		Rgba8 topTint = Rgba8::WHITE;
 
 		int columnIndex = localCoords.y * CHUNK_SIZE_X + localCoords.x;
 
+		BiomeType biomeType = BiomeType::PLAINS;
+
 		if (columnIndex >= 0 && columnIndex < (int)m_terrainColumnData.size())
 		{
-			TerrainColumnData const& columnData = m_terrainColumnData[columnIndex];
-			BiomeType biomeType = columnData.m_biomeType;
+			biomeType = m_terrainColumnData[columnIndex].m_biomeType;
 
 			if (biomeType == BiomeType::UNKNOWN)
 			{
 				biomeType = BiomeType::PLAINS;
 			}
-
-			if (block->m_blockID == GRASS_BLOCK)
-			{
-				blockTint = GetGrassColorFromBiome(biomeType);
-				tintTopFaceOnly = true;
-			}
-			else if (block->m_blockID == LEAVES)
-			{
-				blockTint = GetFoliageColorFromBlock(*block, biomeType);
-			}
 		}
 
-		// Explicit metadata override
+		// Resolve automatic biome tint
+		if (block->m_blockID == GRASS_BLOCK)
+		{
+			grassTint = GetGrassColorFromBiome(biomeType);
+		}
+		else if (block->m_blockID == LEAVES)
+		{
+			baseTint = GetFoliageColorFromBlock(*block, biomeType);
+		}
+
+		// Resolve explicit metadata tint
 		BlockMetadata const* blockMetadata = GetBlockMetadata(blockIndex);
 
 		if (blockMetadata && blockMetadata->m_hasTintOverride)
 		{
-			blockTint = blockMetadata->m_tint;
-			tintTopFaceOnly = false;
+			Rgba8 const& playerTint = blockMetadata->m_tint;
+
+			if (block->m_blockID == GRASS_BLOCK)
+			{
+				// Apply the player tint to the dirt base.
+				baseTint = baseTint.GetMultiplicativeBlend(baseTint, playerTint);
+
+				// Apply the same player tint to the biome grass color.
+				grassTint = grassTint.GetMultiplicativeBlend(grassTint, playerTint);
+			}
+			else
+			{
+				// Preserve your existing override behavior for other blocks.
+				baseTint = playerTint;
+			}
 		}
+
+		// The top uses biome grass coloring only for Grass blocks.
+		topTint = baseTint;
+
+		if (block->m_blockID == GRASS_BLOCK)
+		{
+			topTint = grassTint;
+		}
+
 
 		Vec3 globalBlockMins = Vec3((float)globalCoords.x, (float)globalCoords.y, (float)globalCoords.z);
 		Vec3 globalBlockMaxs = globalBlockMins + Vec3(1.f, 1.f, 1.f);
@@ -598,7 +636,11 @@ void Chunk::AddVertsForBlocksPerChunk()
 			Vec2 westBlockTextureMins = Vec2((float)westSpriteCoords.x / (float)spriteSheetDimensionsX, (float)westSpriteCoords.y / (float)spriteSheetDimensionsY);
 			Vec2 westBlockTextureMaxs = Vec2((float)(westSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(westSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
 
-			AddBlocksForChunk_PerFace(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(northBlockTextureMins, northBlockTextureMaxs), AABB2(southBlockTextureMins, southBlockTextureMaxs), AABB2(westBlockTextureMins, westBlockTextureMaxs), AABB2(eastBlockTextureMins, eastBlockTextureMaxs), canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, blockTint);
+			AddBlocksForChunk_PerFace(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(northBlockTextureMins, northBlockTextureMaxs), AABB2(southBlockTextureMins, southBlockTextureMaxs), AABB2(westBlockTextureMins, westBlockTextureMaxs), AABB2(eastBlockTextureMins, eastBlockTextureMaxs), canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, baseTint, topTint);
+			if (block->m_blockID == GRASS_BLOCK)
+			{
+				AddGrassSideOverlayVerts(m_grassOverlayVertexes, m_grassOverlayIndexes, AABB3(globalBlockMins, globalBlockMaxs), canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, grassTint);
+			}
 		}
 		else
 		{
@@ -671,6 +713,38 @@ void Chunk::AddVertsForBlocksPerChunk()
 	{
 		m_debugIndexBuffer = g_engine->m_renderer->CreateIndexBuffer(debugIndexBufferSize, "Debug Chunk Index Buffer");
 		g_engine->m_renderer->CopyCPUToGPU(m_debugIndexes.data(), debugIndexBufferSize, m_debugIndexBuffer);
+	}
+
+	if (m_grassOverlayVertexBuffer)
+	{
+		delete m_grassOverlayVertexBuffer;
+		m_grassOverlayVertexBuffer = nullptr;
+	}
+
+	if (m_grassOverlayIndexBuffer)
+	{
+		delete m_grassOverlayIndexBuffer;
+		m_grassOverlayIndexBuffer = nullptr;
+	}
+
+	m_grassOverlayIndexCount = (unsigned int)m_grassOverlayIndexes.size();
+
+	unsigned int overlayVertexBufferSize = sizeof(VertexPCUTBN) * (unsigned int)m_grassOverlayVertexes.size();
+
+	unsigned int overlayVertexStride = sizeof(VertexPCUTBN);
+
+	if (overlayVertexBufferSize > 0)
+	{
+		m_grassOverlayVertexBuffer = g_engine->m_renderer->CreateVertexBuffer(overlayVertexBufferSize, overlayVertexStride, "Grass Overlay Vertex Buffer");
+		g_engine->m_renderer->CopyCPUToGPU(m_grassOverlayVertexes.data(), overlayVertexBufferSize, m_grassOverlayVertexBuffer);
+	}
+
+	unsigned int overlayIndexBufferSize = sizeof(unsigned int) * (unsigned int)m_grassOverlayIndexes.size();
+
+	if (overlayIndexBufferSize > 0)
+	{
+		m_grassOverlayIndexBuffer = g_engine->m_renderer->CreateIndexBuffer(overlayIndexBufferSize, "Grass Overlay Index Buffer");
+		g_engine->m_renderer->CopyCPUToGPU(m_grassOverlayIndexes.data(), overlayIndexBufferSize, m_grassOverlayIndexBuffer);
 	}
 }
 
@@ -1041,7 +1115,7 @@ void Chunk::AddBlocksForChunk_Default(std::vector<VertexPCUTBN>& verts, std::vec
 }
 
 //-------------------------------------------------------------------------
-void Chunk::AddBlocksForChunk_PerFace(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, Rgba8 const& tint)
+void Chunk::AddBlocksForChunk_PerFace(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, Rgba8 const& baseTint, Rgba8 const& topTint)
 {
 	//             D O-----------O H
 	//              /|          /|
@@ -1098,15 +1172,19 @@ void Chunk::AddBlocksForChunk_PerFace(std::vector<VertexPCUTBN>& verts, std::vec
 	Vec2 eastTexturesTopLeft		= Vec2(eastTextureUVBox.m_mins.x, eastTextureUVBox.m_maxs.y);
 	Vec2 eastTexturesTopRight		= Vec2(eastTextureUVBox.m_maxs.x, eastTextureUVBox.m_maxs.y);
 
-	// Preserve your existing Minecraft-style directional shading.
-	Rgba8 tbColor = Rgba8::WHITE;
-	Rgba8 weColor = Rgba8(230, 230, 230, 255);
-	Rgba8 nsColor = Rgba8(200, 200, 200, 255);
+	// Preserve Minecraft directional shading
+	Rgba8 topColor		= Rgba8::WHITE;
+	Rgba8 bottomColor	= Rgba8::WHITE;
+	Rgba8 weColor		= Rgba8(230, 230, 230, 255);
+	Rgba8 nsColor		= Rgba8(200, 200, 200, 255);
 
-	// Tint override (if applicable)
-	tbColor = tbColor.GetMultiplicativeBlend(tbColor, tint);
-	weColor = weColor.GetMultiplicativeBlend(weColor, tint);
-	nsColor = nsColor.GetMultiplicativeBlend(nsColor, tint);
+	// The top receives its own resolved tint.
+	topColor = topColor.GetMultiplicativeBlend(topColor, topTint);
+
+	// The remaining faces receive the base tint.
+	bottomColor = bottomColor.GetMultiplicativeBlend(bottomColor, baseTint);
+	weColor = weColor.GetMultiplicativeBlend(weColor, baseTint);
+	nsColor = nsColor.GetMultiplicativeBlend(nsColor, baseTint);
 
 	// -X = West
 	if (canAddWestSide)		AddVertsForQuad3D(verts, indexes, C, A, B, D, weColor, westTexturesBottomLeft, westTexturesBottomRight, westTexturesTopRight, westTexturesTopLeft);
@@ -1121,10 +1199,97 @@ void Chunk::AddBlocksForChunk_PerFace(std::vector<VertexPCUTBN>& verts, std::vec
 	if (canAddNorthSide)	AddVertsForQuad3D( verts, indexes, G, C, D, H, nsColor, northTexturesBottomLeft, northTexturesBottomRight, northTexturesTopRight, northTexturesTopLeft);
 
 	// -Z = Bottom
-	if (canAddBottomSide)	AddVertsForQuad3D(verts, indexes, A, C, G, E, tbColor, bottomTexturesBottomLeft, bottomTexturesBottomRight, bottomTexturesTopRight, bottomTexturesTopLeft);
+	if (canAddBottomSide)	AddVertsForQuad3D(verts, indexes, A, C, G, E, bottomColor, bottomTexturesBottomLeft, bottomTexturesBottomRight, bottomTexturesTopRight, bottomTexturesTopLeft);
 	
 	// +Z = Top
-	if (canAddTopSide)		AddVertsForQuad3D(verts, indexes, B, F, H, D, tbColor, topTexturesBottomLeft, topTexturesBottomRight, topTexturesTopRight, topTexturesTopLeft);
+	if (canAddTopSide)		AddVertsForQuad3D(verts, indexes, B, F, H, D, topColor, topTexturesBottomLeft, topTexturesBottomRight, topTexturesTopRight, topTexturesTopLeft);
+}
+
+//-------------------------------------------------------------------------
+void Chunk::AddGrassSideOverlayVerts(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, Rgba8 const& tint)
+{
+	float const OVERLAY_OFFSET = 0.0001f;
+
+	int spriteSheetDimensionsX = m_owner->m_spriteSheet->GetSpritesPerRow();
+	int spriteSheetDimensionsY = m_owner->m_spriteSheet->GetSpritesPerColumn();
+
+	IntVec2 grassSideOverlaySpriteCoords = IntVec2(1, 1);
+
+	Vec2 textureMins = Vec2((float)grassSideOverlaySpriteCoords.x / (float)spriteSheetDimensionsX, (float)grassSideOverlaySpriteCoords.y / (float)spriteSheetDimensionsY);
+	Vec2 textureMaxs = Vec2((float)(grassSideOverlaySpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(grassSideOverlaySpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+
+	Vec2 bottomLeft = Vec2(textureMins.x, textureMins.y);
+	Vec2 bottomRight = Vec2(textureMaxs.x, textureMins.y);
+	Vec2 topLeft = Vec2(textureMins.x, textureMaxs.y);
+	Vec2 topRight = Vec2(textureMaxs.x, textureMaxs.y);
+
+	// Base geometry coordinates
+	float minX = block.m_mins.x;
+	float minY = block.m_mins.y;
+	float minZ = block.m_mins.z;
+
+	float maxX = block.m_maxs.x;
+	float maxY = block.m_maxs.y;
+	float maxZ = block.m_maxs.z;
+
+	// Match the directional shading used by normal blocks.
+	Rgba8 weColor = Rgba8(230, 230, 230, 255);
+	Rgba8 nsColor = Rgba8(200, 200, 200, 255);
+
+	weColor = weColor.GetMultiplicativeBlend(weColor, tint);
+	nsColor = nsColor.GetMultiplicativeBlend(nsColor, tint);
+
+	// West (-X)
+	if (canAddWestSide)
+	{
+		float xOverlay = minX - OVERLAY_OFFSET;
+
+		Vec3 C(xOverlay, maxY, minZ);
+		Vec3 A(xOverlay, minY, minZ);
+		Vec3 B(xOverlay, minY, maxZ);
+		Vec3 D(xOverlay, maxY, maxZ);
+
+		AddVertsForQuad3D(verts, indexes, C, A, B, D, weColor, bottomLeft, bottomRight, topRight, topLeft);
+	}
+
+	// East (+X)
+	if (canAddEastSide)
+	{
+		float xOverlay = maxX + OVERLAY_OFFSET;
+
+		Vec3 E = Vec3(xOverlay, minY, minZ);
+		Vec3 G = Vec3(xOverlay, maxY, minZ);
+		Vec3 H = Vec3(xOverlay, maxY, maxZ);
+		Vec3 F = Vec3(xOverlay, minY, maxZ);
+
+		AddVertsForQuad3D(verts, indexes, E, G, H, F, weColor, bottomLeft, bottomRight, topRight, topLeft);
+	}
+
+	// South (-Y)
+	if (canAddSouthSide)
+	{
+		float yOverlay = minY - OVERLAY_OFFSET;
+
+		Vec3 A(minX, yOverlay, minZ);
+		Vec3 E(maxX, yOverlay, minZ);
+		Vec3 F(maxX, yOverlay, maxZ);
+		Vec3 B(minX, yOverlay, maxZ);
+
+		AddVertsForQuad3D(verts, indexes, A, E, F, B, nsColor, bottomLeft, bottomRight, topRight, topLeft);
+	}
+
+	// North (+Y)
+	if (canAddNorthSide)
+	{
+		float yOverlay = maxY + OVERLAY_OFFSET;
+
+		Vec3 G(maxX, yOverlay, minZ);
+		Vec3 C(minX, yOverlay, minZ);
+		Vec3 D(minX, yOverlay, maxZ);
+		Vec3 H(maxX, yOverlay, maxZ);
+
+		AddVertsForQuad3D(verts, indexes, G, C, D, H, nsColor, bottomLeft, bottomRight, topRight, topLeft);
+	}
 }
 
 //-------------------------------------------------------------------------
@@ -1524,6 +1689,17 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
     }
 
     return rules;
+}
+
+//-------------------------------------------------------------------------
+void Chunk::RenderGrassOverlay() const
+{
+	if (!m_grassOverlayVertexBuffer)		return;
+	if (!m_grassOverlayIndexBuffer)			return;
+	if (m_grassOverlayIndexCount == 0)		return;
+
+	g_engine->m_renderer->BindTexture(m_owner->m_spritesheetTexture);
+	g_engine->m_renderer->DrawIndexedVertexBuffer(m_grassOverlayVertexBuffer, m_grassOverlayIndexBuffer, m_grassOverlayIndexCount);
 }
 
 //-------------------------------------------------------------------------

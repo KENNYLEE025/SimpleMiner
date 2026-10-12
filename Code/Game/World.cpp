@@ -31,6 +31,9 @@ World::~World()
 
 	m_spritesheetTexture = nullptr;
 
+	m_grassColormapTexture = nullptr;
+	m_foliageColormapTexture = nullptr;
+
 	m_skyboxTexture = nullptr;
 }
 
@@ -178,14 +181,37 @@ void World::Update(float deltaSeconds)
 void World::Render() const
 {
 	Render_Skybox();
+	
+	// PASS 1: Render all regular chunk geometry.
+
+	g_engine->m_renderer->SetDepthMode(DepthMode::READ_WRITE_LESS_EQUAL);
+
+	for (std::pair<IntVec2 const, Chunk*> const& chunkIndex : m_activeChunks)
+	{
+		Chunk* chunk = chunkIndex.second;
+		if (!chunk)		continue;
+		
+		chunk->Render();
+	}
+
+	// PASS 2: Render grass-side overlays.
+	// Test depth without modifying the depth buffer.
+	g_engine->m_renderer->SetBlendMode(BlendMode::ALPHA);
+	g_engine->m_renderer->SetDepthMode(DepthMode::READ_ONLY_LESS_EQUAL);
+
 	for (std::pair<IntVec2 const, Chunk*> const& chunkIndex : m_activeChunks)
 	{
 		Chunk* chunk = chunkIndex.second;
 
-		if (!chunk)	continue;
+		if (!chunk)		continue;
+		
 
-		chunk->Render();
+		chunk->RenderGrassOverlay();
 	}
+
+	// Restore standard render states.
+	g_engine->m_renderer->SetDepthMode(DepthMode::READ_WRITE_LESS_EQUAL);
+	g_engine->m_renderer->SetBlendMode(BlendMode::ALPHA);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -652,14 +678,14 @@ void World::Render_Skybox() const
 	Vec3 mins = playerCenter - Vec3(skyboxSize, skyboxSize, skyboxSize);
 	Vec3 maxs = playerCenter + Vec3(skyboxSize, skyboxSize, skyboxSize);
 
-	AABB2 frontUVs = GetSkyboxTileUVs(0, 1);
-	AABB2 rightUVs = FlipUForSkybox(GetSkyboxTileUVs(1, 1));
-	AABB2 backUVs = GetSkyboxTileUVs(2, 1);
-	AABB2 leftUVs = FlipUForSkybox(GetSkyboxTileUVs(2, 0));
-	AABB2 topUVs = FlipVForSkybox(GetSkyboxTileUVs(1, 0));
+	AABB2 frontUVs	= GetSkyboxTileUVs(0, 1);
+	AABB2 rightUVs	= FlipUForSkybox(GetSkyboxTileUVs(1, 1));
+	AABB2 backUVs	= GetSkyboxTileUVs(2, 1);
+	AABB2 leftUVs	= FlipUForSkybox(GetSkyboxTileUVs(2, 0));
+	AABB2 topUVs	= FlipVForSkybox(GetSkyboxTileUVs(1, 0));
 	AABB2 bottomUVs = FlipUForSkybox(GetSkyboxTileUVs(0, 0));
 
-	RotatedUVs topRotatedUVs = GetRotatedUVsFromAABB2(topUVs, 90);
+	RotatedUVs topRotatedUVs	= GetRotatedUVsFromAABB2(topUVs, 90);
 	RotatedUVs bottomRotatedUVs = GetRotatedUVsFromAABB2(bottomUVs, 270);
 
 	std::vector<Vertex> verts;
