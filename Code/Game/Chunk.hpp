@@ -389,6 +389,8 @@ public:
 	IntVec2						GetBiomeColormapCoords(float temperature, float downfall) const;
 	IntVec2						GetFoliageColormapCoords(BiomeType biomeType) const;
 
+	int							GetTerrainHeightFromContinentalness(float rawDensityNoise, float rawContinentNoise) const;
+
 	BiomeSurfaceRules			GetBiomeSurfaceRules(BiomeType biomeType, int terrainHeight);
 
 private:

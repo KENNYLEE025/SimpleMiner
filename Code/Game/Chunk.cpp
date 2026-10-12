@@ -403,6 +403,13 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 			PeaksAndValleysCategory peaksAndValleysCategory = GetPeaksAndValleysCategory(rawPeaksAndValleysNoise);
 			BiomeType				biomeType				= GetBiomeTypeCategory(continentialnessCategory, erosionCategory, humidityCategory, temperatureCategory, peaksAndValleysCategory);
 
+			// Terrain Categories
+			columnData.m_continentalnessCategory = continentialnessCategory;
+			columnData.m_erosionCategory = erosionCategory;
+			columnData.m_humidityCategory = humidityCategory;
+			columnData.m_temperatureCategory = temperatureCategory;
+			columnData.m_peaksAndValleysCategory = peaksAndValleysCategory;
+
 			columnData.m_density			= rawDensityNoise;
 			columnData.m_continentalness	= rawContinentNoise;
 			columnData.m_erosion			= rawErosionNoise;
@@ -410,7 +417,7 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 			columnData.m_peaksAndValleys	= rawPeaksAndValleysNoise;
 			columnData.m_temperature		= rawTemperatureNoise;
 			columnData.m_humidity			= rawHumidityNoise;
-			columnData.m_terrainHeight		= (int)floorf((float)m_densityTerrainHeight + rawDensityNoise * m_densityTerrainAmplitude);
+			columnData.m_terrainHeight		= GetTerrainHeightFromContinentalness(rawDensityNoise, rawContinentNoise);
 			columnData.m_biomeType			= biomeType;
 			columnData.m_biome				= GetBiomeNameFromBiomeType(biomeType);;
 
@@ -1490,31 +1497,102 @@ TerrainColumnData const* Chunk::GetTerrainColumnData(IntVec3 const& globalCoords
 	return &m_terrainColumnData[indexXY];
 }
 
+
 //-------------------------------------------------------------------------
 std::string Chunk::GetBiomeNameFromBiomeType(BiomeType biomeType) const
 {
 	switch (biomeType)
 	{
-		case BiomeType::BADLANDS:			return "Badlands";
-		case BiomeType::SNOWY_PLAINS:		return "Snowy Plains";
-		case BiomeType::SNOWY_SLOPES:		return "Snowy Slopes";
-		case BiomeType::COLD_OCEAN:			return "Cold Ocean";
-		case BiomeType::PLAINS:				return "Plains";
-		case BiomeType::SNOWY_BEACH:		return "Snowy Beach";
-		case BiomeType::DESERT:				return "Desert";
-		case BiomeType::SAVANNA:			return "Savanna";
-		case BiomeType::JUNGLE:				return "Jungle";
-		case BiomeType::DEEP_OCEAN:			return "Deep Ocean";
-		case BiomeType::BEACH:				return "Beach";
-		case BiomeType::OCEAN:				return "Ocean";
-		case BiomeType::TAIGA:				return "Taiga";
-		case BiomeType::SNOWY_TAIGA:		return "Snowy Taiga";
-		case BiomeType::FOREST:				return "Forest";
-		case BiomeType::FROZEN_OCEAN:		return "Frozen Ocean";
-		case BiomeType::STONY_PEAKS:		return "Stony Peaks";
+		// Oceans
+		case BiomeType::OCEAN:							return "Ocean";
+		case BiomeType::COLD_OCEAN:						return "Cold Ocean";
+		case BiomeType::LUKEWARM_OCEAN:					return "Lukewarm Ocean";
+		case BiomeType::WARM_OCEAN:						return "Warm Ocean";
+		case BiomeType::FROZEN_OCEAN:					return "Frozen Ocean";
+
+		case BiomeType::DEEP_OCEAN:						return "Deep Ocean";
+		case BiomeType::DEEP_COLD_OCEAN:				return "Deep Cold Ocean";
+		case BiomeType::DEEP_LUKEWARM_OCEAN:			return "Deep Lukewarm Ocean";
+		case BiomeType::DEEP_FROZEN_OCEAN:				return "Deep Frozen Ocean";
+
+		// Rivers / Shores
+		case BiomeType::RIVER:							return "River";
+		case BiomeType::FROZEN_RIVER:					return "Frozen River";
+
+		case BiomeType::BEACH:							return "Beach";
+		case BiomeType::SNOWY_BEACH:					return "Snowy Beach";
+		case BiomeType::STONY_SHORE:					return "Stony Shore";
+
+			// Plains
+		case BiomeType::PLAINS:							return "Plains";
+		case BiomeType::SUNFLOWER_PLAINS:				return "Sunflower Plains";
+		case BiomeType::SNOWY_PLAINS:					return "Snowy Plains";
+		case BiomeType::ICE_SPIKES:						return "Ice Spikes";
+
+			// Forests
+		case BiomeType::FOREST:							return "Forest";
+		case BiomeType::FLOWER_FOREST:					return "Flower Forest";
+		case BiomeType::BIRCH_FOREST:					return "Birch Forest";
+		case BiomeType::OLD_GROWTH_BIRCH_FOREST:		return "Old Growth Birch Forest";
+		case BiomeType::DARK_FOREST:					return "Dark Forest";
+		case BiomeType::CHERRY_GROVE:					return "Cherry Grove";
+		case BiomeType::PALE_GARDEN:					return "Pale Garden";
+
+			// Taiga
+		case BiomeType::TAIGA:							return "Taiga";
+		case BiomeType::SNOWY_TAIGA:					return "Snowy Taiga";
+		case BiomeType::OLD_GROWTH_PINE_TAIGA:			return "Old Growth Pine Taiga";
+		case BiomeType::OLD_GROWTH_SPRUCE_TAIGA:		return "Old Growth Spruce Taiga";
+
+			// Jungle
+		case BiomeType::JUNGLE:							return "Jungle";
+		case BiomeType::SPARSE_JUNGLE:					return "Sparse Jungle";
+		case BiomeType::BAMBOO_JUNGLE:					return "Bamboo Jungle";
+
+			// Swamps
+		case BiomeType::SWAMP:							return "Swamp";
+		case BiomeType::MANGROVE_SWAMP:					return "Mangrove Swamp";
+
+			// Savanna
+		case BiomeType::SAVANNA:						return "Savanna";
+		case BiomeType::SAVANNA_PLATEAU:				return "Savanna Plateau";
+		case BiomeType::WINDSWEPT_SAVANNA:				return "Windswept Savanna";
+
+			// Desert / Badlands
+		case BiomeType::DESERT:							return "Desert";
+		case BiomeType::BADLANDS:						return "Badlands";
+		case BiomeType::WOODED_BADLANDS:				return "Wooded Badlands";
+		case BiomeType::ERODED_BADLANDS:				return "Eroded Badlands";
+
+			// Windswept terrain
+		case BiomeType::WINDSWEPT_HILLS:				return "Windswept Hills";
+		case BiomeType::WINDSWEPT_FOREST:				return "Windswept Forest";
+		case BiomeType::WINDSWEPT_GRAVELLY_HILLS:		return "Windswept Gravelly Hills";
+
+			// Mountain biomes
+		case BiomeType::MEADOW:							return "Meadow";
+		case BiomeType::GROVE:							return "Grove";
+		case BiomeType::SNOWY_SLOPES:					return "Snowy Slopes";
+
+		case BiomeType::JAGGED_PEAKS:					return "Jagged Peaks";
+		case BiomeType::FROZEN_PEAKS:					return "Frozen Peaks";
+		case BiomeType::STONY_PEAKS:					return "Stony Peaks";
+
+			// Special
+		case BiomeType::MUSHROOM_FIELDS:				return "Mushroom Fields";
+
+			// Cave biomes
+		case BiomeType::LUSH_CAVES:						return "Lush Caves";
+		case BiomeType::DRIPSTONE_CAVES:				return "Dripstone Caves";
+		case BiomeType::DEEP_DARK:						return "Deep Dark";
+
+			// Invalid / Unknown
+		case BiomeType::UNKNOWN:						return "Unknown";
+		case BiomeType::NUM_BIOME_TYPES:				return "Invalid Biome";
+		default:										return "Invalid Biome";
 	}
-	return "Unknown - Not implemented";
 }
+
 
 //-------------------------------------------------------------------------
 IntVec2 Chunk::GetBiomeColormapCoords(float temperature, float downfall) const
@@ -1537,6 +1615,36 @@ IntVec2 Chunk::GetFoliageColormapCoords(BiomeType biomeType) const
 	float downfall = GetDownfallValueFromBiome(biomeType);
 
 	return GetBiomeColormapCoords(temperature, downfall);
+}
+
+
+//-------------------------------------------------------------------------
+int Chunk::GetTerrainHeightFromContinentalness(float rawDensityNoise, float rawContinentNoise) const
+{
+	// Base terrain height from the existing density noise.
+	float baseHeight = (float)m_densityTerrainHeight + rawDensityNoise * m_densityTerrainAmplitude;
+
+	// Existing continentalness thresholds.
+	float const COAST_START = CONTINENTIALNESS_L4;		// -0.11
+	float const OCEAN_START = CONTINENTIALNESS_L3;		// -0.19
+	float const DEEP_OCEAN_START = CONTINENTIALNESS_L2; // -0.455
+
+	// Begin transitioning downward before entering the ocean.
+	float coastBlend = GetClampedZeroToOne((COAST_START - rawContinentNoise) / (COAST_START - OCEAN_START));
+	coastBlend = SmoothStep3(coastBlend);
+
+	// Progressively increase ocean depth toward deep-ocean regions.
+	float oceanDepthBlend = GetClampedZeroToOne((OCEAN_START - rawContinentNoise) / (OCEAN_START - DEEP_OCEAN_START));
+	oceanDepthBlend = SmoothStep3(oceanDepthBlend);
+
+	float const SHALLOW_OCEAN_DEPTH = 1.f;
+	float const ADDITIONAL_OCEAN_DEPTH = 20.f;
+
+	float oceanHeight = (float)m_seaLevel - SHALLOW_OCEAN_DEPTH - ADDITIONAL_OCEAN_DEPTH * oceanDepthBlend;
+
+	// Blend the existing terrain into the ocean height.
+	float finalHeight = Interpolate(baseHeight, oceanHeight, coastBlend);
+	return (int)floorf(finalHeight);
 }
 
 //-------------------------------------------------------------------------
@@ -2013,17 +2121,30 @@ BiomeType Chunk::GetMiddleBiome(TemperatureCategory temperatureCategory, Humidit
 }
 
 //-------------------------------------------------------------------------
-BiomeType Chunk::GetOceanBiome(ContinentalnessCategory continentalnessCategorty, TemperatureCategory temperatureCategory)
+BiomeType Chunk::GetOceanBiome(ContinentalnessCategory continentalnessCategory, TemperatureCategory temperatureCategory)
 {
-	if (continentalnessCategorty == DEEP_OCEAN || continentalnessCategorty == MUSHROOM_FIELDS)
+	if (continentalnessCategory == DEEP_OCEAN || continentalnessCategory == MUSHROOM_FIELDS)
 	{
-		if (temperatureCategory == T0)
+		switch (temperatureCategory)
 		{
-			return BiomeType::FROZEN_OCEAN;
+			case T0: return BiomeType::DEEP_FROZEN_OCEAN;
+			case T1: return BiomeType::DEEP_COLD_OCEAN;
+			case T2: return BiomeType::DEEP_OCEAN;
+			case T3: return BiomeType::DEEP_LUKEWARM_OCEAN;
+			case T4: return BiomeType::DEEP_LUKEWARM_OCEAN;
 		}
-		return BiomeType::DEEP_OCEAN;
 	}
-	return BiomeType();
+
+	switch (temperatureCategory)
+	{
+		case T0: return BiomeType::FROZEN_OCEAN;
+		case T1: return BiomeType::COLD_OCEAN;
+		case T2: return BiomeType::OCEAN;
+		case T3: return BiomeType::LUKEWARM_OCEAN;
+		case T4: return BiomeType::WARM_OCEAN;
+	}
+
+	return BiomeType::OCEAN;
 }
 
 //-------------------------------------------------------------------------

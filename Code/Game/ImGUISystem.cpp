@@ -160,6 +160,7 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 		ImGui::Separator();
 
 		ImGui::Text("Biome: %s", terrainData->m_biome.c_str());
+		ImGui::Text("Biome Type ID: %i", (int)terrainData->m_biomeType);
 		ImGui::Separator();
 		
 		ImGui::Text("Temperature: %.3f", terrainData->m_temperature);
