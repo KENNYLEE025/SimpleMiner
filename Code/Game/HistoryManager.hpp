@@ -1,0 +1,76 @@
+#pragma once
+
+#include "Game/Block.hpp"
+#include "Game/BlockMetadata.hpp"
+#include "Game/BlockState.hpp"
+#include "Engine/Core/EventSystem.hpp"
+#include "Engine/Math/IntVec3.hpp"
+
+#include <deque>
+
+class EditorSystem;
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+struct BlockHistoryChange
+{ 
+	IntVec3 m_globalCoords = IntVec3::ZERO;
+	BlockState m_beforeChange;
+	BlockState m_afterChange;
+};
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+struct WorldEditTransactionStack
+{
+	std::string m_commandName;
+	std::vector<BlockHistoryChange> m_blockHistoryChanges;
+};
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+class HistoryManager
+{
+public: 
+	HistoryManager() = default;
+	HistoryManager(EditorSystem* owner);
+	~HistoryManager();
+
+	void SubscribeEvents();
+	void UnsubscribeEvents();
+
+	void Update(float deltaSeconds);
+	void Render() const;
+
+	void PushTransaction(WorldEditTransactionStack&& worldeditTransactionStack);
+	bool ExecuteTransaction(WorldEditTransactionStack&& worldeditTransactionStack);
+	
+	void ClearHistory();
+
+	// Execute
+	bool Undo();
+	bool Redo();
+
+	// Check
+	bool CanUndo() const;
+	bool CanRedo() const;
+
+	size_t GetUndoCount() const;
+	size_t GetRedoCount() const;
+
+	void OnCommand_undo(int numUndos);
+	void OnCommand_redo(int numRedos);
+
+public:
+	static bool Command_undo(EventArgs& args);
+	static bool Command_redo(EventArgs& args);
+
+private:
+	bool ApplyTransaction(WorldEditTransactionStack const& worldeditTransaction, bool canUseBeforeState);
+
+public:
+	EditorSystem* m_owner = nullptr;
+
+private:
+	std::deque<WorldEditTransactionStack> m_undoHistory;
+	std::deque<WorldEditTransactionStack> m_redoHistory;
+
+	size_t m_maxHistoryCount = 50;
+};

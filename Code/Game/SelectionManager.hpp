@@ -109,6 +109,8 @@ public:
 	bool					IsSelectionPointHovered() const;
 	bool					IsSelectionPointSelected() const;
 
+	void					RequestSelectionExtraction();
+
 public:
 	static bool				Command_pos1(EventArgs& args);
 	static bool				Command_pos2(EventArgs& args);
@@ -145,4 +147,6 @@ private:
 
 	bool m_needsSelectionExtraction = false;
 	bool m_didConsumeSelectionPointInput = false;
+
+	bool m_hasLoggedExtractionFailure = false;
 };

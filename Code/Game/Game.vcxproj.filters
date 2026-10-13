@@ -55,6 +55,9 @@
     <Filter Include="Gameplay\PlayerSystems">
       <UniqueIdentifier>{3e55af36-fdab-4c5e-ae7c-eb09f48f798d}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Gameplay\StandaloneHeaders">
+      <UniqueIdentifier>{7363bf61-f1a5-4a5c-8911-72a204f30ba9}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="App.cpp">
@@ -70,9 +73,6 @@
       <Filter>Gameplay\PlayerSystems</Filter>
     </ClCompile>
     <ClCompile Include="Block.cpp">
-      <Filter>Gameplay\VoxelProperties</Filter>
-    </ClCompile>
-    <ClCompile Include="BlockDefinition.cpp">
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClCompile>
     <ClCompile Include="Chunk.cpp">
@@ -102,9 +102,6 @@
     <ClCompile Include="SelectionManager.cpp">
       <Filter>EditorSystem\Systems</Filter>
     </ClCompile>
-    <ClCompile Include="BlockSelection.hpp">
-      <Filter>EditorSystem\Structs</Filter>
-    </ClCompile>
     <ClCompile Include="VoxelRaycastUtils.cpp">
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClCompile>
@@ -125,6 +122,15 @@
     </ClCompile>
     <ClCompile Include="TreeStamp.cpp">
       <Filter>Gameplay\StampGeneration</Filter>
+    </ClCompile>
+    <ClCompile Include="HistoryManager.cpp">
+      <Filter>EditorSystem\Systems</Filter>
+    </ClCompile>
+    <ClCompile Include="BlockDefinition.cpp">
+      <Filter>Gameplay\VoxelProperties</Filter>
+    </ClCompile>
+    <ClCompile Include="BlockSelection.hpp">
+      <Filter>EditorSystem\Structs</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -161,9 +167,6 @@
     <ClInclude Include="BlockIterator.hpp">
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClInclude>
-    <ClInclude Include="BlockRaycastResult.hpp">
-      <Filter>Gameplay\VoxelProperties</Filter>
-    </ClInclude>
     <ClInclude Include="ClipboardManager.hpp">
       <Filter>EditorSystem\Systems</Filter>
     </ClInclude>
@@ -175,9 +178,6 @@
     </ClInclude>
     <ClInclude Include="SelectionManager.hpp">
       <Filter>EditorSystem\Systems</Filter>
-    </ClInclude>
-    <ClInclude Include="BlockMetadata.hpp">
-      <Filter>Gameplay\VoxelProperties</Filter>
     </ClInclude>
     <ClInclude Include="VoxelRaycastUtils.hpp">
       <Filter>Gameplay\VoxelProperties</Filter>
@@ -196,6 +196,18 @@
     </ClInclude>
     <ClInclude Include="TreeStamp.hpp">
       <Filter>Gameplay\StampGeneration</Filter>
+    </ClInclude>
+    <ClInclude Include="HistoryManager.hpp">
+      <Filter>EditorSystem\Systems</Filter>
+    </ClInclude>
+    <ClInclude Include="BlockMetadata.hpp">
+      <Filter>Gameplay\StandaloneHeaders</Filter>
+    </ClInclude>
+    <ClInclude Include="BlockRaycastResult.hpp">
+      <Filter>Gameplay\StandaloneHeaders</Filter>
+    </ClInclude>
+    <ClInclude Include="BlockState.hpp">
+      <Filter>Gameplay\StandaloneHeaders</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Game/BlockRaycastResult.hpp"
+#include "Game/BlockState.hpp"
 #include "Game/VoxelRaycastUtils.hpp"
 #include "Game/Chunk.hpp"
 #include "Game/Player.hpp"
@@ -13,7 +14,6 @@
 
 #include <map>
 
-
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 constexpr unsigned int	GAME_SEED = 0u;
 
@@ -23,7 +23,6 @@ constexpr int			MAX_COMPLETED_CHUNK_JOBS_PER_FRAME = 16;
 constexpr int			MAX_LOAD_JOBS_IN_FLIGHT = 4;
 constexpr int			MAX_SAVE_JOBS_IN_FLIGHT = 4;
 constexpr int			MAX_CHUNK_MESH_BUILDS_PER_FRAME = 4;
-
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 class BlockIterator;
@@ -102,6 +101,10 @@ public:
 	// Colormap Helper Functions
 	Rgba8				GetGrassColormapColor(IntVec2 const& coords) const;
 	Rgba8				GetFoliageColormapColor(IntVec2 const& coords) const;
+
+	// Block State Helper Functions
+	bool GetBlockState(IntVec3 const& globalCoords, BlockState& out_blockState) const;
+	bool SetBlockState(IntVec3 const& globalCoords, BlockState const& blockState);
 
 private:
 	// Chunk Streaming Functions

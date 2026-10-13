@@ -165,7 +165,10 @@ void SelectionManager::SetSelectionPositionOne(IntVec3 const& pos1)
 	if (HasValidSelection())
 	{
 		ExtractSelectionPoints();
+
+		m_hasExtractedSelection = false;
 		m_needsSelectionExtraction = true;
+		m_hasLoggedExtractionFailure = false;
 	}
 }
 
@@ -178,13 +181,21 @@ void SelectionManager::SetSelectionPositionTwo(IntVec3 const& pos2)
 	if (HasValidSelection())
 	{
 		ExtractSelectionPoints();
+		
+		m_hasExtractedSelection = false;
 		m_needsSelectionExtraction = true;
+		m_hasLoggedExtractionFailure = false;
 	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::ClearSelection()
 {
+	if (m_owner && m_owner->m_selectionEditor)
+	{
+		m_owner->m_selectionEditor->ClearSelection();
+	}
+
 	// Clear Positions and Status Check for Positions
 	m_positionOne = IntVec3::ZERO;
 	m_positionTwo = IntVec3::ZERO;
@@ -194,6 +205,7 @@ void SelectionManager::ClearSelection()
 	// Clear Flags For Block Extraction
 	m_hasExtractedSelection = false;
 	m_needsSelectionExtraction = false;
+	m_hasLoggedExtractionFailure = false;
 
 	// Clear Block Selection Contents
 	m_selection.m_blockProperties.clear();
@@ -238,43 +250,48 @@ void SelectionManager::ExtractSelection()
 	IntVec3 selectionMaxs = GetSelectionMaxs();
 
 	IntVec3 selectionDimensions = IntVec3(selectionMaxs.x - selectionMins.x + 1, selectionMaxs.y - selectionMins.y + 1, selectionMaxs.z - selectionMins.z + 1);
-	unsigned long int totalBlocks = selectionDimensions.x * selectionDimensions.y * selectionDimensions.z;
-	
-	// Reset selection strcut
-	m_selection.m_blockProperties.clear();
-	m_selection.m_blockProperties.resize(totalBlocks);
+	if (selectionDimensions.x <= 0 || selectionDimensions.y <= 0 || selectionDimensions.z <= 0) return;
+	BlockSelection newSelection;
 
-	// Populate Selection
-	m_selection.m_dimensions = selectionDimensions;
-	m_selection.m_sourceWorldMins = selectionMins;
-	m_selection.m_sourceWorldMaxs = selectionMaxs;
+	newSelection.m_dimensions = selectionDimensions;
+	newSelection.m_sourceWorldMins = selectionMins;
+	newSelection.m_sourceWorldMaxs = selectionMaxs;
 
-	// Extract blocks within the user selection
+	size_t totalBlocks = (size_t)selectionDimensions.x * (size_t)selectionDimensions.y * (size_t)selectionDimensions.z;
+	newSelection.m_blockProperties.resize(totalBlocks);
+
+	// Extract the complete block state for each coordinate.
 	for (int z = 0; z < selectionDimensions.z; z++)
 	{
 		for (int y = 0; y < selectionDimensions.y; y++)
 		{
 			for (int x = 0; x < selectionDimensions.x; x++)
 			{
-				IntVec3 localCoords = IntVec3(x, y, z);
-				IntVec3 worldCoords = IntVec3(selectionMins.x + x, selectionMins.y + y, selectionMins.z + z);
-
-				BlockIterator blockIterator = world->GetBlockIteratorAtGlobalCoords(worldCoords);
-				Block* block = blockIterator.GetBlock();
-
-				if (!block) continue;
+				IntVec3 localCoords(x, y, z);
+				IntVec3 worldCoords = selectionMins + localCoords;
 
 				int localIndex = x + selectionDimensions.x * y + selectionDimensions.x * selectionDimensions.y * z;
-				
-				BlockProperties& blockProperties = m_selection.m_blockProperties[localIndex];
 
-				blockProperties.m_blockID = (BlockID)block->m_blockID;
-				blockProperties.m_variant = block->m_variant;
+				BlockState& blockState = newSelection.m_blockProperties[localIndex];
+				if (!world->GetBlockState(worldCoords, blockState))
+				{
+					m_hasExtractedSelection = false;
+					if (!m_hasLoggedExtractionFailure)
+					{
+						g_engine->m_console->AddLine(Stringf("ERROR: Cannot extract selection. Block unavailable at (%i, %i, %i)", worldCoords.x, worldCoords.y, worldCoords.z), DevConsole::COLOR_ERROR);
+						m_hasLoggedExtractionFailure = true;
+					}
+
+					return;
+				}
 			}
 		}
 	}
 
+	// Publish the selection only after all block states were retrieved.
+	m_selection = std::move(newSelection);
 	m_hasExtractedSelection = true;
+	m_hasLoggedExtractionFailure = false;
 
 	if (m_owner->m_selectionEditor)
 	{
@@ -404,6 +421,16 @@ bool SelectionManager::IsSelectionPointSelected() const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::RequestSelectionExtraction()
+{
+	if (!HasValidSelection()) return;
+
+	m_hasExtractedSelection = false;
+	m_needsSelectionExtraction = true;
+	m_hasLoggedExtractionFailure = false;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 IntVec3 SelectionManager::GetSelectionMins() const
 {
 	IntVec3 mins;
@@ -522,7 +549,10 @@ void SelectionManager::SetSelectionPoint(SelectionPoint point, IntVec3 const& ne
 	m_positionTwo = maxs;
 
 	ExtractSelectionPoints();
+	
+	m_hasExtractedSelection = false;
 	m_needsSelectionExtraction = true;
+	m_hasLoggedExtractionFailure = false;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -533,7 +563,10 @@ void SelectionManager::UpdateSelectionExtraction()
 
 	ExtractSelection();
 
-	m_needsSelectionExtraction = false;
+	if (m_hasExtractedSelection)
+	{
+		m_needsSelectionExtraction = false;
+	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -785,7 +818,6 @@ void SelectionManager::OnCommand_pos2(EventArgs& args)
 		
 		SetSelectionPositionTwo(selectionPosition);
 		PrintVoxelVolumeSelection();
-		ExtractSelection();
 		return;
 	}
 
@@ -800,7 +832,6 @@ void SelectionManager::OnCommand_pos2(EventArgs& args)
 		
 		SetSelectionPositionTwo(selectionPosition);
 		PrintVoxelVolumeSelection();
-		ExtractSelection();
 		return;
 	}
 
@@ -975,35 +1006,62 @@ void SelectionManager::OnCommand_replace(EventArgs& args)
 	IntVec3 selectionMins = GetSelectionMins();
 	IntVec3 selectionMaxs = GetSelectionMaxs();
 
-	int replacedBlockCount = 0;
+	WorldEditTransactionStack transaction;
+	transaction.m_commandName = "replace";
 
+	BlockState newBlockState;
+	newBlockState.m_blockID = (unsigned char)toBlockID;
+	newBlockState.m_variant = toVariant;
+
+	// Capture all affected blocks before modifying the world.
 	for (int z = selectionMins.z; z <= selectionMaxs.z; z++)
 	{
 		for (int y = selectionMins.y; y <= selectionMaxs.y; y++)
 		{
 			for (int x = selectionMins.x; x <= selectionMaxs.x; x++)
 			{
-				IntVec3 worldCoords = IntVec3(x, y, z);
-				BlockIterator blockIterator = world->GetBlockIteratorAtGlobalCoords(worldCoords);
-				Block* block = blockIterator.GetBlock();
+				IntVec3 worldCoords(x, y, z);
 
-				if (!block)								continue;
-				if (block->m_blockID != fromBlockID)	continue;
-				if (block->m_variant != fromVariant)	continue;
+				BlockHistoryChange change;
+				change.m_globalCoords = worldCoords;
 
-				block->m_blockID = (unsigned char)toBlockID;
-				block->m_variant = toVariant;
-
-				Chunk* chunk = blockIterator.m_chunk;
-				if (chunk)
+				if (!world->GetBlockState(worldCoords, change.m_beforeChange))
 				{
-					chunk->m_isDirtyChunk = true;
-					chunk->m_needsSaving = true;
+					g_engine->m_console->AddLine("ERROR: Cannot replace selection because an affected block is unavailable", DevConsole::COLOR_ERROR);
+					return;
 				}
 
-				replacedBlockCount++;
+				if (change.m_beforeChange.m_blockID != fromBlockID) continue;
+				if (change.m_beforeChange.m_variant != fromVariant) continue;
+
+				change.m_afterChange = newBlockState;
+
+				if (AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange)) continue;
+
+				transaction.m_blockHistoryChanges.push_back(change);
 			}
 		}
+	}
+
+	int replacedBlockCount = (int)transaction.m_blockHistoryChanges.size();
+
+	if (replacedBlockCount == 0)
+	{
+		g_engine->m_console->AddLine("No blocks needed to be replaced", DevConsole::COLOR_INFO_MINOR);
+		return;
+	}
+
+	HistoryManager* historyManager = m_owner->m_historyManager;
+	if (!historyManager)
+	{
+		g_engine->m_console->AddLine("ERROR: HistoryManager is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	if (!historyManager->ExecuteTransaction(std::move(transaction)))
+	{
+		g_engine->m_console->AddLine("ERROR: Failed to execute replace transaction", DevConsole::COLOR_ERROR);
+		return;
 	}
 
 	ExtractSelection();
@@ -1057,36 +1115,63 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 	IntVec3 selectionMins = GetSelectionMins();
 	IntVec3 selectionMaxs = GetSelectionMaxs();
 
-	int replacedBlockCount = 0;
+	WorldEditTransactionStack transaction;
+	transaction.m_commandName = "set";
 
+	BlockState newBlockState;
+	newBlockState.m_blockID = (unsigned char)replaceBlockID;
+	newBlockState.m_variant = blockVariant;
+
+	// Capture changes without modifying the world.
 	for (int z = selectionMins.z; z <= selectionMaxs.z; z++)
 	{
 		for (int y = selectionMins.y; y <= selectionMaxs.y; y++)
 		{
 			for (int x = selectionMins.x; x <= selectionMaxs.x; x++)
 			{
-				IntVec3 worldCoords = IntVec3(x, y, z);
-				BlockIterator blockIterator = world->GetBlockIteratorAtGlobalCoords(worldCoords);
-				Block* block = blockIterator.GetBlock();
+				IntVec3 worldCoords(x, y, z);
 
-				if (!block)								continue;
+				BlockHistoryChange change;
+				change.m_globalCoords = worldCoords;
 
-				block->m_blockID = (unsigned char)replaceBlockID;
-				block->m_variant = blockVariant;
-
-				Chunk* chunk = blockIterator.m_chunk;
-				if (chunk)
+				if (!world->GetBlockState(worldCoords, change.m_beforeChange))
 				{
-					chunk->m_isDirtyChunk = true;
-					chunk->m_needsSaving = true;
+					g_engine->m_console->AddLine("ERROR: Cannot set selection because an affected block is unavailable", DevConsole::COLOR_ERROR);
+					return;
 				}
 
-				replacedBlockCount++;
+				change.m_afterChange = newBlockState;
+
+				if (AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange))	continue;
+
+				transaction.m_blockHistoryChanges.push_back(change);
 			}
 		}
 	}
 
+	int replacedBlockCount = (int)transaction.m_blockHistoryChanges.size();
+
+	if (replacedBlockCount == 0)
+	{
+		g_engine->m_console->AddLine("No blocks needed to be changed", DevConsole::COLOR_INFO_MINOR);
+		return;
+	}
+
+	HistoryManager* historyManager = m_owner->m_historyManager;
+	if (!historyManager)
+	{
+		g_engine->m_console->AddLine("ERROR: HistoryManager is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	if (!historyManager->ExecuteTransaction(std::move(transaction)))
+	{
+		g_engine->m_console->AddLine("ERROR: Failed to execute set transaction", DevConsole::COLOR_ERROR);
+		return;
+	}
+
 	ExtractSelection();
+
 	g_engine->m_console->AddLine(Stringf("Set selection to %s (%i block(s) affected)", blockToReplaceName.c_str(), replacedBlockCount), DevConsole::COLOR_INFO_MINOR);
 }
 
@@ -1125,7 +1210,7 @@ void SelectionManager::PrintExtractedBlocksInfo()
 	int const BLOCK_ID_SIZE = 256;			//TODO Find a way to make this more scalable as we may have more than 256 blockIDs
 	int blockIDCount[BLOCK_ID_SIZE] = {0};	// Set ALL to zero
 	
-	for (BlockProperties blockProperty : m_selection.m_blockProperties)
+	for (BlockState blockProperty : m_selection.m_blockProperties)
 	{
 		int blockID = blockProperty.m_blockID;
 		blockIDCount[blockID]++;

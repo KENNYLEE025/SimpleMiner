@@ -1,5 +1,6 @@
 #include "Game/SelectionEditor.hpp"
 
+#include "Game/BlockState.hpp"
 #include "Game/Player.hpp"
 #include "Engine/Core/EngineCommon.hpp"
 #include "Engine/Core/Engine.hpp"
@@ -12,7 +13,6 @@ SelectionEditor::SelectionEditor(EditorSystem* owner)
 	: m_owner(owner)
 {
 	InitializeSelectionEditorCamera();
-	SubscribeCommands();
 	g_selectionEditor = this;
 }
 
@@ -190,16 +190,25 @@ bool SelectionEditor::HasUncommittedChanges() const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void SelectionEditor::CommitChanges()
+bool SelectionEditor::CommitChanges()
 {
-	if (!m_hasSelection)		return;
-	if (!m_owner)				return;
-	if (!m_owner->m_game)		return;
-	
+	if (!m_hasSelection)        return false;
+	if (!m_owner)               return false;
+	if (!m_owner->m_game)       return false;
+	if (!m_owner->m_historyManager) return false;
+
 	World* world = m_owner->m_game->m_world;
-	if (!world)		return;
+	if (!world) return false;
 
 	IntVec3 dimensions = m_blockSelection.m_dimensions;
+
+	if (m_blockSelection.m_blockProperties.size() != m_originalBlockSelection.m_blockProperties.size())
+	{
+		return false;
+	}
+
+	WorldEditTransactionStack transaction;
+	transaction.m_commandName = "commitchanges";
 
 	for (int z = 0; z < dimensions.z; z++)
 	{
@@ -207,33 +216,49 @@ void SelectionEditor::CommitChanges()
 		{
 			for (int x = 0; x < dimensions.x; x++)
 			{
-				IntVec3 localCoords = IntVec3(x, y, z);
+				IntVec3 localCoords(x, y, z);
 				int blockIndex = GetIndexFromLocalCoords(localCoords);
 
-				if (GetChangeType(blockIndex) == SELECTION_CHANGE_NONE)
+				if (GetChangeType(blockIndex) == SELECTION_CHANGE_NONE) continue;
+
+				BlockHistoryChange change;
+				change.m_globalCoords = m_blockSelection.m_sourceWorldMins + localCoords;
+				change.m_afterChange = m_blockSelection.m_blockProperties[blockIndex];
+
+				if (!world->GetBlockState(change.m_globalCoords, change.m_beforeChange))
 				{
-					continue;
+					g_engine->m_console->AddLine("ERROR: Cannot commit changes because an affected block is unavailable", DevConsole::COLOR_ERROR);
+					return false;
 				}
 
-				IntVec3 globalCoords = localCoords + m_blockSelection.m_sourceWorldMins;
-				BlockIterator blockIterator = world->GetBlockIteratorAtGlobalCoords(globalCoords);
-				Block* block = blockIterator.GetBlock();
-				if (!block)		continue;
+				BlockState const& originalState = m_originalBlockSelection.m_blockProperties[blockIndex];
 
-				BlockProperties const& blockProperties = m_blockSelection.m_blockProperties[blockIndex];
-				block->m_blockID = (unsigned char)blockProperties.m_blockID;
-				block->m_variant = blockProperties.m_variant;
-
-				Chunk* chunk = blockIterator.m_chunk;
-				if (chunk)
+				if (!AreBlockStatesEqual(change.m_beforeChange, originalState))
 				{
-					chunk->m_isDirtyChunk = true;
-					chunk->m_needsSaving = true;
+					g_engine->m_console->AddLine(Stringf("ERROR: Selection conflict at (%i, %i, %i)", change.m_globalCoords.x, change.m_globalCoords.y, change.m_globalCoords.z), DevConsole::COLOR_ERROR);
+					return false;
 				}
+
+				if (AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange)) continue;
+
+				transaction.m_blockHistoryChanges.push_back(change);
 			}
 		}
 	}
+
+	if (transaction.m_blockHistoryChanges.empty())
+	{
+		return false;
+	}
+
+	if (!m_owner->m_historyManager->ExecuteTransaction(std::move(transaction)))
+	{
+		g_engine->m_console->AddLine("ERROR: Failed to execute selection commit transaction", DevConsole::COLOR_ERROR);
+		return false;
+	}
+
 	m_originalBlockSelection = m_blockSelection;
+	return true;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -495,7 +520,7 @@ BlockID SelectionEditor::GetBlockIDAtLocalCoords(IntVec3 const& localCoords) con
 	{
 		return AIR;
 	}
-	return m_blockSelection.m_blockProperties[blockIndex].m_blockID;
+	return (BlockID)m_blockSelection.m_blockProperties[blockIndex].m_blockID;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -526,16 +551,16 @@ void SelectionEditor::RebuildUserSelectionMesh()
 			{
 				IntVec3 currentLocalCoords = IntVec3(x, y, z);
 				
-				BlockProperties const* blockProperties = GetBlockPropertiesAtLocalCoords(currentLocalCoords);
-				if (!blockProperties)	continue;
+				BlockState const* blockState = GetBlockPropertiesAtLocalCoords(currentLocalCoords);
+				if (!blockState)	continue;
 
-				BlockID blockID = blockProperties->m_blockID;
+				BlockID blockID = (BlockID)blockState->m_blockID;
 				if (blockID == AIR)		continue;
 
 				BlockDefinition* blockDefinition = BlockDefinition::GetByID((int)blockID);
 				if (!blockDefinition)	continue;
 
-				unsigned char blockVariant = blockProperties->m_variant;
+				unsigned char blockVariant = blockState->m_variant;
 				
 				IntVec3 eastCoords = currentLocalCoords + IntVec3(1, 0, 0);
 				IntVec3 westCoords = currentLocalCoords + IntVec3(-1, 0, 0);
@@ -544,12 +569,12 @@ void SelectionEditor::RebuildUserSelectionMesh()
 				IntVec3 topCoords = currentLocalCoords + IntVec3(0, 0, 1);
 				IntVec3 bottomCoords = currentLocalCoords + IntVec3(0, 0, -1);
 
-				BlockProperties const* eastBlock = GetBlockPropertiesAtLocalCoords(eastCoords);
-				BlockProperties const* westBlock = GetBlockPropertiesAtLocalCoords(westCoords);
-				BlockProperties const* northBlock = GetBlockPropertiesAtLocalCoords(northCoords);
-				BlockProperties const* southBlock = GetBlockPropertiesAtLocalCoords(southCoords);
-				BlockProperties const* topBlock = GetBlockPropertiesAtLocalCoords(topCoords);
-				BlockProperties const* bottomBlock = GetBlockPropertiesAtLocalCoords(bottomCoords);
+				BlockState const* eastBlock = GetBlockPropertiesAtLocalCoords(eastCoords);
+				BlockState const* westBlock = GetBlockPropertiesAtLocalCoords(westCoords);
+				BlockState const* northBlock = GetBlockPropertiesAtLocalCoords(northCoords);
+				BlockState const* southBlock = GetBlockPropertiesAtLocalCoords(southCoords);
+				BlockState const* topBlock = GetBlockPropertiesAtLocalCoords(topCoords);
+				BlockState const* bottomBlock = GetBlockPropertiesAtLocalCoords(bottomCoords);
 
 				bool canAddEastSide = CanRenderFaceAgainstNeighbor(eastBlock);
 				bool canAddWestSide = CanRenderFaceAgainstNeighbor(westBlock);
@@ -715,9 +740,8 @@ void SelectionEditor::Event_OnBlockBreak()
 	int blockIndex = GetIndexFromLocalCoords(blockCoords);
 	if (blockIndex < 0 || blockIndex >= (int)m_blockSelection.m_blockProperties.size())	return;
 
-	BlockProperties& blockProperties = m_blockSelection.m_blockProperties[blockIndex];
-	blockProperties.m_blockID = AIR;
-	blockProperties.m_variant = 0;
+	BlockState& blockState = m_blockSelection.m_blockProperties[blockIndex];
+	blockState = BlockState();
 
 	m_isMeshDirty = true;
 }
@@ -726,11 +750,11 @@ void SelectionEditor::Event_OnBlockBreak()
 void SelectionEditor::Event_OnBlockPlace()
 {
 	if (!m_blockRaycastResult.m_didImpact)	return;
-	if (!m_owner)	return;
-	if (!m_owner->m_game)	return;
+	if (!m_owner)							return;
+	if (!m_owner->m_game)					return;
 
 	Player* player = m_owner->m_game->m_player;
-	if (!player)	return;
+	if (!player)							return;
 
 	IntVec3 blockCoords = m_blockRaycastResult.m_previousBlockCoords;
 	if (!AreLocalCoordsValid(blockCoords))	return;
@@ -742,9 +766,10 @@ void SelectionEditor::Event_OnBlockPlace()
 	unsigned char selectedVariant = player->m_inventorySystem->GetSelectedBlockVariant();
 	if (selectedBlockID == AIR)	return;
 
-	BlockProperties& blockProperties = m_blockSelection.m_blockProperties[blockIndex];
-	blockProperties.m_blockID = (BlockID)selectedBlockID;
-	blockProperties.m_variant = selectedVariant;
+	BlockState& blockState = m_blockSelection.m_blockProperties[blockIndex];
+	blockState = BlockState();
+	blockState.m_blockID = (BlockID)selectedBlockID;
+	blockState.m_variant = selectedVariant;
 
 	m_isMeshDirty = true;
 }
@@ -757,8 +782,8 @@ SelectionChangeType SelectionEditor::GetChangeType(int blockIndex) const
 		return SELECTION_CHANGE_NONE;
 	}
 
-	BlockProperties const& originalProperties = m_originalBlockSelection.m_blockProperties[blockIndex];
-	BlockProperties const& editedProperties = m_blockSelection.m_blockProperties[blockIndex];
+	BlockState const& originalProperties = m_originalBlockSelection.m_blockProperties[blockIndex];
+	BlockState const& editedProperties = m_blockSelection.m_blockProperties[blockIndex];
 
 	if (originalProperties.m_blockID == AIR && editedProperties.m_blockID != AIR)
 	{
@@ -775,7 +800,7 @@ SelectionChangeType SelectionEditor::GetChangeType(int blockIndex) const
 		return SELECTION_CHANGE_REPLACED;
 	}
 
-	if (originalProperties.m_variant != editedProperties.m_variant)
+	if (!AreBlockStatesEqual(originalProperties, editedProperties))
 	{
 		return SELECTION_CHANGE_METADATA;
 	}
@@ -798,9 +823,9 @@ Rgba8 SelectionEditor::GetColorFromChange(SelectionChangeType selectionChangeTyp
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void SelectionEditor::OnCommand_commitchanges()
+bool SelectionEditor::OnCommand_commitchanges()
 {
-	CommitChanges();
+	return CommitChanges();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -810,7 +835,7 @@ void SelectionEditor::OnCommand_revertchanges()
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-BlockProperties const* SelectionEditor::GetBlockPropertiesAtLocalCoords(IntVec3 const& localCoords) const
+BlockState const* SelectionEditor::GetBlockPropertiesAtLocalCoords(IntVec3 const& localCoords) const
 {
 	if (!AreLocalCoordsValid(localCoords))	return nullptr;
 
@@ -848,8 +873,14 @@ bool SelectionEditor::Command_commitchanges(EventArgs& args)
 		return true;
 	}
 
-	g_selectionEditor->OnCommand_commitchanges();
-	g_engine->m_console->AddLine("Changes committed", DevConsole::COLOR_INFO_MINOR);
+	if (g_selectionEditor->OnCommand_commitchanges())
+	{
+		g_engine->m_console->AddLine("Changes committed", DevConsole::COLOR_INFO_MINOR);
+	}
+	else
+	{
+		g_engine->m_console->AddLine("Changes are not committed (Add logs to find out why)", DevConsole::COLOR_ERROR);
+	}
 	return true;
 }
 
@@ -976,7 +1007,7 @@ BlockRaycastResult SelectionEditor::RaycastVsBlocksInLocalSpace(Vec3 const& rayS
 }
 
 //-------------------------------------------------------------------------
-bool SelectionEditor::CanRenderFaceAgainstNeighbor(BlockProperties const* neighborBlock) const
+bool SelectionEditor::CanRenderFaceAgainstNeighbor(BlockState const* neighborBlock) const
 {
 	if (!neighborBlock)	return true;
 	if (neighborBlock->m_blockID == AIR)	return true;

@@ -14,8 +14,6 @@ ClipboardManager::ClipboardManager(EditorSystem* owner)
 	: m_owner(owner)
 {
 	g_clipboardManager = this;
-
-	SubscribeEvents();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -77,7 +75,9 @@ void ClipboardManager::OnCommand_cut()
 			{
 				IntVec3 localCoords = IntVec3(x, y, z);
 				IntVec3 worldCoords = sourceWorldMins + localCoords;
-				world->SetBlockAtGlobalCoords(worldCoords, AIR);
+				
+				BlockState airState;
+				world->SetBlockState(worldCoords, airState);
 			}
 		}
 	}
@@ -144,10 +144,9 @@ void ClipboardManager::OnCommand_paste(IntVec3 const& pastePlayerOrigin)
 				IntVec3 localCoords = IntVec3(x, y, z);
 				int index = x + dimensions.x * y + dimensions.x * dimensions.y * z;
 
-				BlockID blockID = m_clipboard.m_blockProperties[index].m_blockID;
+				BlockState const& blockState = m_clipboard.m_blockProperties[index];
 				IntVec3 worldCoords = pasteMinPosition + localCoords;
-
-				world->SetBlockAtGlobalCoords(worldCoords, blockID);
+				world->SetBlockState(worldCoords, blockState);
 			}
 		}
 	}
@@ -201,7 +200,7 @@ void ClipboardManager::OnCommand_move(IntVec3 const& moveOffsetCoords)
 			{
 				IntVec3 localCoords = IntVec3(x, y, z);
 				int blockIndex = x + dimensions.x * y + dimensions.x * dimensions.y * z;
-				BlockID blockID = selectionToMove.m_blockProperties[blockIndex].m_blockID;
+				BlockID blockID = (BlockID)selectionToMove.m_blockProperties[blockIndex].m_blockID;
 				IntVec3 destinationWorldCoords = destinationMins + localCoords;
 				world->SetBlockAtGlobalCoords(destinationWorldCoords, blockID);
 			}

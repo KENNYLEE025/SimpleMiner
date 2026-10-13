@@ -43,7 +43,7 @@ public:
 	// Committed Changes Framework and Helper Functios
 	void					RenderPreviewChanges() const;
 	bool					HasUncommittedChanges() const;
-	void					CommitChanges();
+	bool					CommitChanges();
 	void					RevertChanges();
 
 
@@ -58,7 +58,7 @@ public:
 	Camera&					GetCamera();
 	Camera const&			GetCamera() const;
 	BlockRaycastResult		RaycastVsBlocksInLocalSpace(Vec3 const& rayStart, Vec3 const& rayForwardNormal, float rayLength) const;
-	bool					CanRenderFaceAgainstNeighbor(BlockProperties const* neighborBlock) const;
+	bool					CanRenderFaceAgainstNeighbor(BlockState const* neighborBlock) const;
 	void					SetSelectionEditorViewport(AABB2 const& viewport);
 	void					SetSelectionEditorViewportDimensions(IntVec2 const& dimensions);
 	void					FrameCameraToSelection();
@@ -91,10 +91,10 @@ public:
 	Rgba8					GetColorFromChange(SelectionChangeType selectionChangeType) const;
 
 	// On Command Helper Functions
-	void					OnCommand_commitchanges();
+	bool					OnCommand_commitchanges();
 	void					OnCommand_revertchanges();
 
-	BlockProperties const* GetBlockPropertiesAtLocalCoords(IntVec3 const& localCoords) const;
+	BlockState const* GetBlockPropertiesAtLocalCoords(IntVec3 const& localCoords) const;
 
 public:
 	// Sender Command list
@@ -120,8 +120,8 @@ private:
 	std::vector<unsigned int>	m_indexes;
 
 	// D3D11 Rendering Variables
-	VertexBuffer* m_vertexBuffer = nullptr;
-	IndexBuffer* m_indexBuffer = nullptr;
+	VertexBuffer*				m_vertexBuffer = nullptr;
+	IndexBuffer*				m_indexBuffer = nullptr;
 	int							m_indexCount = 0;
 
 	BlockRaycastResult			m_blockRaycastResult;

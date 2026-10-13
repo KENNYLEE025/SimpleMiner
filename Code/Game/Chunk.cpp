@@ -779,8 +779,16 @@ bool Chunk::SaveChunkToFile() const
 		uint8_t blockType = m_blocks[blockIndex].m_blockID;
 		uint8_t runLength = 1;
 
-		while (blockIndex + runLength < BLOCKS_PER_CHUNK && runLength < 255 && m_blocks[blockIndex + runLength].m_blockID == blockType)
+		while (blockIndex + runLength < BLOCKS_PER_CHUNK && runLength < 255)
 		{
+			Block const& currentBlock = m_blocks[blockIndex];
+			Block const& nextBlock = m_blocks[blockIndex + runLength];
+
+			if (currentBlock.m_blockID != nextBlock.m_blockID || currentBlock.m_variant != nextBlock.m_variant)
+			{
+				break;
+			}
+
 			runLength++;
 		}
 
@@ -1497,7 +1505,6 @@ TerrainColumnData const* Chunk::GetTerrainColumnData(IntVec3 const& globalCoords
 	return &m_terrainColumnData[indexXY];
 }
 
-
 //-------------------------------------------------------------------------
 std::string Chunk::GetBiomeNameFromBiomeType(BiomeType biomeType) const
 {
@@ -1592,7 +1599,6 @@ std::string Chunk::GetBiomeNameFromBiomeType(BiomeType biomeType) const
 		default:										return "Invalid Biome";
 	}
 }
-
 
 //-------------------------------------------------------------------------
 IntVec2 Chunk::GetBiomeColormapCoords(float temperature, float downfall) const
@@ -1797,6 +1803,12 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
     }
 
     return rules;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool Chunk::RemoveBlockMetadata(int blockIndex)
+{
+	return m_blockMetadata.erase(blockIndex) > 0;
 }
 
 //-------------------------------------------------------------------------

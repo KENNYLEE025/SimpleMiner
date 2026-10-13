@@ -2,12 +2,14 @@
 
 #include "Game/ClipboardManager.hpp"
 #include "Game/Game.hpp"
+#include "Game/HistoryManager.hpp"
 #include "Game/ImGuiSystem.hpp"
 #include "Game/SelectionEditor.hpp"
 #include "Game/SelectionManager.hpp"
 
 class ClipboardManager;
 class Game;
+class HistoryManager;
 class ImGuiSystem;
 class Player;
 class SelectionEditor;
@@ -38,4 +40,5 @@ public:
 	SelectionManager* m_selectionManager = nullptr;
 	SelectionEditor* m_selectionEditor = nullptr;
 	ClipboardManager* m_clipboardManager = nullptr;
+	HistoryManager* m_historyManager = nullptr;
 };

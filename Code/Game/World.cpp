@@ -544,6 +544,61 @@ Rgba8 World::GetFoliageColormapColor(IntVec2 const& coords) const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+bool World::GetBlockState(IntVec3 const& globalCoords, BlockState& out_blockState) const
+{
+	BlockIterator blockIterator = GetBlockIteratorAtGlobalCoords(globalCoords);
+	Block* block = blockIterator.GetBlock();
+	if (!block) return false;
+
+	Chunk* chunk = blockIterator.m_chunk;
+	if (!chunk) return false;
+
+	BlockState blockState;
+	blockState.m_blockID = block->m_blockID;
+	blockState.m_variant = block->m_variant;
+
+	BlockMetadata const* blockMetadata = chunk->GetBlockMetadata(blockIterator.m_index);
+
+	if (blockMetadata)
+	{
+		blockState.m_hasMetadata = true;
+		blockState.m_metadata = *blockMetadata;
+	}
+
+	out_blockState = blockState;
+	return true;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool World::SetBlockState(IntVec3 const& globalCoords, BlockState const& blockState)
+{
+	BlockIterator blockIterator = GetBlockIteratorAtGlobalCoords(globalCoords);
+	Block* block = blockIterator.GetBlock();
+	if (!block) return false;
+
+	Chunk* chunk = blockIterator.m_chunk;
+	if (!chunk) return false;
+
+	block->m_blockID = blockState.m_blockID;
+	block->m_variant = blockState.m_variant;
+
+	if (blockState.m_hasMetadata)
+	{
+		BlockMetadata& blockMetadata = chunk->GetOrCreateBlockMetadata(blockIterator.m_index);
+		blockMetadata = blockState.m_metadata;
+	}
+	else
+	{
+		chunk->RemoveBlockMetadata(blockIterator.m_index);
+	}
+
+	chunk->m_isDirtyChunk = true;
+	chunk->m_needsSaving = true;
+
+	return true;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool World::InitializeVoxelRaycastStepInfo(Vec3 const& rayStart, Vec3 const& rayForwardNormal, VoxelRaycastStepInfo& stepInfo) const
 {
 	if (rayForwardNormal.GetLengthSquared() <= 0.000001f)	return false;

@@ -388,10 +388,11 @@ public:
 
 	IntVec2						GetBiomeColormapCoords(float temperature, float downfall) const;
 	IntVec2						GetFoliageColormapCoords(BiomeType biomeType) const;
-
 	int							GetTerrainHeightFromContinentalness(float rawDensityNoise, float rawContinentNoise) const;
-
 	BiomeSurfaceRules			GetBiomeSurfaceRules(BiomeType biomeType, int terrainHeight);
+
+	// Public Miscellaneous Helper Functions
+	bool						RemoveBlockMetadata(int blockIndex);
 
 private:
 
@@ -440,7 +441,6 @@ private:
 	// Chunk Outline Verts Helper Functions
 	void						AddOutlineAABB3VertsForChunk(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block);
 
-public:
 public:
 	// Density Variables
 	bool						m_isDensityNoiseEnabled = true;
