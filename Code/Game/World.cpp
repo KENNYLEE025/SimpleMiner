@@ -711,7 +711,7 @@ void World::SetBlockAtGlobalCoords(IntVec3 const& globalCoords, BlockID blocKID)
 	Block* block = iterator.GetBlock();
 	if (!block)		return;
 
-	block->m_blockID = (unsigned char)blocKID;
+	block->m_blockID = blocKID;
 
 	Chunk* chunk = iterator.m_chunk;
 	if (!chunk)		return;

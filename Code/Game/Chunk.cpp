@@ -191,7 +191,7 @@ void Chunk::GenerateBlocksForChunk_Alpha(IntVec2 chunkCoords)
 				Vec3 globalBlockMins = Vec3((float)globalCoords.x, (float)globalCoords.y, (float)globalCoords.z);
 				Vec3 globalBlockMaxs = Vec3(globalBlockMins.x + 1.f, globalBlockMins.y + 1.f, globalBlockMins.z + 1.f);
 				
-				unsigned char& blockData = m_blocks[index].m_blockID;
+				BlockID& blockData = m_blocks[index].m_blockID;
 
 				int terrainHeight	= m_terrainColumnData[indexXY].m_terrainHeight;
 				int dirtDepth = m_terrainColumnData[indexXY].m_dirtDepth;
@@ -330,7 +330,7 @@ void Chunk::GenerateBlocksForChunk_Superflat(IntVec2 chunkCoords)
 				Vec3 globalBlockMins = Vec3((float)globalCoords.x, (float)globalCoords.y, (float)globalCoords.z);
 				Vec3 globalBlockMaxs = Vec3(globalBlockMins.x + 1.f, globalBlockMins.y + 1.f, globalBlockMins.z + 1.f);
 
-				unsigned char& blockData = m_blocks[index].m_blockID;
+				BlockID& blockData = m_blocks[index].m_blockID;
 				blockData = AIR;
 
 				if (z == 1)
@@ -456,12 +456,12 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 					// Surface block
 					if (globalCoords.z == terrainHeight)
 					{
-						block.m_blockID = (unsigned char)rules.m_surfaceBlock;
+						block.m_blockID = rules.m_surfaceBlock;
 					}
 					// Subsurface block
 					else if (globalCoords.z > terrainHeight - rules.m_subsurfaceDepth)
 					{
-						block.m_blockID = (unsigned char)rules.m_subsurfaceBlock;
+						block.m_blockID = rules.m_subsurfaceBlock;
 					}
 				}
 
@@ -477,6 +477,28 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords)
 					}
 				}
 			}
+		}
+	}
+
+
+	//-------------------------------------------------------------------------
+	// Tree Stamp Generation - Initial Oak Tree Test
+	if (m_isTreeGenerationEnabled && m_chunkCoords == IntVec2(0, 0))
+	{
+		int localX = 8;
+		int localY = 8;
+
+		int columnIndex = localX + localY * CHUNK_SIZE_X;
+		int terrainHeight = m_terrainColumnData[columnIndex].m_terrainHeight;
+
+		int treeOriginZ = terrainHeight + 1;
+
+		// The current oak tree stamp occupies z = 0 through z = 6.
+		if (treeOriginZ >= 0 && treeOriginZ + 6 < CHUNK_SIZE_Z)
+		{
+			IntVec3 treeOrigin = IntVec3(m_chunkPosition.x + localX, m_chunkPosition.y + localY, treeOriginZ);
+			TreeStamp oakTreeStamp = CreateBirchTreeStamp();
+			ApplyTreeStamp(oakTreeStamp, treeOrigin);
 		}
 	}
 }
@@ -776,7 +798,7 @@ bool Chunk::SaveChunkToFile() const
 
 	while (blockIndex < BLOCKS_PER_CHUNK)
 	{
-		uint8_t blockType = m_blocks[blockIndex].m_blockID;
+		uint8_t blockType = static_cast<uint8_t>(m_blocks[blockIndex].m_blockID);
 		uint8_t runLength = 1;
 
 		while (blockIndex + runLength < BLOCKS_PER_CHUNK && runLength < 255)
@@ -831,7 +853,8 @@ bool Chunk::LoadChunkFromFile()
 
 		for (int runIndex = 0; runIndex < runLength; runIndex++)
 		{
-			m_blocks[blockIndex].m_blockID = blockType;
+			BlockID blockID = BlockDefinition::ResolveBlockID((int)blockType);
+			m_blocks[blockIndex].m_blockID = blockID;
 			blockIndex++;
 		}
 	}
@@ -921,7 +944,7 @@ void Chunk::GenerateBlocksForChunk_Legacy(IntVec2 chunkCoords)
 				Vec3 globalBlockMaxs = Vec3(globalBlockMins.x + 1.f, globalBlockMins.y + 1.f, globalBlockMins.z + 1.f);
 				BlockDefinition* definition = nullptr;
 
-				unsigned char& blockData = m_blocks[blockIndex].m_blockID;
+				BlockID& blockData = m_blocks[blockIndex].m_blockID;
 
 				if (z == terrainHeightZ)
 				{
@@ -1008,6 +1031,29 @@ void Chunk::GenerateBlocksForChunk_Legacy(IntVec2 chunkCoords)
 	g_engine->m_renderer->CopyCPUToGPU(m_indexes.data(), debugIndexBufferSize, m_debugIndexBuffer);
 
 	m_debugIndexCount = (unsigned int)m_debugIndexes.size();
+}
+
+//-------------------------------------------------------------------------
+void Chunk::ApplyTreeStamp(TreeStamp const& treeStamp, IntVec3 const& treeOrigin)
+{
+	for (TreeStampBlock const& stampBlock : treeStamp.m_blocks)
+	{
+		IntVec3 globalCoords = treeOrigin + stampBlock.m_localCoords;
+		if (globalCoords.z < 0 || globalCoords.z >= CHUNK_SIZE_Z)	continue;
+
+		IntVec2 targetChunkCoords = Chunk::GetChunkCoords(globalCoords);
+
+		if (targetChunkCoords != m_chunkCoords)	continue;
+
+		IntVec3 localCoords = GlobalCoordsToLocalCoords(globalCoords);
+		int blockIndex = LocalCoordsToIndex(localCoords);
+
+		Block& block = m_blocks[blockIndex];
+		if (block.m_blockID != AIR)		continue;
+		
+		block.m_blockID = (BlockID)stampBlock.m_blockID;
+		block.m_variant = stampBlock.m_variant;
+	}
 }
 
 //-------------------------------------------------------------------------
@@ -1126,7 +1172,6 @@ void Chunk::AddBlocksForChunk_Default(std::vector<VertexPCUTBN>& verts, std::vec
 
 	// +Z (Top)
 	if (canAddTopSide)		AddVertsForQuad3D(verts, indexes, B, F, H, D, tbColor, topTexturesBottomLeft, topTexturesBottomRight, topTexturesTopRight, topTexturesTopLeft);
-
 }
 
 //-------------------------------------------------------------------------

@@ -10,7 +10,10 @@ std::vector<BlockDefinition*> BlockDefinition::s_definitions;
 //-------------------------------------------------------------------------
 BlockDefinition::BlockDefinition(XmlElement const& element)
 {
-	m_blockID				= ParseXmlAttribute(element, "id", m_blockID);
+	int blockID				= ParseXmlAttribute(element, "id", 0);
+	m_blockID				= ResolveBlockID(blockID);
+	GUARANTEE_OR_DIE(blockID == AIR || m_blockID != AIR, Stringf("Invalid BlockDefinition ID: %i", blockID));
+	
 	m_name					= ParseXmlAttribute(element, "name", m_name);
 
 	m_isVisible				= ParseXmlAttribute(element, "isVisible", m_isVisible);
@@ -34,6 +37,55 @@ BlockDefinition::BlockDefinition(XmlElement const& element)
 //-------------------------------------------------------------------------
 BlockDefinition::~BlockDefinition()
 {
+}
+
+//-------------------------------------------------------------------------
+BlockID BlockDefinition::ResolveBlockID(int blockID_int)
+{
+	switch (blockID_int)
+	{
+		case AIR:                       return AIR;
+		case STONE:                     return STONE;
+		case GRASS_BLOCK:               return GRASS_BLOCK;
+		case DIRT:                      return DIRT;
+		case COBBLESTONE:               return COBBLESTONE;
+		case PLANK:                     return PLANK;
+		case BEDROCK:                   return BEDROCK;
+		case WATER:                     return WATER;
+		case LAVA:                      return LAVA;
+		case SAND:                      return SAND;
+		case GRAVEL:                    return GRAVEL;
+		case GOLD_ORE:                  return GOLD_ORE;
+		case IRON_ORE:                  return IRON_ORE;
+		case COAL_ORE:                  return COAL_ORE;
+		case WOOD:                      return WOOD;
+		case LEAVES:                    return LEAVES;
+		case SPONGE:                    return SPONGE;
+		case GLASS:                     return GLASS;
+		case LAPIS_ORE:                 return LAPIS_ORE;
+		case LAPIS_BLOCK:               return LAPIS_BLOCK;
+		case SANDSTONE:                 return SANDSTONE;
+		case WOOL:                      return WOOL;
+		case GOLD_BLOCK:                return GOLD_BLOCK;
+		case OBSIDIAN:                  return OBSIDIAN;
+		case DIAMOND_ORE:               return DIAMOND_ORE;
+		case SNOW:                      return SNOW;
+		case ICE:                       return ICE;
+		case SNOW_BLOCK:                return SNOW_BLOCK;
+		case CACTUS:                    return CACTUS;
+		case PUMPKIN:                   return PUMPKIN;
+		case GLOWSTONE:                 return GLOWSTONE;
+		case STAINED_GLASS:             return STAINED_GLASS;
+		case CHISELED_STONE_BRICKS:      return CHISELED_STONE_BRICKS;
+		case MELON:                     return MELON;
+		case CONCRETE:                  return CONCRETE;
+		case CONCRETE_POWDER:           return CONCRETE_POWDER;
+		case STRIPPED_LOG:              return STRIPPED_LOG;
+		case DEEPSLATE:                 return DEEPSLATE;
+		case SHULKER:                   return SHULKER;
+
+		default:                        return AIR;
+	}
 }
 
 //-------------------------------------------------------------------------

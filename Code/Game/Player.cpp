@@ -268,7 +268,7 @@ void Player::Update_OnBlockPlace_Raycast()
 	if (!m_inventorySystem)	return;
 	if (!m_blockRaycastResult.m_didImpact)	return;
 	
-	unsigned char selectedBlockID = m_inventorySystem->GetSelectedBlockID();
+	BlockID selectedBlockID = m_inventorySystem->GetSelectedBlockID();
 	unsigned char selectedVariant = m_inventorySystem->GetSelectedBlockVariant();
 	if (selectedBlockID == AIR)		return;
 

@@ -132,6 +132,9 @@
     <ClCompile Include="BlockSelection.hpp">
       <Filter>EditorSystem\Structs</Filter>
     </ClCompile>
+    <ClCompile Include="CactusStamp.cpp">
+      <Filter>Gameplay\StampGeneration</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="App.hpp">
@@ -208,6 +211,9 @@
     </ClInclude>
     <ClInclude Include="BlockState.hpp">
       <Filter>Gameplay\StandaloneHeaders</Filter>
+    </ClInclude>
+    <ClInclude Include="CactusStamp.hpp">
+      <Filter>Gameplay\StampGeneration</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

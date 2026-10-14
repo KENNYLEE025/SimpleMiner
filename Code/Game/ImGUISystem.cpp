@@ -435,7 +435,7 @@ void ImGUISystem::Update_ImGui_Inventory()
 
 		ImGui::PushID(inventoryIndex);
 		
-		std::string blockName = GetBlockDisplayName(slot.m_blockID, slot.m_variant);
+		std::string blockName = GetBlockDisplayName((unsigned char)slot.m_blockID, slot.m_variant);
 		std::string blockText = blockName + "\nID " + std::to_string(slot.m_blockID) + ":" + std::to_string(slot.m_variant);
 
 		ImGui::Button(blockText.c_str(), ImVec2(70.f, 70.f));

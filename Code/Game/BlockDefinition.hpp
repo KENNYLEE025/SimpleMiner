@@ -29,13 +29,16 @@ public:
 	BlockDefinition(XmlElement const& element);
 	~BlockDefinition();
 
-	void ParseVariants(XmlElement const& element);
+
+	void				ParseVariants(XmlElement const& element);
 	
 	BlockVariantDefinition const* GetByVariant(unsigned char variant) const;
 
 
 public:
 	static void InitializeDefinitions(char const* xmlFilePath);
+	
+	static BlockID			ResolveBlockID(int blockID_int);
 
 	static BlockDefinition* GetByName(std::string const& name);
 	static BlockDefinition* GetByID(int id);
@@ -45,7 +48,7 @@ public:
 public:
 	std::string m_name;
 	
-	int m_blockID = 0;
+	BlockID m_blockID = AIR;
 
 	bool m_isVisible = false;
 	bool m_isSolid = false;

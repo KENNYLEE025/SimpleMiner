@@ -6,6 +6,7 @@
 #include "Game/BlockMetadata.hpp"
 #include "Game/ChunkState.hpp"
 #include "Game/Game.hpp"
+#include "Game/TreeStamp.hpp"
 #include "Engine/Renderer/Renderer.hpp"
 #include "Engine/Core/Vertex.hpp"
 #include "Engine/Math/AABB2.hpp"
@@ -366,6 +367,9 @@ public:
 	void						GenerateBlocksForChunk_Superflat(IntVec2 chunkCoords);
 	void						GenerateBlocksForChunk_Default(IntVec2 chunkCoords);
 	void						GenerateBlocksForChunk_Legacy(IntVec2 chunkCoords);
+
+	// Tree Generation Helper Functions
+	void						ApplyTreeStamp(TreeStamp const& treeStamp, IntVec3 const& treeOrigin);
 
 	// Verts Helper Functions
 	void						AddVertsForBlocksPerChunk();

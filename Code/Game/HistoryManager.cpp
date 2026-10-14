@@ -91,6 +91,12 @@ void HistoryManager::ClearHistory()
 //-------------------------------------------------------------------------
 bool HistoryManager::Undo()
 {
+	if (m_owner && m_owner->m_selectionEditor && m_owner->m_selectionEditor->HasUncommittedChanges())
+	{
+		g_engine->m_console->AddLine("ERROR: Commit or revert local selection changes before using undo/redo", DevConsole::COLOR_ERROR);
+		return false;
+	}
+
 	if (!CanUndo())
 	{
 		return false;
@@ -117,6 +123,12 @@ bool HistoryManager::Undo()
 //-------------------------------------------------------------------------
 bool HistoryManager::Redo()
 {
+	if (m_owner && m_owner->m_selectionEditor && m_owner->m_selectionEditor->HasUncommittedChanges())
+	{
+		g_engine->m_console->AddLine("ERROR: Commit or revert local selection changes before using undo/redo", DevConsole::COLOR_ERROR);
+		return false;
+	}
+
 	if (!CanRedo())
 	{
 		return false;

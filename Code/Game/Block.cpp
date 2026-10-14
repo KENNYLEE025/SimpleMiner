@@ -1,13 +1,13 @@
 #include "Game/Block.hpp"
 
 //-------------------------------------------------------------------------
-Block::Block(unsigned char blockData)
+Block::Block(BlockID blockData)
 {
 	m_blockID = blockData;
 }
 
 //-------------------------------------------------------------------------
-Block::Block(unsigned char blockData, unsigned char variant)
+Block::Block(BlockID blockData, unsigned char variant)
 {
 	m_blockID = blockData;
 	m_variant = variant;

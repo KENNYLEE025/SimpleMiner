@@ -35,7 +35,7 @@ void InventorySystem::ImportBlocksToInventory_Default()
 		{
 			InventorySlot slot;
 
-			slot.m_blockID = (unsigned char)blockDefinition->m_blockID;
+			slot.m_blockID = blockDefinition->m_blockID;
 			slot.m_variant = 0;
 			slot.m_stackCount = -1;
 
@@ -47,7 +47,7 @@ void InventorySystem::ImportBlocksToInventory_Default()
 			for (BlockVariantDefinition const& variantDefinition : blockDefinition->m_variants)
 			{
 				InventorySlot slot;
-				slot.m_blockID = (unsigned char)blockDefinition->m_blockID;
+				slot.m_blockID = blockDefinition->m_blockID;
 				slot.m_variant = variantDefinition.m_variant;
 				slot.m_stackCount = -1;
 
@@ -129,7 +129,7 @@ void InventorySystem::Update_InventoryUI()
 
 			int inventoryIndex = m_filteredInventorySlotIndexes[filteredIndex];
 			InventorySlot& inventorySlot = m_inventorySlots[inventoryIndex];
-			unsigned char blockID = inventorySlot.m_blockID;
+			BlockID blockID = inventorySlot.m_blockID;
 
 			BlockDefinition* blockDefinition = BlockDefinition::GetByID(blockID);
 			if (!blockDefinition)
@@ -289,7 +289,7 @@ int InventorySystem::GetSelectedHotbarSlotIndex() const
 }
 
 //-------------------------------------------------------------------------
-unsigned char InventorySystem::GetSelectedBlockID() const
+BlockID InventorySystem::GetSelectedBlockID() const
 {
 	InventorySlot const& selectedSlot = m_hotbarSlots[m_selectedHotbarSlotIndex];
 	return selectedSlot.m_blockID;
@@ -586,7 +586,7 @@ void InventorySystem::Update_HotbarSelection()
 }
 
 //-------------------------------------------------------------------------
-void InventorySystem::SetHotbarSlot(int hotbarSlotIndex, unsigned char blockID, unsigned char variant, int stackCount)
+void InventorySystem::SetHotbarSlot(int hotbarSlotIndex, BlockID blockID, unsigned char variant, int stackCount)
 {
 	if (hotbarSlotIndex < 0)	return;
 	if (hotbarSlotIndex >= HOTBAR_SLOT_COUNT)	return;

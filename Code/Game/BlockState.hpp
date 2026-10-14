@@ -6,7 +6,7 @@
 //-------------------------------------------------------------------------
 struct BlockState
 {
-	unsigned char m_blockID = AIR;
+	BlockID m_blockID = AIR;
 	unsigned char m_variant = 0;
 
 	bool m_hasMetadata = false;

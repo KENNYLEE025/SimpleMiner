@@ -194,6 +194,7 @@
     <ClCompile Include="BlockDefinition.cpp" />
     <ClCompile Include="BlockIterator.cpp" />
     <ClCompile Include="BlockSelection.hpp" />
+    <ClCompile Include="CactusStamp.cpp" />
     <ClCompile Include="Chunk.cpp" />
     <ClCompile Include="ChunkGenerationJob.cpp" />
     <ClCompile Include="ChunkSavingJob.cpp" />
@@ -222,6 +223,7 @@
     <ClInclude Include="BlockMetadata.hpp" />
     <ClInclude Include="BlockRaycastResult.hpp" />
     <ClInclude Include="BlockState.hpp" />
+    <ClInclude Include="CactusStamp.hpp" />
     <ClInclude Include="Chunk.hpp" />
     <ClInclude Include="ChunkGenerationJob.hpp" />
     <ClInclude Include="ChunkLoadingJob.hpp" />

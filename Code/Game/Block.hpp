@@ -1,11 +1,11 @@
 #pragma once
 
+#pragma once
+
 //-------------------------------------------------------------------------
 enum BlockID
 {
-	// Note: This is based on Minecraft's legacy IDs
-	// Link: https://minecraft-ids.grahamedgecombe.com/
-
+	// Minecraft legacy block IDs
 	AIR = 0,
 	STONE = 1,
 	GRASS_BLOCK = 2,
@@ -35,8 +35,20 @@ enum BlockID
 	ICE = 79,
 	SNOW_BLOCK = 80,
 	CACTUS = 81,
+	PUMPKIN = 86,
 	GLOWSTONE = 89,
-	CHISELED_STONE_BRICKS = 98
+	STAINED_GLASS = 95,
+	CHISELED_STONE_BRICKS = 98,
+	MELON = 103,
+
+	// Concrete block IDs
+	CONCRETE = 251,
+	CONCRETE_POWDER = 252,
+
+	// Custom block IDs
+	STRIPPED_LOG = 253,
+	DEEPSLATE = 254,
+	SHULKER = 255
 };
 
 //-------------------------------------------------------------------------
@@ -44,11 +56,11 @@ class Block
 {
 public:
 	Block() = default;
-	Block(unsigned char blockData);
-	Block(unsigned char blockData, unsigned char variant);
+	Block(BlockID blockData);
+	Block(BlockID blockData, unsigned char variant);
 	~Block();
 
 public:
-	unsigned char m_blockID = 0;
+	BlockID m_blockID = AIR;
 	unsigned char m_variant = 0;
 };

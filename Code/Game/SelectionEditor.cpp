@@ -762,13 +762,13 @@ void SelectionEditor::Event_OnBlockPlace()
 	int blockIndex = GetIndexFromLocalCoords(blockCoords);
 	if (blockIndex < 0 || blockIndex >= (int)m_blockSelection.m_blockProperties.size())	return;
 
-	unsigned char selectedBlockID = player->m_inventorySystem->GetSelectedBlockID();
+	BlockID selectedBlockID = player->m_inventorySystem->GetSelectedBlockID();
 	unsigned char selectedVariant = player->m_inventorySystem->GetSelectedBlockVariant();
 	if (selectedBlockID == AIR)	return;
 
 	BlockState& blockState = m_blockSelection.m_blockProperties[blockIndex];
 	blockState = BlockState();
-	blockState.m_blockID = (BlockID)selectedBlockID;
+	blockState.m_blockID = selectedBlockID;
 	blockState.m_variant = selectedVariant;
 
 	m_isMeshDirty = true;

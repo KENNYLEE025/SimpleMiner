@@ -19,7 +19,7 @@ static int constexpr INVENTORY_VISIBLE_SLOT_COUNT = INVENTORY_COLUMNS * INVENTOR
 //-------------------------------------------------------------------------
 struct InventorySlot
 {
-	unsigned char m_blockID = AIR;
+	BlockID m_blockID = AIR;
 	unsigned char m_variant = 0;
 
 	int m_stackCount = 0;
@@ -44,11 +44,11 @@ public:
 	void			Close();
 	void			ToggleOpen();
 
-	void			SetHotbarSlot(int hotbarSlotIndex, unsigned char blockID, unsigned char variant, int stackCount);
+	void			SetHotbarSlot(int hotbarSlotIndex, BlockID blockID, unsigned char variant, int stackCount);
 	void			SetSearchText(std::string const& searchText);
 
 	// Selected Block Helper Functions
-	unsigned char	GetSelectedBlockID() const;
+	BlockID			GetSelectedBlockID() const;
 
 	// Hotbar Helper Functions
 	void					SelectHotbarSlot(int slotIndex);
