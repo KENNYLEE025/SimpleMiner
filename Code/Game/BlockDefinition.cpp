@@ -29,6 +29,10 @@ BlockDefinition::BlockDefinition(XmlElement const& element)
 	m_northSpriteCoords		= ParseXmlAttribute(element, "northSpriteCoords", m_sideSpriteCoords);
 	m_southSpriteCoords		= ParseXmlAttribute(element, "southSpriteCoords", m_sideSpriteCoords);
 	
+	m_inventorySideOverlaySpriteCoords = ParseXmlAttribute(element, "inventorySideOverlaySpriteCoords", m_inventorySideOverlaySpriteCoords);
+
+	ParseInventoryTint(element, m_inventoryTint);
+
 	m_lighting = ParseXmlAttribute(element, "indoorLighting", m_lighting);
 
 	ParseVariants(element);
@@ -109,6 +113,12 @@ void BlockDefinition::ParseVariants(XmlElement const& element)
 		variantDefinition.m_eastSpriteCoords		= ParseXmlAttribute(*variantElement, "eastSpriteCoords", variantDefinition.m_sideSpriteCoords);
 		variantDefinition.m_westSpriteCoords		= ParseXmlAttribute(*variantElement, "westSpriteCoords", variantDefinition.m_sideSpriteCoords);
 
+		// Inherit parent tint first
+		variantDefinition.m_inventoryTint = m_inventoryTint;
+
+		// Override tint if the variant XML provides one
+		ParseInventoryTint(*variantElement, variantDefinition.m_inventoryTint);
+
 		m_variants.push_back(variantDefinition);
 		variantElement = variantElement->NextSiblingElement("Variant");
 	}
@@ -137,6 +147,41 @@ void BlockDefinition::InitializeDefinitions(char const* xmlFilePath)
 		s_definitions.push_back(definition);
 		element = element->NextSiblingElement("BlockDefinition");
 	}
+}
+
+//-------------------------------------------------------------------------
+void BlockDefinition::ParseInventoryTint(XmlElement const& element, BlockInventoryTint& inventoryTint)
+
+{
+	Rgba8 defaultTint = ParseXmlAttribute(element, "inventoryTint", Rgba8::WHITE);
+
+	if (element.Attribute("inventoryTint") != nullptr)
+	{
+		inventoryTint.m_topTint = defaultTint;
+		inventoryTint.m_bottomTint = defaultTint;
+		inventoryTint.m_sideTint = defaultTint;
+		inventoryTint.m_northTint = defaultTint;
+		inventoryTint.m_southTint = defaultTint;
+		inventoryTint.m_eastTint = defaultTint;
+		inventoryTint.m_westTint = defaultTint;
+	}
+
+	inventoryTint.m_topTint = ParseXmlAttribute(element, "inventoryTopTint", inventoryTint.m_topTint);
+	inventoryTint.m_bottomTint = ParseXmlAttribute(element, "inventoryBottomTint", inventoryTint.m_bottomTint);
+	inventoryTint.m_sideTint = ParseXmlAttribute(element, "inventorySideTint", inventoryTint.m_sideTint);
+
+	if (element.Attribute("inventorySideTint") != nullptr)
+	{
+		inventoryTint.m_northTint = inventoryTint.m_sideTint;
+		inventoryTint.m_southTint = inventoryTint.m_sideTint;
+		inventoryTint.m_eastTint = inventoryTint.m_sideTint;
+		inventoryTint.m_westTint = inventoryTint.m_sideTint;
+	}
+
+	inventoryTint.m_northTint = ParseXmlAttribute(element, "inventoryNorthTint", inventoryTint.m_northTint);
+	inventoryTint.m_southTint = ParseXmlAttribute(element, "inventorySouthTint", inventoryTint.m_southTint);
+	inventoryTint.m_eastTint = ParseXmlAttribute(element, "inventoryEastTint", inventoryTint.m_eastTint);
+	inventoryTint.m_westTint = ParseXmlAttribute(element, "inventoryWestTint", inventoryTint.m_westTint);
 }
 
 //-------------------------------------------------------------------------

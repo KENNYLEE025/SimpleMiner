@@ -78,6 +78,8 @@ public:
 	void			ClearHotbar();
 	void			ClearInventory();
 
+	Rgba8			GetInventoryFaceTint(Rgba8 const& inventoryTint, Rgba8 const& faceShade);
+
 private:
 	// Startup Helper Functions
 	void			ImportBlocksToInventory_Default();

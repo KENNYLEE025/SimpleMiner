@@ -68,6 +68,7 @@ void InventorySystem::SelectHotbarSlot(int slotIndex)
 	m_selectedHotbarSlotIndex = slotIndex;
 }
 
+
 //-------------------------------------------------------------------------
 void InventorySystem::Update_InventoryUI()
 {
@@ -77,10 +78,10 @@ void InventorySystem::Update_InventoryUI()
 	float blockScale = 25.f;
 
 	Camera* screenCamera = m_player->m_game->m_screenCamera;
-	Vec3 cameraMins			= Vec3(screenCamera->GetOrthoBottomLeft().x, screenCamera->GetOrthoBottomLeft().y, 0.f);
-	Vec3 cameraMaxs			= Vec3(screenCamera->GetOrthoTopRight().x, screenCamera->GetOrthoTopRight().y, 0.f);
-	Vec3 screenCenter		= Vec3((cameraMaxs - cameraMins) * 0.5f);
-	Vec2 screenCenterXY		= Vec2(screenCenter.x, screenCenter.y);
+	Vec3 cameraMins = Vec3(screenCamera->GetOrthoBottomLeft().x, screenCamera->GetOrthoBottomLeft().y, 0.f);
+	Vec3 cameraMaxs = Vec3(screenCamera->GetOrthoTopRight().x, screenCamera->GetOrthoTopRight().y, 0.f);
+	Vec3 screenCenter = Vec3((cameraMaxs - cameraMins) * 0.5f);
+	Vec2 screenCenterXY = Vec2(screenCenter.x, screenCenter.y);
 
 	SpriteSheet* spritesheet = m_player->m_game->m_world->m_spriteSheet;
 	GUARANTEE_OR_DIE(spritesheet, "Spritesheet not found; make sure to import it to World.cpp");
@@ -103,9 +104,9 @@ void InventorySystem::Update_InventoryUI()
 	Vec3 top_br = Vec3::ZERO + screenCenter;
 	Vec3 top_bl = Vec3(-1.f, 0.5f, 0.f) * blockScale + screenCenter;
 
-	Rgba8 tbColor = Rgba8::WHITE;				// Top + Bottom Color
-	Rgba8 weColor = Rgba8(230, 230, 230, 255);	// West + East Color
-	Rgba8 nsColor = Rgba8(200, 200, 200, 255);	// North + South Color
+	Rgba8 tbColor = Rgba8::WHITE;                // Top + Bottom Color
+	Rgba8 weColor = Rgba8(230, 230, 230, 255);   // West + East Color
+	Rgba8 nsColor = Rgba8(200, 200, 200, 255);   // North + South Color
 
 	Vec2 spacing = Vec2(10.f, 10.f);
 
@@ -114,7 +115,7 @@ void InventorySystem::Update_InventoryUI()
 
 	float spritesPerRow = (float)spritesheet->GetSpritesPerRow();
 	float spritesPerColumn = (float)spritesheet->GetSpritesPerColumn();
-	
+
 	float iconSize = blockScale * 2.f;
 
 	for (int y = 1; y >= -1; y--)
@@ -140,27 +141,66 @@ void InventorySystem::Update_InventoryUI()
 
 			BlockVariantDefinition const* variantDefinition = blockDefinition->GetByVariant(inventorySlot.m_variant);
 
-			IntVec2 northSpriteCoords		= blockDefinition->m_northSpriteCoords;
-			IntVec2 westSpriteCoords		= blockDefinition->m_westSpriteCoords;
-			IntVec2 topSpriteCoords			= blockDefinition->m_topSpriteCoords;
+			//-------------------------------------------------------------------------
+			// Inventory Tint
+			//-------------------------------------------------------------------------
+			BlockInventoryTint const* inventoryTint = &blockDefinition->m_inventoryTint;
 
 			if (variantDefinition)
 			{
-				northSpriteCoords			= variantDefinition->m_northSpriteCoords;
-				westSpriteCoords			= variantDefinition->m_westSpriteCoords;
-				topSpriteCoords				= variantDefinition->m_topSpriteCoords;
+				inventoryTint = &variantDefinition->m_inventoryTint;
 			}
 
-			Vec2 northUVMins				= Vec2((float)northSpriteCoords.x / spritesPerRow, (float)northSpriteCoords.y / spritesPerColumn);
-			Vec2 northUVMaxs				= Vec2(((float)northSpriteCoords.x + 1.f) / spritesPerRow, ((float)northSpriteCoords.y + 1.f) / spritesPerColumn);
+			Rgba8 topColor = GetInventoryFaceTint(inventoryTint->m_topTint, tbColor);
+			Rgba8 westColor = GetInventoryFaceTint(inventoryTint->m_westTint, weColor);
+			Rgba8 northColor = GetInventoryFaceTint(inventoryTint->m_northTint, nsColor);
 
-			Vec2 westUVMins					= Vec2((float)westSpriteCoords.x / spritesPerRow, (float)westSpriteCoords.y / spritesPerColumn);
-			Vec2 westUVMaxs					= Vec2(((float)westSpriteCoords.x + 1.f) / spritesPerRow, ((float)westSpriteCoords.y + 1.f) / spritesPerColumn);
+			//-------------------------------------------------------------------------
+			// Sprite Coordinates
+			//-------------------------------------------------------------------------
+			IntVec2 northSpriteCoords = blockDefinition->m_northSpriteCoords;
+			IntVec2 westSpriteCoords = blockDefinition->m_westSpriteCoords;
+			IntVec2 topSpriteCoords = blockDefinition->m_topSpriteCoords;
 
-			Vec2 topUVMins					= Vec2((float)topSpriteCoords.x / spritesPerRow, (float)topSpriteCoords.y / spritesPerColumn);
-			Vec2 topUVMaxs					= Vec2(((float)topSpriteCoords.x + 1.f) / spritesPerRow, ((float)topSpriteCoords.y + 1.f) / spritesPerColumn);
+			if (variantDefinition)
+			{
+				northSpriteCoords = variantDefinition->m_northSpriteCoords;
+				westSpriteCoords = variantDefinition->m_westSpriteCoords;
+				topSpriteCoords = variantDefinition->m_topSpriteCoords;
+			}
 
-			Vec3 offsetSpacing				= Vec3((iconSize + spacing.x) * x, (iconSize + spacing.y) * y, 0.f);
+			Vec2 northUVMins = Vec2((float)northSpriteCoords.x / spritesPerRow, (float)northSpriteCoords.y / spritesPerColumn);
+			Vec2 northUVMaxs = Vec2(((float)northSpriteCoords.x + 1.f) / spritesPerRow, ((float)northSpriteCoords.y + 1.f) / spritesPerColumn);
+
+			Vec2 westUVMins = Vec2((float)westSpriteCoords.x / spritesPerRow, (float)westSpriteCoords.y / spritesPerColumn);
+			Vec2 westUVMaxs = Vec2(((float)westSpriteCoords.x + 1.f) / spritesPerRow, ((float)westSpriteCoords.y + 1.f) / spritesPerColumn);
+
+			Vec2 topUVMins = Vec2((float)topSpriteCoords.x / spritesPerRow, (float)topSpriteCoords.y / spritesPerColumn);
+			Vec2 topUVMaxs = Vec2(((float)topSpriteCoords.x + 1.f) / spritesPerRow, ((float)topSpriteCoords.y + 1.f) / spritesPerColumn);
+
+			//-------------------------------------------------------------------------
+			// Inventory Side Overlay
+			//-------------------------------------------------------------------------
+			IntVec2 overlaySpriteCoords = blockDefinition->m_inventorySideOverlaySpriteCoords;
+			bool hasInventorySideOverlay = overlaySpriteCoords.x >= 0 && overlaySpriteCoords.y >= 0 && overlaySpriteCoords.x < (int)spritesPerRow && overlaySpriteCoords.y < (int)spritesPerColumn;
+
+			Vec2 overlayUVMins = Vec2::ZERO;
+			Vec2 overlayUVMaxs = Vec2::ZERO;
+
+			Rgba8 westOverlayColor = Rgba8::WHITE;
+			Rgba8 northOverlayColor = Rgba8::WHITE;
+
+			if (hasInventorySideOverlay)
+			{
+				overlayUVMins = Vec2((float)overlaySpriteCoords.x / spritesPerRow, (float)overlaySpriteCoords.y / spritesPerColumn);
+				overlayUVMaxs = Vec2(((float)overlaySpriteCoords.x + 1.f) / spritesPerRow, ((float)overlaySpriteCoords.y + 1.f) / spritesPerColumn);
+
+				westOverlayColor = GetInventoryFaceTint(inventoryTint->m_topTint, weColor);
+				northOverlayColor = GetInventoryFaceTint(inventoryTint->m_topTint, nsColor);
+			}
+
+			// Inventory Icon Positions
+			Vec3 offsetSpacing = Vec3((iconSize + spacing.x) * x, (iconSize + spacing.y) * y, 0.f);
 
 			Vec3 bottomLeftPosition_left	= left_bl + offsetSpacing;
 			Vec3 bottomRightPosition_left	= left_br + offsetSpacing;
@@ -180,11 +220,26 @@ void InventorySystem::Update_InventoryUI()
 			Vec2 localBottomLeft			= Vec2(-1.f, -1.f) * blockScale + screenCenterXY + Vec2(offsetSpacing.x, offsetSpacing.y);
 			Vec2 localTopRight				= Vec2(1.f, 1.f) * blockScale + screenCenterXY + Vec2(offsetSpacing.x, offsetSpacing.y);
 
-			inventorySlot.m_buttonBounds	= AABB2(localBottomLeft, localTopRight);
+			inventorySlot.m_buttonBounds = AABB2(localBottomLeft, localTopRight);
 
-			AddVertsForQuad2D(m_inventoryVerts, bottomLeftPosition_left, bottomRightPosition_left, topRightPosition_left, topLeftPosition_left, weColor, AABB2(westUVMins, westUVMaxs) );
-			AddVertsForQuad2D(m_inventoryVerts, bottomLeftPosition_top, bottomRightPosition_top, topRightPosition_top, topLeftPosition_top, tbColor, AABB2(topUVMins, topUVMaxs));
-			AddVertsForQuad2D(m_inventoryVerts, bottomLeftPosition_north, bottomRightPosition_north, topRightPosition_north, topLeftPosition_north, nsColor, AABB2(northUVMins, northUVMaxs));
+			// West Face - Base + Overlay
+			AddVertsForQuad2D(m_inventoryVerts, bottomLeftPosition_left, bottomRightPosition_left, topRightPosition_left, topLeftPosition_left, westColor, AABB2(westUVMins, westUVMaxs));
+			if (hasInventorySideOverlay)
+			{
+				AddVertsForQuad2D(m_inventoryVerts, bottomLeftPosition_left, bottomRightPosition_left, topRightPosition_left, topLeftPosition_left, westOverlayColor, AABB2(overlayUVMins, overlayUVMaxs));
+			}
+
+			// Top Face 
+			AddVertsForQuad2D(m_inventoryVerts, bottomLeftPosition_top, bottomRightPosition_top, topRightPosition_top, topLeftPosition_top, topColor, AABB2(topUVMins, topUVMaxs));
+
+			// North Face - Base + Overlay
+			AddVertsForQuad2D(m_inventoryVerts, bottomLeftPosition_north, bottomRightPosition_north, topRightPosition_north, topLeftPosition_north, northColor, AABB2(northUVMins, northUVMaxs));
+
+			// North Face
+			if (hasInventorySideOverlay)
+			{
+				AddVertsForQuad2D(m_inventoryVerts, bottomLeftPosition_north, bottomRightPosition_north, topRightPosition_north, topLeftPosition_north, northOverlayColor, AABB2(overlayUVMins, overlayUVMaxs));
+			}
 
 			filteredIndex++;
 		}
@@ -468,6 +523,19 @@ void InventorySystem::ClearHotbar()
 void InventorySystem::ClearInventory()
 {
 	m_inventorySlots.clear();
+}
+
+//-------------------------------------------------------------------------
+Rgba8 InventorySystem::GetInventoryFaceTint(Rgba8 const& inventoryTint, Rgba8 const& faceShade)
+{
+	Rgba8 result;
+
+	result.r = (unsigned char)((int)inventoryTint.r * (int)faceShade.r / 255);
+	result.g = (unsigned char)((int)inventoryTint.g * (int)faceShade.g / 255);
+	result.b = (unsigned char)((int)inventoryTint.b * (int)faceShade.b / 255);
+	result.a = inventoryTint.a;
+
+	return result;
 }
 
 //-------------------------------------------------------------------------

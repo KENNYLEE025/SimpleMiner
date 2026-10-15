@@ -5,6 +5,20 @@
 #include "Engine/Core/XmlUtils.hpp"
 #include "Engine/Renderer/Texture.hpp"
 
+//-------------------------------------------------------------------------
+struct BlockInventoryTint
+{
+	Rgba8 m_topTint = Rgba8::WHITE;
+	Rgba8 m_bottomTint = Rgba8::WHITE;
+	Rgba8 m_sideTint = Rgba8::WHITE;
+
+	Rgba8 m_northTint = Rgba8::WHITE;
+	Rgba8 m_southTint = Rgba8::WHITE;
+	Rgba8 m_eastTint = Rgba8::WHITE;
+	Rgba8 m_westTint = Rgba8::WHITE;
+};
+
+//-------------------------------------------------------------------------
 struct BlockVariantDefinition
 {
 	unsigned char m_variant = 0;
@@ -19,6 +33,8 @@ struct BlockVariantDefinition
 	IntVec2 m_eastSpriteCoords = IntVec2::ZERO;
 	IntVec2 m_northSpriteCoords = IntVec2::ZERO;
 	IntVec2 m_southSpriteCoords = IntVec2::ZERO;
+
+	BlockInventoryTint		m_inventoryTint;
 };
 
 //-------------------------------------------------------------------------
@@ -28,15 +44,14 @@ public:
 	BlockDefinition() = default;
 	BlockDefinition(XmlElement const& element);
 	~BlockDefinition();
-
-
-	void				ParseVariants(XmlElement const& element);
 	
-	BlockVariantDefinition const* GetByVariant(unsigned char variant) const;
+	void				ParseVariants(XmlElement const& element);
 
+	BlockVariantDefinition const* GetByVariant(unsigned char variant) const;
 
 public:
 	static void InitializeDefinitions(char const* xmlFilePath);
+	static void ParseInventoryTint(XmlElement const& element, BlockInventoryTint& inventoryTint);
 	
 	static BlockID			ResolveBlockID(int blockID_int);
 
@@ -67,9 +82,12 @@ public:
 	IntVec2 m_northSpriteCoords		= IntVec2::ZERO;
 	IntVec2 m_southSpriteCoords		= IntVec2::ZERO;
 
+	IntVec2 m_inventorySideOverlaySpriteCoords = IntVec2::ZERO;
+
 	int m_lighting = 0;
 	
 	Rgba8 m_tintOverride = Rgba8::WHITE;
+	BlockInventoryTint m_inventoryTint;
 
 	std::vector<BlockVariantDefinition> m_variants;
 public:

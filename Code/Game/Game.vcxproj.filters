@@ -275,9 +275,6 @@
     <Xml Include="..\..\Run\Data\Definitions\BlockSpriteSheet_BlockDefinitions.xml">
       <Filter>RUN_FILES\Definitions\SDWork</Filter>
     </Xml>
-    <Xml Include="..\..\Run\Data\Definitions\BlockSpriteSheet_BlockDefinitions_Thesis.xml">
-      <Filter>RUN_FILES\Definitions\ThesisWork</Filter>
-    </Xml>
     <Xml Include="..\..\Run\Data\Definitions\BlockSpriteSheet_BlockDefinitions_Thesis_Updated.xml">
       <Filter>RUN_FILES\Definitions\ThesisWork</Filter>
     </Xml>
