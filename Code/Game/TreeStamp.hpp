@@ -8,12 +8,22 @@
 //-------------------------------------------------------------------------
 enum class TreeType
 {
-	OAK,
-	SPRUCE,
-	BIRCH,
-	JUNGLE,
-	ACACIA,
-	DARK_OAK
+	NONE,
+
+	OAK_NORMAL,
+	OAK_BALLOON,
+	OAK_SWAMP,
+
+	SPRUCE_NORMAL,
+	SPRUCE_MATCHSTICK,
+	SPRUCE_LOLLIPOP,
+
+	BIRCH_NORMAL,
+
+	JUNGLE_NORMAL,
+	JUNGLE_BUSH,
+
+	ACACIA_NORMAL
 };
 
 //-------------------------------------------------------------------------
@@ -32,10 +42,15 @@ struct TreeStamp
 };
 
 //-------------------------------------------------------------------------
-static void AddTreeStampBlock(TreeStamp& treeStamp, IntVec3 localCoords, BlockID blockID, unsigned char variant);
-static void AddTreeTrunk(TreeStamp& treeStamp, IntVec3 localCoords, int trunkHeight, unsigned char woodVariant);
-static void AddTreeLeafLayer(TreeStamp& treeStamp, IntVec3 localCoords, int radius, unsigned char leafVariant, float cornerChance = 0.f);
+void AddTreeStampBlock(TreeStamp& treeStamp, IntVec3 localCoords, BlockID blockID, unsigned char variant);
+void AddTreeTrunk(TreeStamp& treeStamp, IntVec3 localCoords, int trunkHeight, unsigned char woodVariant);
+// foliageSeed == 0: use g_rng for main-thread manual/preview stamps.
+// foliageSeed != 0: use deterministic Perlin, safe for concurrent chunk generation.
+void AddTreeLeafLayer(TreeStamp& treeStamp, IntVec3 localCoords, int radius, unsigned char leafVariant, float cornerChance = 0.f);
 
+//-------------------------------------------------------------------------
+// Procedural world generation must pass a nonzero foliageSeed.
+TreeStamp CreateTreeStamp(TreeType treeType);
 #pragma region 1x1Trees
 //-------------------------------------------------------------------------
 // Oak

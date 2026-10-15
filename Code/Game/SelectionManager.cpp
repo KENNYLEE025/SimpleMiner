@@ -1010,7 +1010,7 @@ void SelectionManager::OnCommand_replace(EventArgs& args)
 	transaction.m_commandName = "replace";
 
 	BlockState newBlockState;
-	newBlockState.m_blockID = (unsigned char)toBlockID;
+	newBlockState.m_blockID = toBlockID;
 	newBlockState.m_variant = toVariant;
 
 	// Capture all affected blocks before modifying the world.
@@ -1119,7 +1119,7 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 	transaction.m_commandName = "set";
 
 	BlockState newBlockState;
-	newBlockState.m_blockID = (unsigned char)replaceBlockID;
+	newBlockState.m_blockID = replaceBlockID;
 	newBlockState.m_variant = blockVariant;
 
 	// Capture changes without modifying the world.

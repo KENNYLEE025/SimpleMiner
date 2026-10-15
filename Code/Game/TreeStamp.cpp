@@ -2,6 +2,8 @@
 
 #include "Game/App.hpp"
 #include "Engine/Math/RandomNumberGenerator.hpp"
+#include "ThirdParty/Noise/SmoothNoise.hpp"
+
 
 //-------------------------------------------------------------------------
 void AddTreeStampBlock(TreeStamp& treeStamp, IntVec3 localCoords, BlockID blockID, unsigned char variant)
@@ -36,6 +38,30 @@ void AddTreeLeafLayer(TreeStamp& treeStamp, IntVec3 localCoords, int radius, uns
 			IntVec3 coords = IntVec3(localCoords.x + x, localCoords.y + y, localCoords.z);
 			AddTreeStampBlock(treeStamp, coords, LEAVES, leafVariant);
 		}
+	}
+}
+
+//-------------------------------------------------------------------------
+TreeStamp CreateTreeStamp(TreeType treeType)
+{
+	switch (treeType)
+	{
+		case TreeType::OAK_NORMAL:			return CreateOakTreeStamp_Normal();
+		case TreeType::OAK_BALLOON:			return CreateOakTreeStamp_Balloon();
+		case TreeType::OAK_SWAMP:			return CreateOakTreeStamp_Swamp();
+
+		case TreeType::SPRUCE_NORMAL:		return CreateSpruceTreeStamp_Normal();
+		case TreeType::SPRUCE_MATCHSTICK:	return CreateSpruceTreeStamp_Matchstick();
+		case TreeType::SPRUCE_LOLLIPOP:		return CreateSpruceTreeStamp_Lollipop();
+
+		case TreeType::BIRCH_NORMAL:		return CreateBirchTreeStamp_Normal();
+
+		case TreeType::JUNGLE_NORMAL:		return CreateJungleTreeStamp_Normal();
+		case TreeType::JUNGLE_BUSH:			return CreateJungleTreeStamp_Bush();
+
+		case TreeType::ACACIA_NORMAL:		return CreateAcaciaTreeStamp_Normal();
+
+		default:							return TreeStamp();
 	}
 }
 

@@ -16,6 +16,7 @@
 #include "Engine/Math/IntVec3.hpp"
 
 #include <atomic>
+#include <map>
 #include <vector>
 
 class World;
@@ -58,7 +59,7 @@ constexpr int			LAVA_Z = 0;
 
 //---------------------------------------------------------------------------------------------------------------------------------
 // Chunk File Version Variables
-constexpr uint8_t		CHUNK_FILE_VERSION = 1;
+constexpr uint8_t		CHUNK_FILE_VERSION = 2;
 constexpr int			CHUNK_FILE_HEADER_SIZE = 8;
 
 //---------------------------------------------------------------------------------------------------------------------------------
@@ -305,6 +306,26 @@ struct BiomeSurfaceRules
 };
 
 //-------------------------------------------------------------------------
+// One candidate per world-aligned 8x8 cell. Candidate offsets [2,5] ensure
+// that origins in adjacent cells are at least 5 blocks apart (including across chunks).
+constexpr int TREE_PLACEMENT_CELL_SIZE = 8;
+constexpr int TREE_PLACEMENT_CELL_PADDING = 2;
+constexpr float TREE_PLACEMENT_NOISE_SCALE = 2.3f;
+constexpr float TREE_VARIATION_NOISE_SCALE = 3.7f;
+
+//-------------------------------------------------------------------------
+struct TreeGenerationRules
+{
+	TreeType m_primaryTree = TreeType::NONE;
+	TreeType m_secondaryTree = TreeType::NONE;
+
+	float m_spawnChance = 0.f;
+	float m_secondaryTreeSpawnChance = 0.f;
+
+	int m_minSpacing = 4;
+};
+
+//-------------------------------------------------------------------------
 struct TerrainColumnData
 {
 	std::string m_biome;
@@ -369,8 +390,14 @@ public:
 	void						GenerateBlocksForChunk_Default(IntVec2 chunkCoords, WorldGenerationSettings const& settings);
 	void						GenerateBlocksForChunk_Legacy(IntVec2 chunkCoords);
 
+	TerrainColumnData			GenerateTerrainColumnData(int globalX, int globalY, WorldGenerationSettings const& settings);
+
 	// Tree Generation Helper Functions
+	void						GenerateTreesForChunk(WorldGenerationSettings const& settings);
+	void						GenerateTreesFromOriginChunk(IntVec2 const& originChunkCoords, WorldGenerationSettings const& settings);
+
 	void						ApplyTreeStamp(TreeStamp const& treeStamp, IntVec3 const& treeOrigin);
+	TreeGenerationRules			GetTreeGenerationRules(BiomeType biomeType) const;
 
 	// Verts Helper Functions
 	void						AddVertsForBlocksPerChunk();
@@ -425,7 +452,8 @@ private:
 	Rgba8						GetFoliageColorFromBlock(Block const& block, BiomeType biomeType) const;
 	Rgba8						GetGrassColorFromBiome(BiomeType biomeType) const;
 
-	// Mesh Generaiton Helper Functions
+
+	// Mesh Generation Helper Functions
 	bool						CanRenderFaceAgainstNeighbor(Block const* neighborBlock) const;
 
 	// Conversion Helper Functions
