@@ -67,6 +67,9 @@ void ImGUISystem::Update_EditorUI()
 
 	Update_ImGUI_Docker_History();
 	Update_ImGUI_Docker_SecondaryViewport();
+
+	Update_ImGUI_WorldGenerationSettings();
+
 }
 
 //-------------------------------------------------------------------------
@@ -625,6 +628,146 @@ void ImGUISystem::Update_ImGUI_Help()
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_WorldGenerationSettings()
 {
+	if (!m_owner) return;
+	if (!m_owner->m_world) return;
+
+	WorldGenerationSettings& settings = m_owner->m_world->m_generationSettings;
+
+	float const			FLOAT_STEP	= 1.f;
+	float const			BIAS_STEP	= 0.001f;
+	int const			INT_STEP	= 1;
+	unsigned int const	OCTAVE_STEP = 1u;
+
+	ImGui::SetNextWindowSize(ImVec2(900.f, 900.f), ImGuiCond_FirstUseEver);
+
+	if (!ImGui::Begin("World Generation Settings"))
+	{
+		ImGui::End();
+		return;
+	}
+
+	ImGui::PushItemWidth(95.f);
+
+	//-------------------------------------------------------------------------
+	// Density Noise
+	//-------------------------------------------------------------------------
+	if (ImGui::CollapsingHeader("Density Noise", ImGuiTreeNodeFlags_DefaultOpen))
+	{
+		ImGui::Text("Density Noise");
+		ImGui::Separator();
+		ImGui::InputFloat("Density Noise Scale", &settings.m_densityNoiseScale, FLOAT_STEP, 0.f, "%.1f");
+		ImGui::InputScalar("Density Noise Octaves", ImGuiDataType_U32, &settings.m_densityNoiseOctaves, &OCTAVE_STEP);
+		ImGui::Checkbox("Density Noise Enabled", &settings.m_isDensityNoiseEnabled);
+
+		ImGui::Spacing();
+
+		ImGui::Text("Density Noise Bias");
+		ImGui::Separator();
+		ImGui::InputInt("Terrain Height##Density", &settings.m_densityTerrainHeight, INT_STEP);
+		ImGui::InputFloat("Bias Per Z##Density", &settings.m_densityBiasPerZ, BIAS_STEP, 0.f, "%.3f");
+		ImGui::Checkbox("Density Noise Bias Enabled", &settings.m_isDensityBiasEnabled);
+	}
+
+	//-------------------------------------------------------------------------
+	// Continent
+	//-------------------------------------------------------------------------
+	if (ImGui::CollapsingHeader("Continent", ImGuiTreeNodeFlags_DefaultOpen))
+	{
+		ImGui::InputFloat("Noise Scale##Continent", &settings.m_continentNoiseScale, FLOAT_STEP, 0.f, "%.1f");
+		ImGui::InputScalar("Noise Octaves##Continent", ImGuiDataType_U32, &settings.m_continentNoiseOctaves, &OCTAVE_STEP);
+		ImGui::InputInt("Noise Terrain Height##Continent", &settings.m_continentTerrainHeight, INT_STEP);
+		ImGui::InputFloat("Squashing Bias Per Z##Continent", &settings.m_continentSquashingBiasPerZ, BIAS_STEP, 0.f, "%.3f");
+		ImGui::Checkbox("Height Offset Enabled##Continent", &settings.m_isContinentHeightOffsetEnabled);
+		ImGui::Checkbox("Squashing Factor Enabled##Continent", &settings.m_isContinentSquashingFactorEnabled);
+
+		if (ImGui::CollapsingHeader("Height Offset Curve##Continent"))
+		{
+			ImGui::TextDisabled("Curve editor not implemented");
+		}
+
+		if (ImGui::CollapsingHeader("Squashing Factor Curve##Continent"))
+		{
+			ImGui::TextDisabled("Curve editor not implemented");
+		}
+	}
+
+	//-------------------------------------------------------------------------
+	// Erosion
+	//-------------------------------------------------------------------------
+	if (ImGui::CollapsingHeader("Erosion", ImGuiTreeNodeFlags_DefaultOpen))
+	{
+		ImGui::InputFloat("Noise Scale##Erosion", &settings.m_erosionNoiseScale, FLOAT_STEP, 0.f, "%.1f");
+		ImGui::InputScalar("Noise Octaves##Erosion", ImGuiDataType_U32, &settings.m_erosionNoiseOctaves, &OCTAVE_STEP);
+		ImGui::Checkbox("Height Offset Enabled##Erosion", &settings.m_isErosionHeightOffsetEnabled);
+		ImGui::Checkbox("Squashing Factor Enabled##Erosion", &settings.m_isErosionSquashingFactorEnabled);
+		ImGui::InputInt("Terrain Height##Erosion", &settings.m_erosionTerrainHeight, INT_STEP);
+		ImGui::InputFloat("Squashing Bias Per Z##Erosion", &settings.m_erosionSquashingBiasPerZ, BIAS_STEP, 0.f, "%.3f");
+
+		if (ImGui::CollapsingHeader("Height Offset Curve##Erosion"))
+		{
+			ImGui::TextDisabled("Curve editor not implemented");
+		}
+
+		if (ImGui::CollapsingHeader("Squashing Factor Curve##Erosion"))
+		{
+			ImGui::TextDisabled("Curve editor not implemented");
+		}
+	}
+
+	//-------------------------------------------------------------------------
+	// Peaks and Valleys
+	//-------------------------------------------------------------------------
+	if (ImGui::CollapsingHeader("Peaks and Valleys", ImGuiTreeNodeFlags_DefaultOpen))
+	{
+		ImGui::InputFloat("Noise Scale##PV", &settings.m_pvNoiseScale, FLOAT_STEP, 0.f, "%.1f");
+		ImGui::InputScalar("Noise Octaves##PV", ImGuiDataType_U32, &settings.m_pvNoiseOctaves, &OCTAVE_STEP);
+		ImGui::Checkbox("Height Offset Enabled##PV", &settings.m_isPVHeightOffsetEnabled);
+		ImGui::Checkbox("Squashing Factor Enabled##PV", &settings.m_isPVSquashingFactorEnabled);
+		ImGui::InputInt("Terrain Height##PV", &settings.m_pvTerrainHeight, INT_STEP);
+		ImGui::InputFloat("Squashing Bias Per Z##PV", &settings.m_pvSquashingBiasPerZ, BIAS_STEP, 0.f, "%.3f");
+
+		if (ImGui::CollapsingHeader("Height Offset Curve##PV"))
+		{
+			ImGui::TextDisabled("Curve editor not implemented");
+		}
+
+		if (ImGui::CollapsingHeader("Squashing Factor Curve##PV"))
+		{
+			ImGui::TextDisabled("Curve editor not implemented");
+		}
+	}
+
+	//-------------------------------------------------------------------------
+	// Temperature
+	//-------------------------------------------------------------------------
+	if (ImGui::CollapsingHeader("Temperature", ImGuiTreeNodeFlags_DefaultOpen))
+	{
+		ImGui::InputFloat("Temperature Noise Scale", &settings.m_temperatureNoiseScale, FLOAT_STEP, 0.f, "%.1f");
+		ImGui::InputScalar("Temperature Noise Octaves", ImGuiDataType_U32, &settings.m_temperatureNoiseOctaves, &OCTAVE_STEP);
+	}
+
+	//-------------------------------------------------------------------------
+	// Humidity
+	//-------------------------------------------------------------------------
+	if (ImGui::CollapsingHeader("Humidity", ImGuiTreeNodeFlags_DefaultOpen))
+	{
+		ImGui::InputFloat("Humidity Noise Scale", &settings.m_humidityNoiseScale, FLOAT_STEP, 0.f, "%.1f");
+		ImGui::InputScalar("Humidity Noise Octaves", ImGuiDataType_U32, &settings.m_humidityNoiseOctaves, &OCTAVE_STEP);
+	}
+
+	//-------------------------------------------------------------------------
+	// Other Settings
+	//-------------------------------------------------------------------------
+	if (ImGui::CollapsingHeader("Other Settings", ImGuiTreeNodeFlags_DefaultOpen))
+	{
+		ImGui::Checkbox("Sea Enabled", &settings.m_isSeaEnabled);
+		ImGui::InputInt("Sea Level", &settings.m_seaLevel, INT_STEP);
+		ImGui::Checkbox("Block Replacement Enabled", &settings.m_isBlockReplacementEnabled);
+		ImGui::Checkbox("Tree Generation Enabled", &settings.m_isTreeGenerationEnabled);
+	}
+
+	ImGui::PopItemWidth();
+	ImGui::End();
 }
 
 //-----------------------------------------------------------------------------------------------

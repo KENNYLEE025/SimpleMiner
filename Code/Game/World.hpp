@@ -1,10 +1,11 @@
-#pragma once
+﻿#pragma once
 
 #include "Game/BlockRaycastResult.hpp"
 #include "Game/BlockState.hpp"
-#include "Game/VoxelRaycastUtils.hpp"
 #include "Game/Chunk.hpp"
 #include "Game/Player.hpp"
+#include "Game/VoxelRaycastUtils.hpp"
+#include "Game/WorldGenerationSettings.hpp"
 
 #include "Engine/Core/Vertex.hpp"
 #include "Engine/Math/IntVec3.hpp"
@@ -103,8 +104,8 @@ public:
 	Rgba8				GetFoliageColormapColor(IntVec2 const& coords) const;
 
 	// Block State Helper Functions
-	bool GetBlockState(IntVec3 const& globalCoords, BlockState& out_blockState) const;
-	bool SetBlockState(IntVec3 const& globalCoords, BlockState const& blockState);
+	bool				GetBlockState(IntVec3 const& globalCoords, BlockState& out_blockState) const;
+	bool				SetBlockState(IntVec3 const& globalCoords, BlockState const& blockState);
 
 private:
 	// Chunk Streaming Functions
@@ -143,10 +144,13 @@ private:
 
 public:
 	// World Properties
+	WorldGenerationSettings		m_generationSettings;
 	unsigned int				m_seed							= GAME_SEED;
 
 	Game*						m_owner							= nullptr;
 	Player*						m_player						= nullptr;
+
+	bool						m_forceGenerateChunks = false;
 
 	// World Rendering
 	Texture*					m_spritesheetTexture			= nullptr;
@@ -180,6 +184,6 @@ public:
 	// World State
 	bool						m_isShuttingDown				= false;
 
-	std::vector<Rgba8> m_grassColormapPixels;
-	std::vector<Rgba8> m_foliageColormapPixels;
+	std::vector<Rgba8>			m_grassColormapPixels;
+	std::vector<Rgba8>			m_foliageColormapPixels;
 };

@@ -215,6 +215,9 @@
     <ClInclude Include="CactusStamp.hpp">
       <Filter>Gameplay\StampGeneration</Filter>
     </ClInclude>
+    <ClInclude Include="WorldGenerationSettings.hpp">
+      <Filter>Gameplay\VoxelProperties</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\readme.md" />

@@ -1033,7 +1033,7 @@ void World::SubmitQueuedGenerationJobs(Vec2 const& playerPositionXY)
 		m_chunksQueuedForGeneration.erase(m_chunksQueuedForGeneration.begin() + nearestIndex);
 		if (!chunk)		continue;
 
-		ChunkGenerationJob* generationJob = new ChunkGenerationJob(chunk);
+		ChunkGenerationJob* generationJob = new ChunkGenerationJob(chunk, m_generationSettings);
 
 		g_engine->m_jobSystem->QueueJob(generationJob);
 
@@ -1200,7 +1200,7 @@ void World::QueueChunksForActivation(Vec2 const& playerPositionXY)
 
 			m_chunksBeingActivated[chunkCoords] = chunk;
 
-			if (chunk->DoesChunkFileExist())
+			if (!m_forceGenerateChunks && chunk->DoesChunkFileExist())
 			{
 				chunk->m_state = ChunkState::ACTIVATING_QUEUED_LOAD;
 				m_chunksQueuedForLoad.push_back(chunk);

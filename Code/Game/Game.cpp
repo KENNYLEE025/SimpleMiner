@@ -316,10 +316,23 @@ void Game::Update_DebugKeyboard(float deltaSeconds)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::RegenerateWorld()
 {
-	delete m_world;
-	m_world = nullptr;
+	if (!m_world) return;
 
-	m_world = new World(this, m_player);
+	// Preserve the current generation settings and seed.
+	WorldGenerationSettings generationSettings = m_world->m_generationSettings;
+	unsigned int worldSeed = m_world->m_seed;
+
+	// Destroy the old world and finish its outstanding jobs.
+	DeleteWorld();
+
+	// Recreate the world with the same seed.
+	m_world = new World(this, m_player, worldSeed);
+
+	// Restore settings changed through ImGui.
+	m_world->m_generationSettings = generationSettings;
+
+	// Regenerate chunks instead of loading existing files.
+	m_world->m_forceGenerateChunks = true;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

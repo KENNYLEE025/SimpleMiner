@@ -7,6 +7,7 @@
 #include "Game/ChunkState.hpp"
 #include "Game/Game.hpp"
 #include "Game/TreeStamp.hpp"
+#include "Game/WorldGenerationSettings.hpp"
 #include "Engine/Renderer/Renderer.hpp"
 #include "Engine/Core/Vertex.hpp"
 #include "Engine/Math/AABB2.hpp"
@@ -21,87 +22,87 @@ class World;
 
 //---------------------------------------------------------------------------------------------------------------------------------
 // Chunk Properties Variable Constants
-constexpr int			CHUNK_BITS_X				= 4;	// Default: 4
-constexpr int			CHUNK_BITS_Y				= 4;	// Default: 4
-constexpr int			CHUNK_BITS_Z				= 7;
+constexpr int			CHUNK_BITS_X = 4;	// Default: 4
+constexpr int			CHUNK_BITS_Y = 4;	// Default: 4
+constexpr int			CHUNK_BITS_Z = 7;
 
-constexpr int			CHUNK_SIZE_X				= 1 << CHUNK_BITS_X;
-constexpr int			CHUNK_SIZE_Y				= 1 << CHUNK_BITS_Y;
-constexpr int			CHUNK_SIZE_Z				= 1 << CHUNK_BITS_Z;
+constexpr int			CHUNK_SIZE_X = 1 << CHUNK_BITS_X;
+constexpr int			CHUNK_SIZE_Y = 1 << CHUNK_BITS_Y;
+constexpr int			CHUNK_SIZE_Z = 1 << CHUNK_BITS_Z;
 
-constexpr int			CHUNK_MAX_X					= CHUNK_SIZE_X - 1;
-constexpr int			CHUNK_MAX_Y					= CHUNK_SIZE_Y - 1;
-constexpr int			CHUNK_MAX_Z					= CHUNK_SIZE_Z - 1;
+constexpr int			CHUNK_MAX_X = CHUNK_SIZE_X - 1;
+constexpr int			CHUNK_MAX_Y = CHUNK_SIZE_Y - 1;
+constexpr int			CHUNK_MAX_Z = CHUNK_SIZE_Z - 1;
 
-constexpr int			CHUNK_MASK_X				= CHUNK_MAX_X;
-constexpr int			CHUNK_MASK_Y				= CHUNK_MAX_Y << CHUNK_BITS_X;
-constexpr int			CHUNK_MASK_Z				= CHUNK_MAX_Z << (CHUNK_BITS_X + CHUNK_BITS_Y);
-constexpr int			BLOCKS_PER_CHUNK			= CHUNK_SIZE_X * CHUNK_SIZE_Y * CHUNK_SIZE_Z;
+constexpr int			CHUNK_MASK_X = CHUNK_MAX_X;
+constexpr int			CHUNK_MASK_Y = CHUNK_MAX_Y << CHUNK_BITS_X;
+constexpr int			CHUNK_MASK_Z = CHUNK_MAX_Z << (CHUNK_BITS_X + CHUNK_BITS_Y);
+constexpr int			BLOCKS_PER_CHUNK = CHUNK_SIZE_X * CHUNK_SIZE_Y * CHUNK_SIZE_Z;
 
 //---------------------------------------------------------------------------------------------------------------------------------
 // Chunk Config Variable Constants
-constexpr int			CHUNK_ACTIVATION_RANGE		= 320;		///TODO CHANGE To 320 BY DEFAULT
-constexpr int			CHUNK_DEACTIVATION_RANGE	= CHUNK_ACTIVATION_RANGE + CHUNK_SIZE_X + CHUNK_SIZE_Y;
-constexpr int			CHUNK_ACTIVATION_RADIUS_X	= 1 + (CHUNK_ACTIVATION_RANGE / CHUNK_SIZE_X);
-constexpr int			CHUNK_ACTIVATION_RADIUS_Y	= 1 + (CHUNK_ACTIVATION_RANGE / CHUNK_SIZE_Y);
-constexpr int			MAX_ACTIVE_CHUNKS			= (2 * CHUNK_ACTIVATION_RADIUS_X) * (2 * CHUNK_ACTIVATION_RADIUS_Y);
+constexpr int			CHUNK_ACTIVATION_RANGE = 320;		///TODO CHANGE To 320 BY DEFAULT
+constexpr int			CHUNK_DEACTIVATION_RANGE = CHUNK_ACTIVATION_RANGE + CHUNK_SIZE_X + CHUNK_SIZE_Y;
+constexpr int			CHUNK_ACTIVATION_RADIUS_X = 1 + (CHUNK_ACTIVATION_RANGE / CHUNK_SIZE_X);
+constexpr int			CHUNK_ACTIVATION_RADIUS_Y = 1 + (CHUNK_ACTIVATION_RANGE / CHUNK_SIZE_Y);
+constexpr int			MAX_ACTIVE_CHUNKS = (2 * CHUNK_ACTIVATION_RADIUS_X) * (2 * CHUNK_ACTIVATION_RADIUS_Y);
 
 //---------------------------------------------------------------------------------------------------------------------------------
 // Ore Chance Variable Constants
-constexpr float			COAL_CHANCE					= 0.05f;
-constexpr float			IRON_CHANCE					= 0.02f;
-constexpr float			GOLD_CHANCE					= 0.005f;
-constexpr float			DIAMOND_CHANCE				= 0.0001f;
-constexpr int			OBSIDIAN_Z					= 1;
-constexpr int			LAVA_Z						= 0;
+constexpr float			COAL_CHANCE = 0.05f;
+constexpr float			IRON_CHANCE = 0.02f;
+constexpr float			GOLD_CHANCE = 0.005f;
+constexpr float			DIAMOND_CHANCE = 0.0001f;
+constexpr int			OBSIDIAN_Z = 1;
+constexpr int			LAVA_Z = 0;
 
 //---------------------------------------------------------------------------------------------------------------------------------
 // Chunk File Version Variables
-constexpr uint8_t		CHUNK_FILE_VERSION			= 1;
-constexpr int			CHUNK_FILE_HEADER_SIZE		= 8;
+constexpr uint8_t		CHUNK_FILE_VERSION = 1;
+constexpr int			CHUNK_FILE_HEADER_SIZE = 8;
 
 //---------------------------------------------------------------------------------------------------------------------------------
 #pragma region AlphaSeedGeneration
-constexpr float			DEFAULT_OCTAVE_PERSISTANCE	= 0.5f;
-constexpr float			DEFAULT_NOISE_OCTAVE_SCALE	= 2.0f;
+constexpr float			DEFAULT_OCTAVE_PERSISTANCE = 0.5f;
+constexpr float			DEFAULT_NOISE_OCTAVE_SCALE = 2.0f;
 
-constexpr int			DEFAULT_TERRAIN_HEIGHT		= 64;
-constexpr float			RIVER_DEPTH					= 8.0f;
-constexpr float			TERRAIN_NOISE_SCALE			= 200.0f;
-constexpr unsigned int	TERRAIN_NOISE_OCTAVES		= 5u;
+constexpr int			DEFAULT_TERRAIN_HEIGHT = 64;
+constexpr float			RIVER_DEPTH = 8.0f;
+constexpr float			TERRAIN_NOISE_SCALE = 200.0f;
+constexpr unsigned int	TERRAIN_NOISE_OCTAVES = 5u;
 
-constexpr float			HUMIDITY_NOISE_SCALE		= 800.0f;
-constexpr unsigned int	HUMIDITY_NOISE_OCTAVES		= 4u;
+constexpr float			HUMIDITY_NOISE_SCALE = 800.0f;
+constexpr unsigned int	HUMIDITY_NOISE_OCTAVES = 4u;
 
-constexpr float			TEMPERATURE_RAW_NOISE_SCALE	= 0.0075f;
-constexpr float			TEMPERATURE_NOISE_SCALE		= 400.0f;
-constexpr unsigned int	TEMPERATURE_NOISE_OCTAVES	= 4u;
+constexpr float			TEMPERATURE_RAW_NOISE_SCALE = 0.0075f;
+constexpr float			TEMPERATURE_NOISE_SCALE = 400.0f;
+constexpr unsigned int	TEMPERATURE_NOISE_OCTAVES = 4u;
 
-constexpr float			HILLINESS_NOISE_SCALE		= 250.0f;
-constexpr unsigned int	HILLINESS_NOISE_OCTAVES		= 4u;
+constexpr float			HILLINESS_NOISE_SCALE = 250.0f;
+constexpr unsigned int	HILLINESS_NOISE_OCTAVES = 4u;
 
-constexpr float			OCEAN_START_THRESHOLD		= 0.0f;
-constexpr float			OCEAN_END_THRESHOLD			= 0.5f;
-constexpr float			OCEAN_DEPTH					= 30.0f;
+constexpr float			OCEAN_START_THRESHOLD = 0.0f;
+constexpr float			OCEAN_END_THRESHOLD = 0.5f;
+constexpr float			OCEAN_DEPTH = 30.0f;
 
-constexpr float			OCEANESS_NOISE_SCALE		= 600.0f;
-constexpr unsigned int	OCEANESS_NOISE_OCTAVES		= 3u;
+constexpr float			OCEANESS_NOISE_SCALE = 600.0f;
+constexpr unsigned int	OCEANESS_NOISE_OCTAVES = 3u;
 
-constexpr int			MIN_DIRT_OFFSET_Z			= 3;
-constexpr int			MAX_DIRT_OFFSET_Z			= 4;
-constexpr float			MIN_SAND_HUMIDITY			= 0.4f;
-constexpr float			MAX_SAND_HUMIDITY			= 0.7f;
-constexpr int			SEA_LEVEL_Z					= CHUNK_SIZE_Z / 2;
+constexpr int			MIN_DIRT_OFFSET_Z = 3;
+constexpr int			MAX_DIRT_OFFSET_Z = 4;
+constexpr float			MIN_SAND_HUMIDITY = 0.4f;
+constexpr float			MAX_SAND_HUMIDITY = 0.7f;
+constexpr int			SEA_LEVEL_Z = CHUNK_SIZE_Z / 2;
 
-constexpr float			ICE_TEMPERATURE_MAX			= 0.37f;
-constexpr float			ICE_TEMPERATURE_MIN			= 0.0f;
-constexpr float			ICE_DEPTH_MIN				= 0.0f;
-constexpr float			ICE_DEPTH_MAX				= 8.0f;
+constexpr float			ICE_TEMPERATURE_MAX = 0.37f;
+constexpr float			ICE_TEMPERATURE_MIN = 0.0f;
+constexpr float			ICE_DEPTH_MIN = 0.0f;
+constexpr float			ICE_DEPTH_MAX = 8.0f;
 
-constexpr float			MIN_SAND_DEPTH_HUMIDITY		= 0.4f;
-constexpr float			MAX_SAND_DEPTH_HUMIDITY		= 0.0f;
-constexpr float			SAND_DEPTH_MIN				= 0.0f;
-constexpr float			SAND_DEPTH_MAX				= 6.0f;
+constexpr float			MIN_SAND_DEPTH_HUMIDITY = 0.4f;
+constexpr float			MAX_SAND_DEPTH_HUMIDITY = 0.0f;
+constexpr float			SAND_DEPTH_MIN = 0.0f;
+constexpr float			SAND_DEPTH_MAX = 6.0f;
 #pragma endregion AlphaSeedGeneration
 
 //---------------------------------------------------------------------------------------------------------------------------------
@@ -362,10 +363,10 @@ public:
 	static IntVec2				GetGlobalCoordsXY(const Vec2& position);
 
 	// Chunk Generation Functions
-	void						GenerateBlocks();
+	void						GenerateBlocks(WorldGenerationSettings const& worldGenerationSettings);
 	void						GenerateBlocksForChunk_Alpha(IntVec2 chunkCoords);
 	void						GenerateBlocksForChunk_Superflat(IntVec2 chunkCoords);
-	void						GenerateBlocksForChunk_Default(IntVec2 chunkCoords);
+	void						GenerateBlocksForChunk_Default(IntVec2 chunkCoords, WorldGenerationSettings const& settings);
 	void						GenerateBlocksForChunk_Legacy(IntVec2 chunkCoords);
 
 	// Tree Generation Helper Functions
@@ -382,18 +383,18 @@ public:
 	bool						IsChunkNamingConventionValid(std::vector<uint8_t> const& buffer) const;
 
 	// Metadata Helper Functions
-	BlockMetadata*				GetBlockMetaData(int blockIndex);
-	BlockMetadata const*		GetBlockMetadata(int blockIndex) const;
-	BlockMetadata&				GetOrCreateBlockMetadata(int blockIndex);
-	
+	BlockMetadata* GetBlockMetaData(int blockIndex);
+	BlockMetadata const* GetBlockMetadata(int blockIndex) const;
+	BlockMetadata& GetOrCreateBlockMetadata(int blockIndex);
+
 	// Terrain Column Data Helper Functions
-	TerrainColumnData const*	GetTerrainColumnData(IntVec3 const& globalCoords) const;
+	TerrainColumnData const* GetTerrainColumnData(IntVec3 const& globalCoords) const;
 	std::string					GetBiomeNameFromBiomeType(BiomeType biomeType) const;
 
 	IntVec2						GetBiomeColormapCoords(float temperature, float downfall) const;
 	IntVec2						GetFoliageColormapCoords(BiomeType biomeType) const;
-	int							GetTerrainHeightFromContinentalness(float rawDensityNoise, float rawContinentNoise) const;
-	BiomeSurfaceRules			GetBiomeSurfaceRules(BiomeType biomeType, int terrainHeight);
+	int							GetTerrainHeightFromContinentalness(float rawDensityNoise, float rawContinentNoise, float rawErosionNoise, float rawPeaksAndValleysNoise, WorldGenerationSettings const& settings) const;
+	BiomeSurfaceRules			GetBiomeSurfaceRules(BiomeType biomeType, int terrainHeight, WorldGenerationSettings const& settings);
 
 	// Public Miscellaneous Helper Functions
 	bool						RemoveBlockMetadata(int blockIndex);
@@ -431,87 +432,41 @@ private:
 	int							GetIndexFromBlockCoords(IntVec3 const& coords) const;
 
 	// Adding Chunk Verts
-	void						AddBlocksForChunk_Legacy(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, 
-									AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox, Rgba8 const& tint = Rgba8::WHITE);
-	void						AddBlocksForChunk_Default(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, 
-									AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox, 
-									bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
+	void						AddBlocksForChunk_Legacy(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block,
+		AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox, Rgba8 const& tint = Rgba8::WHITE);
+	void						AddBlocksForChunk_Default(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block,
+		AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox,
+		bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
 	void						AddBlocksForChunk_PerFace(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block,
-									AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox,
-									bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, Rgba8 const& baseTint = Rgba8::WHITE, Rgba8 const& topTint = Rgba8::WHITE);
+		AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox,
+		bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, Rgba8 const& baseTint = Rgba8::WHITE, Rgba8 const& topTint = Rgba8::WHITE);
 	void						AddGrassSideOverlayVerts(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block,
-									bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, Rgba8 const& tint);
+		bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, Rgba8 const& tint);
 
 	// Chunk Outline Verts Helper Functions
 	void						AddOutlineAABB3VertsForChunk(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block);
 
 public:
-	// Density Variables
-	bool						m_isDensityNoiseEnabled = true;
-	float						m_densityNoiseScale = 64.f;
-	unsigned int				m_densityNoiseOctaves = 4;
-	int							m_densityTerrainHeight = DEFAULT_TERRAIN_HEIGHT;
-	float						m_densityTerrainAmplitude = 23.f;		//TODO Fix this variable
-	float						m_densityBiasPerZ = 0.031f;
+	World* m_owner;
 
-	// Continent Variables
-	float						m_continentNoiseScale = 1024.f;
-	unsigned int				m_continentNoiseOctaves = 4;
-	int							m_continentTerrainHeight = 16;
-	float						m_continentSquashingBiasPerZ = 0.031f;
-	// TODO Add Height Offset Enabled and Squashing Factor Enabled booleans and chart
+	bool						m_isActive = false;
+	bool						m_isDirtyChunk = true;
+	bool						m_needsSaving = false;
 
-	// Erosion Variables
-	float						m_erosionNoiseScale = 256.f;
-	unsigned int				m_erosionNoiseOctaves = 4;
-	int							m_erosionTerrainHeight = 16;
-	float						m_erosionSquashingBiasPerZ = 0.008f;
-	// TODO Add Height Offset Enabled and Squashing Factor Enabled booleans and chart
-
-	// Peaks and Valleys (PV) Variables
-	float						m_pvNoiseScale = 256.f;
-	unsigned int				m_pvNoiseOctaves = 4;
-	int							m_pvTerrainHeight = 16;
-	float 						m_pvSquashingBiasPerZ = 0.008f;
-	// TODO Add Height Offset Enabled and Squashing Factor Enabled booleans and chart
-
-	// Temperature Variables
-	float						m_temperatureNoiseScale = 256.f;
-	unsigned int				m_temperatureNoiseOctaves = 2;
-
-	// Humidity Variables
-	float						m_humidityNoiseScale = 256.f;
-	unsigned int				m_humidityNoiseOctaves = 3;
-
-	// Sea Level
-	bool m_isSeaEnabled = true;
-	int m_seaLevel = 63;
-	
-	// Other Settings
-	bool m_isBlockReplacementEnabled = true;
-	bool m_isTreeGenerationEnabled = true;
-
-public:
-	World*						m_owner;
-
-	bool						m_isActive					= false;
-	bool						m_isDirtyChunk				= true;
-	bool						m_needsSaving				= false;
-	
-	bool						m_isQueuedForMeshRebuild	= false;
+	bool						m_isQueuedForMeshRebuild = false;
 
 	IntVec2						m_chunkCoords;
 	IntVec3						m_chunkPosition;
 	AABB3						m_chunkBounds;
 
-	Block*						m_blocks					= nullptr;
+	Block* m_blocks = nullptr;
 
-	Chunk*						m_northNeighbor				= nullptr;
-	Chunk*						m_eastNeighbor				= nullptr;
-	Chunk*						m_southNeighbor				= nullptr;
-	Chunk*						m_westNeighbor				= nullptr;
+	Chunk* m_northNeighbor = nullptr;
+	Chunk* m_eastNeighbor = nullptr;
+	Chunk* m_southNeighbor = nullptr;
+	Chunk* m_westNeighbor = nullptr;
 
-	std::atomic<ChunkState>		m_state						= ChunkState::MISSING;
+	std::atomic<ChunkState>		m_state = ChunkState::MISSING;
 
 	std::vector<VertexPCUTBN>	m_vertexes;
 	std::vector<unsigned int>	m_indexes;

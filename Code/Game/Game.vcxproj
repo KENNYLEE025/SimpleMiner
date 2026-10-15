@@ -242,6 +242,7 @@
     <ClInclude Include="TreeStamp.hpp" />
     <ClInclude Include="VoxelRaycastUtils.hpp" />
     <ClInclude Include="World.hpp" />
+    <ClInclude Include="WorldGenerationSettings.hpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\readme.md" />

@@ -1,9 +1,10 @@
 #include "ChunkGenerationJob.hpp"
 
 
-ChunkGenerationJob::ChunkGenerationJob(Chunk* chunk)
+ChunkGenerationJob::ChunkGenerationJob(Chunk* chunk, WorldGenerationSettings const& settings)
 	: m_chunk(chunk)
 {
+	m_settings = settings;
 }
 
 void ChunkGenerationJob::Execute()
@@ -14,6 +15,6 @@ void ChunkGenerationJob::Execute()
 	}
 
 	m_chunk->m_state = ChunkState::ACTIVATING_GENERATING;
-	m_chunk->GenerateBlocks();
+	m_chunk->GenerateBlocks(m_settings);
 	m_chunk->m_state = ChunkState::ACTIVATING_GENERATE_COMPLETE;
 }

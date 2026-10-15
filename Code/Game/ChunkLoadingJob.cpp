@@ -1,5 +1,7 @@
 #include "Game/ChunkLoadingJob.hpp"
 
+#include "Game/Chunk.hpp"
+
 ChunkLoadingJob::ChunkLoadingJob(Chunk* chunk)
 	: m_chunk(chunk)
 {

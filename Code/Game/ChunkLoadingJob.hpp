@@ -1,7 +1,8 @@
 #pragma once
 
-#include "Game/Chunk.hpp"
 #include "Engine/JobSystem/Job.hpp"
+
+class Chunk;
 
 class ChunkLoadingJob : public Job
 {
