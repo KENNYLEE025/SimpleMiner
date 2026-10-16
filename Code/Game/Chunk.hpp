@@ -4,6 +4,7 @@
 #include "Game/BlockDefinition.hpp"
 #include "Game/BlockIterator.hpp"
 #include "Game/BlockMetadata.hpp"
+#include "Game/CactusStamp.hpp"
 #include "Game/ChunkState.hpp"
 #include "Game/Game.hpp"
 #include "Game/TreeStamp.hpp"
@@ -161,6 +162,14 @@ constexpr float			MIN_PEAKS_AND_VALLEYS_L2 = -0.2f;
 constexpr float			MIN_PEAKS_AND_VALLEYS_L3 = 0.2f;
 constexpr float			MIN_PEAKS_AND_VALLEYS_L4 = 0.7f;
 constexpr float			MAX_PEAKS_AND_VALLEYS_L4 = 1.f;
+
+//-------------------------------------------------------------------------
+// Cactus Generation Constants
+constexpr float CACTUS_SPAWN_CHANCE = 0.02f;
+
+constexpr float CACTUS_ONE_BLOCK_CHANCE = 11.f / 18.f;
+constexpr float CACTUS_TWO_BLOCK_CHANCE = 5.f / 18.f;
+constexpr float CACTUS_THREE_BLOCK_CHANCE = 2.f / 18.f;
 
 #pragma endregion DefaultTerrainGeneration
 
@@ -395,9 +404,13 @@ public:
 	// Tree Generation Helper Functions
 	void						GenerateTreesForChunk(WorldGenerationSettings const& settings);
 	void						GenerateTreesFromOriginChunk(IntVec2 const& originChunkCoords, WorldGenerationSettings const& settings);
-
 	void						ApplyTreeStamp(TreeStamp const& treeStamp, IntVec3 const& treeOrigin);
 	TreeGenerationRules			GetTreeGenerationRules(BiomeType biomeType) const;
+
+	// Cactus Generation Helper Functions
+	void						GenerateCactiForChunk(WorldGenerationSettings const& settings);
+	void						PlaceCactusStamp(CactusStamp const& stamp, IntVec3 const& localBaseCoords);
+	int							GetRandomCactusHeight() const;
 
 	// Verts Helper Functions
 	void						AddVertsForBlocksPerChunk();
@@ -410,9 +423,9 @@ public:
 	bool						IsChunkNamingConventionValid(std::vector<uint8_t> const& buffer) const;
 
 	// Metadata Helper Functions
-	BlockMetadata* GetBlockMetaData(int blockIndex);
-	BlockMetadata const* GetBlockMetadata(int blockIndex) const;
-	BlockMetadata& GetOrCreateBlockMetadata(int blockIndex);
+	BlockMetadata*				GetBlockMetaData(int blockIndex);
+	BlockMetadata const*		GetBlockMetadata(int blockIndex) const;
+	BlockMetadata&				GetOrCreateBlockMetadata(int blockIndex);
 
 	// Terrain Column Data Helper Functions
 	TerrainColumnData const* GetTerrainColumnData(IntVec3 const& globalCoords) const;
@@ -451,7 +464,6 @@ private:
 	Rgba8						GetFoliageColorFromBiome(BiomeType biomeType) const;
 	Rgba8						GetFoliageColorFromBlock(Block const& block, BiomeType biomeType) const;
 	Rgba8						GetGrassColorFromBiome(BiomeType biomeType) const;
-
 
 	// Mesh Generation Helper Functions
 	bool						CanRenderFaceAgainstNeighbor(Block const* neighborBlock) const;

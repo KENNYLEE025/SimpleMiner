@@ -468,6 +468,7 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords, WorldGenerationS
 	}
 
 	GenerateTreesForChunk(settings);
+	GenerateCactiForChunk(settings);
 }
 
 //-------------------------------------------------------------------------
@@ -1301,6 +1302,82 @@ TreeGenerationRules Chunk::GetTreeGenerationRules(BiomeType biomeType) const
 	}
 
 	return rules;
+}
+
+//-------------------------------------------------------------------------
+void Chunk::GenerateCactiForChunk(WorldGenerationSettings const& settings)
+{
+	for (int y = 0; y < CHUNK_SIZE_Y; y++)
+	{
+		for (int x = 0; x < CHUNK_SIZE_X; x++)
+		{
+			int columnIndex = y * CHUNK_SIZE_X + x;
+
+			TerrainColumnData const& columnData = m_terrainColumnData[columnIndex];
+
+			BiomeType biomeType = columnData.m_biomeType;
+
+			if (biomeType != BiomeType::DESERT && biomeType != BiomeType::BADLANDS && biomeType != BiomeType::ERODED_BADLANDS && biomeType != BiomeType::WOODED_BADLANDS)
+			{
+				continue;
+			}
+
+			int terrainHeight = columnData.m_terrainHeight;
+			int cactusBaseZ = terrainHeight + 1;
+
+			if (terrainHeight < 0 || cactusBaseZ >= CHUNK_SIZE_Z)				continue;
+			if (settings.m_isSeaEnabled && cactusBaseZ < settings.m_seaLevel)	continue;
+
+			int surfaceIndex = LocalCoordsToIndex(x, y, terrainHeight);
+			if (m_blocks[surfaceIndex].m_blockID != SAND)						continue;
+			
+
+			float spawnChance = g_rng->RollRandomFloatZeroToOne();
+			if (spawnChance >= CACTUS_SPAWN_CHANCE)								continue;
+
+			int cactusHeight = GetRandomCactusHeight();
+			if (cactusBaseZ + cactusHeight > CHUNK_SIZE_Z)						continue;
+			
+			CactusStamp stamp = CreateCactusStamp(cactusHeight);
+			PlaceCactusStamp(stamp, IntVec3(x, y, cactusBaseZ));
+		}
+	}
+}
+
+//-------------------------------------------------------------------------
+void Chunk::PlaceCactusStamp(CactusStamp const& stamp, IntVec3 const& localBaseCoords)
+{
+	for (CactusStampBlock const& stampBlock : stamp.m_blocks)
+	{
+		IntVec3 blockCoords = localBaseCoords + stampBlock.m_localCoords;
+
+		if (blockCoords.x < 0 || blockCoords.x >= CHUNK_SIZE_X)		return;
+		if (blockCoords.y < 0 || blockCoords.y >= CHUNK_SIZE_Y)		return;
+		if (blockCoords.z < 0 || blockCoords.z >= CHUNK_SIZE_Z)		return;
+
+		int blockIndex = LocalCoordsToIndex(blockCoords);
+		if (m_blocks[blockIndex].m_blockID != AIR)					return;
+	}
+
+	for (CactusStampBlock const& stampBlock : stamp.m_blocks)
+	{
+		IntVec3 blockCoords = localBaseCoords + stampBlock.m_localCoords;
+		int blockIndex = LocalCoordsToIndex(blockCoords);
+
+		Block& block = m_blocks[blockIndex];
+		block.m_blockID = stampBlock.m_blockID;
+		block.m_variant = 0;
+	}
+}
+
+//-------------------------------------------------------------------------
+int Chunk::GetRandomCactusHeight() const
+{
+	float randomValue = g_rng->RollRandomFloatZeroToOne();
+
+	if (randomValue < CACTUS_ONE_BLOCK_CHANCE)								return 1;
+	if (randomValue < CACTUS_ONE_BLOCK_CHANCE + CACTUS_TWO_BLOCK_CHANCE)	return 2;
+	return 3;
 }
 
 //-------------------------------------------------------------------------

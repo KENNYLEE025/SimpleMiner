@@ -44,13 +44,11 @@ struct TreeStamp
 //-------------------------------------------------------------------------
 void AddTreeStampBlock(TreeStamp& treeStamp, IntVec3 localCoords, BlockID blockID, unsigned char variant);
 void AddTreeTrunk(TreeStamp& treeStamp, IntVec3 localCoords, int trunkHeight, unsigned char woodVariant);
-// foliageSeed == 0: use g_rng for main-thread manual/preview stamps.
-// foliageSeed != 0: use deterministic Perlin, safe for concurrent chunk generation.
 void AddTreeLeafLayer(TreeStamp& treeStamp, IntVec3 localCoords, int radius, unsigned char leafVariant, float cornerChance = 0.f);
 
 //-------------------------------------------------------------------------
-// Procedural world generation must pass a nonzero foliageSeed.
 TreeStamp CreateTreeStamp(TreeType treeType);
+
 #pragma region 1x1Trees
 //-------------------------------------------------------------------------
 // Oak
