@@ -40,32 +40,28 @@ void ClipboardManager::Update(float deltaSeconds)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void ClipboardManager::OnCommand_cut()
 {
-	if (!m_owner)	return;
-	if (!m_owner->m_selectionEditor)	return;
+	if (!m_owner)						return;
+	if (!m_owner->m_game)				return;
+	if (!m_owner->m_selectionManager)	return;
+	if (!m_owner->m_historyManager)		return;
 
 	Player* player = m_owner->m_game->m_player;
-	if (!player)
-	{
-		g_engine->m_console->AddLine("ERROR: Player does not exist", DevConsole::COLOR_ERROR);
-		return;
-	}
+	if (!player)						return;
 
 	World* world = m_owner->m_game->m_world;
-	if (!world)		return;
+	if (!world)							return;
 
-	BlockSelection const* blockSelection = m_owner->m_selectionManager->GetExtractedSelection();
-	if (!blockSelection)
+	BlockSelection const* selection = m_owner->m_selectionManager->GetExtractedSelection();
+	if (!selection)
 	{
 		g_engine->m_console->AddLine("ERROR: There is no selection to cut", DevConsole::COLOR_ERROR);
 		return;
 	}
 
-	m_clipboard = *blockSelection;
-	m_copyPlayerOrigin = Chunk::GetGlobalCoords(player->m_position);
-	m_hasClipboard = true;
-
-	IntVec3 dimensions = blockSelection->m_dimensions;
-	IntVec3 sourceWorldMins = blockSelection->m_sourceWorldMins;
+	WorldEditTransactionStack transaction;
+	transaction.m_commandName = "cut";
+	IntVec3 dimensions = selection->m_dimensions;
+	BlockState airState;
 
 	for (int z = 0; z < dimensions.z; z++)
 	{
@@ -73,21 +69,41 @@ void ClipboardManager::OnCommand_cut()
 		{
 			for (int x = 0; x < dimensions.x; x++)
 			{
-				IntVec3 localCoords = IntVec3(x, y, z);
-				IntVec3 worldCoords = sourceWorldMins + localCoords;
-				
-				BlockState airState;
-				world->SetBlockState(worldCoords, airState);
+				BlockHistoryChange change;
+				change.m_globalCoords = selection->m_sourceWorldMins + IntVec3(x, y, z);
+				if (!world->GetBlockState(change.m_globalCoords, change.m_beforeChange))
+				{
+					g_engine->m_console->AddLine("ERROR: Cut failed: source block unavailable", DevConsole::COLOR_ERROR);
+					return;
+				}
+				change.m_afterChange = airState;
+				if (!AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange))
+				{
+					transaction.m_blockHistoryChanges.push_back(change);
+				}
 			}
 		}
 	}
+
+	if (!transaction.m_blockHistoryChanges.empty() && !m_owner->m_historyManager->ExecuteTransaction(std::move(transaction)))
+	{
+		g_engine->m_console->AddLine("ERROR: Cut transaction failed", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	// Clipboard history is intentionally not part of this world-block undo phase.
+	m_clipboard = *selection;
+	m_copyPlayerOrigin = Chunk::GetGlobalCoords(player->m_position);
+	m_hasClipboard = true;
+	m_owner->m_selectionManager->RequestSelectionExtraction();
+	g_engine->m_console->AddLine("Selection cut to clipboard", DevConsole::COLOR_INFO_MINOR);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void ClipboardManager::OnCommand_copy()
 {
 	// Copy Selection
-	if (!m_owner)	return;
+	if (!m_owner)						return;
 	if (!m_owner->m_selectionEditor)	return;
 
 	Player* player = m_owner->m_game->m_player;
@@ -124,16 +140,22 @@ void ClipboardManager::OnCommand_clearclipboard()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void ClipboardManager::OnCommand_paste(IntVec3 const& pastePlayerOrigin)
 {
-	if (!m_hasClipboard)	return;
-	if (!m_owner)			return;
-	if (!m_owner->m_game)	return;
-
+	if (!m_hasClipboard)			return;
+	if (!m_owner)					return;
+	if (!m_owner->m_game)			return;
+	if (!m_owner->m_historyManager) return;
+	
 	World* world = m_owner->m_game->m_world;
-	if (!world)				return;
+	if (!world)						return;
 
-	IntVec3 selectionOffset = m_clipboard.m_sourceWorldMins - m_copyPlayerOrigin;
-	IntVec3 pasteMinPosition = pastePlayerOrigin + selectionOffset;
 	IntVec3 dimensions = m_clipboard.m_dimensions;
+	size_t expectedCount = (size_t)dimensions.x * (size_t)dimensions.y * (size_t)dimensions.z;
+	if (dimensions.x <= 0 || dimensions.y <= 0 || dimensions.z <= 0)	return;
+	if (m_clipboard.m_blockProperties.size() != expectedCount)			return;
+
+	IntVec3 pasteMins = pastePlayerOrigin + (m_clipboard.m_sourceWorldMins - m_copyPlayerOrigin);
+	WorldEditTransactionStack transaction;
+	transaction.m_commandName = "paste";
 
 	for (int z = 0; z < dimensions.z; z++)
 	{
@@ -141,73 +163,140 @@ void ClipboardManager::OnCommand_paste(IntVec3 const& pastePlayerOrigin)
 		{
 			for (int x = 0; x < dimensions.x; x++)
 			{
-				IntVec3 localCoords = IntVec3(x, y, z);
 				int index = x + dimensions.x * y + dimensions.x * dimensions.y * z;
-
-				BlockState const& blockState = m_clipboard.m_blockProperties[index];
-				IntVec3 worldCoords = pasteMinPosition + localCoords;
-				world->SetBlockState(worldCoords, blockState);
+				BlockHistoryChange change;
+				change.m_globalCoords = pasteMins + IntVec3(x, y, z);
+				if (!world->GetBlockState(change.m_globalCoords, change.m_beforeChange))
+				{
+					g_engine->m_console->AddLine("ERROR: Paste failed: destination block unavailable", DevConsole::COLOR_ERROR);
+					return;
+				}
+				change.m_afterChange = m_clipboard.m_blockProperties[index];
+				if (!AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange))
+				{
+					transaction.m_blockHistoryChanges.push_back(change);
+				}
 			}
 		}
 	}
-	g_engine->m_console->AddLine(Stringf("Selection pasted at x=%i,x y=%i, z=%i", pastePlayerOrigin.x, pastePlayerOrigin.y, pastePlayerOrigin.z), DevConsole::COLOR_INFO_MINOR);
+
+	if (transaction.m_blockHistoryChanges.empty())
+	{
+		g_engine->m_console->AddLine("Paste made no block changes", DevConsole::COLOR_INFO_MINOR);
+		return;
+	}
+	if (!m_owner->m_historyManager->ExecuteTransaction(std::move(transaction)))
+	{
+		g_engine->m_console->AddLine("ERROR: Paste transaction failed", DevConsole::COLOR_ERROR);
+		return;
+	}
+	if (m_owner->m_selectionManager) m_owner->m_selectionManager->RequestSelectionExtraction();
+	g_engine->m_console->AddLine(Stringf("Selection pasted at x=%i, y=%i, z=%i", pastePlayerOrigin.x, pastePlayerOrigin.y, pastePlayerOrigin.z), DevConsole::COLOR_INFO_MINOR);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void ClipboardManager::OnCommand_move(IntVec3 const& moveOffsetCoords)
 {
-	if (!m_owner)						return;
-	if (!m_owner->m_game)				return;
-	if (!m_owner->m_selectionManager)	return;
-
+	if (!m_owner || !m_owner->m_game || !m_owner->m_selectionManager || !m_owner->m_historyManager) return;
 	World* world = m_owner->m_game->m_world;
-	if (!world)		return;
+	if (!world) return;
 
-	BlockSelection const* blockSelection = m_owner->m_selectionManager->GetExtractedSelection();
-	if (!blockSelection)
+	BlockSelection const* selection = m_owner->m_selectionManager->GetExtractedSelection();
+	if (!selection)
 	{
 		g_engine->m_console->AddLine("ERROR: There is no selection to move", DevConsole::COLOR_ERROR);
 		return;
 	}
+	if (moveOffsetCoords.x == 0 && moveOffsetCoords.y == 0 && moveOffsetCoords.z == 0) return;
 
-	// Get a snapshot of the selection before modifying the world
-	BlockSelection selectionToMove = *blockSelection;
-	IntVec3 dimensions = selectionToMove.m_dimensions;
-	IntVec3 sourceMins = selectionToMove.m_sourceWorldMins;
+	IntVec3 dimensions = selection->m_dimensions;
+	size_t expectedCount = (size_t)dimensions.x * (size_t)dimensions.y * (size_t)dimensions.z;
+	if (dimensions.x <= 0 || dimensions.y <= 0 || dimensions.z <= 0 || selection->m_blockProperties.size() != expectedCount) return;
 
-	// Set to air
-	for (int z = 0; z < dimensions.z; z++)
-	{
-		for (int y = 0; y < dimensions.y; y++)
-		{
-			for (int x = 0; x < dimensions.x; x++)
-			{
-				IntVec3 localCoords = IntVec3(x, y, z);
-				IntVec3 sourceWorldCoords = sourceMins + localCoords;
-
-				world->SetBlockAtGlobalCoords(sourceWorldCoords, AIR);
-			}
-		}
-	}
-
-	// Calculate and place the saved selection at the new location
+	IntVec3 sourceMins = selection->m_sourceWorldMins;
 	IntVec3 destinationMins = sourceMins + moveOffsetCoords;
+	BlockState airState;
+
+	WorldEditTransactionStack transaction;
+	transaction.m_commandName = "move";
+
+	// Every source coordinate is recorded once. Overlapping destination blocks
+	// receive the state from their corresponding original source coordinate.
 	for (int z = 0; z < dimensions.z; z++)
 	{
 		for (int y = 0; y < dimensions.y; y++)
 		{
 			for (int x = 0; x < dimensions.x; x++)
 			{
-				IntVec3 localCoords = IntVec3(x, y, z);
-				int blockIndex = x + dimensions.x * y + dimensions.x * dimensions.y * z;
-				BlockID blockID = (BlockID)selectionToMove.m_blockProperties[blockIndex].m_blockID;
-				IntVec3 destinationWorldCoords = destinationMins + localCoords;
-				world->SetBlockAtGlobalCoords(destinationWorldCoords, blockID);
+				IntVec3 localCoords(x, y, z);
+				BlockHistoryChange change;
+				change.m_globalCoords = sourceMins + localCoords;
+				if (!world->GetBlockState(change.m_globalCoords, change.m_beforeChange))
+				{
+					g_engine->m_console->AddLine("ERROR: Move failed: source block unavailable", DevConsole::COLOR_ERROR);
+					return;
+				}
+
+				IntVec3 incomingLocal = localCoords - moveOffsetCoords;
+				bool isOverlapping = incomingLocal.x >= 0 && incomingLocal.x < dimensions.x && incomingLocal.y >= 0 && incomingLocal.y < dimensions.y && incomingLocal.z >= 0 && incomingLocal.z < dimensions.z;
+
+				if (isOverlapping)
+				{
+					int incomingIndex = incomingLocal.x + dimensions.x * incomingLocal.y + dimensions.x * dimensions.y * incomingLocal.z;
+					change.m_afterChange = selection->m_blockProperties[incomingIndex];
+				}
+				else
+				{
+					change.m_afterChange = airState;
+				}
+
+				if (!AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange))
+				{
+					transaction.m_blockHistoryChanges.push_back(change);
+				}
 			}
 		}
 	}
 
-	g_engine->m_console->AddLine(Stringf("Selection moved to x=%i, y=%i, z=%i", moveOffsetCoords.x, moveOffsetCoords.y, moveOffsetCoords.z), DevConsole::COLOR_INFO_MINOR);
+	// Destination coordinates outside the source region have not been recorded.
+	for (int z = 0; z < dimensions.z; z++)
+	{
+		for (int y = 0; y < dimensions.y; y++)
+		{
+			for (int x = 0; x < dimensions.x; x++)
+			{
+				IntVec3 localCoords(x, y, z);
+				IntVec3 destination = destinationMins + localCoords;
+				IntVec3 sourceLocal = destination - sourceMins;
+				bool isOverlapping = sourceLocal.x >= 0 && sourceLocal.x < dimensions.x && sourceLocal.y >= 0 && sourceLocal.y < dimensions.y && sourceLocal.z >= 0 && sourceLocal.z < dimensions.z;
+				if (isOverlapping) continue;
+
+				BlockHistoryChange change;
+				change.m_globalCoords = destination;
+				if (!world->GetBlockState(destination, change.m_beforeChange))
+				{
+					g_engine->m_console->AddLine("ERROR: Move failed: destination block unavailable", DevConsole::COLOR_ERROR);
+					return;
+				}
+
+				int index = x + dimensions.x * y + dimensions.x * dimensions.y * z;
+				change.m_afterChange = selection->m_blockProperties[index];
+				if (!AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange))
+				{
+					transaction.m_blockHistoryChanges.push_back(change);
+				}
+			}
+		}
+	}
+
+	if (transaction.m_blockHistoryChanges.empty())	return;
+	if (!m_owner->m_historyManager->ExecuteTransaction(std::move(transaction)))
+	{
+		g_engine->m_console->AddLine("ERROR: Move transaction failed", DevConsole::COLOR_ERROR);
+		return;
+	}
+	m_owner->m_selectionManager->RequestSelectionExtraction();
+	g_engine->m_console->AddLine(Stringf("Selection moved by x=%i, y=%i, z=%i", moveOffsetCoords.x, moveOffsetCoords.y, moveOffsetCoords.z), DevConsole::COLOR_INFO_MINOR);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -225,11 +314,8 @@ BlockSelection ClipboardManager::GetClipboard() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void ClipboardManager::FlipClipboard(char flipDirection)
 {
-	if (!m_hasClipboard)
-	{
-		return;
-	}
-
+	if (!m_hasClipboard)	return;
+	
 	BlockSelection originalClipboard = m_clipboard;
 	BlockSelection flippedClipboard = originalClipboard;
 
