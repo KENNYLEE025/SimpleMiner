@@ -28,12 +28,6 @@
     <Filter Include="EditorSystem">
       <UniqueIdentifier>{15684d38-c84b-456e-892e-83667c64979f}</UniqueIdentifier>
     </Filter>
-    <Filter Include="RUN_FILES\Definitions\ThesisWork">
-      <UniqueIdentifier>{355c8290-5630-4c89-ac84-22350a9fbcb3}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="RUN_FILES\Definitions\SDWork">
-      <UniqueIdentifier>{fd70e886-c085-4fea-824d-f3914ce1c127}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Gameplay\Framework">
       <UniqueIdentifier>{63d4efea-42fe-425a-b3f5-1df93b2407ba}</UniqueIdentifier>
     </Filter>
@@ -272,11 +266,8 @@
     </Font>
   </ItemGroup>
   <ItemGroup>
-    <Xml Include="..\..\Run\Data\Definitions\BlockSpriteSheet_BlockDefinitions.xml">
-      <Filter>RUN_FILES\Definitions\SDWork</Filter>
-    </Xml>
     <Xml Include="..\..\Run\Data\Definitions\BlockSpriteSheet_BlockDefinitions_Thesis_Updated.xml">
-      <Filter>RUN_FILES\Definitions\ThesisWork</Filter>
+      <Filter>RUN_FILES\Definitions</Filter>
     </Xml>
   </ItemGroup>
 </Project>

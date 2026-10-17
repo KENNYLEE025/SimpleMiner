@@ -18,8 +18,8 @@
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 constexpr unsigned int	GAME_SEED = 0u;
 
-constexpr int			MAX_GENERATION_JOBS_IN_FLIGHT = 128;
-constexpr int			MAX_GENERATION_JOBS_SUBMITTED_PER_FRAME = 8;
+constexpr int			MAX_GENERATION_JOBS_IN_FLIGHT = 8;
+constexpr int			MAX_GENERATION_JOBS_SUBMITTED_PER_FRAME = 2;
 constexpr int			MAX_COMPLETED_CHUNK_JOBS_PER_FRAME = 16;
 constexpr int			MAX_LOAD_JOBS_IN_FLIGHT = 4;
 constexpr int			MAX_SAVE_JOBS_IN_FLIGHT = 4;
