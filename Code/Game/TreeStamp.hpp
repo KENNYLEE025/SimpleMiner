@@ -17,13 +17,17 @@ enum class TreeType
 	SPRUCE_NORMAL,
 	SPRUCE_MATCHSTICK,
 	SPRUCE_LOLLIPOP,
+	SPRUCE_LARGE,
 
 	BIRCH_NORMAL,
 
 	JUNGLE_NORMAL,
 	JUNGLE_BUSH,
+	JUNGLE_LARGE,
 
-	ACACIA_NORMAL
+	ACACIA_NORMAL,
+
+	DARK_OAK_NORMAL
 };
 
 //-------------------------------------------------------------------------
@@ -45,6 +49,7 @@ struct TreeStamp
 void AddTreeStampBlock(TreeStamp& treeStamp, IntVec3 localCoords, BlockID blockID, unsigned char variant);
 void AddTreeTrunk(TreeStamp& treeStamp, IntVec3 localCoords, int trunkHeight, unsigned char woodVariant);
 void AddTreeLeafLayer(TreeStamp& treeStamp, IntVec3 localCoords, int radius, unsigned char leafVariant, float cornerChance = 0.f);
+void AddTreeLeafLayer2x2(TreeStamp& treeStamp, IntVec3 localCoords, int radius, unsigned char leafVariant);
 
 //-------------------------------------------------------------------------
 TreeStamp CreateTreeStamp(TreeType treeType);

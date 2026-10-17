@@ -406,6 +406,7 @@ public:
 	void						GenerateTreesFromOriginChunk(IntVec2 const& originChunkCoords, WorldGenerationSettings const& settings);
 	void						ApplyTreeStamp(TreeStamp const& treeStamp, IntVec3 const& treeOrigin);
 	TreeGenerationRules			GetTreeGenerationRules(BiomeType biomeType) const;
+	bool						CanSpawnTreeAtGlobalCoords(int globalX, int globalY, WorldGenerationSettings const& settings);
 
 	// Cactus Generation Helper Functions
 	void						GenerateCactiForChunk(WorldGenerationSettings const& settings);
@@ -428,7 +429,7 @@ public:
 	BlockMetadata&				GetOrCreateBlockMetadata(int blockIndex);
 
 	// Terrain Column Data Helper Functions
-	TerrainColumnData const* GetTerrainColumnData(IntVec3 const& globalCoords) const;
+	TerrainColumnData const*	GetTerrainColumnData(IntVec3 const& globalCoords) const;
 	std::string					GetBiomeNameFromBiomeType(BiomeType biomeType) const;
 
 	IntVec2						GetBiomeColormapCoords(float temperature, float downfall) const;
@@ -440,7 +441,6 @@ public:
 	bool						RemoveBlockMetadata(int blockIndex);
 
 private:
-
 	// Terrain Helper Functions
 	ContinentalnessCategory		GetContinentalnessCategory(float rawContinentalnessValue);
 	ErosionCategory				GetErosionCategory(float rawErosionValue);
