@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Game/Block.hpp"
+
 #include "Engine/Core/Rgba8.hpp"
 #include "Engine/Math/AABB2.hpp"
 
@@ -62,7 +64,7 @@ private:
 
 	// Miscellaneous Helper Functions
 	ImVec4		ConvertRgba8ToVec4(Rgba8 const& color);
-	std::string GetBlockDisplayName(unsigned char blockID, unsigned char variant) const;
+	std::string GetBlockDisplayName(BlockID blockID, unsigned char variant) const;
 
 public:
 	Game* m_owner;

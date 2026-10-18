@@ -8,6 +8,90 @@
 
 #include "ThirdParty/ImGui/imgui_internal.h"
 
+
+#pragma region Static Helper Functions
+//-----------------------------------------------------------------------------------------------
+static ImU32 GetImGuiInventoryColor(Rgba8 const& tint, int shade)
+{
+	// Matches InventorySystem::GetInventoryFaceTint().
+	return IM_COL32((int)tint.r * shade / 255, (int)tint.g * shade / 255, (int)tint.b * shade / 255, tint.a);
+}
+
+//-----------------------------------------------------------------------------------------------
+static void AddImGuiInventoryFace(ImDrawList* drawList, ImTextureID textureID, ImVec2 const& bottomLeft, ImVec2 const& bottomRight, ImVec2 const& topRight, ImVec2 const& topLeft, IntVec2 const& spriteCoords, IntVec2 const& atlasDimensions, ImU32 color)
+{
+	// Positions are passed in the same BL, BR, TR, TL order as AddVertsForQuad2D.
+	// Convert the inventory's bottom-left UV convention to ImGui's top-left UVs.
+
+	float u0 = (float)spriteCoords.x / (float)atlasDimensions.x;
+	float u1 = (float)(spriteCoords.x + 1) / (float)atlasDimensions.x;
+	float vBottom = 1.f - (float)spriteCoords.y / (float)atlasDimensions.y;
+	float vTop = 1.f - (float)(spriteCoords.y + 1) / (float)atlasDimensions.y;
+	drawList->AddImageQuad(textureID, bottomLeft, bottomRight, topRight, topLeft, ImVec2(u0, vBottom), ImVec2(u1, vBottom), ImVec2(u1, vTop), ImVec2(u0, vTop), color);
+}
+
+//-----------------------------------------------------------------------------------------------
+static void DrawImGuiInventoryBlock(ImTextureID textureID, IntVec2 const& atlasDimensions, BlockID blockID, unsigned char variant, ImVec2 const& center, float halfSize)
+{
+	if (blockID == AIR || halfSize <= 0.f)						return;
+	if (atlasDimensions.x <= 0 || atlasDimensions.y <= 0)		return;
+
+	BlockDefinition const* definition = BlockDefinition::GetByID(blockID);
+	if (!definition)			return;
+
+	BlockVariantDefinition const* variantDefinition = definition->GetByVariant(variant);
+
+	IntVec2 topCoords = definition->m_topSpriteCoords;
+	IntVec2 westCoords = definition->m_westSpriteCoords;
+	IntVec2 northCoords = definition->m_northSpriteCoords;
+	BlockInventoryTint const* tint = &definition->m_inventoryTint;
+
+	if (variantDefinition)
+	{
+		topCoords = variantDefinition->m_topSpriteCoords;
+		westCoords = variantDefinition->m_westSpriteCoords;
+		northCoords = variantDefinition->m_northSpriteCoords;
+		tint = &variantDefinition->m_inventoryTint;
+	}
+
+	// Same geometry as Update_InventoryUI(), with screen Y inverted.
+	ImVec2 top			= ImVec2(center.x, center.y - halfSize);
+	ImVec2 leftTop		= ImVec2(center.x - halfSize, center.y - halfSize * 0.5f);
+	ImVec2 rightTop		= ImVec2(center.x + halfSize, center.y - halfSize * 0.5f);
+	ImVec2 middle		= ImVec2(center.x, center.y);
+	ImVec2 leftBottom	= ImVec2(center.x - halfSize, center.y + halfSize * 0.5f);
+	ImVec2 rightBottom	= ImVec2(center.x + halfSize, center.y + halfSize * 0.5f);
+	ImVec2 bottom		= ImVec2(center.x, center.y + halfSize);
+
+	ImDrawList* drawList = ImGui::GetWindowDrawList();
+
+	// Your inventory maps the west texture to the right-hand face.
+	ImU32 westTint = GetImGuiInventoryColor(tint->m_westTint, 230);
+	AddImGuiInventoryFace(drawList, textureID, bottom, rightBottom, rightTop, middle, westCoords, atlasDimensions, westTint);
+
+	IntVec2 overlayCoords = definition->m_inventorySideOverlaySpriteCoords;
+
+	bool hasOverlay = overlayCoords.x >= 0 && overlayCoords.y >= 0 && overlayCoords.x < atlasDimensions.x && overlayCoords.y < atlasDimensions.y;
+	if (hasOverlay)
+	{
+		ImU32 topTintOverlay = GetImGuiInventoryColor(tint->m_topTint, 230);
+		AddImGuiInventoryFace(drawList, textureID, bottom, rightBottom, rightTop, middle, overlayCoords, atlasDimensions, topTintOverlay);
+	}
+
+	ImU32 topTint = GetImGuiInventoryColor(tint->m_topTint, 255);
+	AddImGuiInventoryFace(drawList, textureID, leftTop, middle, rightTop, top, topCoords, atlasDimensions, topTint);
+
+	ImU32 northTint = GetImGuiInventoryColor(tint->m_northTint, 200);
+	AddImGuiInventoryFace(drawList, textureID, leftBottom, bottom, middle, leftTop, northCoords, atlasDimensions, northTint);
+
+	if (hasOverlay)
+	{
+		ImU32 northTintOverlay = GetImGuiInventoryColor(tint->m_topTint, 200);
+		AddImGuiInventoryFace(drawList, textureID, leftBottom, bottom, middle, leftTop, overlayCoords, atlasDimensions, northTintOverlay);
+	}
+}
+#pragma endregion Static Helper Functions
+
 //-----------------------------------------------------------------------------------------------
 ImGUISystem::ImGUISystem(Game* owner)
 	: m_owner(owner)
@@ -369,8 +453,21 @@ void ImGUISystem::Update_ImGUI_Hotbar()
 	
 	ImGui::SetNextWindowPos(ImVec2(900.f, 1450.f));
 
+	SpriteSheet* spriteSheet = m_owner->m_world->m_spriteSheet;
+	if (!spriteSheet)	return;
+
+	IntVec2 atlasDimensions = IntVec2(spriteSheet->GetSpritesPerRow(), spriteSheet->GetSpritesPerColumn());
+
+	Texture const& atlasTexture = spriteSheet->GetTexture();
+	ID3D11ShaderResourceView* shaderResourceView = atlasTexture.GetShaderResourceView();
+	if (!shaderResourceView)	return;
+
+	// NOTE: This packages DX11 shader resource view pointer into the texture identifier ImGui uses.
+	//		The intermediate intptr_t cast accommodates ImGui versions where ImTextureID is an integer rather than a pointer.
+	ImTextureID textureID = (ImTextureID)(intptr_t)shaderResourceView;
+
 	ImGui::Begin("Hotbar");
-	int selectedHotbarSlotIndex = inventory->GetSelectedHotbarSlotIndex();
+	int selectedSlotIndex = inventory->GetSelectedHotbarSlotIndex();
 
 	for (int slotIndex = 0; slotIndex < InventorySystem::HOTBAR_SLOT_COUNT; slotIndex++)
 	{
@@ -379,30 +476,53 @@ void ImGUISystem::Update_ImGUI_Hotbar()
 
 		ImGui::PushID(slotIndex);
 
-		std::string buttonText;
+		bool isSelected = slotIndex == selectedSlotIndex;
 
-		if (slot->m_blockID == AIR)
-		{
-			buttonText = std::to_string(slotIndex + 1) + "\nEmpty";
-		}
-		else
-		{
-			buttonText = std::to_string(slotIndex + 1) + "\nID " + std::to_string(slot->m_blockID);
-		}
-
-		if (slotIndex == selectedHotbarSlotIndex)
+		if (isSelected)
 		{
 			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.25f, 0.55f, 0.90f, 1.f));
 		}
 
-		if (ImGui::Button(buttonText.c_str(), ImVec2(70.f, 70.f)))
-		{
-			inventory->SelectHotbarSlot(slotIndex);
-		}
+		bool clicked = ImGui::Button("##HotbarSlot", ImVec2(70.f, 70.f));
+		bool hovered = ImGui::IsItemHovered();
 
-		if (slotIndex == selectedHotbarSlotIndex)
+		ImVec2 buttonMins = ImGui::GetItemRectMin();
+		ImVec2 buttonMaxs = ImGui::GetItemRectMax();
+
+		if (isSelected)
 		{
 			ImGui::PopStyleColor();
+		}
+
+		ImVec2 iconCenter = ImVec2((buttonMins.x + buttonMaxs.x) * 0.5f, (buttonMins.y + buttonMaxs.y) * 0.5f);
+
+		DrawImGuiInventoryBlock(textureID, atlasDimensions, slot->m_blockID, slot->m_variant, iconCenter, 24.f);
+
+		// Slot number drawn over the button.
+		std::string slotNumber = std::to_string(slotIndex + 1);
+
+		ImGui::GetWindowDrawList()->AddText(ImVec2(buttonMins.x + 4.f, buttonMins.y + 2.f), IM_COL32(255, 255, 255, 255), slotNumber.c_str());
+
+		if (clicked)	inventory->SelectHotbarSlot(slotIndex);
+
+		if (hovered)
+		{
+			ImGui::BeginTooltip();
+
+			if (slot->m_blockID == AIR)
+			{
+				ImGui::TextUnformatted("Empty");
+			}
+			else
+			{
+				std::string name = GetBlockDisplayName(slot->m_blockID, slot->m_variant);
+
+				ImGui::TextUnformatted(name.c_str());
+				ImGui::Text("ID %d:%d", (int)slot->m_blockID, (int)slot->m_variant);
+				ImGui::Text("Count: %d", slot->m_stackCount);
+			}
+
+			ImGui::EndTooltip();
 		}
 
 		ImGui::PopID();
@@ -438,7 +558,7 @@ void ImGUISystem::Update_ImGui_Inventory()
 
 		ImGui::PushID(inventoryIndex);
 		
-		std::string blockName = GetBlockDisplayName((unsigned char)slot.m_blockID, slot.m_variant);
+		std::string blockName = GetBlockDisplayName(slot.m_blockID, slot.m_variant);
 		std::string blockText = blockName + "\nID " + std::to_string(slot.m_blockID) + ":" + std::to_string(slot.m_variant);
 
 		ImGui::Button(blockText.c_str(), ImVec2(70.f, 70.f));
@@ -648,9 +768,7 @@ void ImGUISystem::Update_ImGUI_WorldGenerationSettings()
 
 	ImGui::PushItemWidth(95.f);
 
-	//-------------------------------------------------------------------------
 	// Density Noise
-	//-------------------------------------------------------------------------
 	if (ImGui::CollapsingHeader("Density Noise", ImGuiTreeNodeFlags_DefaultOpen))
 	{
 		ImGui::Text("Density Noise");
@@ -668,9 +786,7 @@ void ImGUISystem::Update_ImGUI_WorldGenerationSettings()
 		ImGui::Checkbox("Density Noise Bias Enabled", &settings.m_isDensityBiasEnabled);
 	}
 
-	//-------------------------------------------------------------------------
 	// Continent
-	//-------------------------------------------------------------------------
 	if (ImGui::CollapsingHeader("Continent", ImGuiTreeNodeFlags_DefaultOpen))
 	{
 		ImGui::InputFloat("Noise Scale##Continent", &settings.m_continentNoiseScale, FLOAT_STEP, 0.f, "%.1f");
@@ -691,9 +807,7 @@ void ImGUISystem::Update_ImGUI_WorldGenerationSettings()
 		}
 	}
 
-	//-------------------------------------------------------------------------
 	// Erosion
-	//-------------------------------------------------------------------------
 	if (ImGui::CollapsingHeader("Erosion", ImGuiTreeNodeFlags_DefaultOpen))
 	{
 		ImGui::InputFloat("Noise Scale##Erosion", &settings.m_erosionNoiseScale, FLOAT_STEP, 0.f, "%.1f");
@@ -714,9 +828,7 @@ void ImGUISystem::Update_ImGUI_WorldGenerationSettings()
 		}
 	}
 
-	//-------------------------------------------------------------------------
 	// Peaks and Valleys
-	//-------------------------------------------------------------------------
 	if (ImGui::CollapsingHeader("Peaks and Valleys", ImGuiTreeNodeFlags_DefaultOpen))
 	{
 		ImGui::InputFloat("Noise Scale##PV", &settings.m_pvNoiseScale, FLOAT_STEP, 0.f, "%.1f");
@@ -737,27 +849,21 @@ void ImGUISystem::Update_ImGUI_WorldGenerationSettings()
 		}
 	}
 
-	//-------------------------------------------------------------------------
 	// Temperature
-	//-------------------------------------------------------------------------
 	if (ImGui::CollapsingHeader("Temperature", ImGuiTreeNodeFlags_DefaultOpen))
 	{
 		ImGui::InputFloat("Temperature Noise Scale", &settings.m_temperatureNoiseScale, FLOAT_STEP, 0.f, "%.1f");
 		ImGui::InputScalar("Temperature Noise Octaves", ImGuiDataType_U32, &settings.m_temperatureNoiseOctaves, &OCTAVE_STEP);
 	}
 
-	//-------------------------------------------------------------------------
 	// Humidity
-	//-------------------------------------------------------------------------
 	if (ImGui::CollapsingHeader("Humidity", ImGuiTreeNodeFlags_DefaultOpen))
 	{
 		ImGui::InputFloat("Humidity Noise Scale", &settings.m_humidityNoiseScale, FLOAT_STEP, 0.f, "%.1f");
 		ImGui::InputScalar("Humidity Noise Octaves", ImGuiDataType_U32, &settings.m_humidityNoiseOctaves, &OCTAVE_STEP);
 	}
 
-	//-------------------------------------------------------------------------
 	// Other Settings
-	//-------------------------------------------------------------------------
 	if (ImGui::CollapsingHeader("Other Settings", ImGuiTreeNodeFlags_DefaultOpen))
 	{
 		ImGui::Checkbox("Sea Enabled", &settings.m_isSeaEnabled);
@@ -793,7 +899,7 @@ bool ImGUISystem::WantsPointerCursor() const
 }
 
 //-----------------------------------------------------------------------------------------------
-std::string ImGUISystem::GetBlockDisplayName(unsigned char blockID, unsigned char variant) const
+std::string ImGUISystem::GetBlockDisplayName(BlockID blockID, unsigned char variant) const
 {
 	BlockDefinition* const blockDefinition = BlockDefinition::GetByID(blockID);
 	if (!blockDefinition)		return "Unknown";
