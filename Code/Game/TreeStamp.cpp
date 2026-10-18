@@ -60,6 +60,25 @@ void AddTreeLeafLayer2x2(TreeStamp& treeStamp, IntVec3 localCoords, int radius, 
 }
 
 //-------------------------------------------------------------------------
+void RotateTreeStamp(TreeStamp& treeStamp, int quarterTurns, bool has2x2Trunk)
+{
+	// Pivot: (0, 0) for 1x1 trunks; (0.5, 0.5) for 2x2 trunks.
+	int pivotOffset = has2x2Trunk ? 1 : 0;
+
+	for (int blockIndex = 0; blockIndex < (int)treeStamp.m_blocks.size(); blockIndex++)
+	{
+		IntVec3& localCoords = treeStamp.m_blocks[blockIndex].m_localCoords;
+
+		for (int turn = 0; turn < quarterTurns; turn++)
+		{
+			int previousX = localCoords.x;
+			localCoords.x = pivotOffset - localCoords.y;
+			localCoords.y = previousX;
+		}
+	}
+}
+
+//-------------------------------------------------------------------------
 TreeStamp CreateTreeStamp(TreeType treeType)
 {
 	switch (treeType)
@@ -71,17 +90,17 @@ TreeStamp CreateTreeStamp(TreeType treeType)
 		case TreeType::SPRUCE_NORMAL:		return CreateSpruceTreeStamp_Normal();
 		case TreeType::SPRUCE_MATCHSTICK:	return CreateSpruceTreeStamp_Matchstick();
 		case TreeType::SPRUCE_LOLLIPOP:		return CreateSpruceTreeStamp_Lollipop();
+		case TreeType::SPRUCE_LARGE:		return CreateSpruceTreeStamp_Large();
 
 		case TreeType::BIRCH_NORMAL:		return CreateBirchTreeStamp_Normal();
 
 		case TreeType::JUNGLE_NORMAL:		return CreateJungleTreeStamp_Normal();
 		case TreeType::JUNGLE_BUSH:			return CreateJungleTreeStamp_Bush();
+		case TreeType::JUNGLE_LARGE:		return CreateJungleTreeStamp_Large();
 
 		case TreeType::ACACIA_NORMAL:		return CreateAcaciaTreeStamp_Normal();
 
-		case TreeType::JUNGLE_LARGE:		return CreateJungleTreeStamp_Large();
-		case TreeType::DARK_OAK_NORMAL:	return CreateDarkOakTreeStamp_Normal();
-		case TreeType::SPRUCE_LARGE:		return CreateSpruceTreeStamp_Large();
+		case TreeType::DARK_OAK_NORMAL:		return CreateDarkOakTreeStamp_Normal();
 
 		default:							return TreeStamp();
 	}
@@ -93,12 +112,15 @@ TreeStamp CreateOakTreeStamp_Normal()
 	TreeStamp treeStamp;
 
 	int trunkHeight = 5;	// Default: 5
-	AddTreeTrunk(treeStamp, IntVec3(0, 0, 0), trunkHeight, 0);
+	unsigned char woodVariant = 0;
+	unsigned char leafVariant = 0;
 
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 3), 2, 0, 0.5f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 4), 2, 0, 0.5f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 5), 1, 0, 0.75f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 6), 1, 0, 0.f);
+	AddTreeTrunk(treeStamp, IntVec3(0, 0, 0), trunkHeight, woodVariant);
+
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 3), 2, leafVariant, 0.5f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 4), 2, leafVariant, 0.5f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 5), 1, leafVariant, 0.75f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 6), 1, leafVariant, 0.f);
 
 	return treeStamp;
 }
@@ -109,11 +131,14 @@ TreeStamp CreateOakTreeStamp_Balloon()
 	TreeStamp treeStamp;
 
 	int trunkHeight = 4;
-	AddTreeTrunk(treeStamp, IntVec3(0, 0, 0), trunkHeight, 0);
+	unsigned char woodVariant = 0;
+	unsigned char leafVariant = 0;
 
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 2), 1, 0, 0.f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 3), 1, 0, 1.f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 4), 1, 0, 0.f);
+	AddTreeTrunk(treeStamp, IntVec3(0, 0, 0), trunkHeight, woodVariant);
+
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 2), 1, leafVariant, 0.f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 3), 1, leafVariant, 1.f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 4), 1, leafVariant, 0.f);
 
 	return treeStamp;
 }
@@ -124,13 +149,16 @@ TreeStamp CreateOakTreeStamp_Swamp()
 	TreeStamp treeStamp;
 
 	int trunkHeight = 6;
-	AddTreeTrunk(treeStamp, IntVec3(0, 0, 0), trunkHeight, 0);
+	unsigned char woodVariant = 0;
+	unsigned char leafVariant = 0;
 
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 3), 2, 0, 0.5f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 4), 3, 0, 0.f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 5), 3, 0, 0.f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 6), 2, 0, 0.5f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 7), 1, 0, 0.f);
+	AddTreeTrunk(treeStamp, IntVec3(0, 0, 0), trunkHeight, woodVariant);
+
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 3), 2, leafVariant, 0.5f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 4), 3, leafVariant, 0.f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 5), 3, leafVariant, 0.f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 6), 2, leafVariant, 0.5f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 7), 1, leafVariant, 0.f);
 
 	return treeStamp;
 }
@@ -141,14 +169,17 @@ TreeStamp CreateSpruceTreeStamp_Normal()
 	TreeStamp treeStamp;
 
 	int trunkHeight = 8;
-	AddTreeTrunk(treeStamp, IntVec3(0, 0, 0), trunkHeight, 1);
+	unsigned char woodVariant = 1;
+	unsigned char leafVariant = 1;
 
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 4), 1, 1, 0.f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 5), 2, 1, 0.f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 6), 1, 1, 0.f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 8), 1, 1, 0.f);
+	AddTreeTrunk(treeStamp, IntVec3(0, 0, 0), trunkHeight, woodVariant);
 
-	AddTreeStampBlock(treeStamp, IntVec3(0, 0, 9), LEAVES, 1);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 4), 1, leafVariant, 0.f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 5), 2, leafVariant, 0.f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 6), 1, leafVariant, 0.f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 8), 1, leafVariant, 0.f);
+
+	AddTreeStampBlock(treeStamp, IntVec3(0, 0, 9), LEAVES, leafVariant);
 	return treeStamp;
 }
 
@@ -158,12 +189,15 @@ TreeStamp CreateSpruceTreeStamp_Matchstick()
 	TreeStamp treeStamp;
 
 	int trunkHeight = 9;
-	AddTreeTrunk(treeStamp, IntVec3(0, 0, 0), trunkHeight, 1);
+	unsigned char woodVariant = 1;
+	unsigned char leafVariant = 1;
 
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 6), 1, 1, 0.f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 7), 1, 1, 0.f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 8), 1, 1, 0.f);
-	AddTreeStampBlock(treeStamp, IntVec3(0, 0, 9), LEAVES, 1);
+	AddTreeTrunk(treeStamp, IntVec3(0, 0, 0), trunkHeight, woodVariant);
+
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 6), 1, leafVariant, 0.f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 7), 1, leafVariant, 0.f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 8), 1, leafVariant, 0.f);
+	AddTreeStampBlock(treeStamp, IntVec3(0, 0, 9), LEAVES, leafVariant);
 
 	return treeStamp;
 }
@@ -174,13 +208,16 @@ TreeStamp CreateSpruceTreeStamp_Lollipop()
 	TreeStamp treeStamp;
 
 	int trunkHeight = 7;
-	AddTreeTrunk(treeStamp, IntVec3(0, 0, 0), trunkHeight, 1);
+	unsigned char woodVariant = 1;
+	unsigned char leafVariant = 1;
 
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 4), 2, 1, 0.f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 5), 2, 1, 0.f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 6), 1, 1, 1.f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 7), 1, 1, 0.f);
-	AddTreeStampBlock(treeStamp, IntVec3(0, 0, 8), LEAVES, 1);
+	AddTreeTrunk(treeStamp, IntVec3(0, 0, 0), trunkHeight, woodVariant);
+
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 4), 2, leafVariant, 0.f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 5), 2, leafVariant, 0.f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 6), 1, leafVariant, 1.f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 7), 1, leafVariant, 0.f);
+	AddTreeStampBlock(treeStamp, IntVec3(0, 0, 8), LEAVES, leafVariant);
 
 	return treeStamp;
 }
@@ -191,12 +228,15 @@ TreeStamp CreateBirchTreeStamp_Normal()
 	TreeStamp treeStamp;
 
 	int trunkHeight = 5;
-	AddTreeTrunk(treeStamp, IntVec3(0, 0, 0), trunkHeight, 2);
+	unsigned char woodVariant = 2;
+	unsigned char leafVariant = 2;
 
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 3), 2, 2, 0.5f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 4), 2, 2, 0.5f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 5), 1, 2, 0.75f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 6), 1, 2, 0.f);
+	AddTreeTrunk(treeStamp, IntVec3(0, 0, 0), trunkHeight, woodVariant);
+
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 3), 2, leafVariant, 0.5f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 4), 2, leafVariant, 0.5f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 5), 1, leafVariant, 0.75f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 6), 1, leafVariant, 0.f);
 
 	return treeStamp;
 }
@@ -207,12 +247,15 @@ TreeStamp CreateJungleTreeStamp_Normal()
 	TreeStamp treeStamp;
 
 	int trunkHeight = 7;
-	AddTreeTrunk(treeStamp, IntVec3(0, 0, 0), trunkHeight, 3);
+	unsigned char woodVariant = 3;
+	unsigned char leafVariant = 3;
 
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 5), 2, 3, 0.5f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 6), 2, 3, 0.5f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 7), 1, 3, 0.75f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 8), 1, 3, 0.f);
+	AddTreeTrunk(treeStamp, IntVec3(0, 0, 0), trunkHeight, woodVariant);
+
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 5), 2, leafVariant, 0.5f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 6), 2, leafVariant, 0.5f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 7), 1, leafVariant, 0.75f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 8), 1, leafVariant, 0.f);
 
 	return treeStamp;
 }
@@ -223,11 +266,14 @@ TreeStamp CreateJungleTreeStamp_Bush()
 	TreeStamp treeStamp;
 
 	int trunkHeight = 1;
-	AddTreeTrunk(treeStamp, IntVec3(0, 0, 0), trunkHeight, 3);
+	unsigned char woodVariant = 3;
+	unsigned char leafVariant = 0;
 
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 0), 1, 0, 0.f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 1), 2, 0, 0.5f);
-	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 2), 1, 0, 0.f);
+	AddTreeTrunk(treeStamp, IntVec3(0, 0, 0), trunkHeight, woodVariant);
+
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 0), 1, leafVariant, 0.f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 1), 2, leafVariant, 0.5f);
+	AddTreeLeafLayer(treeStamp, IntVec3(0, 0, 2), 1, leafVariant, 0.f);
 
 	return treeStamp;
 }
@@ -238,16 +284,19 @@ TreeStamp CreateAcaciaTreeStamp_Normal()
 	TreeStamp treeStamp;
 
 	int trunkHeight = 4;
-	AddTreeTrunk(treeStamp, IntVec3(0, 0, 0), trunkHeight, 4);
+	unsigned char woodVariant = 4;
+	unsigned char leafVariant = 4;
+
+	AddTreeTrunk(treeStamp, IntVec3(0, 0, 0), trunkHeight, woodVariant);
 
 	// Angled trunk
-	AddTreeStampBlock(treeStamp, IntVec3(1, 0, 4), WOOD, 4);
-	AddTreeStampBlock(treeStamp, IntVec3(2, 0, 5), WOOD, 4);
-	AddTreeStampBlock(treeStamp, IntVec3(3, 0, 6), WOOD, 4);
+	AddTreeStampBlock(treeStamp, IntVec3(1, 0, 4), WOOD, woodVariant);
+	AddTreeStampBlock(treeStamp, IntVec3(2, 0, 5), WOOD, woodVariant);
+	AddTreeStampBlock(treeStamp, IntVec3(3, 0, 6), WOOD, woodVariant);
 
 	// Main canopy
-	AddTreeLeafLayer(treeStamp, IntVec3(3, 0, 7), 3, 4, 0.f);
-	AddTreeLeafLayer(treeStamp, IntVec3(3, 0, 8), 2, 4, 0.f);
+	AddTreeLeafLayer(treeStamp, IntVec3(3, 0, 7), 3, leafVariant, 0.f);
+	AddTreeLeafLayer(treeStamp, IntVec3(3, 0, 8), 2, leafVariant, 0.f);
 
 	return treeStamp;
 }
@@ -330,24 +379,25 @@ TreeStamp CreateDarkOakTreeStamp_Normal()
 		}
 	}
 
-	// Wide, relatively flat canopy
-	AddTreeLeafLayer2x2(treeStamp, IntVec3(0, 0, 5), 2, leafVariant);
+	// Broad, relatively flat canopy
 	AddTreeLeafLayer2x2(treeStamp, IntVec3(0, 0, 6), 3, leafVariant);
 	AddTreeLeafLayer2x2(treeStamp, IntVec3(0, 0, 7), 3, leafVariant);
 	AddTreeLeafLayer2x2(treeStamp, IntVec3(0, 0, 8), 2, leafVariant);
-	AddTreeLeafLayer2x2(treeStamp, IntVec3(0, 0, 9), 1, leafVariant);
 
-	// East branch
-	AddTreeStampBlock(treeStamp, IntVec3(2, 0, 5), WOOD, woodVariant);
-	AddTreeStampBlock(treeStamp, IntVec3(3, 0, 6), WOOD, woodVariant);
-
-	// West branch
-	AddTreeStampBlock(treeStamp, IntVec3(-1, 1, 5), WOOD, woodVariant);
+	// West branch beneath the canopy
+	AddTreeTrunk(treeStamp, IntVec3(-1, 1, 4), 3, woodVariant);
 	AddTreeStampBlock(treeStamp, IntVec3(-2, 1, 6), WOOD, woodVariant);
 
-	// North branch
-	AddTreeStampBlock(treeStamp, IntVec3(0, 2, 6), WOOD, woodVariant);
-	AddTreeStampBlock(treeStamp, IntVec3(0, 3, 7), WOOD, woodVariant);
+	// East branch beneath the canopy
+	AddTreeTrunk(treeStamp, IntVec3(2, 0, 5), 2, woodVariant);
+	AddTreeStampBlock(treeStamp, IntVec3(3, 0, 6), WOOD, woodVariant);
+
+	// North branch beneath the canopy
+	AddTreeTrunk(treeStamp, IntVec3(0, 2, 4), 3, woodVariant);
+	AddTreeStampBlock(treeStamp, IntVec3(0, 3, 6), WOOD, woodVariant);
+
+	// South branch beneath the canopy
+	AddTreeTrunk(treeStamp, IntVec3(1, -1, 5), 2, woodVariant);
 
 	return treeStamp;
 }

@@ -88,3 +88,6 @@ TreeStamp CreateDarkOakTreeStamp_Normal();
 TreeStamp CreateSpruceTreeStamp_Large();
 
 #pragma endregion 2x2Trees
+
+//-------------------------------------------------------------------------
+void RotateTreeStamp(TreeStamp& treeStamp, int quarterTurns, bool has2x2Trunk);

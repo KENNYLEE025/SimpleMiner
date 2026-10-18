@@ -1067,6 +1067,7 @@ void Chunk::GenerateTreesForChunk(WorldGenerationSettings const& settings)
 void Chunk::GenerateTreesFromOriginChunk(IntVec2 const& originChunkCoords, WorldGenerationSettings const& settings)
 {
 	unsigned int worldSeed = m_owner->m_seed;
+	unsigned int treeRotationSeed = worldSeed + 6u;
 
 	for (int y = 0; y < CHUNK_SIZE_Y; y++)
 	{
@@ -1182,6 +1183,21 @@ void Chunk::GenerateTreesFromOriginChunk(IntVec2 const& originChunkCoords, World
 
 			TreeStamp treeStamp = CreateTreeStamp(selectedTree);
 			if (treeStamp.m_blocks.empty()) continue;
+
+			// Rotate asymmetric tree stamps
+			if (selectedTree == TreeType::ACACIA_NORMAL || selectedTree == TreeType::JUNGLE_LARGE || selectedTree == TreeType::DARK_OAK_NORMAL)
+			{
+				// Reconstruct the same orientation in every chunk touching this tree.
+				float rotationValue = Get2dNoiseZeroToOne(globalX, globalY, treeRotationSeed);
+				int quarterTurns = (int)(rotationValue * 4.f);
+				if (quarterTurns > 3)
+				{
+					quarterTurns = 3;
+				}
+				bool has2x2Trunk = selectedTree == TreeType::JUNGLE_LARGE || selectedTree == TreeType::DARK_OAK_NORMAL;
+
+				RotateTreeStamp(treeStamp, quarterTurns, has2x2Trunk);
+			}
 
 			bool outOfHeight = false;
 			for (TreeStampBlock const& stampBlock : treeStamp.m_blocks)
@@ -1994,7 +2010,7 @@ std::string Chunk::GetBiomeNameFromBiomeType(BiomeType biomeType) const
 		case BiomeType::DEEP_LUKEWARM_OCEAN:			return "Deep Lukewarm Ocean";
 		case BiomeType::DEEP_FROZEN_OCEAN:				return "Deep Frozen Ocean";
 
-		// Rivers / Shores
+			// Rivers / Shores
 		case BiomeType::RIVER:							return "River";
 		case BiomeType::FROZEN_RIVER:					return "Frozen River";
 
@@ -2002,13 +2018,13 @@ std::string Chunk::GetBiomeNameFromBiomeType(BiomeType biomeType) const
 		case BiomeType::SNOWY_BEACH:					return "Snowy Beach";
 		case BiomeType::STONY_SHORE:					return "Stony Shore";
 
-		// Plains
+			// Plains
 		case BiomeType::PLAINS:							return "Plains";
 		case BiomeType::SUNFLOWER_PLAINS:				return "Sunflower Plains";
 		case BiomeType::SNOWY_PLAINS:					return "Snowy Plains";
 		case BiomeType::ICE_SPIKES:						return "Ice Spikes";
 
-		// Forests
+			// Forests
 		case BiomeType::FOREST:							return "Forest";
 		case BiomeType::FLOWER_FOREST:					return "Flower Forest";
 		case BiomeType::BIRCH_FOREST:					return "Birch Forest";
@@ -2017,38 +2033,38 @@ std::string Chunk::GetBiomeNameFromBiomeType(BiomeType biomeType) const
 		case BiomeType::CHERRY_GROVE:					return "Cherry Grove";
 		case BiomeType::PALE_GARDEN:					return "Pale Garden";
 
-		// Taiga
+			// Taiga
 		case BiomeType::TAIGA:							return "Taiga";
 		case BiomeType::SNOWY_TAIGA:					return "Snowy Taiga";
 		case BiomeType::OLD_GROWTH_PINE_TAIGA:			return "Old Growth Pine Taiga";
 		case BiomeType::OLD_GROWTH_SPRUCE_TAIGA:		return "Old Growth Spruce Taiga";
 
-		// Jungle
+			// Jungle
 		case BiomeType::JUNGLE:							return "Jungle";
 		case BiomeType::SPARSE_JUNGLE:					return "Sparse Jungle";
 		case BiomeType::BAMBOO_JUNGLE:					return "Bamboo Jungle";
 
-		// Swamps
+			// Swamps
 		case BiomeType::SWAMP:							return "Swamp";
 		case BiomeType::MANGROVE_SWAMP:					return "Mangrove Swamp";
 
-		// Savanna
+			// Savanna
 		case BiomeType::SAVANNA:						return "Savanna";
 		case BiomeType::SAVANNA_PLATEAU:				return "Savanna Plateau";
 		case BiomeType::WINDSWEPT_SAVANNA:				return "Windswept Savanna";
 
-		// Desert / Badlands
+			// Desert / Badlands
 		case BiomeType::DESERT:							return "Desert";
 		case BiomeType::BADLANDS:						return "Badlands";
 		case BiomeType::WOODED_BADLANDS:				return "Wooded Badlands";
 		case BiomeType::ERODED_BADLANDS:				return "Eroded Badlands";
 
-		// Windswept terrain
+			// Windswept terrain
 		case BiomeType::WINDSWEPT_HILLS:				return "Windswept Hills";
 		case BiomeType::WINDSWEPT_FOREST:				return "Windswept Forest";
 		case BiomeType::WINDSWEPT_GRAVELLY_HILLS:		return "Windswept Gravelly Hills";
 
-		// Mountain biomes
+			// Mountain biomes
 		case BiomeType::MEADOW:							return "Meadow";
 		case BiomeType::GROVE:							return "Grove";
 		case BiomeType::SNOWY_SLOPES:					return "Snowy Slopes";
@@ -2057,15 +2073,15 @@ std::string Chunk::GetBiomeNameFromBiomeType(BiomeType biomeType) const
 		case BiomeType::FROZEN_PEAKS:					return "Frozen Peaks";
 		case BiomeType::STONY_PEAKS:					return "Stony Peaks";
 
-		// Special
+			// Special
 		case BiomeType::MUSHROOM_FIELDS:				return "Mushroom Fields";
 
-		// Cave biomes
+			// Cave biomes
 		case BiomeType::LUSH_CAVES:						return "Lush Caves";
 		case BiomeType::DRIPSTONE_CAVES:				return "Dripstone Caves";
 		case BiomeType::DEEP_DARK:						return "Deep Dark";
 
-		// Invalid / Unknown
+			// Invalid / Unknown
 		case BiomeType::UNKNOWN:						return "Unknown";
 		case BiomeType::NUM_BIOME_TYPES:				return "Invalid Biome";
 		default:										return "Invalid Biome";
@@ -2213,7 +2229,7 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_subsurfaceDepth = 3;
 			break;
 
-		// Deep Ocean
+			// Deep Ocean
 		case BiomeType::DEEP_OCEAN:
 		case BiomeType::DEEP_COLD_OCEAN:
 		case BiomeType::DEEP_LUKEWARM_OCEAN:
@@ -2230,7 +2246,7 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_canFreezeWaterSurface = GetTemperatureValueFromBiome(biomeType) <= 0.15f;
 			break;
 
-		// Frozen Ocean
+			// Frozen Ocean
 		case BiomeType::FROZEN_OCEAN:
 		case BiomeType::DEEP_FROZEN_OCEAN:
 			rules.m_surfaceBlock = isAboveSeaLevel ? SNOW_BLOCK : STONE;
@@ -2239,7 +2255,7 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_canFreezeWaterSurface = true;
 			break;
 
-		// Beaches
+			// Beaches
 		case BiomeType::BEACH:
 			rules.m_surfaceBlock = SAND;
 			rules.m_subsurfaceBlock = SAND;
@@ -2255,34 +2271,34 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_subsurfaceDepth = 0;
 			break;
 
-		// Desert
+			// Desert
 		case BiomeType::DESERT:
 			rules.m_surfaceBlock = SAND;
 			rules.m_subsurfaceBlock = SAND;
 			rules.m_subsurfaceDepth = 5;
 			break;
 
-		// Savanna
+			// Savanna
 		case BiomeType::SAVANNA:
 		case BiomeType::SAVANNA_PLATEAU:
 		case BiomeType::WINDSWEPT_SAVANNA:
 			rules.m_surfaceBlock = GRASS_BLOCK;
 			break;
 
-		// Plains
+			// Plains
 		case BiomeType::PLAINS:
 		case BiomeType::SUNFLOWER_PLAINS:
 			rules.m_surfaceBlock = GRASS_BLOCK;
 			break;
 
-		// Snowy Plains
+			// Snowy Plains
 		case BiomeType::SNOWY_PLAINS:
 		case BiomeType::ICE_SPIKES:
 			rules.m_surfaceBlock = SNOW_BLOCK;
 			rules.m_canFreezeWaterSurface = true;
 			break;
 
-		// Forests
+			// Forests
 		case BiomeType::FOREST:
 		case BiomeType::FLOWER_FOREST:
 		case BiomeType::BIRCH_FOREST:
@@ -2291,27 +2307,27 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_surfaceBlock = GRASS_BLOCK;
 			break;
 
-		// Jungle
+			// Jungle
 		case BiomeType::JUNGLE:
 		case BiomeType::SPARSE_JUNGLE:
 		case BiomeType::BAMBOO_JUNGLE:
 			rules.m_surfaceBlock = GRASS_BLOCK;
 			break;
 
-		// Taiga
+			// Taiga
 		case BiomeType::TAIGA:
 		case BiomeType::OLD_GROWTH_PINE_TAIGA:
 		case BiomeType::OLD_GROWTH_SPRUCE_TAIGA:
 			rules.m_surfaceBlock = GRASS_BLOCK;
 			break;
 
-		// Snowy Taiga
+			// Snowy Taiga
 		case BiomeType::SNOWY_TAIGA:
 			rules.m_surfaceBlock = SNOW_BLOCK;
 			rules.m_canFreezeWaterSurface = true;
 			break;
 
-		// Stony Peaks
+			// Stony Peaks
 		case BiomeType::STONY_PEAKS:
 		case BiomeType::JAGGED_PEAKS:
 			rules.m_surfaceBlock = STONE;
@@ -2319,7 +2335,7 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_subsurfaceDepth = 0;
 			break;
 
-		// Snowy Peaks
+			// Snowy Peaks
 		case BiomeType::FROZEN_PEAKS:
 		case BiomeType::SNOWY_SLOPES:
 		case BiomeType::GROVE:
@@ -2329,7 +2345,7 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_canFreezeWaterSurface = true;
 			break;
 
-		// Badlands
+			// Badlands
 		case BiomeType::BADLANDS:
 		case BiomeType::WOODED_BADLANDS:
 		case BiomeType::ERODED_BADLANDS:
@@ -2338,7 +2354,7 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_subsurfaceDepth = 4;
 			break;
 
-		// Remaining biomes
+			// Remaining biomes
 		default:
 			break;
 	}
@@ -2726,7 +2742,7 @@ float Chunk::GetDownfallValueFromBiome(BiomeType biomeType) const
 		case BiomeType::SAVANNA_PLATEAU:
 			return 0.f;
 
-		// Downfall: 0.3
+			// Downfall: 0.3
 		case BiomeType::SNOWY_BEACH:
 		case BiomeType::STONY_SHORE:
 		case BiomeType::STONY_PEAKS:
@@ -2735,7 +2751,7 @@ float Chunk::GetDownfallValueFromBiome(BiomeType biomeType) const
 		case BiomeType::WINDSWEPT_GRAVELLY_HILLS:
 			return 0.3f;
 
-		// Downfall: 0.4
+			// Downfall: 0.4
 		case BiomeType::PLAINS:
 		case BiomeType::SUNFLOWER_PLAINS:
 		case BiomeType::SNOWY_TAIGA:
@@ -2744,7 +2760,7 @@ float Chunk::GetDownfallValueFromBiome(BiomeType biomeType) const
 		case BiomeType::DEEP_DARK:
 			return 0.4f;
 
-		// Downfall: 0.5
+			// Downfall: 0.5
 		case BiomeType::OCEAN:
 		case BiomeType::COLD_OCEAN:
 		case BiomeType::LUKEWARM_OCEAN:
@@ -2761,12 +2777,12 @@ float Chunk::GetDownfallValueFromBiome(BiomeType biomeType) const
 		case BiomeType::LUSH_CAVES:
 			return 0.5f;
 
-		// Downfall: 0.6
+			// Downfall: 0.6
 		case BiomeType::BIRCH_FOREST:
 		case BiomeType::OLD_GROWTH_BIRCH_FOREST:
 			return 0.6f;
 
-		// Downfall: 0.8
+			// Downfall: 0.8
 		case BiomeType::FOREST:
 		case BiomeType::FLOWER_FOREST:
 		case BiomeType::DARK_FOREST:
@@ -2780,7 +2796,7 @@ float Chunk::GetDownfallValueFromBiome(BiomeType biomeType) const
 		case BiomeType::SPARSE_JUNGLE:
 			return 0.8f;
 
-		// Downfall: 0.9
+			// Downfall: 0.9
 		case BiomeType::JUNGLE:
 		case BiomeType::BAMBOO_JUNGLE:
 		case BiomeType::SWAMP:
@@ -2790,11 +2806,11 @@ float Chunk::GetDownfallValueFromBiome(BiomeType biomeType) const
 		case BiomeType::FROZEN_PEAKS:
 			return 0.9f;
 
-		// Downfall: 1.0
+			// Downfall: 1.0
 		case BiomeType::MUSHROOM_FIELDS:
 			return 1.f;
 
-		// Default Downfall: 0.5
+			// Default Downfall: 0.5
 		case BiomeType::UNKNOWN:
 		case BiomeType::NUM_BIOME_TYPES:
 		default:
@@ -2813,46 +2829,46 @@ float Chunk::GetTemperatureValueFromBiome(BiomeType biomeType) const
 		case BiomeType::FROZEN_PEAKS:
 			return -0.7f;
 
-		// Temperature: -0.5
+			// Temperature: -0.5
 		case BiomeType::SNOWY_TAIGA:
 			return -0.5f;
 
-		// Temperature: -0.3
+			// Temperature: -0.3
 		case BiomeType::SNOWY_SLOPES:
 			return -0.3f;
 
-		// Temperature: -0.2
+			// Temperature: -0.2
 		case BiomeType::GROVE:
 			return -0.2f;
 
-		// Temperature: 0.0
+			// Temperature: 0.0
 		case BiomeType::FROZEN_OCEAN:
 		case BiomeType::FROZEN_RIVER:
 		case BiomeType::SNOWY_PLAINS:
 		case BiomeType::ICE_SPIKES:
 			return 0.f;
 
-		// Temperature: 0.05
+			// Temperature: 0.05
 		case BiomeType::SNOWY_BEACH:
 			return 0.05f;
 
-		// Temperature: 0.2
+			// Temperature: 0.2
 		case BiomeType::STONY_SHORE:
 		case BiomeType::WINDSWEPT_HILLS:
 		case BiomeType::WINDSWEPT_FOREST:
 		case BiomeType::WINDSWEPT_GRAVELLY_HILLS:
 			return 0.2f;
 
-		// Temperature: 0.25
+			// Temperature: 0.25
 		case BiomeType::TAIGA:
 			return 0.25f;
 
-		// Temperature: 0.3
+			// Temperature: 0.3
 		case BiomeType::OLD_GROWTH_PINE_TAIGA:
 		case BiomeType::OLD_GROWTH_SPRUCE_TAIGA:
 			return 0.3f;
 
-		// Temperature: 0.5
+			// Temperature: 0.5
 		case BiomeType::OCEAN:
 		case BiomeType::COLD_OCEAN:
 		case BiomeType::LUKEWARM_OCEAN:
@@ -2867,19 +2883,19 @@ float Chunk::GetTemperatureValueFromBiome(BiomeType biomeType) const
 		case BiomeType::LUSH_CAVES:
 			return 0.5f;
 
-		// Temperature: 0.6
+			// Temperature: 0.6
 		case BiomeType::BIRCH_FOREST:
 		case BiomeType::OLD_GROWTH_BIRCH_FOREST:
 			return 0.6f;
 
-		// Temperature: 0.7
+			// Temperature: 0.7
 		case BiomeType::FOREST:
 		case BiomeType::FLOWER_FOREST:
 		case BiomeType::DARK_FOREST:
 		case BiomeType::PALE_GARDEN:
 			return 0.7f;
 
-		// Temperature: 0.8
+			// Temperature: 0.8
 		case BiomeType::PLAINS:
 		case BiomeType::SUNFLOWER_PLAINS:
 		case BiomeType::SWAMP:
@@ -2889,29 +2905,29 @@ float Chunk::GetTemperatureValueFromBiome(BiomeType biomeType) const
 		case BiomeType::DEEP_DARK:
 			return 0.8f;
 
-		// Temperature: 0.9
+			// Temperature: 0.9
 		case BiomeType::MUSHROOM_FIELDS:
 			return 0.9f;
 
-		// Temperature: 0.95
+			// Temperature: 0.95
 		case BiomeType::JUNGLE:
 		case BiomeType::SPARSE_JUNGLE:
 		case BiomeType::BAMBOO_JUNGLE:
 			return 0.95f;
 
-		// Temperature: 1.0
+			// Temperature: 1.0
 		case BiomeType::STONY_PEAKS:
 			return 1.f;
 
-		// Temperature: 1.2
+			// Temperature: 1.2
 		case BiomeType::SAVANNA:
 			return 1.2f;
 
-		// Temperature: 1.0
+			// Temperature: 1.0
 		case BiomeType::SAVANNA_PLATEAU:
 			return 1.f;
 
-		// Temperature: 2.0
+			// Temperature: 2.0
 		case BiomeType::DESERT:
 		case BiomeType::BADLANDS:
 		case BiomeType::WOODED_BADLANDS:
@@ -2919,7 +2935,7 @@ float Chunk::GetTemperatureValueFromBiome(BiomeType biomeType) const
 		case BiomeType::WINDSWEPT_SAVANNA:
 			return 2.f;
 
-		// Default Temperature: 0.5
+			// Default Temperature: 0.5
 		case BiomeType::UNKNOWN:
 		case BiomeType::NUM_BIOME_TYPES:
 		default:
@@ -3002,6 +3018,12 @@ Rgba8 Chunk::GetFoliageColorFromBlock(Block const& block, BiomeType biomeType) c
 Rgba8 Chunk::GetGrassColorFromBiome(BiomeType biomeType) const
 {
 	if (!m_owner)		return Rgba8::WHITE;
+
+	switch (biomeType)
+	{
+		case BiomeType::DARK_FOREST:
+			return Rgba8(80, 122, 32, 255); 
+	}
 
 	float temperature = GetTemperatureValueFromBiome(biomeType);
 	float downfall = GetDownfallValueFromBiome(biomeType);
