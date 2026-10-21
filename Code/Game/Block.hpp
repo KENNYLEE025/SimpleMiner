@@ -1,7 +1,5 @@
 #pragma once
 
-#pragma once
-
 //-------------------------------------------------------------------------
 enum BlockID
 {
@@ -39,7 +37,44 @@ enum BlockID
 	GLOWSTONE = 89,
 	STAINED_GLASS = 95,
 	CHISELED_STONE_BRICKS = 98,
+	BROWN_MUSHROOM_BLOCK = 99,
+	RED_MUSHROOM_BLOCK = 100,
 	MELON = 103,
+
+	MYCELIUM = 110,
+	NETHER_BRICKS = 112,
+
+	ENDSTONE = 121,
+
+	REDSTONE_LAMP = 123,
+
+	EMERALD_ORE = 129,
+
+	REDSTONE_BLOCK = 152,
+	NETHER_QUARTZ_ORE = 153,
+
+	QUARTZ_BLOCK = 155,
+	STAINED_TERRACOTTA = 159,
+	PRISMARINE = 168,
+	HAY_BALE = 170,
+	TERRACOTTA = 172,
+	COAL_BLOCK = 173,
+	PACKED_ICE = 174,
+	RED_SANDSTONE = 179,
+
+	PURPUR_BLOCK = 201,
+
+	ENDSTONE_BRICKS = 206,
+
+	NETHER_WART_BLOCK = 214,
+
+	RED_NETHER_BRICK = 215,
+
+	BONE_BLOCK = 216,
+
+	SHULKER = 219,
+
+	GLAZED_TERRACOTTA = 235,
 
 	// Concrete block IDs
 	CONCRETE = 251,
@@ -48,7 +83,6 @@ enum BlockID
 	// Custom block IDs
 	STRIPPED_LOG = 253,
 	DEEPSLATE = 254,
-	SHULKER = 255
 };
 
 //-------------------------------------------------------------------------

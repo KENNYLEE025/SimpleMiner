@@ -4,10 +4,11 @@
 #include "Game/Game.hpp"
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
+#include "Engine/Core/ErrorWarningAssert.hpp"
 #include "Engine/Math/MathUtils.hpp"
 
 #include "ThirdParty/ImGui/imgui_internal.h"
-
+#include "ThirdParty/IconFontCpp/IconsFontAwesome6.h"
 
 #pragma region Static Helper Functions
 //-----------------------------------------------------------------------------------------------
@@ -107,14 +108,35 @@ ImGUISystem::~ImGUISystem()
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::InitializeFonts()
 {
-	float defaultFontSize	= 40.f;
-	ImGuiIO& io				= ImGui::GetIO();
+	float defaultFontSize = 40.f;
+	ImGuiIO& io = ImGui::GetIO();
 
-	m_regularFont	= io.Fonts->AddFontFromFileTTF("Data/Fonts/Roboto 400.ttf", defaultFontSize);
-	m_boldFont		= io.Fonts->AddFontFromFileTTF("Data/Fonts/Roboto Bold 700.ttf", defaultFontSize);
-	m_headingFont	= io.Fonts->AddFontFromFileTTF("Data/Fonts/Roboto Bold 700.ttf", defaultFontSize);
-	
-	if (m_regularFont)	io.FontDefault = m_regularFont;
+	m_regularFont = io.Fonts->AddFontFromFileTTF("Data/Fonts/Roboto 400.ttf", defaultFontSize);
+
+	if (!m_regularFont)
+	{
+		m_regularFont = io.Fonts->AddFontDefault();
+	}
+
+	ImFontConfig iconConfig;
+	iconConfig.MergeMode = true;
+	iconConfig.PixelSnapH = true;
+	iconConfig.GlyphMinAdvanceX = defaultFontSize;
+
+	static ImWchar const iconRanges[] =
+	{
+		ICON_MIN_FA,
+		ICON_MAX_16_FA,
+		0
+	};
+
+	ImFont* iconFont = io.Fonts->AddFontFromFileTTF("Data/Fonts/Font Awesome 6 Free-Solid-900.otf", defaultFontSize,&iconConfig, iconRanges);
+
+	GUARANTEE_OR_DIE(iconFont != nullptr, "Icon fonts not loaded");
+
+	m_boldFont = io.Fonts->AddFontFromFileTTF("Data/Fonts/Roboto Bold 700.ttf", defaultFontSize);
+	m_headingFont = io.Fonts->AddFontFromFileTTF("Data/Fonts/Roboto Bold 700.ttf", defaultFontSize);
+	io.FontDefault = m_regularFont;
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -635,17 +657,20 @@ void ImGUISystem::Update_MainMenuBar()
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_File()
 {
-	if (ImGui::BeginMenu("File"))
+	if (ImGui::BeginMenu(ICON_FA_FOLDER_OPEN " File"))
 	{
-		if (ImGui::MenuItem("Close GUI"))
+		if (ImGui::MenuItem(ICON_FA_XMARK " Close GUI"))
 		{
-			m_owner->SetImGUIShown(false);	
+			m_owner->SetImGUIShown(false);
 		}
 
-		if (ImGui::MenuItem("Close Program"))
+		ImGui::Separator();
+
+		if (ImGui::MenuItem(ICON_FA_POWER_OFF " Close Program"))
 		{
 			g_app->SetIsQuitting();
 		}
+
 		ImGui::EndMenu();
 	}
 }
@@ -653,67 +678,42 @@ void ImGUISystem::Update_ImGUI_File()
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_Edit()
 {
-	if (ImGui::BeginMenu("Edit"))
+	if (ImGui::BeginMenu(ICON_FA_PEN_TO_SQUARE " Edit"))
 	{
-		if (ImGui::MenuItem("Cut"))
+		bool hasClipboardManager = IsClipboardManagerValid();
+		bool hasPlayer = m_owner && m_owner->m_player;
+		bool canEdit = hasClipboardManager && hasPlayer;
+
+		if (ImGui::MenuItem(ICON_FA_SCISSORS " Cut", nullptr, false, canEdit))
 		{
-			if (!IsClipboardManagerValid())
-			{
-				g_engine->m_console->AddLine("ERROR: Clipboard Manager does not exist", DevConsole::COLOR_ERROR);
-				return;
-			}
-
-			Player* player = m_owner->m_player;
-			if (!player)		return;
-
 			m_owner->m_editorSystem->m_clipboardManager->OnCommand_cut();
 		}
-		if (ImGui::MenuItem("Copy"))
+
+		if (ImGui::MenuItem(ICON_FA_COPY " Copy", nullptr, false, canEdit))
 		{
-			if (!IsClipboardManagerValid())
-			{
-				g_engine->m_console->AddLine("ERROR: Clipboard Manager does not exist", DevConsole::COLOR_ERROR);
-				return;
-			}
-
-			Player* player = m_owner->m_player;
-			if (!player)		return;
-
 			m_owner->m_editorSystem->m_clipboardManager->OnCommand_copy();
 		}
-		if (ImGui::MenuItem("Paste"))
+
+		if (ImGui::MenuItem(ICON_FA_PASTE " Paste", nullptr, false, canEdit))
 		{
-			if (!IsClipboardManagerValid())
-			{
-				g_engine->m_console->AddLine("ERROR: Clipboard Manager does not exist", DevConsole::COLOR_ERROR);
-				return;
-			}
-
 			Player* player = m_owner->m_player;
-			if (!player)		return;
-
 			IntVec3 pasteCoords = Chunk::GetGlobalCoords(player->m_position);
+
 			m_owner->m_editorSystem->m_clipboardManager->OnCommand_paste(pasteCoords);
 		}
-		if (ImGui::MenuItem("Move"))
-		{
-			if (!IsClipboardManagerValid())
-			{
-				g_engine->m_console->AddLine("ERROR: Clipboard Manager does not exist", DevConsole::COLOR_ERROR);
-				return;
-			}
 
-		}
-		if (ImGui::MenuItem("Clear Clipboard"))
-		{
-			if (!IsClipboardManagerValid())
-			{
-				g_engine->m_console->AddLine("ERROR: Clipboard Manager does not exist", DevConsole::COLOR_ERROR);
-				return;
-			}
+		ImGui::Separator();
 
+		// Disabled until the move action is implemented.
+		ImGui::MenuItem(ICON_FA_ARROWS_UP_DOWN_LEFT_RIGHT " Move",
+			nullptr, false, false);
+
+		if (ImGui::MenuItem(ICON_FA_TRASH_CAN " Clear Clipboard",
+			nullptr, false, hasClipboardManager))
+		{
 			m_owner->m_editorSystem->m_clipboardManager->OnCommand_clearclipboard();
 		}
+
 		ImGui::EndMenu();
 	}
 }
@@ -721,7 +721,7 @@ void ImGUISystem::Update_ImGUI_Edit()
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_Tools()
 {
-	if (ImGui::BeginMenu("Tools"))
+	if (ImGui::BeginMenu(ICON_FA_SCREWDRIVER_WRENCH " Tools"))
 	{
 		ImGui::EndMenu();
 	}
@@ -730,7 +730,7 @@ void ImGUISystem::Update_ImGUI_Tools()
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_Window()
 {
-	if (ImGui::BeginMenu("Window"))
+	if (ImGui::BeginMenu(ICON_FA_WINDOW_MAXIMIZE " Window"))
 	{
 		ImGui::EndMenu();
 	}
@@ -739,12 +739,11 @@ void ImGUISystem::Update_ImGUI_Window()
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_Help()
 {
-	if (ImGui::BeginMenu("Help"))
+	if (ImGui::BeginMenu(ICON_FA_CIRCLE_QUESTION " Help"))
 	{
 		ImGui::EndMenu();
 	}
 }
-
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_WorldGenerationSettings()
 {

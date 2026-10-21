@@ -8,31 +8,30 @@
 //-------------------------------------------------------------------------
 struct BlockInventoryTint
 {
-	Rgba8 m_topTint = Rgba8::WHITE;
-	Rgba8 m_bottomTint = Rgba8::WHITE;
-	Rgba8 m_sideTint = Rgba8::WHITE;
+	Rgba8 m_topTint			= Rgba8::WHITE;
+	Rgba8 m_bottomTint		= Rgba8::WHITE;
+	Rgba8 m_sideTint		= Rgba8::WHITE;
 
-	Rgba8 m_northTint = Rgba8::WHITE;
-	Rgba8 m_southTint = Rgba8::WHITE;
-	Rgba8 m_eastTint = Rgba8::WHITE;
-	Rgba8 m_westTint = Rgba8::WHITE;
+	Rgba8 m_northTint		= Rgba8::WHITE;
+	Rgba8 m_southTint		= Rgba8::WHITE;
+	Rgba8 m_eastTint		= Rgba8::WHITE;
+	Rgba8 m_westTint		= Rgba8::WHITE;
 };
 
 //-------------------------------------------------------------------------
 struct BlockVariantDefinition
 {
-	unsigned char m_variant = 0;
+	unsigned char			m_variant = 0;
+	std::string				m_name;
 
-	std::string m_name;
+	IntVec2					m_topSpriteCoords		= IntVec2::ZERO;
+	IntVec2					m_bottomSpriteCoords	= IntVec2::ZERO;
+	IntVec2					m_sideSpriteCoords		= IntVec2::ZERO;
 
-	IntVec2 m_topSpriteCoords = IntVec2::ZERO;
-	IntVec2 m_bottomSpriteCoords = IntVec2::ZERO;
-	IntVec2 m_sideSpriteCoords = IntVec2::ZERO;
-
-	IntVec2 m_westSpriteCoords = IntVec2::ZERO;
-	IntVec2 m_eastSpriteCoords = IntVec2::ZERO;
-	IntVec2 m_northSpriteCoords = IntVec2::ZERO;
-	IntVec2 m_southSpriteCoords = IntVec2::ZERO;
+	IntVec2					m_westSpriteCoords		= IntVec2::ZERO;
+	IntVec2					m_eastSpriteCoords		= IntVec2::ZERO;
+	IntVec2					m_northSpriteCoords		= IntVec2::ZERO;
+	IntVec2					m_southSpriteCoords		= IntVec2::ZERO;
 
 	BlockInventoryTint		m_inventoryTint;
 };
@@ -45,20 +44,19 @@ public:
 	BlockDefinition(XmlElement const& element);
 	~BlockDefinition();
 	
-	void				ParseVariants(XmlElement const& element);
-
-	BlockVariantDefinition const* GetByVariant(unsigned char variant) const;
+	void							ParseVariants(XmlElement const& element);
+	BlockVariantDefinition const*	GetByVariant(unsigned char variant) const;
 
 public:
-	static void InitializeDefinitions(char const* xmlFilePath);
-	static void ParseInventoryTint(XmlElement const& element, BlockInventoryTint& inventoryTint);
+	static void						InitializeDefinitions(char const* xmlFilePath);
+	static void						ParseInventoryTint(XmlElement const& element, BlockInventoryTint& inventoryTint);
 	
-	static BlockID			ResolveBlockID(int blockID_int);
+	static BlockID					ResolveBlockID(int blockID_int);
 
-	static BlockDefinition* GetByName(std::string const& name);
-	static BlockDefinition* GetByID(int id);
+	static BlockDefinition*			GetByName(std::string const& name);
+	static BlockDefinition*			GetByID(int id);
 
-	static bool GetBlockAndVariantByName(std::string const& name, BlockID& out_blockID, unsigned char& out_variant);
+	static bool						GetBlockAndVariantByName(std::string const& name, BlockID& out_blockID, unsigned char& out_variant);
 
 public:
 	std::string m_name;
@@ -73,10 +71,10 @@ public:
 	IntVec2 m_topSpriteCoords		= IntVec2::ZERO;
 	IntVec2 m_bottomSpriteCoords	= IntVec2::ZERO;
 	
-	// SD Only
+	// Default Side Sprite Coords - Fallback
 	IntVec2 m_sideSpriteCoords		= IntVec2::ZERO;
 
-	// Thesis Only
+	// Side-Specific Sprite Coords
 	IntVec2 m_westSpriteCoords		= IntVec2::ZERO;
 	IntVec2 m_eastSpriteCoords		= IntVec2::ZERO;
 	IntVec2 m_northSpriteCoords		= IntVec2::ZERO;
@@ -90,6 +88,7 @@ public:
 	BlockInventoryTint m_inventoryTint;
 
 	std::vector<BlockVariantDefinition> m_variants;
+
 public:
 	static std::vector<BlockDefinition*> s_definitions;
 };

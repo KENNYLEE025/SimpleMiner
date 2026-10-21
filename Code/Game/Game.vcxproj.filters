@@ -129,6 +129,9 @@
     <ClCompile Include="CactusStamp.cpp">
       <Filter>Gameplay\StampGeneration</Filter>
     </ClCompile>
+    <ClCompile Include="MushroomStamp.cpp">
+      <Filter>Gameplay\StampGeneration</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="App.hpp">
@@ -212,11 +215,17 @@
     <ClInclude Include="WorldGenerationSettings.hpp">
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClInclude>
+    <ClInclude Include="MushroomStamp.hpp">
+      <Filter>Gameplay\StampGeneration</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\readme.md" />
     <None Include="..\..\Run\Saves\Chunk(3,0).chunk">
       <Filter>RUN_FILES\ChunkList</Filter>
+    </None>
+    <None Include="..\..\Run\Data\Images\MCSpriteSheets.pdn">
+      <Filter>RUN_FILES\Textures</Filter>
     </None>
   </ItemGroup>
   <ItemGroup>

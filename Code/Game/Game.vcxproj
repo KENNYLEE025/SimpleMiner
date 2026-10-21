@@ -208,6 +208,7 @@
     <ClCompile Include="ImGUISystem.cpp" />
     <ClCompile Include="InventorySystem.cpp" />
     <ClCompile Include="Main_Windows.cpp" />
+    <ClCompile Include="MushroomStamp.cpp" />
     <ClCompile Include="Player.cpp" />
     <ClCompile Include="SelectionEditor.cpp" />
     <ClCompile Include="SelectionManager.cpp" />
@@ -236,6 +237,7 @@
     <ClInclude Include="HistoryManager.hpp" />
     <ClInclude Include="ImGUISystem.hpp" />
     <ClInclude Include="InventorySystem.hpp" />
+    <ClInclude Include="MushroomStamp.hpp" />
     <ClInclude Include="Player.hpp" />
     <ClInclude Include="SelectionEditor.hpp" />
     <ClInclude Include="SelectionManager.hpp" />
@@ -246,6 +248,12 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\readme.md" />
+    <None Include="..\..\Run\Data\Images\MCSpriteSheets.pdn">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </None>
     <None Include="..\..\Run\Saves\Chunk(3,0).chunk" />
   </ItemGroup>
   <ItemGroup>

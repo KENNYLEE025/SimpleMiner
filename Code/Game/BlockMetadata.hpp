@@ -17,8 +17,8 @@ enum BlockFaceRotation : uint8_t
 struct BlockMetadata
 {
 	Rgba8 m_tint = Rgba8::WHITE;
-	float m_temperature = 0.f;
-	float m_humidity = 0.f;
+	float m_temperature = 0.f;	// TODO Check if we really need this
+	float m_humidity = 0.f;		// TODO Check if we really need this
 	bool m_hasTintOverride = false;
 
 	BlockFaceRotation m_localNorthRotation	= BLOCK_ROTATION_0;

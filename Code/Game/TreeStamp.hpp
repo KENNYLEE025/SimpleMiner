@@ -46,13 +46,13 @@ struct TreeStamp
 };
 
 //-------------------------------------------------------------------------
+TreeStamp CreateTreeStamp(TreeType treeType);
+
+//-------------------------------------------------------------------------
 void AddTreeStampBlock(TreeStamp& treeStamp, IntVec3 localCoords, BlockID blockID, unsigned char variant);
 void AddTreeTrunk(TreeStamp& treeStamp, IntVec3 localCoords, int trunkHeight, unsigned char woodVariant);
 void AddTreeLeafLayer(TreeStamp& treeStamp, IntVec3 localCoords, int radius, unsigned char leafVariant, float cornerChance = 0.f);
 void AddTreeLeafLayer2x2(TreeStamp& treeStamp, IntVec3 localCoords, int radius, unsigned char leafVariant);
-
-//-------------------------------------------------------------------------
-TreeStamp CreateTreeStamp(TreeType treeType);
 
 #pragma region 1x1Trees
 //-------------------------------------------------------------------------

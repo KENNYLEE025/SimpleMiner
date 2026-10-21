@@ -1,5 +1,11 @@
 Kenny Lee - Simple Miner
 
+Resources:
+Minecraft Block IDs:
+https://minecraft-ids.grahamedgecombe.com/
+
+
+
 Mouse movement: Aim
 Q / E: Roll Left or Right
 A / D: Strafe-fly Left

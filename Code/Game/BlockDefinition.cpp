@@ -10,31 +10,30 @@ std::vector<BlockDefinition*> BlockDefinition::s_definitions;
 //-------------------------------------------------------------------------
 BlockDefinition::BlockDefinition(XmlElement const& element)
 {
-	int blockID				= ParseXmlAttribute(element, "id", 0);
-	m_blockID				= ResolveBlockID(blockID);
+	int blockID							= ParseXmlAttribute(element, "id", 0);
+	m_blockID							= ResolveBlockID(blockID);
 	GUARANTEE_OR_DIE(blockID == AIR || m_blockID != AIR, Stringf("Invalid BlockDefinition ID: %i", blockID));
 	
-	m_name					= ParseXmlAttribute(element, "name", m_name);
+	m_name								= ParseXmlAttribute(element, "name", m_name);
 
-	m_isVisible				= ParseXmlAttribute(element, "isVisible", m_isVisible);
-	m_isSolid				= ParseXmlAttribute(element, "isSolid", m_isSolid);
-	m_isOpaque				= ParseXmlAttribute(element, "isOpaque", m_isOpaque);
+	m_isVisible							= ParseXmlAttribute(element, "isVisible", m_isVisible);
+	m_isSolid							= ParseXmlAttribute(element, "isSolid", m_isSolid);
+	m_isOpaque							= ParseXmlAttribute(element, "isOpaque", m_isOpaque);
 
-	m_topSpriteCoords		= ParseXmlAttribute(element, "topSpriteCoords", m_topSpriteCoords);
-	m_bottomSpriteCoords	= ParseXmlAttribute(element, "bottomSpriteCoords", m_bottomSpriteCoords);
-	m_sideSpriteCoords		= ParseXmlAttribute(element, "sideSpriteCoords", m_sideSpriteCoords);
+	m_topSpriteCoords					= ParseXmlAttribute(element, "topSpriteCoords", m_topSpriteCoords);
+	m_bottomSpriteCoords				= ParseXmlAttribute(element, "bottomSpriteCoords", m_bottomSpriteCoords);
+	m_sideSpriteCoords					= ParseXmlAttribute(element, "sideSpriteCoords", m_sideSpriteCoords);
 
-	m_westSpriteCoords		= ParseXmlAttribute(element, "westSpriteCoords", m_sideSpriteCoords);
-	m_eastSpriteCoords		= ParseXmlAttribute(element, "eastSpriteCoords", m_sideSpriteCoords);
-	m_northSpriteCoords		= ParseXmlAttribute(element, "northSpriteCoords", m_sideSpriteCoords);
-	m_southSpriteCoords		= ParseXmlAttribute(element, "southSpriteCoords", m_sideSpriteCoords);
+	m_westSpriteCoords					= ParseXmlAttribute(element, "westSpriteCoords", m_sideSpriteCoords);
+	m_eastSpriteCoords					= ParseXmlAttribute(element, "eastSpriteCoords", m_sideSpriteCoords);
+	m_northSpriteCoords					= ParseXmlAttribute(element, "northSpriteCoords", m_sideSpriteCoords);
+	m_southSpriteCoords					= ParseXmlAttribute(element, "southSpriteCoords", m_sideSpriteCoords);
 	
 	m_inventorySideOverlaySpriteCoords = ParseXmlAttribute(element, "inventorySideOverlaySpriteCoords", m_inventorySideOverlaySpriteCoords);
 
+	m_lighting							= ParseXmlAttribute(element, "lighting", 0);
+
 	ParseInventoryTint(element, m_inventoryTint);
-
-	m_lighting = ParseXmlAttribute(element, "indoorLighting", m_lighting);
-
 	ParseVariants(element);
 }
 
@@ -48,47 +47,71 @@ BlockID BlockDefinition::ResolveBlockID(int blockID_int)
 {
 	switch (blockID_int)
 	{
-		case AIR:                       return AIR;
-		case STONE:                     return STONE;
-		case GRASS_BLOCK:               return GRASS_BLOCK;
-		case DIRT:                      return DIRT;
-		case COBBLESTONE:               return COBBLESTONE;
-		case PLANK:                     return PLANK;
-		case BEDROCK:                   return BEDROCK;
-		case WATER:                     return WATER;
-		case LAVA:                      return LAVA;
-		case SAND:                      return SAND;
-		case GRAVEL:                    return GRAVEL;
-		case GOLD_ORE:                  return GOLD_ORE;
-		case IRON_ORE:                  return IRON_ORE;
-		case COAL_ORE:                  return COAL_ORE;
-		case WOOD:                      return WOOD;
-		case LEAVES:                    return LEAVES;
-		case SPONGE:                    return SPONGE;
-		case GLASS:                     return GLASS;
-		case LAPIS_ORE:                 return LAPIS_ORE;
-		case LAPIS_BLOCK:               return LAPIS_BLOCK;
-		case SANDSTONE:                 return SANDSTONE;
-		case WOOL:                      return WOOL;
-		case GOLD_BLOCK:                return GOLD_BLOCK;
-		case OBSIDIAN:                  return OBSIDIAN;
-		case DIAMOND_ORE:               return DIAMOND_ORE;
-		case SNOW:                      return SNOW;
-		case ICE:                       return ICE;
-		case SNOW_BLOCK:                return SNOW_BLOCK;
-		case CACTUS:                    return CACTUS;
-		case PUMPKIN:                   return PUMPKIN;
-		case GLOWSTONE:                 return GLOWSTONE;
-		case STAINED_GLASS:             return STAINED_GLASS;
-		case CHISELED_STONE_BRICKS:      return CHISELED_STONE_BRICKS;
-		case MELON:                     return MELON;
-		case CONCRETE:                  return CONCRETE;
-		case CONCRETE_POWDER:           return CONCRETE_POWDER;
-		case STRIPPED_LOG:              return STRIPPED_LOG;
-		case DEEPSLATE:                 return DEEPSLATE;
-		case SHULKER:                   return SHULKER;
+		case AIR:						return AIR;
+		case STONE:						return STONE;
+		case GRASS_BLOCK:				return GRASS_BLOCK;
+		case DIRT:						return DIRT;
+		case COBBLESTONE:				return COBBLESTONE;
+		case PLANK:						return PLANK;
+		case BEDROCK:					return BEDROCK;
+		case WATER:						return WATER;
+		case LAVA:						return LAVA;
+		case SAND:						return SAND;
+		case GRAVEL:					return GRAVEL;
+		case GOLD_ORE:					return GOLD_ORE;
+		case IRON_ORE:					return IRON_ORE;
+		case COAL_ORE:					return COAL_ORE;
+		case WOOD:						return WOOD;
+		case LEAVES:					return LEAVES;
+		case SPONGE:					return SPONGE;
+		case GLASS:						return GLASS;
+		case LAPIS_ORE:					return LAPIS_ORE;
+		case LAPIS_BLOCK:				return LAPIS_BLOCK;
+		case SANDSTONE:					return SANDSTONE;
+		case WOOL:						return WOOL;
+		case GOLD_BLOCK:				return GOLD_BLOCK;
+		case OBSIDIAN:					return OBSIDIAN;
+		case DIAMOND_ORE:				return DIAMOND_ORE;
+		case SNOW:						return SNOW;
+		case ICE:						return ICE;
+		case SNOW_BLOCK:				return SNOW_BLOCK;
+		case CACTUS:					return CACTUS;
+		case PUMPKIN:					return PUMPKIN;
+		case GLOWSTONE:					return GLOWSTONE;
+		case STAINED_GLASS:				return STAINED_GLASS;
+		case CHISELED_STONE_BRICKS:		return CHISELED_STONE_BRICKS;
+		case BROWN_MUSHROOM_BLOCK:		return BROWN_MUSHROOM_BLOCK;
+		case RED_MUSHROOM_BLOCK:		return RED_MUSHROOM_BLOCK;
+		case MELON:						return MELON;
+		case MYCELIUM:					return MYCELIUM;
+		case NETHER_BRICKS:				return NETHER_BRICKS;
+		case ENDSTONE:					return ENDSTONE;
+		case REDSTONE_LAMP:				return REDSTONE_LAMP;
+		case EMERALD_ORE:				return EMERALD_ORE;
+		case REDSTONE_BLOCK:			return REDSTONE_BLOCK;
+		case NETHER_QUARTZ_ORE:			return NETHER_QUARTZ_ORE;
+		case QUARTZ_BLOCK:				return QUARTZ_BLOCK;
+		case STAINED_TERRACOTTA:		return STAINED_TERRACOTTA;
+		case PRISMARINE:				return PRISMARINE;
+		case HAY_BALE:					return HAY_BALE;
+		case TERRACOTTA:				return TERRACOTTA;
+		case COAL_BLOCK:				return COAL_BLOCK;
+		case PACKED_ICE:				return PACKED_ICE;
+		case RED_SANDSTONE:				return RED_SANDSTONE;
+		case PURPUR_BLOCK:				return PURPUR_BLOCK;
+		case ENDSTONE_BRICKS:			return ENDSTONE_BRICKS;
+		case NETHER_WART_BLOCK:			return NETHER_WART_BLOCK;
+		case RED_NETHER_BRICK:			return RED_NETHER_BRICK;
+		case BONE_BLOCK:				return BONE_BLOCK;
+		case SHULKER:					return SHULKER;
+		case GLAZED_TERRACOTTA:			return GLAZED_TERRACOTTA;
+		case CONCRETE:					return CONCRETE;
+		case CONCRETE_POWDER:			return CONCRETE_POWDER;
+		case STRIPPED_LOG:				return STRIPPED_LOG;
+		case DEEPSLATE:					return DEEPSLATE;
 
-		default:                        return AIR;
+
+		default:						return AIR;
 	}
 }
 
