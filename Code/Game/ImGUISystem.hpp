@@ -51,11 +51,12 @@ private:
 	// ImGUI World Management Debug Breakdown Functions
 	void		Update_ImGUI_WorldGenerationSettings();
 	
-	// ImGUI Widget
+	// ImGUI Widget Functions
 	void		Update_ImGui_BlockInfoWidget();
 	
-	// Docker history
+	// Docker Functions
 	void		Update_ImGUI_Docker();
+	void		Update_ImGUI_Docker_Tools();
 	void		Update_ImGUI_Docker_History();
 	void		Update_ImGUI_Docker_SecondaryViewport();
 
@@ -69,14 +70,17 @@ private:
 public:
 	Game* m_owner;
 
-	ImFont* m_regularFont = nullptr;
-	ImFont* m_boldFont = nullptr;
-	ImFont* m_headingFont = nullptr;
+	ImFont* m_regularFont		= nullptr;
+	ImFont* m_boldFont			= nullptr;
+	ImFont* m_headingFont		= nullptr;
 
-	bool m_canShowLogs = false;
+	bool m_canShowLogs			= false;
+
+public:
+	bool		m_isWorldGenerationSettingsEnabled = false;
 
 private:
-	bool m_isDockerInitialized = false;
+	bool m_isDockerInitialized	= false;
 
 	AABB2 m_mainViewport;
 
@@ -85,5 +89,4 @@ private:
 	bool m_isSecondaryViewportHovered = false;
 
 	char m_inventorySearchBuffer[128] = {};						// Buffer from ImGUI for Search
-
 };

@@ -140,6 +140,25 @@ void ImGUISystem::InitializeFonts()
 }
 
 //-----------------------------------------------------------------------------------------------
+void ImGUISystem::Update_ImGuiStyle()
+{
+	ImGuiStyle& style = ImGui::GetStyle();
+
+	style.Colors[ImGuiCol_WindowBg]			= ConvertRgba8ToVec4(Rgba8(25, 25, 50, 255));
+	style.Colors[ImGuiCol_TitleBg]			= ConvertRgba8ToVec4(Rgba8(37, 37, 75, 255));
+	style.Colors[ImGuiCol_TitleBgActive]	= ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
+	style.Colors[ImGuiCol_FrameBg]			= ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
+	style.Colors[ImGuiCol_FrameBgHovered]	= ConvertRgba8ToVec4(Rgba8(100, 100, 100, 255));
+	style.Colors[ImGuiCol_FrameBgActive]	= ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
+	style.Colors[ImGuiCol_Header]			= ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
+	style.Colors[ImGuiCol_HeaderHovered]	= ConvertRgba8ToVec4(Rgba8(125, 125, 255, 255));
+	style.Colors[ImGuiCol_HeaderActive]		= ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
+	style.Colors[ImGuiCol_Button]			= ConvertRgba8ToVec4(Rgba8(50, 50, 75, 255));
+	style.Colors[ImGuiCol_ButtonHovered]	= ConvertRgba8ToVec4(Rgba8(100, 100, 150, 255));
+	style.Colors[ImGuiCol_ButtonActive]		= ConvertRgba8ToVec4(Rgba8(75, 75, 130, 255));
+}
+
+//-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
@@ -165,6 +184,7 @@ void ImGUISystem::Update(float deltaSeconds)
 	Update_GameplayUI();
 }
 
+#pragma region Update_MainFramework
 //-------------------------------------------------------------------------
 void ImGUISystem::Update_EditorUI()
 {
@@ -192,25 +212,7 @@ void ImGUISystem::Update_GameplayUI()
 	Update_ImGui_BlockInfoWidget();
 	Update_ImGUI_Hotbar();
 }
-
-//-----------------------------------------------------------------------------------------------
-void ImGUISystem::Update_ImGuiStyle()
-{
-	ImGuiStyle& style = ImGui::GetStyle();
-
-	style.Colors[ImGuiCol_WindowBg]			= ConvertRgba8ToVec4(Rgba8(25, 25, 50, 255));
-	style.Colors[ImGuiCol_TitleBg]			= ConvertRgba8ToVec4(Rgba8(37, 37, 75, 255));
-	style.Colors[ImGuiCol_TitleBgActive]	= ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
-	style.Colors[ImGuiCol_FrameBg]			= ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
-	style.Colors[ImGuiCol_FrameBgHovered]	= ConvertRgba8ToVec4(Rgba8(100, 100, 100, 255));
-	style.Colors[ImGuiCol_FrameBgActive]	= ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
-	style.Colors[ImGuiCol_Header]			= ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
-	style.Colors[ImGuiCol_HeaderHovered]	= ConvertRgba8ToVec4(Rgba8(125, 125, 255, 255));
-	style.Colors[ImGuiCol_HeaderActive]		= ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
-	style.Colors[ImGuiCol_Button]			= ConvertRgba8ToVec4(Rgba8(50, 50, 75, 255));
-	style.Colors[ImGuiCol_ButtonHovered]	= ConvertRgba8ToVec4(Rgba8(100, 100, 150, 255));
-	style.Colors[ImGuiCol_ButtonActive]		= ConvertRgba8ToVec4(Rgba8(75, 75, 130, 255));
-}
+#pragma endregion Update_MainFramework
 
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGui_BlockInfoWidget()
@@ -373,11 +375,25 @@ void ImGUISystem::Update_ImGUI_Docker()
 	ImGui::Text("Properties");
 	ImGui::End();
 
+	Update_ImGUI_Docker_Tools();
+}
+
+//-----------------------------------------------------------------------------------------------
+void ImGUISystem::Update_ImGUI_Docker_Tools()
+{
+	ImVec2 iconSize = ImVec2(50.f, 50.f);
+
 	ImGui::Begin("Tools");
 	ImGui::Text("Tools");
-	ImGui::End();
 
+	ImGui::Button(ICON_FA_HAND_POINTER, iconSize);
+	ImGui::Button(ICON_FA_PAINTBRUSH, iconSize);
+	ImGui::Button(ICON_FA_SQUARE, iconSize);
+	ImGui::Button(ICON_FA_STAMP, iconSize);
+
+	ImGui::End();
 }
+
 
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_Docker_History()
@@ -614,33 +630,6 @@ void ImGUISystem::Update_ImGui_InventorySearch()
 }
 
 //-----------------------------------------------------------------------------------------------
-ImVec4 ImGUISystem::ConvertRgba8ToVec4(Rgba8 const& color)
-{
-	ImVec4 result;
-	result.x = RangeMapClamped((float)color.r, 0.f, 255.f, 0.f, 1.f);
-	result.y = RangeMapClamped((float)color.g, 0.f, 255.f, 0.f, 1.f);
-	result.z = RangeMapClamped((float)color.b, 0.f, 255.f, 0.f, 1.f);
-	result.w = RangeMapClamped((float)color.a, 0.f, 255.f, 0.f, 1.f);
-	return result;
-}
-
-//-----------------------------------------------------------------------------------------------
-AABB2 ImGUISystem::GetNormalizedViewport(AABB2 const& viewport) const
-{
-	IntVec2 clientDimensions = g_engine->m_window->GetClientDimensions();
-	Vec2 mins = Vec2(viewport.m_mins.x / (float)clientDimensions.x, viewport.m_mins.y / (float)clientDimensions.y);
-	Vec2 maxs = Vec2(viewport.m_maxs.x / (float)clientDimensions.x, viewport.m_maxs.y / (float)clientDimensions.y);
-
-	return AABB2(mins, maxs);
-}
-
-//-----------------------------------------------------------------------------------------------
-AABB2 ImGUISystem::GetSecondaryViewport() const
-{
-	return GetNormalizedViewport(m_secondaryViewport);
-}
-
-//-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_MainMenuBar()
 {
 	if (!ImGui::BeginMainMenuBar())		return;
@@ -659,6 +648,20 @@ void ImGUISystem::Update_ImGUI_File()
 {
 	if (ImGui::BeginMenu(ICON_FA_FOLDER_OPEN " File"))
 	{
+		ImGui::MenuItem("Import Schematic");
+		ImGui::MenuItem("Save Clipboard");
+		ImGui::MenuItem("Save Clipboard As");
+
+		ImGui::Separator();
+		
+		ImGui::MenuItem("Save Logs");
+		if (ImGui::MenuItem(ICON_FA_ERASER " Clear Logs"))
+		{
+			g_engine->m_events->FireEvent("clear");
+		}
+		
+		ImGui::Separator();
+		
 		if (ImGui::MenuItem(ICON_FA_XMARK " Close GUI"))
 		{
 			m_owner->SetImGUIShown(false);
@@ -697,22 +700,34 @@ void ImGUISystem::Update_ImGUI_Edit()
 		if (ImGui::MenuItem(ICON_FA_PASTE " Paste", nullptr, false, canEdit))
 		{
 			Player* player = m_owner->m_player;
-			IntVec3 pasteCoords = Chunk::GetGlobalCoords(player->m_position);
-
-			m_owner->m_editorSystem->m_clipboardManager->OnCommand_paste(pasteCoords);
+			if (player)
+			{
+				IntVec3 pasteCoords = Chunk::GetGlobalCoords(player->m_position);
+				m_owner->m_editorSystem->m_clipboardManager->OnCommand_paste(pasteCoords);
+			}
 		}
 
 		ImGui::Separator();
 
-		// Disabled until the move action is implemented.
-		ImGui::MenuItem(ICON_FA_ARROWS_UP_DOWN_LEFT_RIGHT " Move",
-			nullptr, false, false);
+		ImGui::MenuItem(ICON_FA_ARROW_ROTATE_LEFT " Undo");
+		ImGui::MenuItem(ICON_FA_ARROW_ROTATE_RIGHT " Redo");
 
-		if (ImGui::MenuItem(ICON_FA_TRASH_CAN " Clear Clipboard",
-			nullptr, false, hasClipboardManager))
+		ImGui::Separator();
+		
+		// Disabled until the move action is implemented.
+		ImGui::MenuItem(ICON_FA_ARROWS_UP_DOWN_LEFT_RIGHT " Move");
+		ImGui::MenuItem(ICON_FA_ARROWS_SPIN " Rotate");
+		ImGui::MenuItem("Flip");
+		ImGui::MenuItem(ICON_FA_ARROWS_TO_CIRCLE " Scale");
+		ImGui::Separator();
+
+		if (ImGui::MenuItem(ICON_FA_TRASH_CAN " Clear Clipboard", nullptr, false, hasClipboardManager))
 		{
-			m_owner->m_editorSystem->m_clipboardManager->OnCommand_clearclipboard();
+			
+			ClipboardManager* clipboardManager = m_owner->m_editorSystem->m_clipboardManager;
+			if (clipboardManager)		clipboardManager->OnCommand_clearclipboard();
 		}
+
 
 		ImGui::EndMenu();
 	}
@@ -723,6 +738,14 @@ void ImGUISystem::Update_ImGUI_Tools()
 {
 	if (ImGui::BeginMenu(ICON_FA_SCREWDRIVER_WRENCH " Tools"))
 	{
+		if (ImGui::MenuItem(ICON_FA_WAND_MAGIC " Wand"))
+		{
+			g_engine->m_events->FireEvent("wand");
+		}
+		// if (ImGui::MenuItem())
+		// {
+		// 
+		// }
 		ImGui::EndMenu();
 	}
 }
@@ -732,6 +755,11 @@ void ImGUISystem::Update_ImGUI_Window()
 {
 	if (ImGui::BeginMenu(ICON_FA_WINDOW_MAXIMIZE " Window"))
 	{
+		if (ImGui::MenuItem(ICON_FA_GLOBE " World Generation Settings"))
+		{
+			m_isWorldGenerationSettingsEnabled = !m_isWorldGenerationSettingsEnabled;
+		}
+
 		ImGui::EndMenu();
 	}
 }
@@ -741,14 +769,25 @@ void ImGUISystem::Update_ImGUI_Help()
 {
 	if (ImGui::BeginMenu(ICON_FA_CIRCLE_QUESTION " Help"))
 	{
+		if (ImGui::MenuItem("About"))
+		{
+
+		}
+		if (ImGui::MenuItem("How to Use"))
+		{
+
+		}
+
 		ImGui::EndMenu();
 	}
 }
+
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_WorldGenerationSettings()
 {
 	if (!m_owner) return;
 	if (!m_owner->m_world) return;
+	if (!m_isWorldGenerationSettingsEnabled)		return;
 
 	WorldGenerationSettings& settings = m_owner->m_world->m_generationSettings;
 
@@ -875,6 +914,7 @@ void ImGUISystem::Update_ImGUI_WorldGenerationSettings()
 	ImGui::End();
 }
 
+#pragma region HelperFunctions
 //-----------------------------------------------------------------------------------------------
 bool ImGUISystem::IsClipboardManagerValid() const
 {
@@ -908,3 +948,31 @@ std::string ImGUISystem::GetBlockDisplayName(BlockID blockID, unsigned char vari
 
 	return blockDefinition->m_name;
 }
+
+//-----------------------------------------------------------------------------------------------
+ImVec4 ImGUISystem::ConvertRgba8ToVec4(Rgba8 const& color)
+{
+	ImVec4 result;
+	result.x = RangeMapClamped((float)color.r, 0.f, 255.f, 0.f, 1.f);
+	result.y = RangeMapClamped((float)color.g, 0.f, 255.f, 0.f, 1.f);
+	result.z = RangeMapClamped((float)color.b, 0.f, 255.f, 0.f, 1.f);
+	result.w = RangeMapClamped((float)color.a, 0.f, 255.f, 0.f, 1.f);
+	return result;
+}
+
+//-----------------------------------------------------------------------------------------------
+AABB2 ImGUISystem::GetNormalizedViewport(AABB2 const& viewport) const
+{
+	IntVec2 clientDimensions = g_engine->m_window->GetClientDimensions();
+	Vec2 mins = Vec2(viewport.m_mins.x / (float)clientDimensions.x, viewport.m_mins.y / (float)clientDimensions.y);
+	Vec2 maxs = Vec2(viewport.m_maxs.x / (float)clientDimensions.x, viewport.m_maxs.y / (float)clientDimensions.y);
+
+	return AABB2(mins, maxs);
+}
+
+//-----------------------------------------------------------------------------------------------
+AABB2 ImGUISystem::GetSecondaryViewport() const
+{
+	return GetNormalizedViewport(m_secondaryViewport);
+}
+#pragma endregion HelperFunctions

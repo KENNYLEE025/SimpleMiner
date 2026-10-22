@@ -63,12 +63,14 @@ public:
 	void OnCommand_setfov(EventArgs& args);
 	void OnCommand_wand(EventArgs& args);
 	void OnCommand_clearhotbar(EventArgs& args);
+	void OnCommand_teleport(EventArgs& args);
 
 public:
 	static bool Command_settint(EventArgs& args);
 	static bool Command_setfov(EventArgs& args);
 	static bool Command_wand(EventArgs& args);
 	static bool Command_clearhotbar(EventArgs& args);
+	static bool Command_teleport(EventArgs& args);
 
 private:
 	void ApplyPlayerCameraMovementViaInput(float deltaSeconds);

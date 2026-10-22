@@ -8,6 +8,7 @@
 //-------------------------------------------------------------------------
 enum class MushroomType
 {
+	NONE,
 	RED,
 	BROWN
 };
@@ -28,13 +29,13 @@ struct MushroomStamp
 };
 
 //-------------------------------------------------------------------------
-MushroomStamp CreateMushroomStamp(MushroomStamp mushroomType);
+MushroomStamp CreateMushroomStamp(MushroomType mushroomType);
 
 //-------------------------------------------------------------------------
 void AddMushroomStampBlock(MushroomStamp& mushroomStamp, IntVec3 localCoords, BlockID blockID, unsigned char variant);
-void AddMushroomTrunk(MushroomStamp& mushroomStamp, IntVec3 localCoords, int trunkHeight, unsigned char variant);
-void AddMushroomLayer(MushroomStamp& mushroomStamp, IntVec3 localCoords, int radius, unsigned char variant);
-void AddMushroomRing(MushroomStamp& mushroomStamp, IntVec3 localCoords, int radius, unsigned char variant);
+void AddMushroomTrunk(MushroomStamp& mushroomStamp, IntVec3 localCoords, BlockID mushroomBlockType, int trunkHeight, unsigned char stemVariant);
+void AddMushroomLayer(MushroomStamp& mushroomStamp, IntVec3 localCoords, int radius, BlockID blockID, unsigned char capVariant, bool removeCorners = true);
+void AddMushroomRing(MushroomStamp& mushroomStamp, IntVec3 localCoords, int radius, BlockID blockID, unsigned char capVariant);
 
 //-------------------------------------------------------------------------
 MushroomStamp CreateRedMushroomStamp_Normal();

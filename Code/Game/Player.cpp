@@ -33,6 +33,8 @@ void Player::SubscribeFunctions()
 	g_engine->m_events->SubscribeEventCallbackFunction("setfov", Command_setfov);
 	g_engine->m_events->SubscribeEventCallbackFunction("wand", Command_wand);
 	g_engine->m_events->SubscribeEventCallbackFunction("clearhotbar", Command_clearhotbar);
+	g_engine->m_events->SubscribeEventCallbackFunction("tp", Command_teleport);
+	g_engine->m_events->SubscribeEventCallbackFunction("teleport", Command_teleport);
 }
 
 //-------------------------------------------------------------------------
@@ -415,27 +417,10 @@ void Player::OnCommand_setfov(EventArgs& args)
 void Player::OnCommand_wand(EventArgs& args)
 {
 	UNUSED(args);
-	// std::string rawText = args.GetValue("mode", "");
-	// if (rawText.empty())
-	// {
-	// 	g_engine->m_console->AddLine("Provide a mode for wand mode", DevConsole::COLOR_ERROR);
-	// 	g_engine->m_console->AddLine("Usage: wand mode=camerapos", DevConsole::COLOR_ERROR);
-	// 	g_engine->m_console->AddLine("Usage: wand mode=lookat", DevConsole::COLOR_ERROR);
-	// 	g_engine->m_console->AddLine("Usage: wand mode=off", DevConsole::COLOR_ERROR);
-	// 	return;
-	// }
-	// 
-	// if (rawText != "camerapos" && rawText != "lookat" && rawText != "off")
-	// {
-	// 	g_engine->m_console->AddLine("ERROR: Invalid wand mode", DevConsole::COLOR_ERROR);
-	// 	g_engine->m_console->AddLine("Usage: wand mode=camerapos", DevConsole::COLOR_ERROR);
-	// 	g_engine->m_console->AddLine("Usage: wand mode=lookat", DevConsole::COLOR_ERROR);
-	// 	g_engine->m_console->AddLine("Usage: wand mode=off", DevConsole::COLOR_ERROR);
-	// 	return;
-	// }
 
 	m_isWandMode = !m_isWandMode;
-	g_engine->m_console->AddLine("Wand mode: " + m_isWandMode ? "ON" : "OFF", DevConsole::COLOR_INFO_MINOR);
+	std::string wandModeOutput = m_isWandMode ? "ON" : "OFF";
+	g_engine->m_console->AddLine("Wand Mode: " + wandModeOutput, DevConsole::COLOR_INFO_MINOR);
 }
 
 //-------------------------------------------------------------------------
@@ -444,6 +429,22 @@ void Player::OnCommand_clearhotbar(EventArgs& args)
 	UNUSED(args);
 
 	m_inventorySystem->ClearHotbar();
+}
+
+//-------------------------------------------------------------------------
+void Player::OnCommand_teleport(EventArgs& args)
+{
+	if (!args.HasKey("x") || !args.HasKey("y") || !args.HasKey("z"))
+	{
+		g_engine->m_console->AddLine("You must add all coordinates to execute the teleport command", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	float x	= args.GetValue("x", 0.f);
+	float y	= args.GetValue("y", 0.f);
+	float z = args.GetValue("z", 0.f);
+
+	m_position = Vec3(x, y, z);
 }
 
 //-------------------------------------------------------------------------
@@ -517,6 +518,19 @@ bool Player::Command_clearhotbar(EventArgs& args)
 		return true;
 	}
 	g_player->OnCommand_clearhotbar(args);
+	return true;
+}
+
+//-------------------------------------------------------------------------
+bool Player::Command_teleport(EventArgs& args)
+{
+	if (!g_player)
+	{
+		g_engine->m_console->AddLine("ERROR: g_player is not initialized", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	g_player->OnCommand_teleport(args);
 	return true;
 }
 

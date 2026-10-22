@@ -7,6 +7,7 @@
 #include "Game/CactusStamp.hpp"
 #include "Game/ChunkState.hpp"
 #include "Game/Game.hpp"
+#include "Game/MushroomStamp.hpp"
 #include "Game/TreeStamp.hpp"
 #include "Game/WorldGenerationSettings.hpp"
 #include "Engine/Renderer/Renderer.hpp"
@@ -264,6 +265,7 @@ enum class BiomeType
 	NUM_BIOME_TYPES
 };
 
+#pragma region WorldGenerationCategories
 //-------------------------------------------------------------------------
 enum ContinentalnessCategory
 {
@@ -303,6 +305,7 @@ enum PeaksAndValleysCategory
 	HIGH,
 	PEAKS
 };
+#pragma endregion WorldGenerationCategories
 
 //-------------------------------------------------------------------------
 struct BiomeSurfaceRules
@@ -412,6 +415,12 @@ public:
 	void						GenerateCactiForChunk(WorldGenerationSettings const& settings);
 	void						PlaceCactusStamp(CactusStamp const& stamp, IntVec3 const& localBaseCoords);
 	int							GetRandomCactusHeight() const;
+
+	// Mushroom Generation Helper Functions
+	void						GenerateMushroomTreesForChunk(WorldGenerationSettings const& settings);
+	void						GenerateMushroomTreesFromOriginChunk(IntVec2 const& originChunkCoords, WorldGenerationSettings const& settings);
+	void						ApplyMushroomTreeStamp(MushroomStamp const& mushroomStamp, IntVec3 const& mushroomTreeOrigin);
+
 
 	// Verts Helper Functions
 	void						AddVertsForBlocksPerChunk();

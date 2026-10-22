@@ -134,6 +134,13 @@ private:
 	// Raycast Helper Functions
 	bool				InitializeVoxelRaycastStepInfo(Vec3 const& rayStart, Vec3 const& rayForwardNormal, VoxelRaycastStepInfo& stepInfo) const;
 	void				PerformNextVoxelRaycastStep(VoxelRaycastStepInfo& stepInfo, float& outHitT, Vec3& outImpactNormal) const;
+	
+	// Light Rebuild Functions
+	void ProcessDirtyLighting();
+	void ProcessNextDirtyLightBlock();
+	void MarkLightingDirty();
+	void UndirtyAllBlocksInChunk();
+	void MarkLightingDirtyIfNotOpaque();
 
 	// Skybox Helper Functions
 	AABB2				GetSkyboxTileUVs(int skyBoxTileX, int skyBoxTileY) const;

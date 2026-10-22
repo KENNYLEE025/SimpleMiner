@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 
 //-------------------------------------------------------------------------
 enum BlockID
@@ -94,7 +95,28 @@ public:
 	Block(BlockID blockData, unsigned char variant);
 	~Block();
 
+	uint8_t GetLightEmitted() const;
+	uint8_t GetIndoorLight() const;
+	uint8_t GetOutdoorLight() const;
+	void	SetBlockDefinition(uint8_t definition);
+	void	SetIndoorLight(uint8_t indoor);
+	void	SetOutdoorLight(uint8_t outdoor);
+	bool	IsSky() const;
+	void	SetSky(bool state);
+	bool	IsLightDirty() const;
+	void	SetLightDirty(bool state);
+	bool	IsOpaque() const;
+	void	SetOpaque(bool state);
+	bool	IsSolid() const;
+	void	SetSolid(bool state);
+	bool	IsVisible() const;
+	void	SetVisible(bool state);
+	void	InitializeFlags();
+
 public:
-	BlockID m_blockID = AIR;
-	unsigned char m_variant = 0;
+	BlockID m_blockID = AIR;		// Base ID
+	unsigned char m_variant = 0;	// Variant ID
+
+	uint8_t m_lighting = 0;			// 0-3 = Indoor bits, 4-7 = Outdoor bits
+	uint8_t m_flags = 0;			
 };
