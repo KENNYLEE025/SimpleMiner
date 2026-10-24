@@ -115,14 +115,19 @@ private:
 	float						m_selectionEditorZNear = 0.1f;
 	float						m_selectionEditorZFar = 1000.f;
 
-	// Selection Editor Mesh Rendering Variables
+	// Standard Block Rendering Variables
 	std::vector<VertexPCUTBN>	m_vertexes;
 	std::vector<unsigned int>	m_indexes;
-
-	// D3D11 Rendering Variables
 	VertexBuffer*				m_vertexBuffer = nullptr;
 	IndexBuffer*				m_indexBuffer = nullptr;
 	int							m_indexCount = 0;
+
+	// Grass Block Specific Rendering Variables
+	std::vector<VertexPCUTBN> m_grassOverlayVertexes;
+	std::vector<unsigned int> m_grassOverlayIndexes;
+	VertexBuffer* m_grassOverlayVertexBuffer = nullptr;
+	IndexBuffer* m_grassOverlayIndexBuffer = nullptr;
+	unsigned int m_grassOverlayIndexCount = 0;
 
 	BlockRaycastResult			m_blockRaycastResult;
 

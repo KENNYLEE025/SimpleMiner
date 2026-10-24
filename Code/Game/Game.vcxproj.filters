@@ -10,9 +10,6 @@
     <Filter Include="Gameplay\VoxelProperties">
       <UniqueIdentifier>{b4e369f2-3ada-4dd4-8444-d1bc58c499e9}</UniqueIdentifier>
     </Filter>
-    <Filter Include="DearImGUISystem">
-      <UniqueIdentifier>{9a2f7292-9652-4768-8ac4-adb7f483b099}</UniqueIdentifier>
-    </Filter>
     <Filter Include="RUN_FILES">
       <UniqueIdentifier>{65a8d555-96aa-4c12-8d96-e1904fef33ec}</UniqueIdentifier>
     </Filter>
@@ -43,14 +40,17 @@
     <Filter Include="Gameplay\StandaloneHeaders">
       <UniqueIdentifier>{7363bf61-f1a5-4a5c-8911-72a204f30ba9}</UniqueIdentifier>
     </Filter>
-    <Filter Include="DearImGUISystem\EditorSystem">
+    <Filter Include="EditorSystem">
       <UniqueIdentifier>{15684d38-c84b-456e-892e-83667c64979f}</UniqueIdentifier>
     </Filter>
-    <Filter Include="DearImGUISystem\EditorSystem\Systems">
+    <Filter Include="EditorSystem\Systems">
       <UniqueIdentifier>{6df78647-b582-498c-9a14-2da849855cce}</UniqueIdentifier>
     </Filter>
-    <Filter Include="DearImGUISystem\EditorSystem\Structs">
+    <Filter Include="EditorSystem\Structs">
       <UniqueIdentifier>{6028be16-e386-43a1-bb48-702f906f6394}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="EditorSystem\DearImGUISystem">
+      <UniqueIdentifier>{9a2f7292-9652-4768-8ac4-adb7f483b099}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -76,7 +76,7 @@
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClCompile>
     <ClCompile Include="ImGUISystem.cpp">
-      <Filter>DearImGUISystem</Filter>
+      <Filter>EditorSystem\DearImGUISystem</Filter>
     </ClCompile>
     <ClCompile Include="BlockIterator.cpp">
       <Filter>Gameplay\VoxelProperties</Filter>
@@ -85,16 +85,16 @@
       <Filter>Gameplay\Framework</Filter>
     </ClCompile>
     <ClCompile Include="ClipboardManager.cpp">
-      <Filter>DearImGUISystem\EditorSystem\Systems</Filter>
+      <Filter>EditorSystem\Systems</Filter>
     </ClCompile>
     <ClCompile Include="EditorSystem.cpp">
-      <Filter>DearImGUISystem\EditorSystem\Systems</Filter>
+      <Filter>EditorSystem\Systems</Filter>
     </ClCompile>
     <ClCompile Include="SelectionEditor.cpp">
-      <Filter>DearImGUISystem\EditorSystem\Systems</Filter>
+      <Filter>EditorSystem\Systems</Filter>
     </ClCompile>
     <ClCompile Include="SelectionManager.cpp">
-      <Filter>DearImGUISystem\EditorSystem\Systems</Filter>
+      <Filter>EditorSystem\Systems</Filter>
     </ClCompile>
     <ClCompile Include="VoxelRaycastUtils.cpp">
       <Filter>Gameplay\VoxelProperties</Filter>
@@ -118,13 +118,13 @@
       <Filter>Gameplay\StampGeneration</Filter>
     </ClCompile>
     <ClCompile Include="HistoryManager.cpp">
-      <Filter>DearImGUISystem\EditorSystem\Systems</Filter>
+      <Filter>EditorSystem\Systems</Filter>
     </ClCompile>
     <ClCompile Include="BlockDefinition.cpp">
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClCompile>
     <ClCompile Include="BlockSelection.hpp">
-      <Filter>DearImGUISystem\EditorSystem\Structs</Filter>
+      <Filter>EditorSystem\Structs</Filter>
     </ClCompile>
     <ClCompile Include="CactusStamp.cpp">
       <Filter>Gameplay\StampGeneration</Filter>
@@ -162,22 +162,22 @@
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClInclude>
     <ClInclude Include="ImGUISystem.hpp">
-      <Filter>DearImGUISystem</Filter>
+      <Filter>EditorSystem\DearImGUISystem</Filter>
     </ClInclude>
     <ClInclude Include="BlockIterator.hpp">
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClInclude>
     <ClInclude Include="ClipboardManager.hpp">
-      <Filter>DearImGUISystem\EditorSystem\Systems</Filter>
+      <Filter>EditorSystem\Systems</Filter>
     </ClInclude>
     <ClInclude Include="EditorSystem.hpp">
-      <Filter>DearImGUISystem\EditorSystem\Systems</Filter>
+      <Filter>EditorSystem\Systems</Filter>
     </ClInclude>
     <ClInclude Include="SelectionEditor.hpp">
-      <Filter>DearImGUISystem\EditorSystem\Systems</Filter>
+      <Filter>EditorSystem\Systems</Filter>
     </ClInclude>
     <ClInclude Include="SelectionManager.hpp">
-      <Filter>DearImGUISystem\EditorSystem\Systems</Filter>
+      <Filter>EditorSystem\Systems</Filter>
     </ClInclude>
     <ClInclude Include="VoxelRaycastUtils.hpp">
       <Filter>Gameplay\VoxelProperties</Filter>
@@ -198,7 +198,7 @@
       <Filter>Gameplay\StampGeneration</Filter>
     </ClInclude>
     <ClInclude Include="HistoryManager.hpp">
-      <Filter>DearImGUISystem\EditorSystem\Systems</Filter>
+      <Filter>EditorSystem\Systems</Filter>
     </ClInclude>
     <ClInclude Include="BlockMetadata.hpp">
       <Filter>Gameplay\StandaloneHeaders</Filter>

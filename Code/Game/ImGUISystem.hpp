@@ -1,16 +1,58 @@
 #pragma once
 
 #include "Game/Block.hpp"
+#include "Game/BlockState.hpp"
 
 #include "Engine/Core/Rgba8.hpp"
 #include "Engine/Math/AABB2.hpp"
+#include "Engine/Math/IntVec2.hpp"
 
 #include "ThirdParty/ImGui/imgui.h"
 
 #include <string>
+#include <vector>
 
 class Game;
 
+//-------------------------------------------------------------------------
+enum BlockLocalRotations
+{
+	BLOCK_FACE_NORTH = 0,
+	BLOCK_FACE_EAST,
+	BLOCK_FACE_SOUTH,
+	BLOCK_FACE_WEST,
+	BLOCK_FACE_TOP,
+	BLOCK_FACE_BOTTOM,
+
+	NUM_BLOCK_FACES
+};
+
+//-------------------------------------------------------------------------
+struct RulesetBlock
+{
+	BlockState m_blockState;
+
+	bool m_overrideMetadata = false;
+	bool m_overrideTint = false;
+
+	int m_localRotations[NUM_BLOCK_FACES] = {};
+};
+
+//-------------------------------------------------------------------------
+struct ReplacementRuleset
+{
+	RulesetBlock m_fromBlock;
+	RulesetBlock m_toBlock;
+};
+
+//-------------------------------------------------------------------------
+struct Ruleset
+{
+	char m_biomeName[128] = "";
+	std::vector<ReplacementRuleset> m_replacementRuleset;
+};
+
+//-------------------------------------------------------------------------
 class ImGUISystem
 {
 public:
@@ -26,12 +68,15 @@ public:
 	bool		WantsPointerCursor() const;
 
 private:
+	
+
 	void		InitializeFonts();
 
 	void		Update_ImGuiStyle();
 
-	// Hotbar Related Update Functions
 	void		Update_EditorUI();
+
+	// Menu Bar Helper Functions
 	void		Update_MainMenuBar();
 	void		Update_ImGUI_File();
 	void		Update_ImGUI_Edit();
@@ -45,6 +90,11 @@ private:
 	void		Update_ImGui_Inventory();
 	void		Update_ImGui_InventorySearch();
 
+	// Gameplay UI Update Functions
+	void		Update_ImGui_Rulesets();
+	void		Update_ImGui_ReplacementRuleset(ReplacementRuleset& replacementRuleset, int ruleIndex, ImTextureID textureID, IntVec2 const& atlasDimensions);
+	void		Update_ImGui_RulesetBlock(RulesetBlock& rulesetBlock, char const* label, ImTextureID textureID, IntVec2 const& atlasDimensions);
+	 
 	// Gameplay UI Update Functions
 	void		Update_GameplayUI();
 
@@ -78,6 +128,11 @@ public:
 
 public:
 	bool		m_isWorldGenerationSettingsEnabled = false;
+	
+	// Ruleset Variables
+	bool		m_isRulesetEditorEnabled = false;
+	std::vector<Ruleset> m_rulesets;
+	char m_rulesetNameBuffer[128] = {};
 
 private:
 	bool m_isDockerInitialized	= false;
@@ -89,4 +144,6 @@ private:
 	bool m_isSecondaryViewportHovered = false;
 
 	char m_inventorySearchBuffer[128] = {};						// Buffer from ImGUI for Search
+
+
 };

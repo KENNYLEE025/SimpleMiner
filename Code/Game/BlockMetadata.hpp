@@ -7,6 +7,7 @@
 //-------------------------------------------------------------------------
 enum BlockFaceRotation : uint8_t
 {
+	INVALID_ROTATION,
 	BLOCK_ROTATION_0,
 	BLOCK_ROTATION_90,
 	BLOCK_ROTATION_180,

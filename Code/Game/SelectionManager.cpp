@@ -947,6 +947,65 @@ void SelectionManager::OnCommand_rotate(EventArgs& args)
 }
 
 //-----------------------------------------------------------------------------------------------
+void SelectionManager::OnCommand_localrotate(EventArgs& args)
+{
+	if (!HasValidSelection())
+	{
+		g_engine->m_console->AddLine("ERROR: Make a selection first (pos1 and pos2) before using replace", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	if (!m_owner)
+	{
+		g_engine->m_console->AddLine("ERROR: EditorSystem is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	ClipboardManager* clipboardManager = m_owner->m_clipboardManager;
+	if (!clipboardManager)
+	{
+		g_engine->m_console->AddLine("ERROR: ClipboardManager is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+	if (!clipboardManager->HasClipboard())
+	{
+		g_engine->m_console->AddLine("ERROR: Provide a region and copy first before using flip", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	if (!args.HasKey("face"))
+	{
+		g_engine->m_console->AddLine("ERROR: Provide a face to rotate", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: localrotate face=w rotate=90", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Faces: n, e, s, w, t, b", DevConsole::COLOR_ERROR);
+	}
+
+	if (!args.HasKey("rotate"))
+	{
+		g_engine->m_console->AddLine("ERROR: Provide a value of a face to rotate", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: localrotate face=w rotate=90", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Faces: n, e, s, w, t, b", DevConsole::COLOR_ERROR);
+	}
+
+	unsigned char faceToRotate = (unsigned char)(std::tolower(args.GetValue("face", ' ')));
+	if (faceToRotate != 'n' && faceToRotate != 'e' && faceToRotate != 's' && faceToRotate != 'w' && faceToRotate != 't' && faceToRotate != 'b')
+	{
+		g_engine->m_console->AddLine("ERROR: Invalid face to rotate", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: localrotate face=w rotate=90", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Faces: n, e, s, w, t, b", DevConsole::COLOR_ERROR);
+	}
+
+	int rotationDegrees = args.GetValue("rotate", 0);
+	if (rotationDegrees % 90 != 0)
+	{
+		g_engine->m_console->AddLine("ERROR: Rotation must be a multiple of 90 degrees", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	LocalRotateFace(faceToRotate, rotationDegrees);
+}
+
+//-----------------------------------------------------------------------------------------------
 void SelectionManager::OnCommand_replace(EventArgs& args)
 {
 	if (!HasValidSelection())
@@ -1171,8 +1230,22 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 	}
 
 	ExtractSelection();
-
 	g_engine->m_console->AddLine(Stringf("Set selection to %s (%i block(s) affected)", blockToReplaceName.c_str(), replacedBlockCount), DevConsole::COLOR_INFO_MINOR);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::LocalRotateFace(unsigned char faceToRotate, int rotationDegrees)
+{
+	UNUSED(rotationDegrees);
+	switch (faceToRotate)
+	{
+		case 'n': break;
+		case 'e': break;
+		case 's': break;
+		case 'w': break;
+		case 't': break;
+		case 'b': break;
+	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1328,6 +1401,31 @@ bool SelectionManager::Command_rotate(EventArgs& args)
 	}
 
 	g_selectionManager->OnCommand_rotate(args);
+	return true;
+}
+
+//-----------------------------------------------------------------------------------------------
+bool SelectionManager::Command_localrotate(EventArgs& args)
+{
+	if (!g_selectionManager)
+	{
+		g_engine->m_console->AddLine("ERROR: g_selectionManager is not instantiated", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (!g_selectionManager->m_owner)
+	{
+		g_engine->m_console->AddLine("ERROR: Editor System not found", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (!g_selectionManager->m_owner->m_game)
+	{
+		g_engine->m_console->AddLine("ERROR: Game not found", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	g_selectionManager->OnCommand_localrotate(args);
 	return true;
 }
 

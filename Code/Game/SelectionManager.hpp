@@ -84,8 +84,12 @@ public:
 	void					OnCommand_selectioninfo();
 	void					OnCommand_flip(EventArgs& args);
 	void					OnCommand_rotate(EventArgs& args);
+	void					OnCommand_localrotate(EventArgs& args);
 	void					OnCommand_replace(EventArgs& args);
 	void					OnCommand_set(EventArgs& args);
+
+	// Rotation Helper Functions
+	void					LocalRotateFace(unsigned char faceToRotate, int rotationDegrees);
 
 	// Selection Debug Info
 	void					PrintVoxelVolumeSelection();
@@ -118,6 +122,7 @@ public:
 	static bool				Command_selectioninfo(EventArgs& args);
 	static bool				Command_flip(EventArgs& args);
 	static bool				Command_rotate(EventArgs& args);
+	static bool				Command_localrotate(EventArgs& args);
 	static bool				Command_replace(EventArgs& args);
 	static bool				Command_set(EventArgs& args);
 

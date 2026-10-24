@@ -32,6 +32,18 @@ SelectionEditor::~SelectionEditor()
 		delete m_indexBuffer;
 		m_indexBuffer = nullptr;
 	}
+
+	if (m_grassOverlayVertexBuffer)
+	{
+		delete m_grassOverlayVertexBuffer;
+		m_grassOverlayVertexBuffer = nullptr;
+	}
+
+	if (m_grassOverlayIndexBuffer)
+	{
+		delete m_grassOverlayIndexBuffer;
+		m_grassOverlayIndexBuffer;
+	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -528,6 +540,9 @@ void SelectionEditor::RebuildUserSelectionMesh()
 {
 	m_vertexes.clear();
 	m_indexes.clear();
+
+	m_grassOverlayVertexes.clear();
+	m_grassOverlayIndexes.clear();
 
 	if (!m_owner)		return;
 	if (!m_owner->m_game)	return;

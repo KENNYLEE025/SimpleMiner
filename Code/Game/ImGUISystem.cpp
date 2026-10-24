@@ -195,7 +195,7 @@ void ImGUISystem::Update_EditorUI()
 	Update_ImGUI_Docker_SecondaryViewport();
 
 	Update_ImGUI_WorldGenerationSettings();
-
+	Update_ImGui_Rulesets();
 }
 
 //-------------------------------------------------------------------------
@@ -393,7 +393,6 @@ void ImGUISystem::Update_ImGUI_Docker_Tools()
 
 	ImGui::End();
 }
-
 
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_Docker_History()
@@ -630,6 +629,205 @@ void ImGUISystem::Update_ImGui_InventorySearch()
 }
 
 //-----------------------------------------------------------------------------------------------
+void ImGUISystem::Update_ImGui_Rulesets()
+{
+	if (!m_isRulesetEditorEnabled)					return;
+	if (!m_owner)									return;
+	if (!m_owner->m_world)							return;
+	if (!m_owner->m_world->m_spritesheetTexture)	return;
+	
+	SpriteSheet* spriteSheet = m_owner->m_world->m_spriteSheet;
+	if (!spriteSheet)								return;
+
+	IntVec2 atlasDimensions = IntVec2(spriteSheet->GetSpritesPerRow(), spriteSheet->GetSpritesPerColumn());
+	Texture const& atlasTexture = spriteSheet->GetTexture();
+	ID3D11ShaderResourceView* shaderResourceView = atlasTexture.GetShaderResourceView();
+	if (!shaderResourceView)							return;
+	
+	ImTextureID textureID = (ImTextureID)(intptr_t)shaderResourceView;
+
+	ImGui::SetNextWindowSize(ImVec2(1100.f, 800.f), ImGuiCond_FirstUseEver);
+
+	if (!ImGui::Begin("Rulesets", &m_isRulesetEditorEnabled))
+	{
+		ImGui::End();
+		return;
+	}
+
+	if (ImGui::BeginCombo("##RulesetActions", "Revert"))
+	{
+		if (ImGui::Selectable("Reset Ruleset Changes"))
+		{
+			// TODO: Restore the last saved ruleset configuration.
+		}
+
+		ImGui::EndCombo();
+	}
+	ImGui::SeparatorText("Biome Types");
+
+	ImGui::SetNextItemWidth(350.f);
+	ImGui::InputTextWithHint("##RulesetName", "Biome Name...", m_rulesetNameBuffer, sizeof(m_rulesetNameBuffer));
+
+	ImGui::SameLine();
+
+	if (ImGui::Button(ICON_FA_PLUS "##AddRuleset"))
+	{
+		if (m_rulesetNameBuffer[0] != '\0')
+		{
+			Ruleset ruleset;
+			strncpy_s(ruleset.m_biomeName, sizeof(ruleset.m_biomeName), m_rulesetNameBuffer, _TRUNCATE);
+			ruleset.m_replacementRuleset.push_back(ReplacementRuleset());
+
+			m_rulesets.push_back(ruleset);
+			m_rulesetNameBuffer[0] = '\0';
+		}
+	}
+
+	ImGui::Separator();
+
+	for (int rulesetIndex = 0; rulesetIndex < (int)m_rulesets.size(); rulesetIndex++)
+	{
+		Ruleset& ruleset = m_rulesets[rulesetIndex];
+		ImGui::PushID(rulesetIndex);
+
+		if (ImGui::CollapsingHeader(ruleset.m_biomeName, ImGuiTreeNodeFlags_DefaultOpen))
+		{
+			for (int ruleIndex = 0; ruleIndex < (int)ruleset.m_replacementRuleset.size(); ruleIndex++)
+			{
+				ReplacementRuleset& replacementRuleset = ruleset.m_replacementRuleset[ruleIndex];
+				Update_ImGui_ReplacementRuleset(replacementRuleset, ruleIndex, textureID, atlasDimensions);
+			}
+
+			if (ImGui::Button(ICON_FA_PLUS " Add Replacement"))
+			{
+				ruleset.m_replacementRuleset.push_back(ReplacementRuleset());
+			}
+		}
+
+		ImGui::PopID();
+	}
+
+	ImGui::End();
+}
+
+//-----------------------------------------------------------------------------------------------
+void ImGUISystem::Update_ImGui_ReplacementRuleset(ReplacementRuleset& replacementRuleset, int ruleIndex, ImTextureID textureID, IntVec2 const& atlasDimensions)
+{
+	ImGui::PushID(ruleIndex);
+
+	if (ImGui::BeginTable("##ReplacementRuleset", 2, ImGuiTableFlags_Borders | ImGuiTableFlags_SizingStretchSame))
+	{
+		ImGui::TableNextRow();
+
+		ImGui::TableSetColumnIndex(0);
+		ImGui::SeparatorText("From");
+		Update_ImGui_RulesetBlock(replacementRuleset.m_fromBlock, "From", textureID, atlasDimensions);
+
+		ImGui::TableSetColumnIndex(1);
+		ImGui::SeparatorText("To");
+		Update_ImGui_RulesetBlock(replacementRuleset.m_toBlock, "To", textureID, atlasDimensions);
+
+		ImGui::EndTable();
+	}
+
+	ImGui::PopID();
+}
+
+//-----------------------------------------------------------------------------------------------
+void ImGUISystem::Update_ImGui_RulesetBlock(RulesetBlock& rulesetBlock, char const* label, ImTextureID textureID, IntVec2 const& atlasDimensions)
+{
+	ImGui::PushID(label);
+
+	BlockState& blockState = rulesetBlock.m_blockState;
+	BlockID blockID = (BlockID)blockState.m_blockID;
+	unsigned char variant = blockState.m_variant;
+
+	std::string blockName = GetBlockDisplayName(blockID, variant);
+
+	ImGui::Button("##RulesetBlockIcon", ImVec2(100.f, 100.f));
+
+	ImVec2 buttonMins = ImGui::GetItemRectMin();
+	ImVec2 buttonMaxs = ImGui::GetItemRectMax();
+	ImVec2 iconCenter = ImVec2((buttonMins.x + buttonMaxs.x) * 0.5f, (buttonMins.y + buttonMaxs.y) * 0.5f);
+
+	DrawImGuiInventoryBlock(textureID, atlasDimensions, blockID, variant, iconCenter, 35.f);
+
+	if (ImGui::IsItemClicked())
+	{
+		ImGui::OpenPopup("BlockPicker");
+	}
+
+	ImGui::SameLine();
+
+	ImGui::BeginGroup();
+	ImGui::Text("%s", blockName.c_str());
+	ImGui::Text("ID: %i:%i", (int)blockState.m_blockID, (int)blockState.m_variant);
+	ImGui::EndGroup();
+
+	if (ImGui::BeginPopup("BlockPicker"))
+	{
+		int selectedBlockID = (int)blockState.m_blockID;
+		int selectedVariant = (int)blockState.m_variant;
+
+		ImGui::InputInt("Block ID", &selectedBlockID);
+		ImGui::InputInt("Variant", &selectedVariant);
+
+		if (selectedBlockID >= 0 && selectedBlockID <= 255 && selectedVariant >= 0 && selectedVariant <= 255)
+		{
+			if (BlockDefinition::GetByID((BlockID)selectedBlockID))
+			{
+				blockState.m_blockID = (BlockID)selectedBlockID;
+				blockState.m_variant = (unsigned char)selectedVariant;
+			}
+		}
+
+		ImGui::EndPopup();
+	}
+
+	if (ImGui::CollapsingHeader("Advanced"))
+	{
+		ImGui::Checkbox("Metadata Override", &rulesetBlock.m_overrideMetadata);
+
+		if (rulesetBlock.m_overrideMetadata)
+		{
+			ImGui::Checkbox("Override Tint", &rulesetBlock.m_overrideTint);
+			if (rulesetBlock.m_overrideTint)
+			{
+				float tintColor[4] = { 0.f, 0.f, 0.f, 0.f };
+				ImGui::ColorEdit4("Tint Color", tintColor);
+			}
+
+			ImGui::SeparatorText("Local Rotation");
+
+			char const* faceNames[NUM_BLOCK_FACES] = { "North", "East", "South", "West", "Top", "Bottom" };
+			char const* rotationNames[] = { "0", "90", "180", "270" };
+
+			for (int faceIndex = 0; faceIndex < NUM_BLOCK_FACES; faceIndex++)
+			{
+				ImGui::PushID(faceIndex);
+
+				ImGui::Text("%s", faceNames[faceIndex]);
+				ImGui::SameLine(170.f);
+
+				ImGui::SetNextItemWidth(160.f);
+
+				int rotationIndex = rulesetBlock.m_localRotations[faceIndex] / 90;
+				if (rotationIndex < 0 || rotationIndex > 3) rotationIndex = 0;
+
+				if (ImGui::Combo("##LocalRotation", &rotationIndex, rotationNames, 4))
+				{
+					rulesetBlock.m_localRotations[faceIndex] = rotationIndex * 90;
+				}
+
+				ImGui::PopID();
+			}
+		}
+	}
+
+	ImGui::PopID();
+}
+
+//-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_MainMenuBar()
 {
 	if (!ImGui::BeginMainMenuBar())		return;
@@ -758,6 +956,10 @@ void ImGUISystem::Update_ImGUI_Window()
 		if (ImGui::MenuItem(ICON_FA_GLOBE " World Generation Settings"))
 		{
 			m_isWorldGenerationSettingsEnabled = !m_isWorldGenerationSettingsEnabled;
+		}
+		if (ImGui::MenuItem(ICON_FA_CLIPBOARD_LIST " Rulesets"))
+		{
+			m_isRulesetEditorEnabled = !m_isRulesetEditorEnabled;
 		}
 
 		ImGui::EndMenu();
@@ -908,6 +1110,13 @@ void ImGUISystem::Update_ImGUI_WorldGenerationSettings()
 		ImGui::InputInt("Sea Level", &settings.m_seaLevel, INT_STEP);
 		ImGui::Checkbox("Block Replacement Enabled", &settings.m_isBlockReplacementEnabled);
 		ImGui::Checkbox("Tree Generation Enabled", &settings.m_isTreeGenerationEnabled);
+	}
+
+	ImGui::Separator();
+
+	if (ImGui::Button("Regenerate World"))
+	{ 
+		m_owner->RegenerateWorld();
 	}
 
 	ImGui::PopItemWidth();

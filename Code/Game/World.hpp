@@ -130,6 +130,8 @@ private:
 	void				RemoveFarQueuedMeshRebuilds(Vec2 const& playerPositionXY);
 	void				BuildQueuedChunkMeshes(Vec2 const& playerPositionXY);
 	void				RemoveChunkFromMeshRebuildQueue(IntVec2 const& chunkCoords);
+	void				MarkBlockAndNeighborMeshesDirty(BlockIterator const& blockIterator);
+
 
 	// Raycast Helper Functions
 	bool				InitializeVoxelRaycastStepInfo(Vec3 const& rayStart, Vec3 const& rayForwardNormal, VoxelRaycastStepInfo& stepInfo) const;

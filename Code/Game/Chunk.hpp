@@ -523,12 +523,12 @@ public:
 	std::vector<VertexPCUTBN>	m_debugVertexes;
 	std::vector<unsigned int>	m_debugIndexes;
 
-	VertexBuffer* m_vertexBuffer = nullptr;
-	IndexBuffer* m_indexBuffer = nullptr;
+	VertexBuffer*				m_vertexBuffer = nullptr;
+	IndexBuffer*				m_indexBuffer = nullptr;
 	int							m_indexCount = 0;
 
-	VertexBuffer* m_debugVertexBuffer = nullptr;
-	IndexBuffer* m_debugIndexBuffer = nullptr;
+	VertexBuffer*				m_debugVertexBuffer = nullptr;
+	IndexBuffer*				m_debugIndexBuffer = nullptr;
 	int							m_debugIndexCount = 0;
 
 private:

@@ -898,8 +898,6 @@ void Game::RenderLocalViewport(AABB2 const& viewport) const
 	if (!selectionEditor)				return;
 	if (!selectionEditor->HasSelection())	return;
 
-	// RenderViewportBackground(viewport);
-
 	selectionEditor->SetSelectionEditorViewport(viewport);
 	Camera& camera = selectionEditor->GetCamera();
 

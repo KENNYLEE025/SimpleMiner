@@ -592,7 +592,7 @@ bool World::SetBlockState(IntVec3 const& globalCoords, BlockState const& blockSt
 		chunk->RemoveBlockMetadata(blockIterator.m_index);
 	}
 
-	chunk->m_isDirtyChunk = true;
+	MarkBlockAndNeighborMeshesDirty(blockIterator);
 	chunk->m_needsSaving = true;
 
 	return true;
@@ -716,7 +716,7 @@ void World::SetBlockAtGlobalCoords(IntVec3 const& globalCoords, BlockID blocKID)
 	Chunk* chunk = iterator.m_chunk;
 	if (!chunk)		return;
 
-	chunk->m_isDirtyChunk = true;
+	MarkBlockAndNeighborMeshesDirty(iterator);
 	chunk->m_needsSaving = true;
 }
 
@@ -1137,6 +1137,26 @@ void World::RemoveChunkFromMeshRebuildQueue(IntVec2 const& chunkCoords)
 			m_chunkCoordsQueuedForMeshRebuild.erase(m_chunkCoordsQueuedForMeshRebuild.begin() + index);
 		}
 	}
+}
+
+//-------------------------------------------------------------------------
+void World::MarkBlockAndNeighborMeshesDirty(BlockIterator const& blockIterator)
+{
+	Chunk* chunk = blockIterator.m_chunk;
+	if (!chunk)									return;
+
+	int index = blockIterator.m_index;
+	if (index < 0 || index >= BLOCKS_PER_CHUNK) return;
+
+	chunk->m_isDirtyChunk = true;
+
+	int x = index & CHUNK_MASK_X;
+	int y = (index & CHUNK_MASK_Y) >> CHUNK_BITS_X;
+
+	if (x == CHUNK_MAX_X && chunk->m_eastNeighbor != nullptr)		chunk->m_eastNeighbor->m_isDirtyChunk = true;
+	if (x == 0 && chunk->m_westNeighbor != nullptr)					chunk->m_westNeighbor->m_isDirtyChunk = true;
+	if (y == CHUNK_MAX_Y && chunk->m_northNeighbor != nullptr)		chunk->m_northNeighbor->m_isDirtyChunk = true;
+	if (y == 0 && chunk->m_southNeighbor != nullptr)				chunk->m_southNeighbor->m_isDirtyChunk = true;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
