@@ -84,6 +84,8 @@ enum BlockID
 	// Custom block IDs
 	STRIPPED_LOG = 253,
 	DEEPSLATE = 254,
+
+	LAST_BLOCK = DEEPSLATE
 };
 
 //-------------------------------------------------------------------------

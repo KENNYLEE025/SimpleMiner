@@ -52,6 +52,9 @@
     <Filter Include="EditorSystem\DearImGUISystem">
       <UniqueIdentifier>{9a2f7292-9652-4768-8ac4-adb7f483b099}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Gameplay\VoxelRenderingUtils">
+      <UniqueIdentifier>{0569c740-ff01-4a50-bd47-c09718294513}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="App.cpp">
@@ -131,6 +134,12 @@
     </ClCompile>
     <ClCompile Include="MushroomStamp.cpp">
       <Filter>Gameplay\StampGeneration</Filter>
+    </ClCompile>
+    <ClCompile Include="BlockRenderingUtils.cpp">
+      <Filter>Gameplay\VoxelRenderingUtils</Filter>
+    </ClCompile>
+    <ClCompile Include="BiomeType.cpp">
+      <Filter>Gameplay\StandaloneHeaders</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -217,6 +226,12 @@
     </ClInclude>
     <ClInclude Include="MushroomStamp.hpp">
       <Filter>Gameplay\StampGeneration</Filter>
+    </ClInclude>
+    <ClInclude Include="BiomeType.hpp">
+      <Filter>Gameplay\StandaloneHeaders</Filter>
+    </ClInclude>
+    <ClInclude Include="BlockRenderingUtils.hpp">
+      <Filter>Gameplay\VoxelRenderingUtils</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

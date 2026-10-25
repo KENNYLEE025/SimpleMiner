@@ -190,9 +190,11 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="App.cpp" />
+    <ClCompile Include="BiomeType.cpp" />
     <ClCompile Include="Block.cpp" />
     <ClCompile Include="BlockDefinition.cpp" />
     <ClCompile Include="BlockIterator.cpp" />
+    <ClCompile Include="BlockRenderingUtils.cpp" />
     <ClCompile Include="BlockSelection.hpp" />
     <ClCompile Include="CactusStamp.cpp" />
     <ClCompile Include="Chunk.cpp" />
@@ -218,11 +220,13 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="App.hpp" />
+    <ClInclude Include="BiomeType.hpp" />
     <ClInclude Include="Block.hpp" />
     <ClInclude Include="BlockDefinition.hpp" />
     <ClInclude Include="BlockIterator.hpp" />
     <ClInclude Include="BlockMetadata.hpp" />
     <ClInclude Include="BlockRaycastResult.hpp" />
+    <ClInclude Include="BlockRenderingUtils.hpp" />
     <ClInclude Include="BlockState.hpp" />
     <ClInclude Include="CactusStamp.hpp" />
     <ClInclude Include="Chunk.hpp" />

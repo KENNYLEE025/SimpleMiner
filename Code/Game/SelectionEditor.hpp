@@ -1,8 +1,9 @@
 #pragma once
 
-#include "Game/BlockSelection.hpp"
 
+#include "Game/BiomeType.hpp"
 #include "Game/BlockDefinition.hpp"
+#include "Game/BlockSelection.hpp"
 #include "Game/BlockRaycastResult.hpp"
 #include "Engine/Core/EventSystem.hpp"
 #include "Engine/Core/Vertex.hpp"
@@ -84,8 +85,7 @@ public:
 
 	// Mesh Helper Functions
 	void					RebuildUserSelectionMesh();
-	void					AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDefinition const& blockDefinition, unsigned char blockVariant, int spriteSheetDimensionsX, int spriteSheetDimensionsY, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
-	void					AddSelectionBlockFaces(AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
+	void					AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDefinition const& blockDefinition, unsigned char blockVariant, int spriteSheetDimensionsX, int spriteSheetDimensionsY, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, BlockState const& blockState, IntVec3 const& sourceCoords);
 
 	SelectionChangeType		GetChangeType(int blockIndex)	const;
 	Rgba8					GetColorFromChange(SelectionChangeType selectionChangeType) const;
@@ -102,12 +102,13 @@ public:
 	static bool				Command_revertchanges(EventArgs& args);
 
 private:
-	EditorSystem*			m_owner = nullptr;
+	EditorSystem*				m_owner = nullptr;
 
 	// Block Selection Variables
-	BlockSelection m_blockSelection;
-	BlockSelection m_originalBlockSelection;
+	BlockSelection				m_blockSelection;
+	BlockSelection				m_originalBlockSelection;
 
+	std::vector<BiomeType>		m_sourceBiomes;
 	bool m_hasSelection = false;
 
 	// Default selection editor's camera's perspective view (should be the same as Player)
@@ -123,18 +124,18 @@ private:
 	int							m_indexCount = 0;
 
 	// Grass Block Specific Rendering Variables
-	std::vector<VertexPCUTBN> m_grassOverlayVertexes;
-	std::vector<unsigned int> m_grassOverlayIndexes;
-	VertexBuffer* m_grassOverlayVertexBuffer = nullptr;
-	IndexBuffer* m_grassOverlayIndexBuffer = nullptr;
-	unsigned int m_grassOverlayIndexCount = 0;
+	std::vector<VertexPCUTBN>	m_grassOverlayVertexes;
+	std::vector<unsigned int>	m_grassOverlayIndexes;
+	VertexBuffer*				m_grassOverlayVertexBuffer = nullptr;
+	IndexBuffer*				m_grassOverlayIndexBuffer = nullptr;
+	unsigned int				m_grassOverlayIndexCount = 0;
 
 	BlockRaycastResult			m_blockRaycastResult;
 
-	bool m_isMeshDirty = true;
+	bool						m_isMeshDirty = true;
 
 	// Camera Properties
-	Vec3			m_position;
-	EulerAngles		m_orientation;
-	Camera			m_camera;
+	Vec3						m_position;
+	EulerAngles					m_orientation;
+	Camera						m_camera;
 };

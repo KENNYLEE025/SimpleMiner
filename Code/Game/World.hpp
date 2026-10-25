@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "Game/BlockRaycastResult.hpp"
+#include "Game/BlockDefinition.hpp"
 #include "Game/BlockState.hpp"
 #include "Game/Chunk.hpp"
 #include "Game/Player.hpp"

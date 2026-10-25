@@ -1,12 +1,10 @@
 ﻿#pragma once
 
+#include "Game/BiomeType.hpp"
 #include "Game/Block.hpp"
-#include "Game/BlockDefinition.hpp"
-#include "Game/BlockIterator.hpp"
 #include "Game/BlockMetadata.hpp"
 #include "Game/CactusStamp.hpp"
 #include "Game/ChunkState.hpp"
-#include "Game/Game.hpp"
 #include "Game/MushroomStamp.hpp"
 #include "Game/TreeStamp.hpp"
 #include "Game/WorldGenerationSettings.hpp"
@@ -56,12 +54,12 @@ constexpr float			COAL_CHANCE = 0.05f;
 constexpr float			IRON_CHANCE = 0.02f;
 constexpr float			GOLD_CHANCE = 0.005f;
 constexpr float			DIAMOND_CHANCE = 0.0001f;
-constexpr int			OBSIDIAN_Z = 1;
-constexpr int			LAVA_Z = 0;
+constexpr int			LAYER_1 = 1;
+constexpr int			BEDROCK_Z = 0;
 
 //---------------------------------------------------------------------------------------------------------------------------------
 // Chunk File Version Variables
-constexpr uint8_t		CHUNK_FILE_VERSION = 2;
+constexpr uint8_t		CHUNK_FILE_VERSION = 3;
 constexpr int			CHUNK_FILE_HEADER_SIZE = 8;
 
 //---------------------------------------------------------------------------------------------------------------------------------
@@ -173,97 +171,6 @@ constexpr float CACTUS_TWO_BLOCK_CHANCE = 5.f / 18.f;
 constexpr float CACTUS_THREE_BLOCK_CHANCE = 2.f / 18.f;
 
 #pragma endregion DefaultTerrainGeneration
-
-//-------------------------------------------------------------------------
-enum class BiomeType
-{
-	UNKNOWN,
-
-	// Oceans
-	OCEAN,
-	COLD_OCEAN,
-	LUKEWARM_OCEAN,
-	WARM_OCEAN,
-	FROZEN_OCEAN,
-
-	DEEP_OCEAN,
-	DEEP_COLD_OCEAN,
-	DEEP_LUKEWARM_OCEAN,
-	DEEP_FROZEN_OCEAN,
-
-	// Rivers / Shores
-	RIVER,
-	FROZEN_RIVER,
-
-	BEACH,
-	SNOWY_BEACH,
-	STONY_SHORE,
-
-	// Plains
-	PLAINS,
-	SUNFLOWER_PLAINS,
-	SNOWY_PLAINS,
-	ICE_SPIKES,
-
-	// Forests
-	FOREST,
-	FLOWER_FOREST,
-	BIRCH_FOREST,
-	OLD_GROWTH_BIRCH_FOREST,
-	DARK_FOREST,
-	CHERRY_GROVE,
-	PALE_GARDEN,
-
-	// Taiga
-	TAIGA,
-	SNOWY_TAIGA,
-	OLD_GROWTH_PINE_TAIGA,
-	OLD_GROWTH_SPRUCE_TAIGA,
-
-	// Jungle
-	JUNGLE,
-	SPARSE_JUNGLE,
-	BAMBOO_JUNGLE,
-
-	// Swamps
-	SWAMP,
-	MANGROVE_SWAMP,
-
-	// Savanna
-	SAVANNA,
-	SAVANNA_PLATEAU,
-	WINDSWEPT_SAVANNA,
-
-	// Desert / Badlands
-	DESERT,
-	BADLANDS,
-	WOODED_BADLANDS,
-	ERODED_BADLANDS,
-
-	// Windswept terrain
-	WINDSWEPT_HILLS,
-	WINDSWEPT_FOREST,
-	WINDSWEPT_GRAVELLY_HILLS,
-
-	// Mountain biomes
-	MEADOW,
-	GROVE,
-	SNOWY_SLOPES,
-
-	JAGGED_PEAKS,
-	FROZEN_PEAKS,
-	STONY_PEAKS,
-
-	// Special
-	MUSHROOM_FIELDS,
-
-	// Cave biomes
-	LUSH_CAVES,
-	DRIPSTONE_CAVES,
-	DEEP_DARK,
-
-	NUM_BIOME_TYPES
-};
 
 #pragma region WorldGenerationCategories
 //-------------------------------------------------------------------------
@@ -400,6 +307,7 @@ public:
 	void						GenerateBlocksForChunk_Alpha(IntVec2 chunkCoords);
 	void						GenerateBlocksForChunk_Superflat(IntVec2 chunkCoords);
 	void						GenerateBlocksForChunk_Default(IntVec2 chunkCoords, WorldGenerationSettings const& settings);
+	BlockID						GetGeneratedOreValues(float oreNoise);
 	void						GenerateBlocksForChunk_Legacy(IntVec2 chunkCoords);
 
 	TerrainColumnData			GenerateTerrainColumnData(int globalX, int globalY, WorldGenerationSettings const& settings);
@@ -433,13 +341,13 @@ public:
 	bool						IsChunkNamingConventionValid(std::vector<uint8_t> const& buffer) const;
 
 	// Metadata Helper Functions
-	BlockMetadata*				GetBlockMetaData(int blockIndex);
-	BlockMetadata const*		GetBlockMetadata(int blockIndex) const;
-	BlockMetadata&				GetOrCreateBlockMetadata(int blockIndex);
+	BlockMetadata* GetBlockMetaData(int blockIndex);
+	BlockMetadata const* GetBlockMetadata(int blockIndex) const;
+	BlockMetadata& GetOrCreateBlockMetadata(int blockIndex);
 
 	// Terrain Column Data Helper Functions
-	TerrainColumnData const*	GetTerrainColumnData(IntVec3 const& globalCoords) const;
-	std::string					GetBiomeNameFromBiomeType(BiomeType biomeType) const;
+	TerrainColumnData const* GetTerrainColumnData(IntVec3 const& globalCoords) const;
+	// std::string					GetBiomeNameFromBiomeType(BiomeType biomeType) const;
 
 	IntVec2						GetBiomeColormapCoords(float temperature, float downfall) const;
 	IntVec2						GetFoliageColormapCoords(BiomeType biomeType) const;
@@ -450,6 +358,10 @@ public:
 	bool						RemoveBlockMetadata(int blockIndex);
 
 private:
+	// Chunk Serialization Helpers
+	static void AppendChunkUInt(std::vector<uint8_t>& buffer, uint32_t value);
+	static bool ReadChunkUInt(std::vector<uint8_t> const& buffer, int& offset, uint32_t& value);
+
 	// Terrain Helper Functions
 	ContinentalnessCategory		GetContinentalnessCategory(float rawContinentalnessValue);
 	ErosionCategory				GetErosionCategory(float rawErosionValue);
@@ -468,6 +380,7 @@ private:
 	BiomeType					GetSnowyOrStonyPeakBiome(TemperatureCategory temperatureCategory);
 
 	// Color Helper Functions
+	void						ResolveBlockTints(Block const& block, BiomeType biomeType, BlockMetadata const* blockMetadata, Rgba8& baseTint, Rgba8& topTint, Rgba8& grassTint) const;
 	float						GetDownfallValueFromBiome(BiomeType biomeType) const;
 	float						GetTemperatureValueFromBiome(BiomeType biomeType) const;
 	Rgba8						GetFoliageColorFromBiome(BiomeType biomeType) const;
@@ -481,16 +394,10 @@ private:
 	int							GetIndexFromBlockCoords(IntVec3 const& coords) const;
 
 	// Adding Chunk Verts
-	void						AddBlocksForChunk_Legacy(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block,
-		AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox, Rgba8 const& tint = Rgba8::WHITE);
-	void						AddBlocksForChunk_Default(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block,
-		AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox,
-		bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
-	void						AddBlocksForChunk_PerFace(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block,
-		AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox,
-		bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, Rgba8 const& baseTint = Rgba8::WHITE, Rgba8 const& topTint = Rgba8::WHITE);
-	void						AddGrassSideOverlayVerts(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block,
-		bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, Rgba8 const& tint);
+	void						AddBlocksForChunk_Legacy(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox, Rgba8 const& tint = Rgba8::WHITE);
+	void						AddBlocksForChunk_Default(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& sideTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide);
+	void						AddBlocksForChunk_PerFace(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, Rgba8 const& baseTint = Rgba8::WHITE, Rgba8 const& topTint = Rgba8::WHITE);
+	void						AddGrassSideOverlayVerts(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, Rgba8 const& tint);
 
 	// Chunk Outline Verts Helper Functions
 	void						AddOutlineAABB3VertsForChunk(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block);
@@ -523,12 +430,12 @@ public:
 	std::vector<VertexPCUTBN>	m_debugVertexes;
 	std::vector<unsigned int>	m_debugIndexes;
 
-	VertexBuffer*				m_vertexBuffer = nullptr;
-	IndexBuffer*				m_indexBuffer = nullptr;
+	VertexBuffer* m_vertexBuffer = nullptr;
+	IndexBuffer* m_indexBuffer = nullptr;
 	int							m_indexCount = 0;
 
-	VertexBuffer*				m_debugVertexBuffer = nullptr;
-	IndexBuffer*				m_debugIndexBuffer = nullptr;
+	VertexBuffer* m_debugVertexBuffer = nullptr;
+	IndexBuffer* m_debugIndexBuffer = nullptr;
 	int							m_debugIndexCount = 0;
 
 private:

@@ -1,6 +1,9 @@
 #include "Game/SelectionEditor.hpp"
 
+#include "Game/BlockRenderingUtils.hpp"
 #include "Game/BlockState.hpp"
+#include "Game/Chunk.hpp"
+#include "Game/EditorSystem.hpp"
 #include "Game/Player.hpp"
 #include "Engine/Core/EngineCommon.hpp"
 #include "Engine/Core/Engine.hpp"
@@ -42,7 +45,7 @@ SelectionEditor::~SelectionEditor()
 	if (m_grassOverlayIndexBuffer)
 	{
 		delete m_grassOverlayIndexBuffer;
-		m_grassOverlayIndexBuffer;
+		m_grassOverlayIndexBuffer = nullptr;
 	}
 }
 
@@ -139,7 +142,13 @@ void SelectionEditor::Render() const
 	if (!world)		return;
 
 	g_engine->m_renderer->BindTexture(world->m_spritesheetTexture);
+	g_engine->m_renderer->SetBlendMode(BlendMode::ALPHA);
+	g_engine->m_renderer->SetDepthMode(DepthMode::READ_WRITE_LESS_EQUAL);
 	g_engine->m_renderer->DrawIndexedVertexBuffer(m_vertexBuffer, m_indexBuffer, m_indexCount);
+	g_engine->m_renderer->SetBlendMode(BlendMode::ALPHA);
+	g_engine->m_renderer->SetDepthMode(DepthMode::READ_ONLY_LESS_EQUAL);
+	if (m_grassOverlayVertexBuffer && m_grassOverlayIndexBuffer && m_grassOverlayIndexCount > 0) g_engine->m_renderer->DrawIndexedVertexBuffer(m_grassOverlayVertexBuffer, m_grassOverlayIndexBuffer, m_grassOverlayIndexCount);
+	g_engine->m_renderer->SetDepthMode(DepthMode::READ_WRITE_LESS_EQUAL);
 }
 
 //---------------------------o-----------------------------------------------------------------------------------------------------------------------
@@ -189,7 +198,7 @@ bool SelectionEditor::HasUncommittedChanges() const
 	int editedUserSelectionCount = (int)m_blockSelection.m_blockProperties.size();
 	int originalUserSelectionCount = (int)m_originalBlockSelection.m_blockProperties.size();
 	if (editedUserSelectionCount != originalUserSelectionCount)		return true;
-	
+
 	for (int blockIndex = 0; blockIndex < editedUserSelectionCount; blockIndex++)
 	{
 		if (GetChangeType(blockIndex) != SELECTION_CHANGE_NONE)
@@ -284,6 +293,18 @@ void SelectionEditor::RevertChanges()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::SetSelection(BlockSelection const& blockSelection)
 {
+	m_sourceBiomes.assign(blockSelection.m_dimensions.x * blockSelection.m_dimensions.y, BiomeType::PLAINS);
+	World* world = m_owner && m_owner->m_game ? m_owner->m_game->m_world : nullptr;
+	for (int y = 0; world && y < blockSelection.m_dimensions.y; y++)
+	{
+		for (int x = 0; x < blockSelection.m_dimensions.x; x++)
+		{
+			IntVec3 source = blockSelection.m_sourceWorldMins + IntVec3(x, y, 0);
+			Chunk* chunk = world->GetChunkAtCoords(Chunk::GetChunkCoords(source));
+			TerrainColumnData const* column = chunk ? chunk->GetTerrainColumnData(source) : nullptr;
+			if (column) m_sourceBiomes[y * blockSelection.m_dimensions.x + x] = column->m_biomeType;
+		}
+	}
 	m_originalBlockSelection = blockSelection;
 	m_blockSelection = blockSelection;
 
@@ -310,6 +331,12 @@ void SelectionEditor::ClearSelection()
 	}
 
 	m_indexCount = 0;
+	delete m_grassOverlayVertexBuffer;
+	delete m_grassOverlayIndexBuffer;
+	m_grassOverlayVertexBuffer = nullptr;
+	m_grassOverlayIndexBuffer = nullptr;
+	m_grassOverlayIndexCount = 0;
+	m_sourceBiomes.clear();
 
 	m_blockSelection = BlockSelection();
 	m_originalBlockSelection = BlockSelection();
@@ -317,6 +344,8 @@ void SelectionEditor::ClearSelection()
 	m_vertexes.clear();
 	m_indexes.clear();
 
+	m_grassOverlayVertexes.clear();
+	m_grassOverlayIndexes.clear();
 	m_hasSelection = false;
 	m_isMeshDirty = false;
 }
@@ -371,7 +400,7 @@ void SelectionEditor::SetSelectionEditorViewportDimensions(IntVec2 const& dimens
 void SelectionEditor::FrameCameraToSelection()
 {
 	if (!m_hasSelection)	return;
-	
+
 	IntVec3 dimensions = m_blockSelection.m_dimensions;
 	if (dimensions.x <= 0 || dimensions.y <= 0 || dimensions.z <= 0)
 	{
@@ -390,7 +419,7 @@ void SelectionEditor::FrameCameraToSelection()
 	{
 		largestDimension = (float)dimensions.z;
 	}
-	
+
 	// Frame camera 
 	float cameraDistance = largestDimension * 2.f;
 	m_orientation = EulerAngles(45.f, 30.f, 0.f);
@@ -413,7 +442,7 @@ EulerAngles SelectionEditor::GetUserSelectionCameraOrientation() const
 
 //-------------------------------------------------------------------------
 void SelectionEditor::Update_LookAtBlock()
-{	
+{
 	if (!m_owner)			return;
 	if (!m_owner->m_game)	return;
 
@@ -565,7 +594,7 @@ void SelectionEditor::RebuildUserSelectionMesh()
 			for (int x = 0; x < dimensions.x; x++)
 			{
 				IntVec3 currentLocalCoords = IntVec3(x, y, z);
-				
+
 				BlockState const* blockState = GetBlockPropertiesAtLocalCoords(currentLocalCoords);
 				if (!blockState)	continue;
 
@@ -576,7 +605,7 @@ void SelectionEditor::RebuildUserSelectionMesh()
 				if (!blockDefinition)	continue;
 
 				unsigned char blockVariant = blockState->m_variant;
-				
+
 				IntVec3 eastCoords = currentLocalCoords + IntVec3(1, 0, 0);
 				IntVec3 westCoords = currentLocalCoords + IntVec3(-1, 0, 0);
 				IntVec3 northCoords = currentLocalCoords + IntVec3(0, 1, 0);
@@ -602,7 +631,7 @@ void SelectionEditor::RebuildUserSelectionMesh()
 				Vec3 blockMaxs = Vec3(blockMins + Vec3(1.f, 1.f, 1.f));
 				AABB3 blockBounds = AABB3(blockMins, blockMaxs);
 
-				AddBlockForSelectionMesh(blockBounds, *blockDefinition, blockVariant, spriteSheetDimensionsX, spriteSheetDimensionsY, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide);
+				AddBlockForSelectionMesh(blockBounds, *blockDefinition, blockVariant, spriteSheetDimensionsX, spriteSheetDimensionsY, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, *blockState, m_blockSelection.m_sourceWorldMins + currentLocalCoords);
 			}
 		}
 	}
@@ -628,18 +657,32 @@ void SelectionEditor::RebuildUserSelectionMesh()
 		g_engine->m_renderer->CopyCPUToGPU(m_vertexes.data(), vertexBufferSize, m_vertexBuffer);
 	}
 
-	unsigned int indexBufferSize =sizeof(unsigned int) * (unsigned int)m_indexes.size();
+	unsigned int indexBufferSize = sizeof(unsigned int) * (unsigned int)m_indexes.size();
 	if (indexBufferSize > 0)
 	{
 		m_indexBuffer = g_engine->m_renderer->CreateIndexBuffer(indexBufferSize, "Selection Editor Index Buffer");
 		g_engine->m_renderer->CopyCPUToGPU(m_indexes.data(), indexBufferSize, m_indexBuffer);
 	}
 
+	delete m_grassOverlayVertexBuffer;
+	delete m_grassOverlayIndexBuffer;
+	m_grassOverlayVertexBuffer = nullptr;
+	m_grassOverlayIndexBuffer = nullptr;
+	m_grassOverlayIndexCount = (unsigned int)m_grassOverlayIndexes.size();
+	if (m_grassOverlayIndexCount > 0)
+	{
+		unsigned int overlaySize = (unsigned int)m_grassOverlayVertexes.size() * sizeof(VertexPCUTBN);
+		m_grassOverlayVertexBuffer = g_engine->m_renderer->CreateVertexBuffer(overlaySize, sizeof(VertexPCUTBN), "Selection Grass Overlay");
+		g_engine->m_renderer->CopyCPUToGPU(m_grassOverlayVertexes.data(), overlaySize, m_grassOverlayVertexBuffer);
+		unsigned int overlayIndexSize = m_grassOverlayIndexCount * sizeof(unsigned int);
+		m_grassOverlayIndexBuffer = g_engine->m_renderer->CreateIndexBuffer(overlayIndexSize, "Selection Grass Overlay Indices");
+		g_engine->m_renderer->CopyCPUToGPU(m_grassOverlayIndexes.data(), overlayIndexSize, m_grassOverlayIndexBuffer);
+	}
 	m_isMeshDirty = false;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void SelectionEditor::AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDefinition const& blockDefinition, unsigned char blockVariant, int spriteSheetDimensionsX, int spriteSheetDimensionsY, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide)
+void SelectionEditor::AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDefinition const& blockDefinition, unsigned char blockVariant, int spriteSheetDimensionsX, int spriteSheetDimensionsY, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, BlockState const& blockState, IntVec3 const& sourceCoords)
 {
 	IntVec2 topSpriteCoords = blockDefinition.m_topSpriteCoords;
 	IntVec2 bottomSpriteCoords = blockDefinition.m_bottomSpriteCoords;
@@ -652,12 +695,12 @@ void SelectionEditor::AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDe
 
 	if (variantDefinition)
 	{
-		topSpriteCoords		= variantDefinition->m_topSpriteCoords;
-		bottomSpriteCoords	= variantDefinition->m_bottomSpriteCoords;
-		northSpriteCoords	= variantDefinition->m_northSpriteCoords;
-		southSpriteCoords	= variantDefinition->m_southSpriteCoords;
-		eastSpriteCoords	= variantDefinition->m_eastSpriteCoords;
-		westSpriteCoords	= variantDefinition->m_westSpriteCoords;
+		topSpriteCoords = variantDefinition->m_topSpriteCoords;
+		bottomSpriteCoords = variantDefinition->m_bottomSpriteCoords;
+		northSpriteCoords = variantDefinition->m_northSpriteCoords;
+		southSpriteCoords = variantDefinition->m_southSpriteCoords;
+		eastSpriteCoords = variantDefinition->m_eastSpriteCoords;
+		westSpriteCoords = variantDefinition->m_westSpriteCoords;
 	}
 
 	Vec2 topMins = Vec2((float)topSpriteCoords.x / (float)spriteSheetDimensionsX, (float)(topSpriteCoords.y) / (float)spriteSheetDimensionsY);
@@ -678,71 +721,28 @@ void SelectionEditor::AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDe
 	Vec2 southMins = Vec2((float)southSpriteCoords.x / (float)spriteSheetDimensionsX, (float)(southSpriteCoords.y) / (float)spriteSheetDimensionsY);
 	Vec2 southMaxs = Vec2(((float)southSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, ((float)southSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
 
-	AABB2 topUVs	= AABB2(topMins, topMaxs);
-	AABB2 bottomUVs	= AABB2(bottomMins, bottomMaxs);
-	AABB2 westUVs	= AABB2(westMins, westMaxs);
-	AABB2 eastUVs	= AABB2(eastMins, eastMaxs);
-	AABB2 northUVs	= AABB2(northMins, northMaxs);
-	AABB2 southUVs	= AABB2(southMins, southMaxs);
+	AABB2 topUVs = AABB2(topMins, topMaxs);
+	AABB2 bottomUVs = AABB2(bottomMins, bottomMaxs);
+	AABB2 westUVs = AABB2(westMins, westMaxs);
+	AABB2 eastUVs = AABB2(eastMins, eastMaxs);
+	AABB2 northUVs = AABB2(northMins, northMaxs);
+	AABB2 southUVs = AABB2(southMins, southMaxs);
 
-	AddSelectionBlockFaces(blockBounds, topUVs, bottomUVs, northUVs, southUVs, westUVs, eastUVs, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide);
+	World* world = m_owner->m_game->m_world;
+	IntVec3 local = sourceCoords - m_blockSelection.m_sourceWorldMins;
+	int columnIndex = local.y * m_blockSelection.m_dimensions.x + local.x;
+	BiomeType biomeType = columnIndex >= 0 && columnIndex < (int)m_sourceBiomes.size() ? m_sourceBiomes[columnIndex] : BiomeType::PLAINS;
+	Block block;
+	block.m_blockID = blockState.m_blockID;
+	block.m_variant = blockState.m_variant;
+	Rgba8 baseTint, topTint, grassTint;
+	BlockRenderUtils::ResolveBlockTints(*world, block, biomeType, blockState.m_hasMetadata ? &blockState.m_metadata : nullptr, baseTint, topTint, grassTint);
+	BlockRenderUtils::AddBlockFaces(m_vertexes, m_indexes, blockBounds, topUVs, bottomUVs, northUVs, southUVs, westUVs, eastUVs, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, baseTint, topTint);
+	if (block.m_blockID == GRASS_BLOCK) BlockRenderUtils::AddGrassSideOverlayVerts(m_grassOverlayVertexes, m_grassOverlayIndexes, blockBounds, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, grassTint, IntVec2(spriteSheetDimensionsX, spriteSheetDimensionsY));
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void SelectionEditor::AddSelectionBlockFaces(AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide)
-{
-	Vec3 A			= Vec3(block.m_mins.x, block.m_mins.y, block.m_mins.z);
-	Vec3 B			= Vec3(block.m_mins.x, block.m_mins.y, block.m_maxs.z);
-	Vec3 C			= Vec3(block.m_mins.x, block.m_maxs.y, block.m_mins.z);
-	Vec3 D			= Vec3(block.m_mins.x, block.m_maxs.y, block.m_maxs.z);
-	Vec3 E			= Vec3(block.m_maxs.x, block.m_mins.y, block.m_mins.z);
-	Vec3 F			= Vec3(block.m_maxs.x, block.m_mins.y, block.m_maxs.z);
-	Vec3 G			= Vec3(block.m_maxs.x, block.m_maxs.y, block.m_mins.z);
-	Vec3 H			= Vec3(block.m_maxs.x, block.m_maxs.y, block.m_maxs.z);
 
-	Vec2 topBL		= Vec2(topTextureUVBox.m_mins.x, topTextureUVBox.m_mins.y);
-	Vec2 topBR		= Vec2(topTextureUVBox.m_maxs.x, topTextureUVBox.m_mins.y);
-	Vec2 topTL		= Vec2(topTextureUVBox.m_mins.x, topTextureUVBox.m_maxs.y);
-	Vec2 topTR		= Vec2(topTextureUVBox.m_maxs.x, topTextureUVBox.m_maxs.y);
-
-	Vec2 bottomBL	= Vec2(bottomTextureUVBox.m_mins.x, bottomTextureUVBox.m_mins.y);
-	Vec2 bottomBR	= Vec2(bottomTextureUVBox.m_maxs.x, bottomTextureUVBox.m_mins.y);
-	Vec2 bottomTL	= Vec2(bottomTextureUVBox.m_mins.x, bottomTextureUVBox.m_maxs.y);
-	Vec2 bottomTR	= Vec2(bottomTextureUVBox.m_maxs.x, bottomTextureUVBox.m_maxs.y);
-
-	Vec2 northBL	= Vec2(northTextureUVBox.m_mins.x, northTextureUVBox.m_mins.y);
-	Vec2 northBR	= Vec2(northTextureUVBox.m_maxs.x, northTextureUVBox.m_mins.y);
-	Vec2 northTL	= Vec2(northTextureUVBox.m_mins.x, northTextureUVBox.m_maxs.y);
-	Vec2 northTR	= Vec2(northTextureUVBox.m_maxs.x, northTextureUVBox.m_maxs.y);
-
-	Vec2 southBL	= Vec2(southTextureUVBox.m_mins.x, southTextureUVBox.m_mins.y);
-	Vec2 southBR	= Vec2(southTextureUVBox.m_maxs.x, southTextureUVBox.m_mins.y);
-	Vec2 southTL	= Vec2(southTextureUVBox.m_mins.x, southTextureUVBox.m_maxs.y);
-	Vec2 southTR	= Vec2(southTextureUVBox.m_maxs.x, southTextureUVBox.m_maxs.y);
-
-	Vec2 westBL		= Vec2(westTextureUVBox.m_mins.x, westTextureUVBox.m_mins.y);
-	Vec2 westBR		= Vec2(westTextureUVBox.m_maxs.x, westTextureUVBox.m_mins.y);
-	Vec2 westTL		= Vec2(westTextureUVBox.m_mins.x, westTextureUVBox.m_maxs.y);
-	Vec2 westTR		= Vec2(westTextureUVBox.m_maxs.x, westTextureUVBox.m_maxs.y);
-
-	Vec2 eastBL		= Vec2(eastTextureUVBox.m_mins.x, eastTextureUVBox.m_mins.y);
-	Vec2 eastBR		= Vec2(eastTextureUVBox.m_maxs.x, eastTextureUVBox.m_mins.y);
-	Vec2 eastTL		= Vec2(eastTextureUVBox.m_mins.x, eastTextureUVBox.m_maxs.y);
-	Vec2 eastTR		= Vec2(eastTextureUVBox.m_maxs.x, eastTextureUVBox.m_maxs.y);
-
-	// Test non-meta tints for now
-	// TODO: After first pass, add tint override
-	Rgba8 tbColor = Rgba8::WHITE;		// Top + Bottom Color
-	Rgba8 weColor = Rgba8(230, 230, 230, 255);	// West + East Color
-	Rgba8 nsColor = Rgba8(200, 200, 200, 255);	// North + South Color
-
-	if (canAddWestSide)		AddVertsForQuad3D(m_vertexes, m_indexes, C, A, B, D, weColor, westBL, westBR, westTR, westTL);
-	if (canAddEastSide)		AddVertsForQuad3D(m_vertexes, m_indexes, E, G, H, F, weColor, eastBL, eastBR, eastTR, eastTL);
-	if (canAddSouthSide)	AddVertsForQuad3D(m_vertexes, m_indexes, A, E, F, B, nsColor, southBL, southBR, southTR, southTL);
-	if (canAddNorthSide)	AddVertsForQuad3D(m_vertexes, m_indexes, G, C, D, H, nsColor, northBL, northBR, northTR, northTL);
-	if (canAddBottomSide)	AddVertsForQuad3D(m_vertexes, m_indexes, A, C, G, E, tbColor, bottomBL, bottomBR, bottomTR, bottomTL);
-	if (canAddTopSide)		AddVertsForQuad3D(m_vertexes, m_indexes, B, F, H, D, tbColor, topBL, topBR, topTR, topTL);
-}
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::Event_OnBlockBreak()

@@ -666,21 +666,37 @@ void ImGUISystem::Update_ImGui_Rulesets()
 	ImGui::SeparatorText("Biome Types");
 
 	ImGui::SetNextItemWidth(350.f);
-	ImGui::InputTextWithHint("##RulesetName", "Biome Name...", m_rulesetNameBuffer, sizeof(m_rulesetNameBuffer));
+	
+	if (ImGui::BeginCombo("##RulesetBiome", GetBiomeNameFromBiomeType(m_selectedRulesetBiome).c_str()))
+	{
+		for (int biomeIndex = (int)BiomeType::UNKNOWN + 1; biomeIndex < (int)BiomeType::NUM_BIOME_TYPES; biomeIndex++)
+		{
+			BiomeType biomeType = (BiomeType)biomeIndex;
+			bool isSelected = m_selectedRulesetBiome == biomeType;
+
+			if (ImGui::Selectable(GetBiomeNameFromBiomeType(biomeType).c_str(), isSelected))
+			{
+				m_selectedRulesetBiome = biomeType;
+			}
+
+			if (isSelected)
+			{
+				ImGui::SetItemDefaultFocus();
+			}
+		}
+
+		ImGui::EndCombo();
+	}
 
 	ImGui::SameLine();
 
 	if (ImGui::Button(ICON_FA_PLUS "##AddRuleset"))
 	{
-		if (m_rulesetNameBuffer[0] != '\0')
-		{
-			Ruleset ruleset;
-			strncpy_s(ruleset.m_biomeName, sizeof(ruleset.m_biomeName), m_rulesetNameBuffer, _TRUNCATE);
-			ruleset.m_replacementRuleset.push_back(ReplacementRuleset());
+		Ruleset ruleset;
+		ruleset.m_biomeTypeRuleset = m_selectedRulesetBiome;
+		ruleset.m_replacementRuleset.push_back(ReplacementRuleset());
 
-			m_rulesets.push_back(ruleset);
-			m_rulesetNameBuffer[0] = '\0';
-		}
+		m_rulesets.push_back(ruleset);
 	}
 
 	ImGui::Separator();
@@ -690,7 +706,8 @@ void ImGUISystem::Update_ImGui_Rulesets()
 		Ruleset& ruleset = m_rulesets[rulesetIndex];
 		ImGui::PushID(rulesetIndex);
 
-		if (ImGui::CollapsingHeader(ruleset.m_biomeName, ImGuiTreeNodeFlags_DefaultOpen))
+		const char* biomeName_constChar = GetBiomeNameFromBiomeType(ruleset.m_biomeTypeRuleset).c_str();
+		if (ImGui::CollapsingHeader(biomeName_constChar, ImGuiTreeNodeFlags_DefaultOpen))
 		{
 			for (int ruleIndex = 0; ruleIndex < (int)ruleset.m_replacementRuleset.size(); ruleIndex++)
 			{

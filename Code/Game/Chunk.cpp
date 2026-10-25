@@ -1,6 +1,8 @@
 ﻿#include "Game/Chunk.hpp"
 
 #include "Game/App.hpp"
+#include "Game/BlockRenderingUtils.hpp"
+#include "Game/Game.hpp"
 #include "Game/WorldGenerationSettings.hpp"
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
@@ -10,6 +12,7 @@
 #include "Engine/Math/AABB3.hpp"
 #include "Engine/Math/Easing.hpp"
 
+#include <cstring>
 #include "ThirdParty/Noise/RawNoise.hpp"
 #include "ThirdParty/Noise/SmoothNoise.hpp"
 
@@ -250,12 +253,12 @@ void Chunk::GenerateBlocksForChunk_Alpha(IntVec2 chunkCoords)
 				/// Deep underground: special layers, lava/obsidian, ores, stone
 				if (globalCoords.z < dirtTopZ)
 				{
-					if (globalCoords.z == OBSIDIAN_Z)
+					if (globalCoords.z == LAYER_1)
 					{
 						blockData = OBSIDIAN;
 						definition = BlockDefinition::GetByName("Obsidian");
 					}
-					else if (globalCoords.z == LAVA_Z)	// Should be bedrock, not lava
+					else if (globalCoords.z == BEDROCK_Z)	// Should be bedrock, not lava
 					{
 						blockData = LAVA;
 						definition = BlockDefinition::GetByName("Lava");
@@ -420,38 +423,24 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords, WorldGenerationS
 					}
 
 					// Obsidian layer
-					else if (globalCoords.z == OBSIDIAN_Z)
+					else if (globalCoords.z == LAYER_1)
 					{
-						block.m_blockID = OBSIDIAN;
+						int rng = g_rng->RollRandomIntInRange(0, 1);
+						float oreNoise = g_rng->RollRandomFloatZeroToOne();
+						block.m_blockID = rng == 1 ? BEDROCK : GetGeneratedOreValues(oreNoise);
 					}
 
 					// Lava (BEDROCK) layer
-					else if (globalCoords.z == LAVA_Z)	// Should be bedrock, not lava
+					else if (globalCoords.z == BEDROCK_Z)
 					{
-						block.m_blockID = LAVA;
+						block.m_blockID = BEDROCK;
 					}
 
 					// Sporatic Ores
 					else
 					{
 						float oreNoise = g_rng->RollRandomFloatZeroToOne();
-						if (oreNoise < DIAMOND_CHANCE)
-						{
-							block.m_blockID = DIAMOND_ORE;
-
-						}
-						else if (oreNoise < GOLD_CHANCE)
-						{
-							block.m_blockID = GOLD_ORE;
-						}
-						else if (oreNoise < IRON_CHANCE)
-						{
-							block.m_blockID = IRON_ORE;
-						}
-						else if (oreNoise < COAL_CHANCE)
-						{
-							block.m_blockID = COAL_ORE;
-						}
+						block.m_blockID = GetGeneratedOreValues(oreNoise);
 					}
 				}
 
@@ -472,6 +461,16 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords, WorldGenerationS
 
 	GenerateTreesForChunk(settings);
 	GenerateCactiForChunk(settings);
+}
+
+//-------------------------------------------------------------------------
+BlockID Chunk::GetGeneratedOreValues(float oreNoise)
+{
+	if (oreNoise < DIAMOND_CHANCE)		return DIAMOND_ORE;
+	if (oreNoise < GOLD_CHANCE)			return GOLD_ORE;
+	if (oreNoise < IRON_CHANCE)			return IRON_ORE;
+	if (oreNoise < COAL_CHANCE)			return COAL_ORE;
+	return STONE;
 }
 
 //-------------------------------------------------------------------------
@@ -508,128 +507,76 @@ void Chunk::AddVertsForBlocksPerChunk()
 			blockDefinition = m_owner->GetBlockByName((BlockID)block->m_blockID);
 		}
 
-		if (!blockDefinition) continue;
+		if (!blockDefinition)	continue;
 
 		// Block Variant
-		BlockVariantDefinition const* variantDefinition		= blockDefinition->GetByVariant(block->m_variant);
+		BlockVariantDefinition const* variantDefinition = blockDefinition->GetByVariant(block->m_variant);
 
-		IntVec2 topSpriteCoords		= blockDefinition->m_topSpriteCoords;
-		IntVec2 bottomSpriteCoords	= blockDefinition->m_bottomSpriteCoords;
-		IntVec2 sideSpriteCoords	= blockDefinition->m_sideSpriteCoords;
-		IntVec2 northSpriteCoords	= blockDefinition->m_northSpriteCoords;
-		IntVec2 southSpriteCoords	= blockDefinition->m_southSpriteCoords;
-		IntVec2 eastSpriteCoords	= blockDefinition->m_eastSpriteCoords;
-		IntVec2 westSpriteCoords	= blockDefinition->m_westSpriteCoords;
+		IntVec2 topSpriteCoords = blockDefinition->m_topSpriteCoords;
+		IntVec2 bottomSpriteCoords = blockDefinition->m_bottomSpriteCoords;
+		IntVec2 sideSpriteCoords = blockDefinition->m_sideSpriteCoords;
+		IntVec2 northSpriteCoords = blockDefinition->m_northSpriteCoords;
+		IntVec2 southSpriteCoords = blockDefinition->m_southSpriteCoords;
+		IntVec2 eastSpriteCoords = blockDefinition->m_eastSpriteCoords;
+		IntVec2 westSpriteCoords = blockDefinition->m_westSpriteCoords;
 
 		if (variantDefinition)
 		{
-			topSpriteCoords		= variantDefinition->m_topSpriteCoords;
-			bottomSpriteCoords	= variantDefinition->m_bottomSpriteCoords;
-			sideSpriteCoords	= variantDefinition->m_sideSpriteCoords;
-			northSpriteCoords	= variantDefinition->m_northSpriteCoords;
-			southSpriteCoords	= variantDefinition->m_southSpriteCoords;
-			eastSpriteCoords	= variantDefinition->m_eastSpriteCoords;
-			westSpriteCoords	= variantDefinition->m_westSpriteCoords;
+			topSpriteCoords = variantDefinition->m_topSpriteCoords;
+			bottomSpriteCoords = variantDefinition->m_bottomSpriteCoords;
+			sideSpriteCoords = variantDefinition->m_sideSpriteCoords;
+			northSpriteCoords = variantDefinition->m_northSpriteCoords;
+			southSpriteCoords = variantDefinition->m_southSpriteCoords;
+			eastSpriteCoords = variantDefinition->m_eastSpriteCoords;
+			westSpriteCoords = variantDefinition->m_westSpriteCoords;
 		}
 
 		// Block Bounds
-		IntVec3 localCoords		= IndexToLocalCoords(blockIndex);
-		IntVec3 globalCoords	= GetGlobalCoords(m_chunkCoords, localCoords);
+		IntVec3 localCoords = IndexToLocalCoords(blockIndex);
+		IntVec3 globalCoords = GetGlobalCoords(m_chunkCoords, localCoords);
 
-		// Block Tint
-		Rgba8 baseTint	= Rgba8::WHITE;
-		Rgba8 grassTint = Rgba8::WHITE;
-		Rgba8 topTint	= Rgba8::WHITE;
-
-		int columnIndex		= localCoords.y * CHUNK_SIZE_X + localCoords.x;
-		BiomeType biomeType = BiomeType::PLAINS;
-
-		if (columnIndex >= 0 && columnIndex < (int)m_terrainColumnData.size())
-		{
-			biomeType = m_terrainColumnData[columnIndex].m_biomeType;
-
-			if (biomeType == BiomeType::UNKNOWN)
-			{
-				biomeType = BiomeType::PLAINS;
-			}
-		}
-
-		/// Resolve automatic biome tint
-		if (block->m_blockID == GRASS_BLOCK)
-		{
-			grassTint = GetGrassColorFromBiome(biomeType);
-		}
-		else if (block->m_blockID == LEAVES)
-		{
-			baseTint = GetFoliageColorFromBlock(*block, biomeType);
-		}
-
-		// Resolve explicit metadata tint
-		BlockMetadata const* blockMetadata = GetBlockMetadata(blockIndex);
-
-		if (blockMetadata && blockMetadata->m_hasTintOverride)
-		{
-			Rgba8 const& playerTint = blockMetadata->m_tint;
-			if (block->m_blockID == GRASS_BLOCK)
-			{
-				// Apply the player tint to the dirt base.
-				baseTint = baseTint.GetMultiplicativeBlend(baseTint, playerTint);
-
-				// Apply the same player tint to the biome grass color.
-				grassTint = grassTint.GetMultiplicativeBlend(grassTint, playerTint);
-			}
-			else
-			{
-				// Preserve your existing override behavior for other blocks.
-				baseTint = playerTint;
-			}
-		}
-
-		// The top uses biome grass coloring only for Grass blocks.
-		topTint = baseTint;
-
-		if (block->m_blockID == GRASS_BLOCK)
-		{
-			topTint = grassTint;
-		}
+		Rgba8 baseTint, topTint, grassTint;
+		TerrainColumnData const* column = GetTerrainColumnData(globalCoords);
+		BiomeType biomeType = column ? column->m_biomeType : BiomeType::PLAINS;
+		ResolveBlockTints(*block, biomeType, GetBlockMetadata(blockIndex), baseTint, topTint, grassTint);
 
 
 		Vec3 globalBlockMins = Vec3((float)globalCoords.x, (float)globalCoords.y, (float)globalCoords.z);
 		Vec3 globalBlockMaxs = globalBlockMins + Vec3(1.f, 1.f, 1.f);
 
 		// Neighbor Visibility
-		Block* eastBlock	= blockIterator.GetEastNeighbor().GetBlock();
-		Block* westBlock	= blockIterator.GetWestNeighbor().GetBlock();
-		Block* northBlock	= blockIterator.GetNorthNeighbor().GetBlock();
-		Block* southBlock	= blockIterator.GetSouthNeighbor().GetBlock();
-		Block* topBlock		= blockIterator.GetTopNeighbor().GetBlock();
-		Block* bottomBlock	= blockIterator.GetBottomNeighbor().GetBlock();
+		Block* eastBlock = blockIterator.GetEastNeighbor().GetBlock();
+		Block* westBlock = blockIterator.GetWestNeighbor().GetBlock();
+		Block* northBlock = blockIterator.GetNorthNeighbor().GetBlock();
+		Block* southBlock = blockIterator.GetSouthNeighbor().GetBlock();
+		Block* topBlock = blockIterator.GetTopNeighbor().GetBlock();
+		Block* bottomBlock = blockIterator.GetBottomNeighbor().GetBlock();
 
-		bool canAddEastSide		= CanRenderFaceAgainstNeighbor(eastBlock);
-		bool canAddWestSide		= CanRenderFaceAgainstNeighbor(westBlock);
-		bool canAddNorthSide	= CanRenderFaceAgainstNeighbor(northBlock);
-		bool canAddSouthSide	= CanRenderFaceAgainstNeighbor(southBlock);
-		bool canAddTopSide		= CanRenderFaceAgainstNeighbor(topBlock);
-		bool canAddBottomSide	= CanRenderFaceAgainstNeighbor(bottomBlock);
+		bool canAddEastSide = CanRenderFaceAgainstNeighbor(eastBlock);
+		bool canAddWestSide = CanRenderFaceAgainstNeighbor(westBlock);
+		bool canAddNorthSide = CanRenderFaceAgainstNeighbor(northBlock);
+		bool canAddSouthSide = CanRenderFaceAgainstNeighbor(southBlock);
+		bool canAddTopSide = CanRenderFaceAgainstNeighbor(topBlock);
+		bool canAddBottomSide = CanRenderFaceAgainstNeighbor(bottomBlock);
 
 		// Texture UVs
-		Vec2 topBlockTextureMins	= Vec2((float)topSpriteCoords.x / (float)spriteSheetDimensionsX, (float)topSpriteCoords.y / (float)spriteSheetDimensionsY);
-		Vec2 topBlockTextureMaxs	= Vec2((float)(topSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(topSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+		Vec2 topBlockTextureMins = Vec2((float)topSpriteCoords.x / (float)spriteSheetDimensionsX, (float)topSpriteCoords.y / (float)spriteSheetDimensionsY);
+		Vec2 topBlockTextureMaxs = Vec2((float)(topSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(topSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
 		Vec2 bottomBlockTextureMins = Vec2((float)bottomSpriteCoords.x / (float)spriteSheetDimensionsX, (float)bottomSpriteCoords.y / (float)spriteSheetDimensionsY);
 		Vec2 bottomBlockTextureMaxs = Vec2((float)(bottomSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(bottomSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
-		Vec2 sideBlockTextureMins	= Vec2((float)sideSpriteCoords.x / (float)spriteSheetDimensionsX, (float)sideSpriteCoords.y / (float)spriteSheetDimensionsY);
-		Vec2 sideBlockTextureMaxs	= Vec2((float)(sideSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(sideSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+		Vec2 sideBlockTextureMins = Vec2((float)sideSpriteCoords.x / (float)spriteSheetDimensionsX, (float)sideSpriteCoords.y / (float)spriteSheetDimensionsY);
+		Vec2 sideBlockTextureMaxs = Vec2((float)(sideSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(sideSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
 
 		if (m_owner->m_owner->m_isThesis)
 		{
-			Vec2 northBlockTextureMins	= Vec2((float)northSpriteCoords.x / (float)spriteSheetDimensionsX, (float)northSpriteCoords.y / (float)spriteSheetDimensionsY);
-			Vec2 northBlockTextureMaxs	= Vec2((float)(northSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(northSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
-			Vec2 southBlockTextureMins	= Vec2((float)southSpriteCoords.x / (float)spriteSheetDimensionsX, (float)southSpriteCoords.y / (float)spriteSheetDimensionsY);
-			Vec2 southBlockTextureMaxs	= Vec2((float)(southSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(southSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
-			Vec2 eastBlockTextureMins	= Vec2((float)eastSpriteCoords.x / (float)spriteSheetDimensionsX, (float)eastSpriteCoords.y / (float)spriteSheetDimensionsY);
-			Vec2 eastBlockTextureMaxs	= Vec2((float)(eastSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(eastSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
-			Vec2 westBlockTextureMins	= Vec2((float)westSpriteCoords.x / (float)spriteSheetDimensionsX, (float)westSpriteCoords.y / (float)spriteSheetDimensionsY);
-			Vec2 westBlockTextureMaxs	= Vec2((float)(westSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(westSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+			Vec2 northBlockTextureMins = Vec2((float)northSpriteCoords.x / (float)spriteSheetDimensionsX, (float)northSpriteCoords.y / (float)spriteSheetDimensionsY);
+			Vec2 northBlockTextureMaxs = Vec2((float)(northSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(northSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+			Vec2 southBlockTextureMins = Vec2((float)southSpriteCoords.x / (float)spriteSheetDimensionsX, (float)southSpriteCoords.y / (float)spriteSheetDimensionsY);
+			Vec2 southBlockTextureMaxs = Vec2((float)(southSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(southSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+			Vec2 eastBlockTextureMins = Vec2((float)eastSpriteCoords.x / (float)spriteSheetDimensionsX, (float)eastSpriteCoords.y / (float)spriteSheetDimensionsY);
+			Vec2 eastBlockTextureMaxs = Vec2((float)(eastSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(eastSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+			Vec2 westBlockTextureMins = Vec2((float)westSpriteCoords.x / (float)spriteSheetDimensionsX, (float)westSpriteCoords.y / (float)spriteSheetDimensionsY);
+			Vec2 westBlockTextureMaxs = Vec2((float)(westSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(westSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
 
 			AddBlocksForChunk_PerFace(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(northBlockTextureMins, northBlockTextureMaxs), AABB2(southBlockTextureMins, southBlockTextureMaxs), AABB2(westBlockTextureMins, westBlockTextureMaxs), AABB2(eastBlockTextureMins, eastBlockTextureMaxs), canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, baseTint, topTint);
 			if (block->m_blockID == GRASS_BLOCK)
@@ -743,6 +690,21 @@ void Chunk::AddVertsForBlocksPerChunk()
 }
 
 //-------------------------------------------------------------------------
+void Chunk::AppendChunkUInt(std::vector<uint8_t>& buffer, uint32_t value)
+{
+	for (int shift = 0; shift < 32; shift += 8) buffer.push_back((uint8_t)(value >> shift));
+}
+
+//-------------------------------------------------------------------------
+bool Chunk::ReadChunkUInt(std::vector<uint8_t> const& buffer, int& offset, uint32_t& value)
+{
+	if (offset < 0 || (size_t)offset + 4 > buffer.size()) return false;
+	value = 0;
+	for (int shift = 0; shift < 32; shift += 8) value |= (uint32_t)buffer[offset++] << shift;
+	return true;
+}
+
+//-------------------------------------------------------------------------
 bool Chunk::SaveChunkToFile() const
 {
 	std::vector<uint8_t> buffer;
@@ -784,6 +746,40 @@ bool Chunk::SaveChunkToFile() const
 		blockIndex += runLength;
 	}
 
+	for (int columnIndex = 0; columnIndex < CHUNK_SIZE_X * CHUNK_SIZE_Y; columnIndex++)
+	{
+		BiomeType biome = columnIndex < (int)m_terrainColumnData.size() ? m_terrainColumnData[columnIndex].m_biomeType : BiomeType::PLAINS;
+		AppendChunkUInt(buffer, (uint32_t)biome);
+	}
+	
+	uint32_t tintCount = (uint32_t)m_blockMetadata.size();
+	AppendChunkUInt(buffer, tintCount);
+
+	for (std::pair<int const, BlockMetadata> const& entry : m_blockMetadata)
+	{
+		AppendChunkUInt(buffer, (uint32_t)entry.first);
+		Rgba8 const& tint = entry.second.m_tint;
+		buffer.push_back(tint.r);
+		buffer.push_back(tint.g);
+		buffer.push_back(tint.b);
+		buffer.push_back(tint.a);
+		buffer.push_back(entry.second.m_hasTintOverride ? 1 : 0);
+
+		uint32_t bits = 0;
+		static_assert(sizeof(float) == sizeof(uint32_t), "Chunk files require 32-bit floats");
+		std::memcpy(&bits, &entry.second.m_temperature, sizeof(bits));
+		AppendChunkUInt(buffer, bits);
+		std::memcpy(&bits, &entry.second.m_humidity, sizeof(bits));
+		AppendChunkUInt(buffer, bits);
+
+		buffer.push_back((uint8_t)entry.second.m_localNorthRotation);
+		buffer.push_back((uint8_t)entry.second.m_localSouthRotation);
+		buffer.push_back((uint8_t)entry.second.m_localWestRotation);
+		buffer.push_back((uint8_t)entry.second.m_localEastRotation);
+		buffer.push_back((uint8_t)entry.second.m_localTopRotation);
+		buffer.push_back((uint8_t)entry.second.m_localBottomRotation);
+
+	}
 	std::string filePath = GetChunkFilePath();
 	int bytesWritten = FileUtils::FileWriteFromBuffer(buffer, filePath);
 	return bytesWritten == (int)buffer.size();
@@ -802,10 +798,11 @@ bool Chunk::LoadChunkFromFile()
 	int rleDataSize = bytesRead - CHUNK_FILE_HEADER_SIZE;
 	uint8_t fileVersion = buffer[4];
 	int bytesPerRun = fileVersion == 1 ? 2 : 3;
-	if ((rleDataSize % bytesPerRun) != 0) return false;
+	if (fileVersion != 3 && (rleDataSize % bytesPerRun) != 0) return false;
 
 	int byteIndex = CHUNK_FILE_HEADER_SIZE;
 	int blockIndex = 0;
+	std::vector<Block> loadedBlocks(BLOCKS_PER_CHUNK);
 
 	while (byteIndex + bytesPerRun <= bytesRead && blockIndex < BLOCKS_PER_CHUNK)
 	{
@@ -821,13 +818,82 @@ bool Chunk::LoadChunkFromFile()
 		for (int runIndex = 0; runIndex < runLength; runIndex++)
 		{
 			BlockID blockID = BlockDefinition::ResolveBlockID((int)blockType);
-			m_blocks[blockIndex].m_blockID = blockID;
-			m_blocks[blockIndex].m_variant = variant;
+			loadedBlocks[blockIndex].m_blockID = blockID;
+			loadedBlocks[blockIndex].m_variant = variant;
 			blockIndex++;
 		}
 	}
 
-	return blockIndex == BLOCKS_PER_CHUNK && byteIndex == bytesRead;
+	if (blockIndex != BLOCKS_PER_CHUNK) return false;
+
+	std::vector<TerrainColumnData> columns(CHUNK_SIZE_X * CHUNK_SIZE_Y);
+	std::map<int, BlockMetadata> metadata;
+	
+	
+	for (int index = 0; index < (int)columns.size(); index++)
+	{
+		uint32_t biome = 0;
+		if (!ReadChunkUInt(buffer, byteIndex, biome) || biome >= (uint32_t)BiomeType::NUM_BIOME_TYPES) return false;
+		columns[index].m_biomeType = (BiomeType)biome;
+		columns[index].m_biome = GetBiomeNameFromBiomeType(columns[index].m_biomeType);
+	}
+	uint32_t count = 0;
+	if (!ReadChunkUInt(buffer, byteIndex, count) || count > BLOCKS_PER_CHUNK) return false;
+	for (uint32_t index = 0; index < count; index++)
+	{
+		uint32_t block = 0;
+		if (!ReadChunkUInt(buffer, byteIndex, block))		return false;
+		if (block >= BLOCKS_PER_CHUNK)						return false;
+		if (byteIndex + 19 > (int)buffer.size())			return false;
+		if (metadata.find((int)block) != metadata.end())	return false;
+
+		BlockMetadata tintMetadata;
+		tintMetadata.m_tint = Rgba8(buffer[byteIndex], buffer[byteIndex + 1], buffer[byteIndex + 2], buffer[byteIndex + 3]);
+		byteIndex += 4;
+
+		if (buffer[byteIndex] > 1) return false;
+		
+		tintMetadata.m_hasTintOverride = buffer[byteIndex++] != 0;
+
+		uint32_t bits = 0;
+		
+		if (!ReadChunkUInt(buffer, byteIndex, bits)) return false;
+		std::memcpy(&tintMetadata.m_temperature, &bits, sizeof(bits));
+		
+		if (!ReadChunkUInt(buffer, byteIndex, bits)) return false;
+		std::memcpy(&tintMetadata.m_humidity, &bits, sizeof(bits));
+			
+		if (buffer[byteIndex] > BLOCK_ROTATION_270)			return false;
+		tintMetadata.m_localNorthRotation = (BlockFaceRotation)buffer[byteIndex++];
+			
+		if (buffer[byteIndex] > BLOCK_ROTATION_270)			return false;
+		tintMetadata.m_localSouthRotation = (BlockFaceRotation)buffer[byteIndex++];
+			
+		if (buffer[byteIndex] > BLOCK_ROTATION_270) return false;
+		tintMetadata.m_localWestRotation = (BlockFaceRotation)buffer[byteIndex++];
+			
+		if (buffer[byteIndex] > BLOCK_ROTATION_270) return false;
+		tintMetadata.m_localEastRotation = (BlockFaceRotation)buffer[byteIndex++];
+			
+		if (buffer[byteIndex] > BLOCK_ROTATION_270) return false;
+		tintMetadata.m_localTopRotation = (BlockFaceRotation)buffer[byteIndex++];
+			
+		if (buffer[byteIndex] > BLOCK_ROTATION_270) return false;
+		tintMetadata.m_localBottomRotation = (BlockFaceRotation)buffer[byteIndex++];
+
+		metadata[(int)block] = tintMetadata;
+	}
+	
+	if (byteIndex != bytesRead) return false;
+
+	for (int index = 0; index < BLOCKS_PER_CHUNK; index++)
+	{
+		m_blocks[index] = loadedBlocks[index];
+	}
+	m_terrainColumnData.swap(columns);
+	m_blockMetadata.swap(metadata);
+	m_isDirtyChunk = true;
+	return true;
 }
 
 //-------------------------------------------------------------------------
@@ -839,9 +905,10 @@ std::string Chunk::GetChunkFilePath() const
 //-------------------------------------------------------------------------
 bool Chunk::IsChunkNamingConventionValid(std::vector<uint8_t> const& buffer) const
 {
+	if (buffer.size() < CHUNK_FILE_HEADER_SIZE) return false;
 	// Validate GuildHall file format
 	if (buffer[0] != 'G' || buffer[1] != 'C' || buffer[2] != 'H' || buffer[3] != 'K')			return false;		// GCHK for first 4
-	if (buffer[4] != 1 && buffer[4] != CHUNK_FILE_VERSION)														return false;		// Chunk version compatibility
+	if (buffer[4] < 1 || buffer[4] > CHUNK_FILE_VERSION)														return false;		// Chunk version compatibility
 	if (buffer[5] != CHUNK_BITS_X || buffer[6] != CHUNK_BITS_Y || buffer[7] != CHUNK_BITS_Z)	return false;		// Dimension checking
 	return true;
 }
@@ -1012,43 +1079,42 @@ TerrainColumnData Chunk::GenerateTerrainColumnData(int globalX, int globalY, Wor
 	float globalX_float = (float)globalX;
 	float globalY_float = (float)globalY;
 
-
 	if (settings.m_isDensityNoiseEnabled)
 	{
 		rawDensityNoise = Compute2dPerlinNoise(globalX_float, globalY_float, settings.m_densityNoiseScale, settings.m_densityNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed);
 	}
 
-	float rawContinentNoise			= Compute2dPerlinNoise(globalX_float, globalY_float, settings.m_continentNoiseScale, settings.m_continentNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed + 1);
-	float rawErosionNoise			= Compute2dPerlinNoise(globalX_float, globalY_float, settings.m_erosionNoiseScale, settings.m_erosionNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed + 2);
-	float rawWeirdnessNoise			= Compute2dPerlinNoise(globalX_float, globalY_float, settings.m_pvNoiseScale, settings.m_pvNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed + 3);
-	float rawTemperatureNoise		= Compute2dPerlinNoise(globalX_float, globalY_float, settings.m_temperatureNoiseScale, settings.m_temperatureNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed + 4);
-	float rawHumidityNoise			= Compute2dPerlinNoise(globalX_float, globalY_float, settings.m_humidityNoiseScale, settings.m_humidityNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed + 5);
-	float rawPeaksAndValleysNoise	= 1.f - AbsValue(3.f * AbsValue(rawWeirdnessNoise) - 2.f);
+	float rawContinentNoise = Compute2dPerlinNoise(globalX_float, globalY_float, settings.m_continentNoiseScale, settings.m_continentNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed + 1);
+	float rawErosionNoise = Compute2dPerlinNoise(globalX_float, globalY_float, settings.m_erosionNoiseScale, settings.m_erosionNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed + 2);
+	float rawWeirdnessNoise = Compute2dPerlinNoise(globalX_float, globalY_float, settings.m_pvNoiseScale, settings.m_pvNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed + 3);
+	float rawTemperatureNoise = Compute2dPerlinNoise(globalX_float, globalY_float, settings.m_temperatureNoiseScale, settings.m_temperatureNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed + 4);
+	float rawHumidityNoise = Compute2dPerlinNoise(globalX_float, globalY_float, settings.m_humidityNoiseScale, settings.m_humidityNoiseOctaves, DEFAULT_OCTAVE_PERSISTANCE, DEFAULT_NOISE_OCTAVE_SCALE, true, seed + 5);
+	float rawPeaksAndValleysNoise = 1.f - AbsValue(3.f * AbsValue(rawWeirdnessNoise) - 2.f);
 
-	ContinentalnessCategory continentialnessCategory	= GetContinentalnessCategory(rawContinentNoise);
-	ErosionCategory			erosionCategory				= GetErosionCategory(rawErosionNoise);
-	HumidityCategory		humidityCategory			= GetHumidityCategory(rawHumidityNoise);
-	TemperatureCategory		temperatureCategory			= GetTemperatureCategory(rawTemperatureNoise);
-	PeaksAndValleysCategory peaksAndValleysCategory		= GetPeaksAndValleysCategory(rawPeaksAndValleysNoise);
-	BiomeType				biomeType					= GetBiomeTypeCategory(continentialnessCategory, erosionCategory, humidityCategory, temperatureCategory, peaksAndValleysCategory);
+	ContinentalnessCategory continentialnessCategory = GetContinentalnessCategory(rawContinentNoise);
+	ErosionCategory			erosionCategory = GetErosionCategory(rawErosionNoise);
+	HumidityCategory		humidityCategory = GetHumidityCategory(rawHumidityNoise);
+	TemperatureCategory		temperatureCategory = GetTemperatureCategory(rawTemperatureNoise);
+	PeaksAndValleysCategory peaksAndValleysCategory = GetPeaksAndValleysCategory(rawPeaksAndValleysNoise);
+	BiomeType				biomeType = GetBiomeTypeCategory(continentialnessCategory, erosionCategory, humidityCategory, temperatureCategory, peaksAndValleysCategory);
 
 	// Terrain Categories
-	columnData.m_continentalnessCategory	= continentialnessCategory;
-	columnData.m_erosionCategory			= erosionCategory;
-	columnData.m_humidityCategory			= humidityCategory;
-	columnData.m_temperatureCategory		= temperatureCategory;
-	columnData.m_peaksAndValleysCategory	= peaksAndValleysCategory;
+	columnData.m_continentalnessCategory = continentialnessCategory;
+	columnData.m_erosionCategory = erosionCategory;
+	columnData.m_humidityCategory = humidityCategory;
+	columnData.m_temperatureCategory = temperatureCategory;
+	columnData.m_peaksAndValleysCategory = peaksAndValleysCategory;
 
-	columnData.m_density			= rawDensityNoise;
-	columnData.m_continentalness	= rawContinentNoise;
-	columnData.m_erosion			= rawErosionNoise;
-	columnData.m_weirdness			= rawWeirdnessNoise;
-	columnData.m_peaksAndValleys	= rawPeaksAndValleysNoise;
-	columnData.m_temperature		= rawTemperatureNoise;
-	columnData.m_humidity			= rawHumidityNoise;
-	columnData.m_terrainHeight		= GetTerrainHeightFromContinentalness(rawDensityNoise, rawContinentNoise, rawErosionNoise, rawPeaksAndValleysNoise, settings);
-	columnData.m_biomeType			= biomeType;
-	columnData.m_biome				= GetBiomeNameFromBiomeType(biomeType);
+	columnData.m_density = rawDensityNoise;
+	columnData.m_continentalness = rawContinentNoise;
+	columnData.m_erosion = rawErosionNoise;
+	columnData.m_weirdness = rawWeirdnessNoise;
+	columnData.m_peaksAndValleys = rawPeaksAndValleysNoise;
+	columnData.m_temperature = rawTemperatureNoise;
+	columnData.m_humidity = rawHumidityNoise;
+	columnData.m_terrainHeight = GetTerrainHeightFromContinentalness(rawDensityNoise, rawContinentNoise, rawErosionNoise, rawPeaksAndValleysNoise, settings);
+	columnData.m_biomeType = biomeType;
+	columnData.m_biome = GetBiomeNameFromBiomeType(biomeType);
 
 	return columnData;
 }
@@ -1626,179 +1692,13 @@ void Chunk::AddBlocksForChunk_Default(std::vector<VertexPCUTBN>& verts, std::vec
 //-------------------------------------------------------------------------
 void Chunk::AddBlocksForChunk_PerFace(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, Rgba8 const& baseTint, Rgba8 const& topTint)
 {
-	//             D O-----------O H
-	//              /|          /|
-	//             / |         / |
-	//          B O-----------O F |
-	//            |  |        |  |
-	//            |  O C------|--O G
-	//            | /         | /
-	//            |/          |/
-	//          A O-----------O E
-
-	Vec3 A = Vec3(block.m_mins.x, block.m_mins.y, block.m_mins.z);
-	Vec3 B = Vec3(block.m_mins.x, block.m_mins.y, block.m_maxs.z);
-	Vec3 C = Vec3(block.m_mins.x, block.m_maxs.y, block.m_mins.z);
-	Vec3 D = Vec3(block.m_mins.x, block.m_maxs.y, block.m_maxs.z);
-	Vec3 E = Vec3(block.m_maxs.x, block.m_mins.y, block.m_mins.z);
-	Vec3 F = Vec3(block.m_maxs.x, block.m_mins.y, block.m_maxs.z);
-	Vec3 G = Vec3(block.m_maxs.x, block.m_maxs.y, block.m_mins.z);
-	Vec3 H = Vec3(block.m_maxs.x, block.m_maxs.y, block.m_maxs.z);
-
-	// Top UVs
-	Vec2 topTexturesBottomLeft = Vec2(topTextureUVBox.m_mins.x, topTextureUVBox.m_mins.y);
-	Vec2 topTexturesBottomRight = Vec2(topTextureUVBox.m_maxs.x, topTextureUVBox.m_mins.y);
-	Vec2 topTexturesTopLeft = Vec2(topTextureUVBox.m_mins.x, topTextureUVBox.m_maxs.y);
-	Vec2 topTexturesTopRight = Vec2(topTextureUVBox.m_maxs.x, topTextureUVBox.m_maxs.y);
-
-	// Bottom UVs
-	Vec2 bottomTexturesBottomLeft = Vec2(bottomTextureUVBox.m_mins.x, bottomTextureUVBox.m_mins.y);
-	Vec2 bottomTexturesBottomRight = Vec2(bottomTextureUVBox.m_maxs.x, bottomTextureUVBox.m_mins.y);
-	Vec2 bottomTexturesTopLeft = Vec2(bottomTextureUVBox.m_mins.x, bottomTextureUVBox.m_maxs.y);
-	Vec2 bottomTexturesTopRight = Vec2(bottomTextureUVBox.m_maxs.x, bottomTextureUVBox.m_maxs.y);
-
-	// North UVs
-	Vec2 northTexturesBottomLeft = Vec2(northTextureUVBox.m_mins.x, northTextureUVBox.m_mins.y);
-	Vec2 northTexturesBottomRight = Vec2(northTextureUVBox.m_maxs.x, northTextureUVBox.m_mins.y);
-	Vec2 northTexturesTopLeft = Vec2(northTextureUVBox.m_mins.x, northTextureUVBox.m_maxs.y);
-	Vec2 northTexturesTopRight = Vec2(northTextureUVBox.m_maxs.x, northTextureUVBox.m_maxs.y);
-
-	// South UVs
-	Vec2 southTexturesBottomLeft = Vec2(southTextureUVBox.m_mins.x, southTextureUVBox.m_mins.y);
-	Vec2 southTexturesBottomRight = Vec2(southTextureUVBox.m_maxs.x, southTextureUVBox.m_mins.y);
-	Vec2 southTexturesTopLeft = Vec2(southTextureUVBox.m_mins.x, southTextureUVBox.m_maxs.y);
-	Vec2 southTexturesTopRight = Vec2(southTextureUVBox.m_maxs.x, southTextureUVBox.m_maxs.y);
-
-	// West UVs
-	Vec2 westTexturesBottomLeft = Vec2(westTextureUVBox.m_mins.x, westTextureUVBox.m_mins.y);
-	Vec2 westTexturesBottomRight = Vec2(westTextureUVBox.m_maxs.x, westTextureUVBox.m_mins.y);
-	Vec2 westTexturesTopLeft = Vec2(westTextureUVBox.m_mins.x, westTextureUVBox.m_maxs.y);
-	Vec2 westTexturesTopRight = Vec2(westTextureUVBox.m_maxs.x, westTextureUVBox.m_maxs.y);
-
-	// East UVs
-	Vec2 eastTexturesBottomLeft = Vec2(eastTextureUVBox.m_mins.x, eastTextureUVBox.m_mins.y);
-	Vec2 eastTexturesBottomRight = Vec2(eastTextureUVBox.m_maxs.x, eastTextureUVBox.m_mins.y);
-	Vec2 eastTexturesTopLeft = Vec2(eastTextureUVBox.m_mins.x, eastTextureUVBox.m_maxs.y);
-	Vec2 eastTexturesTopRight = Vec2(eastTextureUVBox.m_maxs.x, eastTextureUVBox.m_maxs.y);
-
-	// Preserve Minecraft directional shading
-	Rgba8 topColor = Rgba8::WHITE;
-	Rgba8 bottomColor = Rgba8::WHITE;
-	Rgba8 weColor = Rgba8(230, 230, 230, 255);
-	Rgba8 nsColor = Rgba8(200, 200, 200, 255);
-
-	// The top receives its own resolved tint.
-	topColor = topColor.GetMultiplicativeBlend(topColor, topTint);
-
-	// The remaining faces receive the base tint.
-	bottomColor = bottomColor.GetMultiplicativeBlend(bottomColor, baseTint);
-	weColor = weColor.GetMultiplicativeBlend(weColor, baseTint);
-	nsColor = nsColor.GetMultiplicativeBlend(nsColor, baseTint);
-
-	// -X = West
-	if (canAddWestSide)		AddVertsForQuad3D(verts, indexes, C, A, B, D, weColor, westTexturesBottomLeft, westTexturesBottomRight, westTexturesTopRight, westTexturesTopLeft);
-
-	// +X = East
-	if (canAddEastSide)		AddVertsForQuad3D(verts, indexes, E, G, H, F, weColor, eastTexturesBottomLeft, eastTexturesBottomRight, eastTexturesTopRight, eastTexturesTopLeft);
-
-	// -Y = South
-	if (canAddSouthSide)	AddVertsForQuad3D(verts, indexes, A, E, F, B, nsColor, southTexturesBottomLeft, southTexturesBottomRight, southTexturesTopRight, southTexturesTopLeft);
-
-	// +Y = North
-	if (canAddNorthSide)	AddVertsForQuad3D(verts, indexes, G, C, D, H, nsColor, northTexturesBottomLeft, northTexturesBottomRight, northTexturesTopRight, northTexturesTopLeft);
-
-	// -Z = Bottom
-	if (canAddBottomSide)	AddVertsForQuad3D(verts, indexes, A, C, G, E, bottomColor, bottomTexturesBottomLeft, bottomTexturesBottomRight, bottomTexturesTopRight, bottomTexturesTopLeft);
-
-	// +Z = Top
-	if (canAddTopSide)		AddVertsForQuad3D(verts, indexes, B, F, H, D, topColor, topTexturesBottomLeft, topTexturesBottomRight, topTexturesTopRight, topTexturesTopLeft);
+	BlockRenderUtils::AddBlockFaces(verts, indexes, block, topTextureUVBox, bottomTextureUVBox, northTextureUVBox, southTextureUVBox, westTextureUVBox, eastTextureUVBox, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, baseTint, topTint);
 }
 
 //-------------------------------------------------------------------------
 void Chunk::AddGrassSideOverlayVerts(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, Rgba8 const& tint)
 {
-	float const OVERLAY_OFFSET = 0.0001f;
-
-	int spriteSheetDimensionsX = m_owner->m_spriteSheet->GetSpritesPerRow();
-	int spriteSheetDimensionsY = m_owner->m_spriteSheet->GetSpritesPerColumn();
-
-	IntVec2 grassSideOverlaySpriteCoords = IntVec2(1, 1);
-
-	Vec2 textureMins = Vec2((float)grassSideOverlaySpriteCoords.x / (float)spriteSheetDimensionsX, (float)grassSideOverlaySpriteCoords.y / (float)spriteSheetDimensionsY);
-	Vec2 textureMaxs = Vec2((float)(grassSideOverlaySpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(grassSideOverlaySpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
-
-	Vec2 bottomLeft = Vec2(textureMins.x, textureMins.y);
-	Vec2 bottomRight = Vec2(textureMaxs.x, textureMins.y);
-	Vec2 topLeft = Vec2(textureMins.x, textureMaxs.y);
-	Vec2 topRight = Vec2(textureMaxs.x, textureMaxs.y);
-
-	// Base geometry coordinates
-	float minX = block.m_mins.x;
-	float minY = block.m_mins.y;
-	float minZ = block.m_mins.z;
-
-	float maxX = block.m_maxs.x;
-	float maxY = block.m_maxs.y;
-	float maxZ = block.m_maxs.z;
-
-	// Match the directional shading used by normal blocks.
-	Rgba8 weColor = Rgba8(230, 230, 230, 255);
-	Rgba8 nsColor = Rgba8(200, 200, 200, 255);
-
-	weColor = weColor.GetMultiplicativeBlend(weColor, tint);
-	nsColor = nsColor.GetMultiplicativeBlend(nsColor, tint);
-
-	// West (-X)
-	if (canAddWestSide)
-	{
-		float xOverlay = minX - OVERLAY_OFFSET;
-
-		Vec3 C(xOverlay, maxY, minZ);
-		Vec3 A(xOverlay, minY, minZ);
-		Vec3 B(xOverlay, minY, maxZ);
-		Vec3 D(xOverlay, maxY, maxZ);
-
-		AddVertsForQuad3D(verts, indexes, C, A, B, D, weColor, bottomLeft, bottomRight, topRight, topLeft);
-	}
-
-	// East (+X)
-	if (canAddEastSide)
-	{
-		float xOverlay = maxX + OVERLAY_OFFSET;
-
-		Vec3 E = Vec3(xOverlay, minY, minZ);
-		Vec3 G = Vec3(xOverlay, maxY, minZ);
-		Vec3 H = Vec3(xOverlay, maxY, maxZ);
-		Vec3 F = Vec3(xOverlay, minY, maxZ);
-
-		AddVertsForQuad3D(verts, indexes, E, G, H, F, weColor, bottomLeft, bottomRight, topRight, topLeft);
-	}
-
-	// South (-Y)
-	if (canAddSouthSide)
-	{
-		float yOverlay = minY - OVERLAY_OFFSET;
-
-		Vec3 A(minX, yOverlay, minZ);
-		Vec3 E(maxX, yOverlay, minZ);
-		Vec3 F(maxX, yOverlay, maxZ);
-		Vec3 B(minX, yOverlay, maxZ);
-
-		AddVertsForQuad3D(verts, indexes, A, E, F, B, nsColor, bottomLeft, bottomRight, topRight, topLeft);
-	}
-
-	// North (+Y)
-	if (canAddNorthSide)
-	{
-		float yOverlay = maxY + OVERLAY_OFFSET;
-
-		Vec3 G(maxX, yOverlay, minZ);
-		Vec3 C(minX, yOverlay, minZ);
-		Vec3 D(minX, yOverlay, maxZ);
-		Vec3 H(maxX, yOverlay, maxZ);
-
-		AddVertsForQuad3D(verts, indexes, G, C, D, H, nsColor, bottomLeft, bottomRight, topRight, topLeft);
-	}
+	BlockRenderUtils::AddGrassSideOverlayVerts(verts, indexes, block, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, tint, IntVec2(m_owner->m_spriteSheet->GetSpritesPerRow(), m_owner->m_spriteSheet->GetSpritesPerColumn()));
 }
 
 //-------------------------------------------------------------------------
@@ -2000,121 +1900,15 @@ TerrainColumnData const* Chunk::GetTerrainColumnData(IntVec3 const& globalCoords
 }
 
 //-------------------------------------------------------------------------
-std::string Chunk::GetBiomeNameFromBiomeType(BiomeType biomeType) const
-{
-	switch (biomeType)
-	{
-		// Oceans
-		case BiomeType::OCEAN:							return "Ocean";
-		case BiomeType::COLD_OCEAN:						return "Cold Ocean";
-		case BiomeType::LUKEWARM_OCEAN:					return "Lukewarm Ocean";
-		case BiomeType::WARM_OCEAN:						return "Warm Ocean";
-		case BiomeType::FROZEN_OCEAN:					return "Frozen Ocean";
-
-		case BiomeType::DEEP_OCEAN:						return "Deep Ocean";
-		case BiomeType::DEEP_COLD_OCEAN:				return "Deep Cold Ocean";
-		case BiomeType::DEEP_LUKEWARM_OCEAN:			return "Deep Lukewarm Ocean";
-		case BiomeType::DEEP_FROZEN_OCEAN:				return "Deep Frozen Ocean";
-
-			// Rivers / Shores
-		case BiomeType::RIVER:							return "River";
-		case BiomeType::FROZEN_RIVER:					return "Frozen River";
-
-		case BiomeType::BEACH:							return "Beach";
-		case BiomeType::SNOWY_BEACH:					return "Snowy Beach";
-		case BiomeType::STONY_SHORE:					return "Stony Shore";
-
-			// Plains
-		case BiomeType::PLAINS:							return "Plains";
-		case BiomeType::SUNFLOWER_PLAINS:				return "Sunflower Plains";
-		case BiomeType::SNOWY_PLAINS:					return "Snowy Plains";
-		case BiomeType::ICE_SPIKES:						return "Ice Spikes";
-
-			// Forests
-		case BiomeType::FOREST:							return "Forest";
-		case BiomeType::FLOWER_FOREST:					return "Flower Forest";
-		case BiomeType::BIRCH_FOREST:					return "Birch Forest";
-		case BiomeType::OLD_GROWTH_BIRCH_FOREST:		return "Old Growth Birch Forest";
-		case BiomeType::DARK_FOREST:					return "Dark Forest";
-		case BiomeType::CHERRY_GROVE:					return "Cherry Grove";
-		case BiomeType::PALE_GARDEN:					return "Pale Garden";
-
-			// Taiga
-		case BiomeType::TAIGA:							return "Taiga";
-		case BiomeType::SNOWY_TAIGA:					return "Snowy Taiga";
-		case BiomeType::OLD_GROWTH_PINE_TAIGA:			return "Old Growth Pine Taiga";
-		case BiomeType::OLD_GROWTH_SPRUCE_TAIGA:		return "Old Growth Spruce Taiga";
-
-			// Jungle
-		case BiomeType::JUNGLE:							return "Jungle";
-		case BiomeType::SPARSE_JUNGLE:					return "Sparse Jungle";
-		case BiomeType::BAMBOO_JUNGLE:					return "Bamboo Jungle";
-
-			// Swamps
-		case BiomeType::SWAMP:							return "Swamp";
-		case BiomeType::MANGROVE_SWAMP:					return "Mangrove Swamp";
-
-			// Savanna
-		case BiomeType::SAVANNA:						return "Savanna";
-		case BiomeType::SAVANNA_PLATEAU:				return "Savanna Plateau";
-		case BiomeType::WINDSWEPT_SAVANNA:				return "Windswept Savanna";
-
-			// Desert / Badlands
-		case BiomeType::DESERT:							return "Desert";
-		case BiomeType::BADLANDS:						return "Badlands";
-		case BiomeType::WOODED_BADLANDS:				return "Wooded Badlands";
-		case BiomeType::ERODED_BADLANDS:				return "Eroded Badlands";
-
-			// Windswept terrain
-		case BiomeType::WINDSWEPT_HILLS:				return "Windswept Hills";
-		case BiomeType::WINDSWEPT_FOREST:				return "Windswept Forest";
-		case BiomeType::WINDSWEPT_GRAVELLY_HILLS:		return "Windswept Gravelly Hills";
-
-			// Mountain biomes
-		case BiomeType::MEADOW:							return "Meadow";
-		case BiomeType::GROVE:							return "Grove";
-		case BiomeType::SNOWY_SLOPES:					return "Snowy Slopes";
-
-		case BiomeType::JAGGED_PEAKS:					return "Jagged Peaks";
-		case BiomeType::FROZEN_PEAKS:					return "Frozen Peaks";
-		case BiomeType::STONY_PEAKS:					return "Stony Peaks";
-
-			// Special
-		case BiomeType::MUSHROOM_FIELDS:				return "Mushroom Fields";
-
-			// Cave biomes
-		case BiomeType::LUSH_CAVES:						return "Lush Caves";
-		case BiomeType::DRIPSTONE_CAVES:				return "Dripstone Caves";
-		case BiomeType::DEEP_DARK:						return "Deep Dark";
-
-			// Invalid / Unknown
-		case BiomeType::UNKNOWN:						return "Unknown";
-		case BiomeType::NUM_BIOME_TYPES:				return "Invalid Biome";
-		default:										return "Invalid Biome";
-	}
-}
-
-//-------------------------------------------------------------------------
 IntVec2 Chunk::GetBiomeColormapCoords(float temperature, float downfall) const
 {
-	// Temperature = Clamp(temp, 0, 1);
-	// Downfall = Clamp(downfall, 0, 1) * Temperature
-	float clampedTemperature = GetClampedZeroToOne(temperature);
-	float clampedDownfall = GetClampedZeroToOne(downfall) * clampedTemperature;
-
-	int x = (int)((1.f - clampedTemperature) * 255.f);
-	int y = (int)((1.f - clampedDownfall) * 255.f);
-
-	return IntVec2(x, y);
+	return BlockRenderUtils::GetBiomeColormapCoords(temperature, downfall);
 }
 
 //-------------------------------------------------------------------------
 IntVec2 Chunk::GetFoliageColormapCoords(BiomeType biomeType) const
 {
-	float temperature = GetTemperatureValueFromBiome(biomeType);
-	float downfall = GetDownfallValueFromBiome(biomeType);
-
-	return GetBiomeColormapCoords(temperature, downfall);
+	return BlockRenderUtils::GetFoliageColormapCoords(biomeType);
 }
 
 //-------------------------------------------------------------------------
@@ -2235,7 +2029,7 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_subsurfaceDepth = 3;
 			break;
 
-			// Deep Ocean
+		// Deep Ocean
 		case BiomeType::DEEP_OCEAN:
 		case BiomeType::DEEP_COLD_OCEAN:
 		case BiomeType::DEEP_LUKEWARM_OCEAN:
@@ -2252,7 +2046,7 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_canFreezeWaterSurface = GetTemperatureValueFromBiome(biomeType) <= 0.15f;
 			break;
 
-			// Frozen Ocean
+		// Frozen Ocean
 		case BiomeType::FROZEN_OCEAN:
 		case BiomeType::DEEP_FROZEN_OCEAN:
 			rules.m_surfaceBlock = isAboveSeaLevel ? SNOW_BLOCK : STONE;
@@ -2261,7 +2055,7 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_canFreezeWaterSurface = true;
 			break;
 
-			// Beaches
+		// Beaches
 		case BiomeType::BEACH:
 			rules.m_surfaceBlock = SAND;
 			rules.m_subsurfaceBlock = SAND;
@@ -2277,34 +2071,34 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_subsurfaceDepth = 0;
 			break;
 
-			// Desert
+		// Desert
 		case BiomeType::DESERT:
 			rules.m_surfaceBlock = SAND;
 			rules.m_subsurfaceBlock = SAND;
 			rules.m_subsurfaceDepth = 5;
 			break;
 
-			// Savanna
+		// Savanna
 		case BiomeType::SAVANNA:
 		case BiomeType::SAVANNA_PLATEAU:
 		case BiomeType::WINDSWEPT_SAVANNA:
 			rules.m_surfaceBlock = GRASS_BLOCK;
 			break;
 
-			// Plains
+		// Plains
 		case BiomeType::PLAINS:
 		case BiomeType::SUNFLOWER_PLAINS:
 			rules.m_surfaceBlock = GRASS_BLOCK;
 			break;
 
-			// Snowy Plains
+		// Snowy Plains
 		case BiomeType::SNOWY_PLAINS:
 		case BiomeType::ICE_SPIKES:
 			rules.m_surfaceBlock = SNOW_BLOCK;
 			rules.m_canFreezeWaterSurface = true;
 			break;
 
-			// Forests
+		// Forests
 		case BiomeType::FOREST:
 		case BiomeType::FLOWER_FOREST:
 		case BiomeType::BIRCH_FOREST:
@@ -2313,27 +2107,27 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_surfaceBlock = GRASS_BLOCK;
 			break;
 
-			// Jungle
+		// Jungle
 		case BiomeType::JUNGLE:
 		case BiomeType::SPARSE_JUNGLE:
 		case BiomeType::BAMBOO_JUNGLE:
 			rules.m_surfaceBlock = GRASS_BLOCK;
 			break;
 
-			// Taiga
+		// Taiga
 		case BiomeType::TAIGA:
 		case BiomeType::OLD_GROWTH_PINE_TAIGA:
 		case BiomeType::OLD_GROWTH_SPRUCE_TAIGA:
 			rules.m_surfaceBlock = GRASS_BLOCK;
 			break;
 
-			// Snowy Taiga
+		// Snowy Taiga
 		case BiomeType::SNOWY_TAIGA:
 			rules.m_surfaceBlock = SNOW_BLOCK;
 			rules.m_canFreezeWaterSurface = true;
 			break;
 
-			// Stony Peaks
+		// Stony Peaks
 		case BiomeType::STONY_PEAKS:
 		case BiomeType::JAGGED_PEAKS:
 			rules.m_surfaceBlock = STONE;
@@ -2341,7 +2135,7 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_subsurfaceDepth = 0;
 			break;
 
-			// Snowy Peaks
+		// Snowy Peaks
 		case BiomeType::FROZEN_PEAKS:
 		case BiomeType::SNOWY_SLOPES:
 		case BiomeType::GROVE:
@@ -2351,7 +2145,7 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_canFreezeWaterSurface = true;
 			break;
 
-			// Badlands
+		// Badlands
 		case BiomeType::BADLANDS:
 		case BiomeType::WOODED_BADLANDS:
 		case BiomeType::ERODED_BADLANDS:
@@ -2360,7 +2154,7 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_subsurfaceDepth = 4;
 			break;
 
-			// Remaining biomes
+		// Remaining biomes
 		default:
 			break;
 	}
@@ -2735,306 +2529,34 @@ BiomeType Chunk::GetSnowyOrStonyPeakBiome(TemperatureCategory temperatureCategor
 //-------------------------------------------------------------------------
 float Chunk::GetDownfallValueFromBiome(BiomeType biomeType) const
 {
-	// Source: https://minecraft.wiki/w/Biome#List_of_biome_climates
-	switch (biomeType)
-	{
-		// Downfall: 0.0
-		case BiomeType::BADLANDS:
-		case BiomeType::WOODED_BADLANDS:
-		case BiomeType::ERODED_BADLANDS:
-		case BiomeType::DESERT:
-		case BiomeType::WINDSWEPT_SAVANNA:
-		case BiomeType::SAVANNA:
-		case BiomeType::SAVANNA_PLATEAU:
-			return 0.f;
-
-		// Downfall: 0.3
-		case BiomeType::SNOWY_BEACH:
-		case BiomeType::STONY_SHORE:
-		case BiomeType::STONY_PEAKS:
-		case BiomeType::WINDSWEPT_HILLS:
-		case BiomeType::WINDSWEPT_FOREST:
-		case BiomeType::WINDSWEPT_GRAVELLY_HILLS:
-			return 0.3f;
-
-		// Downfall: 0.4
-		case BiomeType::PLAINS:
-		case BiomeType::SUNFLOWER_PLAINS:
-		case BiomeType::SNOWY_TAIGA:
-		case BiomeType::DRIPSTONE_CAVES:
-		case BiomeType::BEACH:
-		case BiomeType::DEEP_DARK:
-			return 0.4f;
-
-		// Downfall: 0.5
-		case BiomeType::OCEAN:
-		case BiomeType::COLD_OCEAN:
-		case BiomeType::LUKEWARM_OCEAN:
-		case BiomeType::WARM_OCEAN:
-		case BiomeType::FROZEN_OCEAN:
-		case BiomeType::DEEP_OCEAN:
-		case BiomeType::DEEP_COLD_OCEAN:
-		case BiomeType::DEEP_LUKEWARM_OCEAN:
-		case BiomeType::DEEP_FROZEN_OCEAN:
-		case BiomeType::RIVER:
-		case BiomeType::FROZEN_RIVER:
-		case BiomeType::SNOWY_PLAINS:
-		case BiomeType::ICE_SPIKES:
-		case BiomeType::LUSH_CAVES:
-			return 0.5f;
-
-		// Downfall: 0.6
-		case BiomeType::BIRCH_FOREST:
-		case BiomeType::OLD_GROWTH_BIRCH_FOREST:
-			return 0.6f;
-
-		// Downfall: 0.8
-		case BiomeType::FOREST:
-		case BiomeType::FLOWER_FOREST:
-		case BiomeType::DARK_FOREST:
-		case BiomeType::PALE_GARDEN:
-		case BiomeType::CHERRY_GROVE:
-		case BiomeType::TAIGA:
-		case BiomeType::OLD_GROWTH_PINE_TAIGA:
-		case BiomeType::OLD_GROWTH_SPRUCE_TAIGA:
-		case BiomeType::MEADOW:
-		case BiomeType::GROVE:
-		case BiomeType::SPARSE_JUNGLE:
-			return 0.8f;
-
-		// Downfall: 0.9
-		case BiomeType::JUNGLE:
-		case BiomeType::BAMBOO_JUNGLE:
-		case BiomeType::SWAMP:
-		case BiomeType::MANGROVE_SWAMP:
-		case BiomeType::SNOWY_SLOPES:
-		case BiomeType::JAGGED_PEAKS:
-		case BiomeType::FROZEN_PEAKS:
-			return 0.9f;
-
-		// Downfall: 1.0
-		case BiomeType::MUSHROOM_FIELDS:
-			return 1.f;
-
-		// Default Downfall: 0.5
-		case BiomeType::UNKNOWN:
-		case BiomeType::NUM_BIOME_TYPES:
-		default:
-			return 0.5f;
-	}
+	return BlockRenderUtils::GetDownfallValueFromBiome(biomeType);
 }
 
 //-------------------------------------------------------------------------
 float Chunk::GetTemperatureValueFromBiome(BiomeType biomeType) const
 {
-	// Source: https://minecraft.wiki/w/Biome#List_of_biome_climates
-	switch (biomeType)
-	{
-		// Temperature: -0.7
-		case BiomeType::JAGGED_PEAKS:
-		case BiomeType::FROZEN_PEAKS:
-			return -0.7f;
-
-		// Temperature: -0.5
-		case BiomeType::SNOWY_TAIGA:
-			return -0.5f;
-
-		// Temperature: -0.3
-		case BiomeType::SNOWY_SLOPES:
-			return -0.3f;
-
-		// Temperature: -0.2
-		case BiomeType::GROVE:
-			return -0.2f;
-
-		// Temperature: 0.0
-		case BiomeType::FROZEN_OCEAN:
-		case BiomeType::FROZEN_RIVER:
-		case BiomeType::SNOWY_PLAINS:
-		case BiomeType::ICE_SPIKES:
-			return 0.f;
-
-		// Temperature: 0.05
-		case BiomeType::SNOWY_BEACH:
-			return 0.05f;
-
-		// Temperature: 0.2
-		case BiomeType::STONY_SHORE:
-		case BiomeType::WINDSWEPT_HILLS:
-		case BiomeType::WINDSWEPT_FOREST:
-		case BiomeType::WINDSWEPT_GRAVELLY_HILLS:
-			return 0.2f;
-
-		// Temperature: 0.25
-		case BiomeType::TAIGA:
-			return 0.25f;
-
-		// Temperature: 0.3
-		case BiomeType::OLD_GROWTH_PINE_TAIGA:
-		case BiomeType::OLD_GROWTH_SPRUCE_TAIGA:
-			return 0.3f;
-
-		// Temperature: 0.5
-		case BiomeType::OCEAN:
-		case BiomeType::COLD_OCEAN:
-		case BiomeType::LUKEWARM_OCEAN:
-		case BiomeType::WARM_OCEAN:
-		case BiomeType::DEEP_OCEAN:
-		case BiomeType::DEEP_COLD_OCEAN:
-		case BiomeType::DEEP_LUKEWARM_OCEAN:
-		case BiomeType::DEEP_FROZEN_OCEAN:
-		case BiomeType::RIVER:
-		case BiomeType::MEADOW:
-		case BiomeType::CHERRY_GROVE:
-		case BiomeType::LUSH_CAVES:
-			return 0.5f;
-
-		// Temperature: 0.6
-		case BiomeType::BIRCH_FOREST:
-		case BiomeType::OLD_GROWTH_BIRCH_FOREST:
-			return 0.6f;
-
-		// Temperature: 0.7
-		case BiomeType::FOREST:
-		case BiomeType::FLOWER_FOREST:
-		case BiomeType::DARK_FOREST:
-		case BiomeType::PALE_GARDEN:
-			return 0.7f;
-
-		// Temperature: 0.8
-		case BiomeType::PLAINS:
-		case BiomeType::SUNFLOWER_PLAINS:
-		case BiomeType::SWAMP:
-		case BiomeType::MANGROVE_SWAMP:
-		case BiomeType::BEACH:
-		case BiomeType::DRIPSTONE_CAVES:
-		case BiomeType::DEEP_DARK:
-			return 0.8f;
-
-		// Temperature: 0.9
-		case BiomeType::MUSHROOM_FIELDS:
-			return 0.9f;
-
-			// Temperature: 0.95
-		case BiomeType::JUNGLE:
-		case BiomeType::SPARSE_JUNGLE:
-		case BiomeType::BAMBOO_JUNGLE:
-			return 0.95f;
-
-		// Temperature: 1.0
-		case BiomeType::STONY_PEAKS:
-			return 1.f;
-
-		// Temperature: 1.2
-		case BiomeType::SAVANNA:
-			return 1.2f;
-
-		// Temperature: 1.0
-		case BiomeType::SAVANNA_PLATEAU:
-			return 1.f;
-
-		// Temperature: 2.0
-		case BiomeType::DESERT:
-		case BiomeType::BADLANDS:
-		case BiomeType::WOODED_BADLANDS:
-		case BiomeType::ERODED_BADLANDS:
-		case BiomeType::WINDSWEPT_SAVANNA:
-			return 2.f;
-
-		// Default Temperature: 0.5
-		case BiomeType::UNKNOWN:
-		case BiomeType::NUM_BIOME_TYPES:
-		default:
-			return 0.5f;
-	}
+	return BlockRenderUtils::GetTemperatureValueFromBiome(biomeType);
 }
 
 //-------------------------------------------------------------------------
 Rgba8 Chunk::GetFoliageColorFromBiome(BiomeType biomeType) const
 {
 	if (!m_owner)	return Rgba8::WHITE;
-
-	// Source: https://minecraft.wiki/w/Biome
-	switch (biomeType)
-	{
-		// Badlands foliage
-		case BiomeType::BADLANDS:
-		case BiomeType::WOODED_BADLANDS:
-		case BiomeType::ERODED_BADLANDS:
-			return Rgba8(158, 129, 77, 255);
-
-			// Swamp foliage
-		case BiomeType::SWAMP:
-			return Rgba8(106, 112, 57, 255);
-
-			// Mangrove Swamp foliage
-		case BiomeType::MANGROVE_SWAMP:
-			return Rgba8(141, 177, 39, 255);
-
-			// Cherry Grove foliage
-		case BiomeType::CHERRY_GROVE:
-			return Rgba8(182, 219, 97, 255);
-
-			// Pale Garden foliage
-		case BiomeType::PALE_GARDEN:
-			return Rgba8(135, 141, 118, 255);
-
-		case BiomeType::DARK_FOREST:
-			return Rgba8(89, 175, 48, 255);
-
-			// Normal foliage colormap
-		default:
-			break;
-	}
-
-	IntVec2 colormapCoords = GetFoliageColormapCoords(biomeType);
-	return m_owner->GetFoliageColormapColor(colormapCoords);
+	return BlockRenderUtils::GetFoliageColorFromBiome(*m_owner, biomeType);
 }
 
 //-------------------------------------------------------------------------
 Rgba8 Chunk::GetFoliageColorFromBlock(Block const& block, BiomeType biomeType) const
 {
-	// Source: https://minecraft.wiki/w/Biome
-	if (block.m_blockID != LEAVES)		return Rgba8::WHITE;
-
-	switch (block.m_variant)
-	{
-		// Spruce
-		case 1:
-			return Rgba8(97, 153, 97, 255);
-
-			// Birch
-		case 2:
-			return Rgba8(128, 167, 85, 255);
-
-			// Oak, Jungle, Acacia, Dark Oak, Mangrove
-		case 0:
-		case 3:
-		case 4:
-		case 5:
-		case 6:
-			return GetFoliageColorFromBiome(biomeType);
-
-		default:
-			return Rgba8::WHITE;
-	}
+	if (!m_owner)	return Rgba8::WHITE;
+	return BlockRenderUtils::GetFoliageColorFromBlock(*m_owner, block, biomeType);
 }
 
 //-------------------------------------------------------------------------
 Rgba8 Chunk::GetGrassColorFromBiome(BiomeType biomeType) const
 {
-	if (!m_owner)		return Rgba8::WHITE;
-
-	switch (biomeType)
-	{
-		case BiomeType::DARK_FOREST:
-			return Rgba8(80, 122, 32, 255); 
-	}
-
-	float temperature = GetTemperatureValueFromBiome(biomeType);
-	float downfall = GetDownfallValueFromBiome(biomeType);
-	IntVec2 coords = GetBiomeColormapCoords(temperature, downfall);
-	return m_owner->GetGrassColormapColor(coords);
+	if (!m_owner)	return Rgba8::WHITE;
+	return BlockRenderUtils::GetGrassColorFromBiome(*m_owner, biomeType);
 }
 
 //-------------------------------------------------------------------------
@@ -3074,4 +2596,11 @@ bool Chunk::DoesChunkFileExist() const
 
 	fclose(file);
 	return true;
+}
+
+//-------------------------------------------------------------------------
+void Chunk::ResolveBlockTints(Block const& block, BiomeType biomeType, BlockMetadata const* blockMetadata, Rgba8& baseTint, Rgba8& topTint, Rgba8& grassTint) const
+{
+	if (!m_owner)	return;
+	BlockRenderUtils::ResolveBlockTints(*m_owner, block, biomeType, blockMetadata, baseTint, topTint, grassTint);
 }

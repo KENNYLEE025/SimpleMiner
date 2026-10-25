@@ -285,12 +285,10 @@ void Player::Update_OnBlockPlace_Raycast()
 	Chunk* chunk = blockIterator.m_chunk;
 	if (chunk)
 	{
-		if (m_game->m_isThesis)
-		{
-			BlockMetadata& metadata = chunk->GetOrCreateBlockMetadata(blockIterator.m_index);
-			metadata.m_tint = m_playerPlacementTint;
-		}
-		
+		BlockMetadata& metadata = chunk->GetOrCreateBlockMetadata(blockIterator.m_index);
+		metadata.m_tint = m_playerPlacementTint;
+		metadata.m_hasTintOverride = m_playerPlacementTint != Rgba8::WHITE;
+	
 		chunk->m_isDirtyChunk = true;
 		chunk->m_needsSaving = true;
 	}
@@ -399,9 +397,9 @@ Vec3 Player::GetForward() const
 void Player::OnCommand_settint(EventArgs& args)
 {
 	unsigned char r = static_cast<unsigned char>(GetClamped(args.GetValue("r", m_playerPlacementTint.r), 0, 255));
-	unsigned char g = static_cast<unsigned char>(GetClamped(args.GetValue("g", m_playerPlacementTint.r), 0, 255));
-	unsigned char b = static_cast<unsigned char>(GetClamped(args.GetValue("b", m_playerPlacementTint.r), 0, 255));
-	unsigned char a = static_cast<unsigned char>(GetClamped(args.GetValue("a", m_playerPlacementTint.r), 0, 255));
+	unsigned char g = static_cast<unsigned char>(GetClamped(args.GetValue("g", m_playerPlacementTint.g), 0, 255));
+	unsigned char b = static_cast<unsigned char>(GetClamped(args.GetValue("b", m_playerPlacementTint.b), 0, 255));
+	unsigned char a = static_cast<unsigned char>(GetClamped(args.GetValue("a", m_playerPlacementTint.a), 0, 255));
 	m_playerPlacementTint = Rgba8(r, g, b, a);
 	g_engine->m_console->AddLine(Stringf("Override tint changed to Rgba8(%i, %i, %i, %i)", r, g, b, a), DevConsole::COLOR_INFO_MINOR);
 }

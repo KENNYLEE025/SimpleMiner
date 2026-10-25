@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Game/BiomeType.hpp"
 #include "Game/Block.hpp"
 #include "Game/BlockState.hpp"
 
@@ -48,7 +49,7 @@ struct ReplacementRuleset
 //-------------------------------------------------------------------------
 struct Ruleset
 {
-	char m_biomeName[128] = "";
+	BiomeType m_biomeTypeRuleset = BiomeType::UNKNOWN;
 	std::vector<ReplacementRuleset> m_replacementRuleset;
 };
 
@@ -132,7 +133,7 @@ public:
 	// Ruleset Variables
 	bool		m_isRulesetEditorEnabled = false;
 	std::vector<Ruleset> m_rulesets;
-	char m_rulesetNameBuffer[128] = {};
+	BiomeType m_selectedRulesetBiome = BiomeType::PLAINS;
 
 private:
 	bool m_isDockerInitialized	= false;
