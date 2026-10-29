@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Game/BrushSystem.hpp"
 #include "Game/ClipboardManager.hpp"
 #include "Game/Game.hpp"
 #include "Game/HistoryManager.hpp"
@@ -7,6 +8,7 @@
 #include "Game/SelectionEditor.hpp"
 #include "Game/SelectionManager.hpp"
 
+class BrushSystem;
 class ClipboardManager;
 class Game;
 class HistoryManager;
@@ -37,6 +39,7 @@ public:
 	ImGUISystem* m_imGuiSystem = nullptr;
 
 	// Ownership Variables
+	BrushSystem* m_brushSystem = nullptr;
 	SelectionManager* m_selectionManager = nullptr;
 	SelectionEditor* m_selectionEditor = nullptr;
 	ClipboardManager* m_clipboardManager = nullptr;

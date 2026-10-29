@@ -853,12 +853,10 @@ void SelectionManager::OnCommand_selectioninfo()
 	{
 		g_engine->m_console->AddLine("ERROR: Make a selection first (pos1 and pos2) before using this command", DevConsole::COLOR_ERROR);
 	}
-	m_owner->PrintBars();
 	PrintBoxPositions();
 	PrintVoxelVolumeSelection();
 	PrintBoxVolumeDimensions();
 	PrintExtractedBlocksInfo();
-	m_owner->PrintBars();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

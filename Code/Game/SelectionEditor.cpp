@@ -213,10 +213,10 @@ bool SelectionEditor::HasUncommittedChanges() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 bool SelectionEditor::CommitChanges()
 {
-	if (!m_hasSelection)        return false;
-	if (!m_owner)               return false;
-	if (!m_owner->m_game)       return false;
-	if (!m_owner->m_historyManager) return false;
+	if (!m_hasSelection)			return false;
+	if (!m_owner)					return false;
+	if (!m_owner->m_game)			return false;
+	if (!m_owner->m_historyManager)	return false;
 
 	World* world = m_owner->m_game->m_world;
 	if (!world) return false;
@@ -392,8 +392,7 @@ void SelectionEditor::SetSelectionEditorViewportDimensions(IntVec2 const& dimens
 
 	float aspect = (float)dimensions.x / (float)dimensions.y;
 	m_camera.SetViewport(AABB2::ZERO_TO_ONE);
-	m_camera.SetPerspectiveView(aspect, m_selectionEditorFov, m_selectionEditorZNear, m_selectionEditorZFar
-	);
+	m_camera.SetPerspectiveView(aspect, m_selectionEditorFov, m_selectionEditorZNear, m_selectionEditorZFar);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

@@ -520,9 +520,6 @@ void ImGUISystem::Update_ImGUI_Hotbar()
 			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.25f, 0.55f, 0.90f, 1.f));
 		}
 
-		bool clicked = ImGui::Button("##HotbarSlot", ImVec2(70.f, 70.f));
-		bool hovered = ImGui::IsItemHovered();
-
 		ImVec2 buttonMins = ImGui::GetItemRectMin();
 		ImVec2 buttonMaxs = ImGui::GetItemRectMax();
 
@@ -540,9 +537,9 @@ void ImGUISystem::Update_ImGUI_Hotbar()
 
 		ImGui::GetWindowDrawList()->AddText(ImVec2(buttonMins.x + 4.f, buttonMins.y + 2.f), IM_COL32(255, 255, 255, 255), slotNumber.c_str());
 
-		if (clicked)	inventory->SelectHotbarSlot(slotIndex);
+		if (ImGui::Button("##HotbarSlot", ImVec2(70.f, 70.f)))	inventory->SelectHotbarSlot(slotIndex);
 
-		if (hovered)
+		if (ImGui::IsItemHovered())
 		{
 			ImGui::BeginTooltip();
 

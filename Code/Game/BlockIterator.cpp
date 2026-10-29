@@ -1,5 +1,7 @@
 #include "Game/BlockIterator.hpp"
 
+#include "Game/Chunk.hpp"
+
 //-------------------------------------------------------------------------
 BlockIterator::BlockIterator(Chunk* chunk, int index)
 {
@@ -26,10 +28,15 @@ Block* BlockIterator::GetBlock() const
 //-------------------------------------------------------------------------
 BlockIterator BlockIterator::GetEastNeighbor() const
 {
-	if (m_chunk == nullptr || m_index < 0)	return BlockIterator(nullptr, -1);
+	if (!GetBlock()) return BlockIterator(nullptr, -1);
 
 	int x = m_index & CHUNK_MASK_X;
-	if (x >= CHUNK_MAX_X)	return BlockIterator(nullptr, -1);
+
+	if (x == CHUNK_MAX_X)
+	{
+		int neighborIndex = m_index & ~CHUNK_MASK_X;
+		return BlockIterator(m_chunk->m_eastNeighbor, neighborIndex);
+	}
 
 	return BlockIterator(m_chunk, m_index + 1);
 }
@@ -37,10 +44,15 @@ BlockIterator BlockIterator::GetEastNeighbor() const
 //-------------------------------------------------------------------------
 BlockIterator BlockIterator::GetWestNeighbor() const
 {
-	if (m_chunk == nullptr || m_index < 0)	return BlockIterator(nullptr, -1);
+	if (!GetBlock()) return BlockIterator(nullptr, -1);
 
 	int x = m_index & CHUNK_MASK_X;
-	if (x <= 0)		return BlockIterator(nullptr, -1);
+
+	if (x == 0)
+	{
+		int neighborIndex = (m_index & ~CHUNK_MASK_X) | CHUNK_MASK_X;
+		return BlockIterator(m_chunk->m_westNeighbor, neighborIndex);
+	}
 
 	return BlockIterator(m_chunk, m_index - 1);
 }
@@ -48,21 +60,31 @@ BlockIterator BlockIterator::GetWestNeighbor() const
 //-------------------------------------------------------------------------
 BlockIterator BlockIterator::GetNorthNeighbor() const
 {
-	if (m_chunk == nullptr || m_index < 0)		return BlockIterator(nullptr, -1);
+	if (!GetBlock()) return BlockIterator(nullptr, -1);
 
 	int y = (m_index & CHUNK_MASK_Y) >> CHUNK_BITS_X;
-	if (y >= CHUNK_MAX_Y)	return BlockIterator(nullptr, -1);
-	
+
+	if (y == CHUNK_MAX_Y)
+	{
+		int neighborIndex = m_index & ~CHUNK_MASK_Y;
+		return BlockIterator(m_chunk->m_northNeighbor, neighborIndex);
+	}
+
 	return BlockIterator(m_chunk, m_index + (1 << CHUNK_BITS_X));
 }
 
 //-------------------------------------------------------------------------
 BlockIterator BlockIterator::GetSouthNeighbor() const
 {
-	if (m_chunk == nullptr || m_index < 0)		return BlockIterator(nullptr, -1);
+	if (!GetBlock()) return BlockIterator(nullptr, -1);
 
 	int y = (m_index & CHUNK_MASK_Y) >> CHUNK_BITS_X;
-	if (y <= 0)	return BlockIterator(nullptr, -1);
+
+	if (y == 0)
+	{
+		int neighborIndex = (m_index & ~CHUNK_MASK_Y) | CHUNK_MASK_Y;
+		return BlockIterator(m_chunk->m_southNeighbor, neighborIndex);
+	}
 
 	return BlockIterator(m_chunk, m_index - (1 << CHUNK_BITS_X));
 }

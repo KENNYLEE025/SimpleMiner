@@ -1,5 +1,18 @@
 #pragma once
+
 #include <cstdint>
+
+struct Rgba8;
+
+//-------------------------------------------------------------------------
+constexpr uint8_t INDOOR_LIGHTING_MASK = 0x0F;
+constexpr uint8_t OUTDOOR_LIGHTING_MASK = 0xF0;
+
+constexpr uint8_t BLOCK_BIT_MASK_IS_SKY = 0x01;
+constexpr uint8_t BLOCK_BIT_MASK_IS_LIGHT_DIRTY = 0x02;
+constexpr uint8_t BLOCK_BIT_MASK_IS_FULL_OPAQUE = 0x04;
+constexpr uint8_t BLOCK_BIT_MASK_IS_SOLID = 0x08;
+constexpr uint8_t BLOCK_BIT_MASK_IS_VISIBLE = 0x10;
 
 //-------------------------------------------------------------------------
 enum BlockID
@@ -98,22 +111,37 @@ public:
 	~Block();
 
 	uint8_t GetLightEmitted() const;
-	uint8_t GetIndoorLight() const;
-	uint8_t GetOutdoorLight() const;
-	void	SetBlockDefinition(uint8_t definition);
-	void	SetIndoorLight(uint8_t indoor);
-	void	SetOutdoorLight(uint8_t outdoor);
-	bool	IsSky() const;
-	void	SetSky(bool state);
-	bool	IsLightDirty() const;
-	void	SetLightDirty(bool state);
-	bool	IsOpaque() const;
-	void	SetOpaque(bool state);
-	bool	IsSolid() const;
-	void	SetSolid(bool state);
-	bool	IsVisible() const;
-	void	SetVisible(bool state);
-	void	InitializeFlags();
+	void SetBlockDefinition(uint8_t definition);
+	void InitializeFlags();
+
+	uint8_t GetIndoorLight() const				{ return static_cast<uint8_t>(m_lighting & INDOOR_LIGHTING_MASK); }
+	uint8_t GetOutdoorLight() const				{ return static_cast<uint8_t>((m_lighting >> 4) & INDOOR_LIGHTING_MASK); }
+
+	void SetIndoorLight(uint8_t indoor)			{ m_lighting = static_cast<uint8_t>((m_lighting & OUTDOOR_LIGHTING_MASK) | (indoor & INDOOR_LIGHTING_MASK)); }
+	void SetOutdoorLight(uint8_t outdoor)		{ m_lighting = static_cast<uint8_t>((m_lighting & INDOOR_LIGHTING_MASK) | ((outdoor & INDOOR_LIGHTING_MASK) << 4)); }
+
+	bool IsSky() const							{ return (m_flags & BLOCK_BIT_MASK_IS_SKY) != 0; }
+	bool IsLightDirty() const					{ return (m_flags & BLOCK_BIT_MASK_IS_LIGHT_DIRTY) != 0; }
+	bool IsOpaque() const						{ return (m_flags & BLOCK_BIT_MASK_IS_FULL_OPAQUE) != 0; }
+	bool IsSolid() const						{ return (m_flags & BLOCK_BIT_MASK_IS_SOLID) != 0; }
+	bool IsVisible() const						{ return (m_flags & BLOCK_BIT_MASK_IS_VISIBLE) != 0; }
+
+	void SetIsSky(bool state)					{ SetFlag(BLOCK_BIT_MASK_IS_SKY, state); }
+	void SetIsLightDirty(bool state)			{ SetFlag(BLOCK_BIT_MASK_IS_LIGHT_DIRTY, state); }
+	void SetIsOpaque(bool state)				{ SetFlag(BLOCK_BIT_MASK_IS_FULL_OPAQUE, state); }
+	void SetIsSolid(bool state)					{ SetFlag(BLOCK_BIT_MASK_IS_SOLID, state); }
+	void SetIsVisible(bool state)				{ SetFlag(BLOCK_BIT_MASK_IS_VISIBLE, state); }
+
+	void SetSky(bool state)						{ SetIsSky(state); }
+	void SetLightDirty(bool state)				{ SetIsLightDirty(state); }
+	void SetOpaque(bool state)					{ SetIsOpaque(state); }
+	void SetSolid(bool state)					{ SetIsSolid(state); }
+	void SetVisible(bool state)					{ SetIsVisible(state); }
+
+	Rgba8 GetLightColor() const;
+
+private:
+	void SetFlag(uint8_t mask, bool state);
 
 public:
 	BlockID m_blockID = AIR;		// Base ID

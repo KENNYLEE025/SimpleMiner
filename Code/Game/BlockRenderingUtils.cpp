@@ -337,10 +337,11 @@ namespace BlockRenderUtils
 	void ResolveBlockTints(World const& world, Block const& block, BiomeType biomeType, BlockMetadata const* blockMetadata, Rgba8& baseTint, Rgba8& topTint, Rgba8& grassTint)
 	{
 		if (biomeType == BiomeType::UNKNOWN) biomeType = BiomeType::PLAINS;
+		
 		// Block Tint
-		baseTint = Rgba8::WHITE;
-		grassTint = Rgba8::WHITE;
-		topTint = Rgba8::WHITE;
+		baseTint	= Rgba8::WHITE;
+		grassTint	= Rgba8::WHITE;
+		topTint		= Rgba8::WHITE;
 
 		/// Resolve automatic biome tint
 		if (block.m_blockID == GRASS_BLOCK)
@@ -351,9 +352,6 @@ namespace BlockRenderUtils
 		{
 			baseTint = GetFoliageColorFromBlock(world, block, biomeType);
 		}
-
-		// Resolve explicit metadata tint
-
 
 		if (blockMetadata && blockMetadata->m_hasTintOverride)
 		{

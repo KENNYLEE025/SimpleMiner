@@ -1,5 +1,6 @@
 #include "Game/Player.hpp"
 
+#include "Game/BlockIterator.hpp"
 #include "Game/Game.hpp"
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
@@ -35,6 +36,20 @@ void Player::SubscribeFunctions()
 	g_engine->m_events->SubscribeEventCallbackFunction("clearhotbar", Command_clearhotbar);
 	g_engine->m_events->SubscribeEventCallbackFunction("tp", Command_teleport);
 	g_engine->m_events->SubscribeEventCallbackFunction("teleport", Command_teleport);
+	g_engine->m_events->SubscribeEventCallbackFunction("nv", Command_nightvision);
+	g_engine->m_events->SubscribeEventCallbackFunction("nightvision", Command_nightvision);
+}
+
+void Player::UnsubscribeFunctions()
+{
+	g_engine->m_events->UnSubscribeEventCallbackFunction("settint", Command_settint);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("setfov", Command_setfov);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("wand", Command_wand);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("clearhotbar", Command_clearhotbar);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("tp", Command_teleport);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("teleport", Command_teleport);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("nv", Command_nightvision);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("nightvision", Command_nightvision);
 }
 
 //-------------------------------------------------------------------------
@@ -72,12 +87,66 @@ void Player::Update(float deltaSeconds)
 	Update_Inventory(deltaSeconds);
 	if (m_inventorySystem->IsOpen())	return;
 	
-	Update_Movement(deltaSeconds);
-	Update_Gameplay();
+	if (!m_game->m_isImGUIShown)
+	{
+		Update_GameplayMovement(deltaSeconds);
+		Update_Gameplay();
+	}
+	else
+	{
+		UpdatePlayerMovement_ImGUI(deltaSeconds);
+	}
 }
 
 //-------------------------------------------------------------------------
-void Player::Update_Movement(float deltaSeconds)
+void Player::UpdatePlayerMovement_ImGUI(float deltaSeconds)
+{
+	if (g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON))
+	{
+		g_engine->m_input->SetCursorMode(CursorMode::FPS);
+		Update_GameplayMovement(deltaSeconds);
+	}
+	else
+	{
+		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
+	}
+
+	if (g_engine->m_input->IsKeyDown(KEYCODE_LEFT_MOUSE_BUTTON))
+	{
+		Update_PlayerRotation();
+	}
+
+	int direction = g_engine->m_input->GetMouseWheelDelta();
+	if (direction == 0)		return;
+
+	float const MOVE_STEP = 2.f;
+
+	float moveForward = 0.f;
+	float moveRight = 0.f;
+	float moveUpWorld = 0.f;
+
+	if (direction > 0)
+	{
+		moveForward += 1.f;
+	}
+	else
+	{
+		moveForward -= 1.f;
+	}
+
+	Mat44 orientation = m_orientation.GetAsMatrix_IFwd_JLeft_KUp();
+	Vec3 forward = orientation.GetIBasis3D();
+	Vec3 left = orientation.GetJBasis3D();
+	Vec3 right = -left;
+
+	Vec3 velocity = (forward * moveForward + right * moveRight);
+	velocity += Vec3(0.f, 0.f, 1.f) * moveUpWorld;
+	m_position += velocity * MOVE_STEP;
+	m_camera.SetPositionAndOrientation(m_position, m_orientation);
+}
+
+//-------------------------------------------------------------------------
+void Player::Update_GameplayMovement(float deltaSeconds)
 {
 	ApplyPlayerCameraMovementViaInput(deltaSeconds);
 	Update_SpectatorMode();
@@ -90,7 +159,7 @@ void Player::Update_Gameplay()
 {
 	Update_LookAtBlock();
 
-	if (m_isWandMode)
+	if (m_playerMode == WAND_MODE)
 	{
 		Update_WorldEditInteraction();
 	}
@@ -143,33 +212,18 @@ void Player::Update_WorldInteraction()
 {
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON))
 	{
-		if (m_game->m_isThesis)
-		{
-			Update_OnBlockBreak_Raycast();
-		}
-		else
-		{
-			Update_OnBlockBreak_BelowPlayer();
-		}
+		Update_OnBlockBreak_Raycast();
 	}
-
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_RIGHT_MOUSE_BUTTON))
 	{
-		if (m_game->m_isThesis)
-		{
-				Update_OnBlockPlace_Raycast();
-		}
-		else
-		{
-			Update_OnBlockPlace_BelowPlayer();
-		}
+		Update_OnBlockPlace_Raycast();
 	}
 }
 
 //-------------------------------------------------------------------------
 void Player::Update_WorldEditInteraction()
 {
-	if (!m_isWandMode)		return;
+	if (m_playerMode != WAND_MODE)		return;
 	IntVec3 lookAtCoords = GetPlayerLookAtCoords();
 	
 	EventArgs args;
@@ -265,14 +319,14 @@ void Player::Update_OnBlockBreak_Raycast()
 //-------------------------------------------------------------------------
 void Player::Update_OnBlockPlace_Raycast()
 {
-	if (!m_game)	return;
-	if (!m_game->m_world)	return;
-	if (!m_inventorySystem)	return;
+	if (!m_game)							return;
+	if (!m_game->m_world)					return;
+	if (!m_inventorySystem)					return;
 	if (!m_blockRaycastResult.m_didImpact)	return;
 	
 	BlockID selectedBlockID = m_inventorySystem->GetSelectedBlockID();
 	unsigned char selectedVariant = m_inventorySystem->GetSelectedBlockVariant();
-	if (selectedBlockID == AIR)		return;
+	if (selectedBlockID == AIR)				return;
 
 	BlockIterator blockIterator = m_game->m_world->GetBlockIteratorAtGlobalCoords(m_blockRaycastResult.m_previousBlockCoords);
 
@@ -416,8 +470,15 @@ void Player::OnCommand_wand(EventArgs& args)
 {
 	UNUSED(args);
 
-	m_isWandMode = !m_isWandMode;
-	std::string wandModeOutput = m_isWandMode ? "ON" : "OFF";
+	if (m_playerMode != WAND_MODE)
+	{
+		m_playerMode = WAND_MODE;
+	}
+	else
+	{
+		m_playerMode = NORMAL_MODE;
+	}
+	std::string wandModeOutput = m_playerMode == WAND_MODE ? "ON" : "OFF";
 	g_engine->m_console->AddLine("Wand Mode: " + wandModeOutput, DevConsole::COLOR_INFO_MINOR);
 }
 
@@ -443,6 +504,15 @@ void Player::OnCommand_teleport(EventArgs& args)
 	float z = args.GetValue("z", 0.f);
 
 	m_position = Vec3(x, y, z);
+}
+
+//-------------------------------------------------------------------------
+void Player::OnCommand_nightvision(EventArgs& args)
+{
+	UNUSED(args);
+	m_isNightVisionEnabled = !m_isNightVisionEnabled;
+	std::string nightVisionResult = m_isNightVisionEnabled ? "ON" : "OFF";
+	g_engine->m_console->AddLine("Night vision: " + nightVisionResult, DevConsole::COLOR_INFO_MINOR);
 }
 
 //-------------------------------------------------------------------------
@@ -529,6 +599,19 @@ bool Player::Command_teleport(EventArgs& args)
 	}
 
 	g_player->OnCommand_teleport(args);
+	return true;
+}
+
+//-------------------------------------------------------------------------
+bool Player::Command_nightvision(EventArgs& args)
+{
+	if (!g_player)
+	{
+		g_engine->m_console->AddLine("ERROR: g_player is not initialized", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	g_player->OnCommand_nightvision(args);
 	return true;
 }
 

@@ -1,8 +1,6 @@
 #pragma once
 
-#include "Game/Chunk.hpp"
-#include "Game/World.hpp"
-
+class Block;
 class Chunk;
 
 //-------------------------------------------------------------------------

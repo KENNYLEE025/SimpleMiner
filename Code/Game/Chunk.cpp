@@ -492,24 +492,10 @@ void Chunk::AddVertsForBlocksPerChunk()
 	{
 		BlockIterator blockIterator(this, blockIndex);
 		Block* block = blockIterator.GetBlock();
-
 		if (!block || block->m_blockID == AIR) continue;
 
 		// Block Definition
-		BlockDefinition* blockDefinition = nullptr;
-
-		if (m_owner->m_owner->m_isThesis)
-		{
-			blockDefinition = BlockDefinition::GetByID((int)block->m_blockID);
-		}
-		else
-		{
-			blockDefinition = m_owner->GetBlockByName((BlockID)block->m_blockID);
-		}
-
-		if (!blockDefinition)	continue;
-
-		// Block Variant
+		BlockDefinition* blockDefinition = BlockDefinition::GetByID((int)block->m_blockID);
 		BlockVariantDefinition const* variantDefinition = blockDefinition->GetByVariant(block->m_variant);
 
 		IntVec2 topSpriteCoords = blockDefinition->m_topSpriteCoords;
@@ -2562,21 +2548,11 @@ Rgba8 Chunk::GetGrassColorFromBiome(BiomeType biomeType) const
 //-------------------------------------------------------------------------
 bool Chunk::CanRenderFaceAgainstNeighbor(Block const* neighborBlock) const
 {
-	if (!neighborBlock) return true;
-	if (neighborBlock->m_blockID == AIR) return true;
+	if (!neighborBlock)						return true;
+	if (neighborBlock->m_blockID == AIR)	return true;
 
-	BlockDefinition* blockDefinition = nullptr;
-
-	if (m_owner->m_owner->m_isThesis)
-	{
-		blockDefinition = BlockDefinition::GetByID((int)neighborBlock->m_blockID);
-	}
-	else
-	{
-		blockDefinition = m_owner->GetBlockByName((BlockID)neighborBlock->m_blockID);
-	}
-
-	if (!blockDefinition)	return true;
+	BlockDefinition* blockDefinition = BlockDefinition::GetByID((int)neighborBlock->m_blockID);
+	if (!blockDefinition)					return true;
 
 	return !blockDefinition->m_isOpaque;
 }

@@ -791,11 +791,8 @@ void Game::RenderDebugChunkInfo() const
 		m_world->m_activeChunks)
 	{
 		Chunk* chunk = chunkPair.second;
-		if (!chunk)
-		{
-			continue;
-		}
-
+		if (!chunk)			continue;
+		
 		numVertexes += (int)chunk->m_vertexes.size();
 		numIndexes += (int)chunk->m_indexes.size();
 

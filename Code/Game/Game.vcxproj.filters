@@ -55,6 +55,9 @@
     <Filter Include="Gameplay\VoxelRenderingUtils">
       <UniqueIdentifier>{0569c740-ff01-4a50-bd47-c09718294513}</UniqueIdentifier>
     </Filter>
+    <Filter Include="RUN_FILES\Shader">
+      <UniqueIdentifier>{b92832b1-14a2-422a-baed-b060b00e574a}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="App.cpp">
@@ -140,6 +143,9 @@
     </ClCompile>
     <ClCompile Include="BiomeType.cpp">
       <Filter>Gameplay\StandaloneHeaders</Filter>
+    </ClCompile>
+    <ClCompile Include="BrushSystem.cpp">
+      <Filter>EditorSystem\Systems</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -233,6 +239,9 @@
     <ClInclude Include="BlockRenderingUtils.hpp">
       <Filter>Gameplay\VoxelRenderingUtils</Filter>
     </ClInclude>
+    <ClInclude Include="BrushSystem.hpp">
+      <Filter>EditorSystem\Systems</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\readme.md" />
@@ -293,5 +302,10 @@
     <Xml Include="..\..\Run\Data\Definitions\BlockSpriteSheet_BlockDefinitions_Thesis_Updated.xml">
       <Filter>RUN_FILES\Definitions</Filter>
     </Xml>
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="..\..\Run\Data\Shaders\DefaultShader.hlsl">
+      <Filter>RUN_FILES\Shader</Filter>
+    </FxCompile>
   </ItemGroup>
 </Project>

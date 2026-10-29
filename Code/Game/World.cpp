@@ -10,6 +10,7 @@
 #include "Engine/Core/Image.hpp"
 #include "Engine/Math/IntVec2.hpp"
 #include "Engine/Math/MathUtils.hpp"
+#include "Engine/Renderer/ConstantBuffer.hpp"
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 World::World(Game* owner, Player* player, unsigned int seed)
@@ -19,6 +20,7 @@ World::World(Game* owner, Player* player, unsigned int seed)
 	m_seed = seed;
 	InitializeTextures();
 	InitializeSkybox();
+	Startup();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -40,7 +42,10 @@ World::~World()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::Startup()
 {
+	m_worldConstants.MaximumFogDistance = static_cast<float>(CHUNK_ACTIVATION_RANGE - 2 * CHUNK_SIZE_X);
+	m_worldConstants.MinimumFogDistance = m_worldConstants.MaximumFogDistance * 0.5f;
 
+	m_worldCBO = g_engine->m_renderer->CreateConstantBuffer(sizeof(WorldConstants));
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -91,6 +96,9 @@ void World::Shutdown()
 	// 4. One last drain for anything completed during the previous iteration.
 	ProcessCompletedChunkJobs();
 	m_chunkCoordsQueuedForMeshRebuild.clear();
+
+	delete m_worldCBO;
+	m_worldCBO = nullptr;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -159,15 +167,20 @@ void World::Update(float deltaSeconds)
 		QueueChunksForActivation(playerPositionXY);
 	}
 
+	// Resolve all dirty lighting before constructing meshes.
+	ProcessDirtyLighting();
+
 	// Submit chunk jobs
 	SubmitQueuedLoadJobs(playerPositionXY);
 	SubmitQueuedGenerationJobs(playerPositionXY);
 	SubmitQueuedSaveJobs();
 
 	// Mesh rebuilding -- main thread only
+	Vec3 cameraPosition = m_player->GetCamera().GetPosition();
+
 	QueueDirtyChunksForMeshRebuild(playerPositionXY);
 	RemoveFarQueuedMeshRebuilds(playerPositionXY);
-	BuildQueuedChunkMeshes(playerPositionXY);
+	BuildQueuedChunkMeshes(cameraPosition);
 
 	// Chunk deactivation
 	Chunk* farthestChunk = FindFarthestChunk();
@@ -182,6 +195,17 @@ void World::Render() const
 {
 	Render_Skybox();
 	
+	Vec3 cameraPosition = m_player->GetCamera().GetPosition();
+
+	WorldConstants constants = m_worldConstants;
+	constants.CameraPosition[0] = cameraPosition.x;
+	constants.CameraPosition[1] = cameraPosition.y;
+	constants.CameraPosition[2] = cameraPosition.z;
+	constants.CameraPosition[3] = 1.f;
+
+	g_engine->m_renderer->CopyCPUToGPU(&constants, sizeof(WorldConstants), m_worldCBO);
+	g_engine->m_renderer->BindConstantBuffer(4, m_worldCBO);
+
 	// PASS 1: Render all regular chunk geometry.
 
 	g_engine->m_renderer->SetDepthMode(DepthMode::READ_WRITE_LESS_EQUAL);
@@ -305,17 +329,7 @@ BlockInfo World::GetBlockAtLocalCoords(IntVec3 const& globalCoords) const
 	if (!block) return blockInfo;
 
 	BlockID blockID = (BlockID)block->m_blockID;
-	BlockDefinition* blockDefinition = nullptr;
-	
-	if (m_owner->m_isThesis)
-	{
-		blockDefinition = BlockDefinition::GetByID(blockID);
-	}
-	else
-	{
-		blockDefinition = GetBlockByName(blockID);
-	}
-
+	BlockDefinition* blockDefinition = BlockDefinition::GetByID(blockID);
 	if (!blockDefinition)	return blockInfo;
 
 	BlockVariantDefinition const* variantDefinition = blockDefinition->GetByVariant(blockInfo.m_variant);
@@ -346,6 +360,8 @@ void World::DeactivateChunk(Chunk* chunk)
 {
 	if (!chunk)		return;
 	
+	UndirtyAllBlocksInChunk(chunk);
+
 	IntVec2 chunkCoords = chunk->m_chunkCoords;
 
 	RemoveChunkFromMeshRebuildQueue(chunkCoords);
@@ -524,7 +540,7 @@ Rgba8 World::GetGrassColormapColor(IntVec2 const& coords) const
 
 	if (coords.x < 0 || coords.x >= COLORMAP_SIZE)							return Rgba8::WHITE;
 	if (coords.y < 0 || coords.y >= COLORMAP_SIZE)							return Rgba8::WHITE;
-	if (m_grassColormapPixels.size() != COLORMAP_SIZE * COLORMAP_SIZE)	return Rgba8::WHITE;
+	if (m_grassColormapPixels.size() != COLORMAP_SIZE * COLORMAP_SIZE)		return Rgba8::WHITE;
 
 	int pixelIndex = coords.x + coords.y * COLORMAP_SIZE;
 	return m_grassColormapPixels[pixelIndex];
@@ -680,28 +696,217 @@ void World::PerformNextVoxelRaycastStep(VoxelRaycastStepInfo& stepInfo, float& o
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-BlockDefinition* World::GetBlockByName(BlockID blockID) const
+void World::InitializeChunkLighting(Chunk* chunk)
 {
-	switch (blockID)
+	if (!chunk)				return;
+	if (!chunk->m_blocks)	return;
+
+	// Remove any existing queue entries before resetting dirty flags
+	UndirtyAllBlocksInChunk(chunk);
+
+	for (int blockIndex = 0; blockIndex < BLOCKS_PER_CHUNK; blockIndex++)
 	{
-		case STONE:						return BlockDefinition::GetByName("Stone");
-		case GRASS_BLOCK:				return BlockDefinition::GetByName("Grass");
-		case DIRT:						return BlockDefinition::GetByName("Dirt");
-		case COBBLESTONE:				return BlockDefinition::GetByName("Cobblestone");
-		case BEDROCK:					return BlockDefinition::GetByName("Bedrock");
-		case WATER:						return BlockDefinition::GetByName("Water");
-		case LAVA:						return BlockDefinition::GetByName("Lava");
-		case SAND:						return BlockDefinition::GetByName("Sand");
-		case GOLD_ORE:					return BlockDefinition::GetByName("Gold");
-		case IRON_ORE:					return BlockDefinition::GetByName("Iron");
-		case COAL_ORE:					return BlockDefinition::GetByName("Coal");
-		case OBSIDIAN:					return BlockDefinition::GetByName("Obsidian");
-		case DIAMOND_ORE:				return BlockDefinition::GetByName("Diamond");
-		case ICE:						return BlockDefinition::GetByName("Ice");
-		case GLOWSTONE:					return BlockDefinition::GetByName("Glowstone");
-		case CHISELED_STONE_BRICKS:		return BlockDefinition::GetByName("ChiseledBrick");
-		default:						return nullptr;
+		Block& block = chunk->m_blocks[blockIndex];
+
+		block.InitializeFlags();
+		block.SetIndoorLight(0);
+		block.SetOutdoorLight(0);
+		block.SetSky(false);
+		block.SetLightDirty(false);
 	}
+
+	// Seed both sides of each boundary connected to an existing chunk.
+	for (int z = 0; z < CHUNK_SIZE_Z; z++)
+	{
+		for (int y = 0; y < CHUNK_SIZE_Y; y++)
+		{
+			if (chunk->m_westNeighbor)
+			{
+				BlockIterator boundary = BlockIterator(chunk, chunk->LocalCoordsToIndex(0, y, z));
+				MarkLightingDirtyIfNotOpaque(boundary);
+				MarkLightingDirtyIfNotOpaque(boundary.GetWestNeighbor());
+			}
+
+			if (chunk->m_eastNeighbor)
+			{
+				BlockIterator boundary = BlockIterator(chunk, chunk->LocalCoordsToIndex(CHUNK_MAX_X, y, z));
+				MarkLightingDirtyIfNotOpaque(boundary);
+				MarkLightingDirtyIfNotOpaque(boundary.GetEastNeighbor());
+			}
+		}
+
+		for (int x = 0; x < CHUNK_SIZE_X; x++)
+		{
+			if (chunk->m_southNeighbor)
+			{
+				BlockIterator boundary = BlockIterator(chunk, chunk->LocalCoordsToIndex(x, 0, z));
+				MarkLightingDirtyIfNotOpaque(boundary);
+				MarkLightingDirtyIfNotOpaque(boundary.GetSouthNeighbor());
+			}
+
+			if (chunk->m_northNeighbor)
+			{
+				BlockIterator boundary = BlockIterator(chunk, chunk->LocalCoordsToIndex(x, CHUNK_MAX_Y, z));
+				MarkLightingDirtyIfNotOpaque(boundary);
+				MarkLightingDirtyIfNotOpaque(boundary.GetNorthNeighbor());
+			}
+		}
+	}
+
+	// Flag all sky blocks before checking any horizontal neighbors.
+	for (int y = 0; y < CHUNK_SIZE_Y; y++)
+	{
+		for (int x = 0; x < CHUNK_SIZE_X; x++)
+		{
+			for (int z = CHUNK_MAX_Z; z >= 0; z--)
+			{
+				Block& block = chunk->m_blocks[chunk->LocalCoordsToIndex(x, y, z)];
+				if (block.IsOpaque()) break;
+
+				block.SetSky(true);
+			}
+		}
+	}
+
+	// Initialize direct sunlight and seed adjacent non-sky spaces.
+	for (int y = 0; y < CHUNK_SIZE_Y; y++)
+	{
+		for (int x = 0; x < CHUNK_SIZE_X; x++)
+		{
+			for (int z = CHUNK_MAX_Z; z >= 0; z--)
+			{
+				BlockIterator blockIterator(chunk, chunk->LocalCoordsToIndex(x, y, z));
+				Block* block = blockIterator.GetBlock();
+				if (block->IsOpaque()) break;
+
+				block->SetOutdoorLight(MAX_LIGHT_VALUE);
+
+				BlockIterator neighbors[4] = { blockIterator.GetEastNeighbor(), blockIterator.GetWestNeighbor(), blockIterator.GetNorthNeighbor(), blockIterator.GetSouthNeighbor() };
+
+				for (int neighborIndex = 0; neighborIndex < 4; neighborIndex++)
+				{
+					Block* neighbor = neighbors[neighborIndex].GetBlock();
+					if (!neighbor || neighbor->IsOpaque() || neighbor->IsSky())		continue;
+
+					MarkLightingDirty(neighbors[neighborIndex]);
+				}
+			}
+		}
+	}
+
+	// Emitters must be processed even when they are opaque.
+	for (int blockIndex = 0; blockIndex < BLOCKS_PER_CHUNK; blockIndex++)
+	{
+		if (chunk->m_blocks[blockIndex].GetLightEmitted() == 0)		continue;
+
+		MarkLightingDirty(BlockIterator(chunk, blockIndex));
+	}
+
+	chunk->m_isDirtyChunk = true;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void World::ProcessDirtyLighting()
+{
+	while (!m_lightingIterator.empty())
+	{
+		BlockIterator blockIterator = m_lightingIterator.front();
+		m_lightingIterator.pop_front();
+
+		ProcessNextDirtyLightBlock(blockIterator);
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void World::ProcessNextDirtyLightBlock(BlockIterator& blockIterator)
+{
+	Block* block = blockIterator.GetBlock();
+	if (!block) return;
+
+	block->SetLightDirty(false);
+
+	int indoorLightValue = block->GetLightEmitted();
+	int outdoorLightValue = !block->IsOpaque() && block->IsSky() ? MAX_LIGHT_VALUE : 0;
+
+	BlockIterator neighbors[6];
+	neighbors[0] = blockIterator.GetEastNeighbor();
+	neighbors[1] = blockIterator.GetWestNeighbor();
+	neighbors[2] = blockIterator.GetNorthNeighbor();
+	neighbors[3] = blockIterator.GetSouthNeighbor();
+	neighbors[4] = blockIterator.GetTopNeighbor();
+	neighbors[5] = blockIterator.GetBottomNeighbor();
+
+	if (!block->IsOpaque())
+	{
+		for (int neighborIndex = 0; neighborIndex < 6; ++neighborIndex)
+		{
+			Block* neighborBlock = neighbors[neighborIndex].GetBlock();
+			if (!neighborBlock) continue;
+
+			int neighborIndoorLight		= (int)(neighborBlock->GetIndoorLight()) - 1;
+			int neighborOutdoorLight	= (int)(neighborBlock->GetOutdoorLight()) - 1;
+
+			if (neighborIndoorLight > indoorLightValue)		indoorLightValue = neighborIndoorLight;
+			if (neighborOutdoorLight > outdoorLightValue)	outdoorLightValue = neighborOutdoorLight;
+			
+		}
+	}
+
+	if (block->GetIndoorLight() == indoorLightValue && block->GetOutdoorLight() == outdoorLightValue) return;
+
+	block->SetIndoorLight(static_cast<uint8_t>(indoorLightValue));
+	block->SetOutdoorLight(static_cast<uint8_t>(outdoorLightValue));
+
+	MarkBlockAndNeighborMeshesDirty(blockIterator);
+
+	for (int neighborIndex = 0; neighborIndex < 6; ++neighborIndex)
+	{
+		MarkLightingDirtyIfNotOpaque(neighbors[neighborIndex]);
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void World::MarkLightingDirty(BlockIterator blockIterator)
+{
+	Block* block = blockIterator.GetBlock();
+	if (!block)						return;
+	if (block->IsLightDirty())		return;
+
+	m_lightingIterator.push_back(blockIterator);
+	block->SetLightDirty(true);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void World::UndirtyAllBlocksInChunk(Chunk* chunk)
+{
+	if (!chunk) return;
+
+	std::deque<BlockIterator>::iterator queueIterator = m_lightingIterator.begin();
+
+	while (queueIterator != m_lightingIterator.end())
+	{
+		if (queueIterator->m_chunk == chunk)
+		{
+			Block* block = queueIterator->GetBlock();
+			if (block) block->SetLightDirty(false);
+
+			queueIterator = m_lightingIterator.erase(queueIterator);
+		}
+		else
+		{
+			queueIterator++;
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void World::MarkLightingDirtyIfNotOpaque(BlockIterator blockIterator)
+{
+	Block* block = blockIterator.GetBlock();
+	if (!block)				return;
+	if (block->IsOpaque())	return;
+
+	MarkLightingDirty(blockIterator);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1080,27 +1285,35 @@ void World::SubmitQueuedSaveJobs()
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void World::BuildQueuedChunkMeshes(Vec2 const& playerPositionXY)
+void World::BuildQueuedChunkMeshes(Vec3 const& cameraPosition)
 {
+	// Remove entries that no longer need rebuilding.
+	for (int index = (int)m_chunkCoordsQueuedForMeshRebuild.size() - 1; index >= 0; index--)
+	{
+		Chunk* chunk = GetChunkAtCoords(m_chunkCoordsQueuedForMeshRebuild[index]);
+
+		if (!chunk || !chunk->m_isActive || !chunk->m_isDirtyChunk)
+		{
+			if (chunk) chunk->m_isQueuedForMeshRebuild = false;
+			m_chunkCoordsQueuedForMeshRebuild.erase(m_chunkCoordsQueuedForMeshRebuild.begin() + index);
+		}
+	}
+
 	int meshesBuiltThisFrame = 0;
 
 	while (meshesBuiltThisFrame < MAX_CHUNK_MESH_BUILDS_PER_FRAME)
 	{
-		if (m_chunkCoordsQueuedForMeshRebuild.empty())	break;
-
 		int nearestIndex = -1;
 		float nearestDistanceSquared = FLT_MAX;
 
 		for (int index = 0; index < (int)m_chunkCoordsQueuedForMeshRebuild.size(); index++)
 		{
-			IntVec2 chunkCoords = m_chunkCoordsQueuedForMeshRebuild[index];
-
-			Chunk* chunk = GetChunkAtCoords(chunkCoords);
-			if (!chunk)		continue;
+			Chunk* chunk = GetChunkAtCoords(m_chunkCoordsQueuedForMeshRebuild[index]);
+			if (!CanBuildChunkMesh(chunk)) continue;
 
 			Vec3 chunkCenter = chunk->m_chunkBounds.GetCenter();
-			Vec2 chunkCenterXY = Vec2(chunkCenter.x, chunkCenter.y);
-			float distanceSquared = GetDistanceSquared2D(playerPositionXY, chunkCenterXY);
+			Vec3 displacement = chunkCenter - cameraPosition;
+			float distanceSquared = displacement.x * displacement.x + displacement.y * displacement.y + displacement.z * displacement.z;
 
 			if (distanceSquared < nearestDistanceSquared)
 			{
@@ -1109,17 +1322,14 @@ void World::BuildQueuedChunkMeshes(Vec2 const& playerPositionXY)
 			}
 		}
 
-		if (nearestIndex < 0)	break;
+		// Remaining chunks are waiting for active neighbors.
+		if (nearestIndex < 0) break;
 
 		IntVec2 chunkCoords = m_chunkCoordsQueuedForMeshRebuild[nearestIndex];
-		m_chunkCoordsQueuedForMeshRebuild.erase(m_chunkCoordsQueuedForMeshRebuild.begin() + nearestIndex);
-
 		Chunk* chunk = GetChunkAtCoords(chunkCoords);
 
-		if (!chunk)		continue;
+		m_chunkCoordsQueuedForMeshRebuild.erase(m_chunkCoordsQueuedForMeshRebuild.begin() + nearestIndex);
 		chunk->m_isQueuedForMeshRebuild = false;
-
-		if (!chunk->m_isDirtyChunk)		continue;
 
 		chunk->AddVertsForBlocksPerChunk();
 		chunk->m_isDirtyChunk = false;
@@ -1157,6 +1367,24 @@ void World::MarkBlockAndNeighborMeshesDirty(BlockIterator const& blockIterator)
 	if (x == 0 && chunk->m_westNeighbor != nullptr)					chunk->m_westNeighbor->m_isDirtyChunk = true;
 	if (y == CHUNK_MAX_Y && chunk->m_northNeighbor != nullptr)		chunk->m_northNeighbor->m_isDirtyChunk = true;
 	if (y == 0 && chunk->m_southNeighbor != nullptr)				chunk->m_southNeighbor->m_isDirtyChunk = true;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool World::CanBuildChunkMesh(Chunk const* chunk) const
+{
+	if (!chunk)					return false;
+	if (!chunk->m_isActive)		return false;
+
+	Chunk const* chunkHeighbors[4] = { chunk->m_northNeighbor, chunk->m_eastNeighbor, chunk->m_southNeighbor, chunk->m_westNeighbor };
+
+	for (int neighborIndex = 0; neighborIndex < 4; neighborIndex++)
+	{
+		Chunk const* neighbor = chunkHeighbors[neighborIndex];
+		if (!neighbor)				return false;
+		if (!neighbor->m_isActive)	return false;
+	}
+
+	return true;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1360,7 +1588,6 @@ void World::ActivateChunk(Chunk* chunk)
 	IntVec2 chunkCoords = chunk->m_chunkCoords;
 
 	m_chunksBeingActivated.erase(chunkCoords);
-
 	m_activeChunks[chunkCoords] = chunk;
 
 	chunk->m_isActive = true;
@@ -1369,4 +1596,5 @@ void World::ActivateChunk(Chunk* chunk)
 	HookChunkNeighbors(chunk);
 
 	chunk->m_state = ChunkState::ACTIVE;
+	InitializeChunkLighting(chunk);
 }

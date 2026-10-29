@@ -8,19 +8,30 @@
 #include "Engine/Renderer/Camera.hpp"
 
 //-------------------------------------------------------------------------
-static float const MOVE_SPEED = 4.f;
-static float const SPEED_FACTOR = 100.f;		//TODO CHANGE TO 20
-static float const MOUSE_DEGREES_PER_DELTA = 0.075f;
-static float const ROLL_DEGREES_PER_SECOND = 90.f;
-static float const MIN_PITCH_DEGREES = -85.f;
-static float const MAX_PITCH_DEGREES = 85.f;
-static float const MIN_ROLL_DEGREES = -45.f;
-static float const MAX_ROLL_DEGREES = 45.f;
+constexpr float MOVE_SPEED = 4.f;
+constexpr float SPEED_FACTOR = 100.f;		//TODO CHANGE TO 20
+constexpr float MOUSE_DEGREES_PER_DELTA = 0.075f;
+constexpr float ROLL_DEGREES_PER_SECOND = 90.f;
+constexpr float MIN_PITCH_DEGREES = -85.f;
+constexpr float MAX_PITCH_DEGREES = 85.f;
+constexpr float MIN_ROLL_DEGREES = -45.f;
+constexpr float MAX_ROLL_DEGREES = 45.f;
+
+constexpr float NORMAL_BLOCK_RANGE = 10.f;
+constexpr float BRUSH_BLOCK_RANGE = 100.f;
 
 class BlockIterator;
 class Game;
 
 struct AABB3;
+
+//-------------------------------------------------------------------------
+enum PlayerMode
+{
+	WAND_MODE,
+	BRUSH_MODE,
+	NORMAL_MODE
+};
 
 //-------------------------------------------------------------------------
 enum SpectatorMode
@@ -38,11 +49,14 @@ public:
 	~Player();
 
 	void SubscribeFunctions();
+	void UnsubscribeFunctions();
 
 	void InitializeDefaultPlayerProperties();
 	void InitializeInventorySystem();
 
 	void Update(float deltaSeconds);
+
+	void UpdatePlayerMovement_ImGUI(float deltaSeconds);
 	
 	void Render() const;
 	void Render_LookAtBlock_Outline() const;
@@ -64,6 +78,7 @@ public:
 	void OnCommand_wand(EventArgs& args);
 	void OnCommand_clearhotbar(EventArgs& args);
 	void OnCommand_teleport(EventArgs& args);
+	void OnCommand_nightvision(EventArgs& args);
 
 public:
 	static bool Command_settint(EventArgs& args);
@@ -71,12 +86,13 @@ public:
 	static bool Command_wand(EventArgs& args);
 	static bool Command_clearhotbar(EventArgs& args);
 	static bool Command_teleport(EventArgs& args);
+	static bool Command_nightvision(EventArgs& args);
 
 private:
 	void ApplyPlayerCameraMovementViaInput(float deltaSeconds);
 
 	// Movement Updates
-	void Update_Movement(float deltaSeconds);
+	void Update_GameplayMovement(float deltaSeconds);
 	void Update_SpectatorMode();
 	void Update_PlayerCameraMovementInputXY(float deltaSeconds);
 	void Update_PlayerCameraMovementInputXYZ(float deltaSeconds);
@@ -120,16 +136,18 @@ public:
 	Vec3						m_position;
 	EulerAngles					m_orientation;
 
-	float						m_lookAtBlockRange			= 10.f;
+	float						m_lookAtBlockRange			= NORMAL_BLOCK_RANGE;
 
 	BlockRaycastResult			m_blockRaycastResult;
-
-	bool						m_isWandMode = false;
 
 	// Default player perspective view
 	float						m_fov						= 60.f;
 	float						m_zNear						= 0.1f;
 	float						m_zFar						= 1000.f;
+
+public:
+	PlayerMode					m_playerMode				= NORMAL_MODE;
+	bool						m_isNightVisionEnabled		= false;
 
 private:
 	// This may be good for now but we might make it the same way as 1.18+'s cave generation where the z value may be negative. Ensure that this is maintained properly

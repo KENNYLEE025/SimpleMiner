@@ -196,6 +196,7 @@
     <ClCompile Include="BlockIterator.cpp" />
     <ClCompile Include="BlockRenderingUtils.cpp" />
     <ClCompile Include="BlockSelection.hpp" />
+    <ClCompile Include="BrushSystem.cpp" />
     <ClCompile Include="CactusStamp.cpp" />
     <ClCompile Include="Chunk.cpp" />
     <ClCompile Include="ChunkGenerationJob.cpp" />
@@ -228,6 +229,7 @@
     <ClInclude Include="BlockRaycastResult.hpp" />
     <ClInclude Include="BlockRenderingUtils.hpp" />
     <ClInclude Include="BlockState.hpp" />
+    <ClInclude Include="BrushSystem.hpp" />
     <ClInclude Include="CactusStamp.hpp" />
     <ClInclude Include="Chunk.hpp" />
     <ClInclude Include="ChunkGenerationJob.hpp" />
@@ -350,6 +352,14 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </Font>
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="..\..\Run\Data\Shaders\DefaultShader.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </FxCompile>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

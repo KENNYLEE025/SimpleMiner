@@ -8,6 +8,7 @@ EditorSystem::EditorSystem(Game* game, ImGUISystem* imGuiSystem)
 	, m_imGuiSystem(imGuiSystem)
 {
 	// Construction
+	m_brushSystem = new BrushSystem(this);
 	m_selectionEditor = new SelectionEditor(this);
 	m_selectionManager = new SelectionManager(this);
 	m_clipboardManager = new ClipboardManager(this);
@@ -16,6 +17,7 @@ EditorSystem::EditorSystem(Game* game, ImGUISystem* imGuiSystem)
 
 	// Subscribe Events
 	SubscribeEvents();
+	if (m_brushSystem)			m_brushSystem->SubscribeEvents();
 	if (m_selectionManager)		m_selectionManager->SubscribeEvents();
 	if (m_clipboardManager)		m_clipboardManager->SubscribeEvents();
 	if (m_historyManager)		m_historyManager->SubscribeEvents();
@@ -55,6 +57,12 @@ EditorSystem::~EditorSystem()
 		delete m_selectionEditor;
 		m_selectionEditor = nullptr;
 	}
+
+	if (m_brushSystem)
+	{
+		delete m_brushSystem;
+		m_brushSystem = nullptr;
+	}
 }
 
 //-------------------------------------------------------------------------
@@ -64,18 +72,13 @@ void EditorSystem::Update(float deltaSeconds)
 	if (m_selectionManager)		m_selectionManager->Update(deltaSeconds);
 	if (m_clipboardManager)		m_clipboardManager->Update(deltaSeconds);
 	if (m_historyManager)		m_historyManager->Update(deltaSeconds);
+	if (m_brushSystem)			m_brushSystem->Update(deltaSeconds);
 }
 
 //-------------------------------------------------------------------------
 void EditorSystem::Render() const
 { 
 	if (m_selectionManager)		m_selectionManager->Render();
-}
-
-//-------------------------------------------------------------------------
-void EditorSystem::PrintBars()
-{
-	g_engine->m_console->AddLine("----------------------------------------------", DevConsole::COLOR_INFO_MINOR);
 }
 
 //-------------------------------------------------------------------------

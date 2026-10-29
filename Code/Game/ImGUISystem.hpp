@@ -69,8 +69,6 @@ public:
 	bool		WantsPointerCursor() const;
 
 private:
-	
-
 	void		InitializeFonts();
 
 	void		Update_ImGuiStyle();
@@ -121,15 +119,17 @@ private:
 public:
 	Game* m_owner;
 
-	ImFont* m_regularFont		= nullptr;
-	ImFont* m_boldFont			= nullptr;
-	ImFont* m_headingFont		= nullptr;
+	ImFont*		m_regularFont		= nullptr;
+	ImFont*		m_boldFont			= nullptr;
+	ImFont*		m_headingFont		= nullptr;
 
-	bool m_canShowLogs			= false;
+	bool		m_canShowLogs			= false;
 
 public:
-	bool		m_isWorldGenerationSettingsEnabled = false;
-	
+	bool		m_isWorldGenerationSettingsEnabled	= false;
+	bool		m_isSetTintWindowEnabled			= false;
+
+public:
 	// Ruleset Variables
 	bool		m_isRulesetEditorEnabled = false;
 	std::vector<Ruleset> m_rulesets;
@@ -145,6 +145,4 @@ private:
 	bool m_isSecondaryViewportHovered = false;
 
 	char m_inventorySearchBuffer[128] = {};						// Buffer from ImGUI for Search
-
-
 };

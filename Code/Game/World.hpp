@@ -2,6 +2,7 @@
 
 #include "Game/BlockRaycastResult.hpp"
 #include "Game/BlockDefinition.hpp"
+#include "Game/BlockIterator.hpp"
 #include "Game/BlockState.hpp"
 #include "Game/Chunk.hpp"
 #include "Game/Player.hpp"
@@ -14,6 +15,7 @@
 #include "Engine/Renderer/SpriteSheet.hpp"
 #include "Engine/Renderer/Texture.hpp"
 
+#include <deque>
 #include <map>
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -24,13 +26,16 @@ constexpr int			MAX_GENERATION_JOBS_SUBMITTED_PER_FRAME = 2;
 constexpr int			MAX_COMPLETED_CHUNK_JOBS_PER_FRAME = 16;
 constexpr int			MAX_LOAD_JOBS_IN_FLIGHT = 4;
 constexpr int			MAX_SAVE_JOBS_IN_FLIGHT = 4;
-constexpr int			MAX_CHUNK_MESH_BUILDS_PER_FRAME = 4;
+constexpr int			MAX_CHUNK_MESH_BUILDS_PER_FRAME = 2;
+
+constexpr uint8_t		MAX_LIGHT_VALUE = 15;
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-class BlockIterator;
 class Game;
 class Chunk;
 class Player;
+
+class ConstantBuffer;
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 struct RotatedUVs
@@ -55,6 +60,18 @@ struct BlockInfo
 	bool			m_isSolid = false;
 	bool			m_isOpaque = false;
 	bool			m_isVisible = false;
+};
+
+struct WorldConstants
+{
+	float CameraPosition[4] = { 0.f, 0.f, 0.f, 1.f };
+	float IndoorLightColor[4] = { 1.f, 230.f / 255.f, 204.f / 255.f, 1.f };
+	float OutdoorLightColor[4] = { 1.f, 1.f, 1.f, 1.f };
+	float SkyColor[4] = { 0.f, 0.f, 0.f, 1.f };
+	float MinimumFogPercent = 0.f;
+	float MaximumFogPercent = 1.f;
+	float MinimumFogDistance = 0.f;
+	float MaximumFogDistance = 1.f;
 };
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -92,7 +109,6 @@ public:
 	// Block Query Functions
 	BlockInfo			GetBlockAtLocalCoords(IntVec3 const& globalCoords) const;
 	BlockIterator		GetBlockIteratorAtGlobalCoords(IntVec3 const& globalCoords) const;
-	BlockDefinition*	GetBlockByName(BlockID blockID) const;
 
 	// Blcok Management Functions
 	void				SetBlockAtGlobalCoords(IntVec3 const& globalCoords, BlockID blocKID);		// Validity check to ensure that block placement works
@@ -129,21 +145,22 @@ private:
 	// Chunk Mesh Rebuild Functions
 	void				QueueDirtyChunksForMeshRebuild(Vec2 const& playerPositionXY);
 	void				RemoveFarQueuedMeshRebuilds(Vec2 const& playerPositionXY);
-	void				BuildQueuedChunkMeshes(Vec2 const& playerPositionXY);
 	void				RemoveChunkFromMeshRebuildQueue(IntVec2 const& chunkCoords);
 	void				MarkBlockAndNeighborMeshesDirty(BlockIterator const& blockIterator);
-
+	bool				CanBuildChunkMesh(Chunk const* chunk) const;
+	void				BuildQueuedChunkMeshes(Vec3 const& cameraPosition);
 
 	// Raycast Helper Functions
 	bool				InitializeVoxelRaycastStepInfo(Vec3 const& rayStart, Vec3 const& rayForwardNormal, VoxelRaycastStepInfo& stepInfo) const;
 	void				PerformNextVoxelRaycastStep(VoxelRaycastStepInfo& stepInfo, float& outHitT, Vec3& outImpactNormal) const;
 	
 	// Light Rebuild Functions
-	void ProcessDirtyLighting();
-	void ProcessNextDirtyLightBlock();
-	void MarkLightingDirty();
-	void UndirtyAllBlocksInChunk();
-	void MarkLightingDirtyIfNotOpaque();
+	void				InitializeChunkLighting(Chunk* chunk);
+	void				ProcessDirtyLighting();
+	void				ProcessNextDirtyLightBlock(BlockIterator& blockIterator);
+	void				MarkLightingDirty(BlockIterator blockIterator);
+	void				UndirtyAllBlocksInChunk(Chunk* chunk);
+	void				MarkLightingDirtyIfNotOpaque(BlockIterator blockIterator);
 
 	// Skybox Helper Functions
 	AABB2				GetSkyboxTileUVs(int skyBoxTileX, int skyBoxTileY) const;
@@ -194,6 +211,14 @@ public:
 	// World State
 	bool						m_isShuttingDown				= false;
 
+	// Colormap Variables
 	std::vector<Rgba8>			m_grassColormapPixels;
 	std::vector<Rgba8>			m_foliageColormapPixels;
+
+	// Dirty Block Lighting Queue and Flag
+	std::deque<BlockIterator>	m_lightingIterator;
+
+private:
+	WorldConstants m_worldConstants;
+	ConstantBuffer* m_worldCBO = nullptr;
 };
