@@ -9,6 +9,7 @@
 #include "Game/VoxelRaycastUtils.hpp"
 #include "Game/WorldGenerationSettings.hpp"
 
+#include "Engine/Core/Clock.hpp"
 #include "Engine/Core/Vertex.hpp"
 #include "Engine/Math/IntVec3.hpp"
 #include "Engine/Math/Vec3.hpp"
@@ -29,6 +30,8 @@ constexpr int			MAX_SAVE_JOBS_IN_FLIGHT = 4;
 constexpr int			MAX_CHUNK_MESH_BUILDS_PER_FRAME = 2;
 
 constexpr uint8_t		MAX_LIGHT_VALUE = 15;
+
+constexpr float			ACCELERATED_TIME = 100.f;
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 class Game;
@@ -161,6 +164,8 @@ private:
 	void				MarkLightingDirty(BlockIterator blockIterator);
 	void				UndirtyAllBlocksInChunk(Chunk* chunk);
 	void				MarkLightingDirtyIfNotOpaque(BlockIterator blockIterator);
+	void				UpdateLightingAfterBlockEdit(BlockIterator const& blockIterator);
+	void				MarkChunkBoundaryLightingDirty(Chunk* chunk);
 
 	// Skybox Helper Functions
 	AABB2				GetSkyboxTileUVs(int skyBoxTileX, int skyBoxTileY) const;
@@ -174,10 +179,16 @@ public:
 	WorldGenerationSettings		m_generationSettings;
 	unsigned int				m_seed							= GAME_SEED;
 
+	// Dependencies
 	Game*						m_owner							= nullptr;
 	Player*						m_player						= nullptr;
 
-	bool						m_forceGenerateChunks = false;
+	// Shader
+	Shader*						m_worldShader = nullptr;
+
+	// World Clock
+	Clock						m_worldClock;
+	int							m_days = 0;
 
 	// World Rendering
 	Texture*					m_spritesheetTexture			= nullptr;
@@ -207,6 +218,7 @@ public:
 	// Chunk Streaming State
 	IntVec2						m_lastPlayerChunkCoords			= IntVec2::ZERO;
 	bool						m_hasQueuedInitialChunks		= false;
+	bool						m_forceGenerateChunks = false;
 
 	// World State
 	bool						m_isShuttingDown				= false;

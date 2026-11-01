@@ -510,10 +510,10 @@ namespace BlockRenderUtils
 		{
 			float xOverlay = minX - OVERLAY_OFFSET;
 
-			Vec3 C(xOverlay, maxY, minZ);
-			Vec3 A(xOverlay, minY, minZ);
-			Vec3 B(xOverlay, minY, maxZ);
-			Vec3 D(xOverlay, maxY, maxZ);
+			Vec3 C = Vec3(xOverlay, maxY, minZ);
+			Vec3 A = Vec3(xOverlay, minY, minZ);
+			Vec3 B = Vec3(xOverlay, minY, maxZ);
+			Vec3 D = Vec3(xOverlay, maxY, maxZ);
 
 			AddVertsForQuad3D(verts, indexes, C, A, B, D, weColor, bottomLeft, bottomRight, topRight, topLeft);
 		}
@@ -536,10 +536,10 @@ namespace BlockRenderUtils
 		{
 			float yOverlay = minY - OVERLAY_OFFSET;
 
-			Vec3 A(minX, yOverlay, minZ);
-			Vec3 E(maxX, yOverlay, minZ);
-			Vec3 F(maxX, yOverlay, maxZ);
-			Vec3 B(minX, yOverlay, maxZ);
+			Vec3 A = Vec3(minX, yOverlay, minZ);
+			Vec3 E = Vec3(maxX, yOverlay, minZ);
+			Vec3 F = Vec3(maxX, yOverlay, maxZ);
+			Vec3 B = Vec3(minX, yOverlay, maxZ);
 
 			AddVertsForQuad3D(verts, indexes, A, E, F, B, nsColor, bottomLeft, bottomRight, topRight, topLeft);
 		}
@@ -549,12 +549,76 @@ namespace BlockRenderUtils
 		{
 			float yOverlay = maxY + OVERLAY_OFFSET;
 
-			Vec3 G(maxX, yOverlay, minZ);
-			Vec3 C(minX, yOverlay, minZ);
-			Vec3 D(minX, yOverlay, maxZ);
-			Vec3 H(maxX, yOverlay, maxZ);
+			Vec3 G = Vec3(maxX, yOverlay, minZ);
+			Vec3 C = Vec3(minX, yOverlay, minZ);
+			Vec3 D = Vec3(minX, yOverlay, maxZ);
+			Vec3 H = Vec3(maxX, yOverlay, maxZ);
 
 			AddVertsForQuad3D(verts, indexes, G, C, D, H, nsColor, bottomLeft, bottomRight, topRight, topLeft);
+		}
+	}
+
+	//-------------------------------------------------------------------------
+	Vec3 GetFaceLight(BlockIterator const& neighborIterator, unsigned char faceShade, bool isAboveWorld)
+	{
+		Block const* neighbor = neighborIterator.GetBlock();
+
+		float outdoorLight = neighbor ? static_cast<float>(neighbor->GetOutdoorLight()) / 15.f : (isAboveWorld ? 1.f : 0.f);
+		float indoorLight = neighbor ? static_cast<float>(neighbor->GetIndoorLight()) / 15.f : 0.f;
+		float directionalShade = static_cast<float>(faceShade) / 255.f;
+
+		return Vec3(outdoorLight, indoorLight, directionalShade);
+	}
+
+	//-------------------------------------------------------------------------
+	void ApplyBlockLighting(std::vector<VertexPCUTBN>& verts, size_t firstVertex, BlockIterator const& blockIterator, Rgba8 const& baseTint, Rgba8 const& topTint)
+	{
+		if (!blockIterator.GetBlock()) return;
+
+		int localZ = (blockIterator.m_index & CHUNK_MASK_Z) >> (CHUNK_BITS_X + CHUNK_BITS_Y);
+
+		Vec3 westLight = GetFaceLight(blockIterator.GetWestNeighbor(), 230);
+		Vec3 eastLight = GetFaceLight(blockIterator.GetEastNeighbor(), 230);
+		Vec3 southLight = GetFaceLight(blockIterator.GetSouthNeighbor(), 200);
+		Vec3 northLight = GetFaceLight(blockIterator.GetNorthNeighbor(), 200);
+		Vec3 bottomLight = GetFaceLight(blockIterator.GetBottomNeighbor(), 255);
+		Vec3 topLight = GetFaceLight(blockIterator.GetTopNeighbor(), 255, localZ == CHUNK_MAX_Z);
+
+		for (size_t vertexIndex = firstVertex; vertexIndex < verts.size(); vertexIndex++)
+		{
+			VertexPCUTBN& vertex = verts[vertexIndex];
+			Vec3 const& normal = vertex.m_normal;
+
+			if (normal.x < -0.5f)
+			{
+				vertex.m_tangent = westLight;
+				vertex.m_color = baseTint;
+			}
+			else if (normal.x > 0.5f)
+			{
+				vertex.m_tangent = eastLight;
+				vertex.m_color = baseTint;
+			}
+			else if (normal.y < -0.5f)
+			{
+				vertex.m_tangent = southLight;
+				vertex.m_color = baseTint;
+			}
+			else if (normal.y > 0.5f)
+			{
+				vertex.m_tangent = northLight;
+				vertex.m_color = baseTint;
+			}
+			else if (normal.z < -0.5f)
+			{
+				vertex.m_tangent = bottomLight;
+				vertex.m_color = baseTint;
+			}
+			else if (normal.z > 0.5f)
+			{
+				vertex.m_tangent = topLight;
+				vertex.m_color = topTint;
+			}
 		}
 	}
 }

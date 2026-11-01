@@ -82,7 +82,35 @@ void EditorSystem::Render() const
 }
 
 //-------------------------------------------------------------------------
+std::vector<Block> EditorSystem::GetAllBlocksFromString(std::string const& rawBlocksText)
+{
+	std::vector<Block> blocksList;
+	Strings splitStrings = SplitStringOnDelimiter(rawBlocksText, ',');
+	for (std::string const& stringName : splitStrings)
+	{
+		BlockID blockID = AIR;
+		unsigned char blockVariant = 0;
+
+		if (!BlockDefinition::GetBlockAndVariantByName(stringName, blockID, blockVariant))
+		{
+			g_engine->m_console->AddLine(Stringf("ERROR: Could not find block '%s'", stringName.c_str()), DevConsole::COLOR_ERROR);
+			blocksList.clear();
+			return blocksList;
+		}
+
+		Block block = Block(blockID, blockVariant);
+		blocksList .push_back(block);
+	}
+	return blocksList;
+}
+
+//-------------------------------------------------------------------------
 void EditorSystem::SubscribeEvents()
+{
+	
+}
+//-------------------------------------------------------------------------
+void EditorSystem::UnsubscribeEvents()
 {
 	
 }

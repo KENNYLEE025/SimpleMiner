@@ -31,6 +31,7 @@ struct vs_input_t
     float3 modelSpacePosition : POSITION;
     float4 color : COLOR;
     float2 uv : TEXCOORD0;
+    float3 lighting : TANGENT;
 };
 
 struct v2p_t
@@ -38,45 +39,41 @@ struct v2p_t
     float4 clipSpacePosition : SV_Position;
     float4 worldSpacePosition : POSITION;
     float4 color : COLOR;
+    float4 tint : COLOR1;
     float2 uv : TEXCOORD0;
 };
 
 v2p_t VertexMain(vs_input_t input)
 {
-    float4 modelPosition = float4(input.modelSpacePosition, 1.f);
-    float4 worldPosition = mul(ModelToWorldTransform, modelPosition);
+    float4 worldPosition = mul(ModelToWorldTransform, float4(input.modelSpacePosition, 1.f));
     float4 cameraPosition = mul(WorldToCameraTransform, worldPosition);
     float4 renderPosition = mul(CameraToRenderTransform, cameraPosition);
-    float4 clipPosition = mul(RenderToClipTransform, renderPosition);
 
     v2p_t output;
-    output.clipSpacePosition = clipPosition;
+    output.clipSpacePosition = mul(RenderToClipTransform, renderPosition);
     output.worldSpacePosition = worldPosition;
-    output.color = input.color;
-    output.uv = input.uv;
+    output.color = float4(input.lighting, 1.f);
+    output.tint = input.color;
+    output.uv = float2(input.uv.x, 1.f - input.uv.y);
     return output;
 }
 
 float4 PixelMain(v2p_t input) : SV_Target0
 {
-    float4 baseColor = diffuseTexture.Sample(diffuseSampler, input.uv) * ModelColor;
-    baseColor.a *= input.color.a;
+    float4 baseColor = diffuseTexture.Sample(diffuseSampler, input.uv) * ModelColor * input.tint;
     clip(baseColor.a - 0.001f);
 
-    float4 faceLightColor = input.color.bbbb;
-    float4 indoorLightColor = IndoorLightColor * input.color.gggg;
-    float4 outdoorLightColor = OutdoorLightColor * input.color.rrrr;
+    float3 outdoorLight = saturate(OutdoorLightColor.rgb * input.color.r);
+    float3 indoorLight = saturate(IndoorLightColor.rgb * input.color.g);
+    float3 diffuseLight = 1.f - (1.f - outdoorLight) * (1.f - indoorLight);
 
-    float4 lightColor = 1.f - (1.f - indoorLightColor) * (1.f - outdoorLightColor);
-    float4 litColor = baseColor * faceLightColor * lightColor;
+    float3 litColor = baseColor.rgb * diffuseLight * saturate(input.color.b);
 
-    float distance = length(CameraPosition.xyz - input.worldSpacePosition.xyz);
+    float cameraDistance = length(CameraPosition.xyz - input.worldSpacePosition.xyz);
     float fogRange = max(MaximumFogDistance - MinimumFogDistance, 0.0001f);
-    float percentage = saturate((distance - MinimumFogDistance) / fogRange);
-    percentage = lerp(MinimumFogPercent, MaximumFogPercent, percentage);
-    percentage = saturate(percentage) * saturate(SkyColor.a);
+    float fogFraction = saturate((cameraDistance - MinimumFogDistance) / fogRange);
+    float fogOpacity = saturate(lerp(MinimumFogPercent, MaximumFogPercent, fogFraction));
+    fogOpacity *= saturate(SkyColor.a);
 
-    float4 color = lerp(litColor, SkyColor, percentage);
-    color.a = baseColor.a;
-    return color;
+    return float4(lerp(litColor, SkyColor.rgb, fogOpacity), baseColor.a);
 }

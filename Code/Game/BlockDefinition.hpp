@@ -34,6 +34,7 @@ struct BlockVariantDefinition
 	IntVec2					m_southSpriteCoords		= IntVec2::ZERO;
 
 	BlockInventoryTint		m_inventoryTint;
+	int						m_lighting				= 0;
 };
 
 //-------------------------------------------------------------------------
@@ -82,7 +83,7 @@ public:
 
 	IntVec2 m_inventorySideOverlaySpriteCoords = IntVec2::ZERO;
 
-	int m_lighting = 0;
+	int m_indoorLighting = 0;
 	
 	Rgba8 m_tintOverride = Rgba8::WHITE;
 	BlockInventoryTint m_inventoryTint;

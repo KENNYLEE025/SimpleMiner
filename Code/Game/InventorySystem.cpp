@@ -141,9 +141,7 @@ void InventorySystem::Update_InventoryUI()
 
 			BlockVariantDefinition const* variantDefinition = blockDefinition->GetByVariant(inventorySlot.m_variant);
 
-			//-------------------------------------------------------------------------
 			// Inventory Tint
-			//-------------------------------------------------------------------------
 			BlockInventoryTint const* inventoryTint = &blockDefinition->m_inventoryTint;
 
 			if (variantDefinition)
@@ -155,9 +153,7 @@ void InventorySystem::Update_InventoryUI()
 			Rgba8 westColor = GetInventoryFaceTint(inventoryTint->m_westTint, weColor);
 			Rgba8 northColor = GetInventoryFaceTint(inventoryTint->m_northTint, nsColor);
 
-			//-------------------------------------------------------------------------
 			// Sprite Coordinates
-			//-------------------------------------------------------------------------
 			IntVec2 northSpriteCoords = blockDefinition->m_northSpriteCoords;
 			IntVec2 westSpriteCoords = blockDefinition->m_westSpriteCoords;
 			IntVec2 topSpriteCoords = blockDefinition->m_topSpriteCoords;
@@ -644,7 +640,7 @@ void InventorySystem::Update_InventorySearch()
 	}
 }
 
-//------------------------x-------------------------------------------------
+//-------------------------------------------------------------------------
 void InventorySystem::Update_HotbarSelection()
 {
 	int slotIndex = GetPressedHotbarSlotIndex();

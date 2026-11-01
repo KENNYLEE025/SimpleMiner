@@ -83,6 +83,7 @@ void Chunk::Render() const
 {
 	if (m_vertexBuffer && m_indexBuffer && m_indexCount > 0)
 	{
+		g_engine->m_renderer->BindShader(m_owner->m_worldShader);
 		g_engine->m_renderer->BindTexture(m_owner->m_spritesheetTexture);
 		g_engine->m_renderer->DrawIndexedVertexBuffer(m_vertexBuffer, m_indexBuffer, m_indexCount);
 	}
@@ -91,6 +92,7 @@ void Chunk::Render() const
 	{
 		if (m_debugVertexBuffer && m_debugIndexBuffer && m_debugIndexCount > 0)
 		{
+			g_engine->m_renderer->BindShader(nullptr);
 			g_engine->m_renderer->BindTexture(nullptr);
 			g_engine->m_renderer->DrawIndexedVertexBuffer(m_debugVertexBuffer, m_debugIndexBuffer, m_debugIndexCount);
 		}
@@ -496,6 +498,8 @@ void Chunk::AddVertsForBlocksPerChunk()
 
 		// Block Definition
 		BlockDefinition* blockDefinition = BlockDefinition::GetByID((int)block->m_blockID);
+		if (!blockDefinition || !blockDefinition->m_isVisible) continue;
+
 		BlockVariantDefinition const* variantDefinition = blockDefinition->GetByVariant(block->m_variant);
 
 		IntVec2 topSpriteCoords = blockDefinition->m_topSpriteCoords;
@@ -553,26 +557,25 @@ void Chunk::AddVertsForBlocksPerChunk()
 		Vec2 sideBlockTextureMins = Vec2((float)sideSpriteCoords.x / (float)spriteSheetDimensionsX, (float)sideSpriteCoords.y / (float)spriteSheetDimensionsY);
 		Vec2 sideBlockTextureMaxs = Vec2((float)(sideSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(sideSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
 
-		if (m_owner->m_owner->m_isThesis)
-		{
-			Vec2 northBlockTextureMins = Vec2((float)northSpriteCoords.x / (float)spriteSheetDimensionsX, (float)northSpriteCoords.y / (float)spriteSheetDimensionsY);
-			Vec2 northBlockTextureMaxs = Vec2((float)(northSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(northSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
-			Vec2 southBlockTextureMins = Vec2((float)southSpriteCoords.x / (float)spriteSheetDimensionsX, (float)southSpriteCoords.y / (float)spriteSheetDimensionsY);
-			Vec2 southBlockTextureMaxs = Vec2((float)(southSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(southSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
-			Vec2 eastBlockTextureMins = Vec2((float)eastSpriteCoords.x / (float)spriteSheetDimensionsX, (float)eastSpriteCoords.y / (float)spriteSheetDimensionsY);
-			Vec2 eastBlockTextureMaxs = Vec2((float)(eastSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(eastSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
-			Vec2 westBlockTextureMins = Vec2((float)westSpriteCoords.x / (float)spriteSheetDimensionsX, (float)westSpriteCoords.y / (float)spriteSheetDimensionsY);
-			Vec2 westBlockTextureMaxs = Vec2((float)(westSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(westSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
 
-			AddBlocksForChunk_PerFace(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(northBlockTextureMins, northBlockTextureMaxs), AABB2(southBlockTextureMins, southBlockTextureMaxs), AABB2(westBlockTextureMins, westBlockTextureMaxs), AABB2(eastBlockTextureMins, eastBlockTextureMaxs), canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, baseTint, topTint);
-			if (block->m_blockID == GRASS_BLOCK)
-			{
-				AddGrassSideOverlayVerts(m_grassOverlayVertexes, m_grassOverlayIndexes, AABB3(globalBlockMins, globalBlockMaxs), canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, grassTint);
-			}
-		}
-		else
+		Vec2 northBlockTextureMins = Vec2((float)northSpriteCoords.x / (float)spriteSheetDimensionsX, (float)northSpriteCoords.y / (float)spriteSheetDimensionsY);
+		Vec2 northBlockTextureMaxs = Vec2((float)(northSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(northSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+		Vec2 southBlockTextureMins = Vec2((float)southSpriteCoords.x / (float)spriteSheetDimensionsX, (float)southSpriteCoords.y / (float)spriteSheetDimensionsY);
+		Vec2 southBlockTextureMaxs = Vec2((float)(southSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(southSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+		Vec2 eastBlockTextureMins = Vec2((float)eastSpriteCoords.x / (float)spriteSheetDimensionsX, (float)eastSpriteCoords.y / (float)spriteSheetDimensionsY);
+		Vec2 eastBlockTextureMaxs = Vec2((float)(eastSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(eastSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+		Vec2 westBlockTextureMins = Vec2((float)westSpriteCoords.x / (float)spriteSheetDimensionsX, (float)westSpriteCoords.y / (float)spriteSheetDimensionsY);
+		Vec2 westBlockTextureMaxs = Vec2((float)(westSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(westSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
+
+		size_t firstBlockVertex = m_vertexes.size();
+		AddBlocksForChunk_PerFace(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(northBlockTextureMins, northBlockTextureMaxs), AABB2(southBlockTextureMins, southBlockTextureMaxs), AABB2(westBlockTextureMins, westBlockTextureMaxs), AABB2(eastBlockTextureMins, eastBlockTextureMaxs), canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, baseTint, topTint);
+		BlockRenderUtils::ApplyBlockLighting(m_vertexes, firstBlockVertex, blockIterator, baseTint, topTint);
+		
+		if (block->m_blockID == GRASS_BLOCK)
 		{
-			AddBlocksForChunk_Default(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(sideBlockTextureMins, sideBlockTextureMaxs), canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide);
+			size_t firstOverlayVertex = m_grassOverlayVertexes.size();
+			AddGrassSideOverlayVerts(m_grassOverlayVertexes, m_grassOverlayIndexes, AABB3(globalBlockMins, globalBlockMaxs), canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, grassTint);
+			BlockRenderUtils::ApplyBlockLighting(m_grassOverlayVertexes, firstOverlayVertex, blockIterator, grassTint, grassTint);
 		}
 	}
 
@@ -1734,6 +1737,15 @@ void Chunk::AddOutlineAABB3VertsForChunk(std::vector<VertexPCUTBN>& verts, std::
 }
 
 //-------------------------------------------------------------------------
+Rgba8 Chunk::GetFaceLightingColor(Block const* neighbor, unsigned char faceShade, bool isAboveWorld)
+{
+	unsigned char outdoorLight = neighbor ? neighbor->GetOutdoorLight() : (isAboveWorld ? MAX_LIGHT_VALUE : 0);
+	unsigned char indoorLight = neighbor ? neighbor->GetIndoorLight() : 0;
+
+	return Rgba8((unsigned char)outdoorLight * 17, (unsigned char)indoorLight * 17, faceShade, 255);
+}
+
+//-------------------------------------------------------------------------
 int Chunk::LocalCoordsToIndex(const IntVec3& localCoords)
 {
 	return localCoords.x | (localCoords.y << CHUNK_BITS_X) | (localCoords.z << (CHUNK_BITS_X + CHUNK_BITS_Y));
@@ -2161,6 +2173,7 @@ void Chunk::RenderGrassOverlay() const
 	if (!m_grassOverlayIndexBuffer)			return;
 	if (m_grassOverlayIndexCount == 0)		return;
 
+	g_engine->m_renderer->BindShader(m_owner->m_worldShader);
 	g_engine->m_renderer->BindTexture(m_owner->m_spritesheetTexture);
 	g_engine->m_renderer->DrawIndexedVertexBuffer(m_grassOverlayVertexBuffer, m_grassOverlayIndexBuffer, m_grassOverlayIndexCount);
 }

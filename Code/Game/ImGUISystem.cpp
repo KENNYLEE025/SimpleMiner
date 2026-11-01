@@ -242,8 +242,10 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 
 	Camera* screenCamera = m_owner->m_screenCamera;
 	AABB2 screenBox = AABB2(screenCamera->GetOrthoBottomLeft(), screenCamera->GetOrthoTopRight());
-	ImGui::SetNextWindowPos(ImVec2(1600.f, 1100.f));		//TODO Make this consistent with the camera dimensions 
 	
+	ImGuiViewport const* viewport = ImGui::GetMainViewport();
+	ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - 12.f, viewport->WorkPos.y + 12.f), ImGuiCond_FirstUseEver, ImVec2(1.f, 0.f));
+
 	ImGui::Begin("Block Info");
 
 	// Block Information
@@ -253,6 +255,27 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 	ImGui::Text("Solid: %s", blockInfo.m_isSolid ? "true" : "false");
 	ImGui::Text("Opaque: %s", blockInfo.m_isOpaque ? "true" : "false");
 	ImGui::Text("Visible: %s", blockInfo.m_isVisible ? "true" : "false");
+	ImGui::Separator();
+
+	Block* targetBlock = blockIterator.GetBlock();
+	ImGui::TextUnformatted("Lighting (0-15)");
+	if (targetBlock)
+	{
+		ImGui::Text("Target indoor: %i | outdoor: %i", (int)targetBlock->GetIndoorLight(), (int)targetBlock->GetOutdoorLight());
+		ImGui::Text("Emitted indoor: %i", (int)targetBlock->GetLightEmitted());
+		ImGui::Text("Sky: %s | Light dirty: %s", targetBlock->IsSky() ? "true" : "false", targetBlock->IsLightDirty() ? "true" : "false");
+	}
+	BlockIterator faceIterator = m_owner->m_world->GetBlockIteratorAtGlobalCoords(raycastResult.m_previousBlockCoords);
+	Block* faceBlock = faceIterator.GetBlock();
+	if (faceBlock)
+	{
+		ImGui::Text("Outside face indoor: %i | outdoor: %i", (int)faceBlock->GetIndoorLight(), (int)faceBlock->GetOutdoorLight());
+	}
+	else
+	{
+		ImGui::TextUnformatted("Outside face: unavailable");
+	}
+
 	ImGui::Separator();
 
 	// Raycast Information
@@ -388,7 +411,7 @@ void ImGUISystem::Update_ImGUI_Docker_Tools()
 
 	ImGui::Button(ICON_FA_HAND_POINTER, iconSize);
 	ImGui::Button(ICON_FA_PAINTBRUSH, iconSize);
-	ImGui::Button(ICON_FA_SQUARE, iconSize);
+	ImGui::Button(ICON_FA_CUBE, iconSize);
 	ImGui::Button(ICON_FA_STAMP, iconSize);
 
 	ImGui::End();
@@ -500,7 +523,7 @@ void ImGUISystem::Update_ImGUI_Hotbar()
 	if (!shaderResourceView)	return;
 
 	// NOTE: This packages DX11 shader resource view pointer into the texture identifier ImGui uses.
-	//		The intermediate intptr_t cast accommodates ImGui versions where ImTextureID is an integer rather than a pointer.
+	//		 The intermediate intptr_t cast accommodates ImGui versions where ImTextureID is an integer rather than a pointer.
 	ImTextureID textureID = (ImTextureID)(intptr_t)shaderResourceView;
 
 	ImGui::Begin("Hotbar");
@@ -509,37 +532,39 @@ void ImGUISystem::Update_ImGUI_Hotbar()
 	for (int slotIndex = 0; slotIndex < InventorySystem::HOTBAR_SLOT_COUNT; slotIndex++)
 	{
 		InventorySlot const* slot = inventory->GetHotbarSlot(slotIndex);
-		if (!slot)	continue;
+		if (!slot) continue;
+
+		if (slotIndex > 0)
+		{
+			ImGui::SameLine();
+		}
 
 		ImGui::PushID(slotIndex);
 
 		bool isSelected = slotIndex == selectedSlotIndex;
-
 		if (isSelected)
 		{
 			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.25f, 0.55f, 0.90f, 1.f));
 		}
 
-		ImVec2 buttonMins = ImGui::GetItemRectMin();
-		ImVec2 buttonMaxs = ImGui::GetItemRectMax();
-
-		if (isSelected)
+		if (ImGui::Button("##HotbarSlot", ImVec2(70.f, 70.f)))
 		{
-			ImGui::PopStyleColor();
+			inventory->SelectHotbarSlot(slotIndex);
 		}
 
-		ImVec2 iconCenter = ImVec2((buttonMins.x + buttonMaxs.x) * 0.5f, (buttonMins.y + buttonMaxs.y) * 0.5f);
+		ImVec2 buttonMins = ImGui::GetItemRectMin();
+		ImVec2 buttonMaxs = ImGui::GetItemRectMax();
+		bool isHovered = ImGui::IsItemHovered();
 
+		if (isSelected)		ImGui::PopStyleColor();
+		
+		ImVec2 iconCenter = ImVec2((buttonMins.x + buttonMaxs.x) * 0.5f, (buttonMins.y + buttonMaxs.y) * 0.5f);
 		DrawImGuiInventoryBlock(textureID, atlasDimensions, slot->m_blockID, slot->m_variant, iconCenter, 24.f);
 
-		// Slot number drawn over the button.
 		std::string slotNumber = std::to_string(slotIndex + 1);
-
 		ImGui::GetWindowDrawList()->AddText(ImVec2(buttonMins.x + 4.f, buttonMins.y + 2.f), IM_COL32(255, 255, 255, 255), slotNumber.c_str());
 
-		if (ImGui::Button("##HotbarSlot", ImVec2(70.f, 70.f)))	inventory->SelectHotbarSlot(slotIndex);
-
-		if (ImGui::IsItemHovered())
+		if (isHovered)
 		{
 			ImGui::BeginTooltip();
 
@@ -550,7 +575,6 @@ void ImGUISystem::Update_ImGUI_Hotbar()
 			else
 			{
 				std::string name = GetBlockDisplayName(slot->m_blockID, slot->m_variant);
-
 				ImGui::TextUnformatted(name.c_str());
 				ImGui::Text("ID %d:%d", (int)slot->m_blockID, (int)slot->m_variant);
 				ImGui::Text("Count: %d", slot->m_stackCount);
@@ -560,11 +584,6 @@ void ImGUISystem::Update_ImGUI_Hotbar()
 		}
 
 		ImGui::PopID();
-
-		if (slotIndex < InventorySystem::HOTBAR_SLOT_COUNT - 1)
-		{
-			ImGui::SameLine();
-		}
 	}
 
 	ImGui::End();

@@ -295,57 +295,38 @@ void Player::Update_InventoryToggle()
 //-------------------------------------------------------------------------
 void Player::Update_OnBlockBreak_Raycast()
 {
-	if (!m_game)	return;
-	if (!m_game->m_world)	return;
 
-	if (!m_blockRaycastResult.m_didImpact)	return;
+	if (!m_game || !m_game->m_world) return;
+	if (!m_blockRaycastResult.m_didImpact) return;
 
-	BlockIterator blockIterator = m_game->m_world->GetBlockIteratorAtGlobalCoords(m_blockRaycastResult.m_impactBlockCoords);
-
-	Block* block = blockIterator.GetBlock();
-	if (!block)	return;
-
-	block->m_blockID = AIR;
-	block->m_variant = 0;
-
-	Chunk* chunk = blockIterator.m_chunk;
-	if (chunk)
-	{
-		chunk->m_isDirtyChunk = true;
-		chunk->m_needsSaving = true;
-	}
+	m_game->m_world->SetBlockAtGlobalCoords(m_blockRaycastResult.m_impactBlockCoords, AIR);
 }
 
 //-------------------------------------------------------------------------
 void Player::Update_OnBlockPlace_Raycast()
 {
-	if (!m_game)							return;
-	if (!m_game->m_world)					return;
-	if (!m_inventorySystem)					return;
-	if (!m_blockRaycastResult.m_didImpact)	return;
-	
+	if (!m_game || !m_game->m_world) return;
+	if (!m_inventorySystem) return;
+	if (!m_blockRaycastResult.m_didImpact) return;
+
 	BlockID selectedBlockID = m_inventorySystem->GetSelectedBlockID();
-	unsigned char selectedVariant = m_inventorySystem->GetSelectedBlockVariant();
-	if (selectedBlockID == AIR)				return;
+	if (selectedBlockID == AIR) return;
 
-	BlockIterator blockIterator = m_game->m_world->GetBlockIteratorAtGlobalCoords(m_blockRaycastResult.m_previousBlockCoords);
+	World* world = m_game->m_world;
+	IntVec3 const& globalCoords = m_blockRaycastResult.m_previousBlockCoords;
 
+	BlockIterator blockIterator = world->GetBlockIteratorAtGlobalCoords(globalCoords);
 	Block* block = blockIterator.GetBlock();
-	if (!block)	return;
+	if (!block || block->m_blockID != AIR) return;
 
-	block->m_blockID = selectedBlockID;
-	block->m_variant = selectedVariant;
+	BlockState placedState = {};
+	placedState.m_blockID = selectedBlockID;
+	placedState.m_variant = m_inventorySystem->GetSelectedBlockVariant();
+	placedState.m_hasMetadata = m_playerPlacementTint != Rgba8::WHITE;
+	placedState.m_metadata.m_tint = m_playerPlacementTint;
+	placedState.m_metadata.m_hasTintOverride = placedState.m_hasMetadata;
 
-	Chunk* chunk = blockIterator.m_chunk;
-	if (chunk)
-	{
-		BlockMetadata& metadata = chunk->GetOrCreateBlockMetadata(blockIterator.m_index);
-		metadata.m_tint = m_playerPlacementTint;
-		metadata.m_hasTintOverride = m_playerPlacementTint != Rgba8::WHITE;
-	
-		chunk->m_isDirtyChunk = true;
-		chunk->m_needsSaving = true;
-	}
+	world->SetBlockState(globalCoords, placedState);
 }
 
 //-------------------------------------------------------------------------

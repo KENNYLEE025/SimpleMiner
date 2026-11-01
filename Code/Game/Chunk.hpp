@@ -402,6 +402,9 @@ private:
 	// Chunk Outline Verts Helper Functions
 	void						AddOutlineAABB3VertsForChunk(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block);
 
+	// Chunk Lighting Helper Functions
+	Rgba8						GetFaceLightingColor(Block const* neighbor, unsigned char faceShade, bool isAboveWorld = false);
+
 public:
 	World* m_owner;
 

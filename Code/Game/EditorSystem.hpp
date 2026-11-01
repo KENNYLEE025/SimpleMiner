@@ -27,12 +27,14 @@ public:
 	~EditorSystem();
 
 	void SubscribeEvents();
+	void UnsubscribeEvents();
 
 	void Update(float deltaSeconds);
 	void Render() const;
 
-	void PrintBars();
-
+	// Universal Helper Functions 
+	std::vector<Block> GetAllBlocksFromString(std::string const& rawBlocksText);
+	
 public:
 	// Reference Variables
 	Game* m_game = nullptr;
@@ -44,4 +46,5 @@ public:
 	SelectionEditor* m_selectionEditor = nullptr;
 	ClipboardManager* m_clipboardManager = nullptr;
 	HistoryManager* m_historyManager = nullptr;
+	
 };

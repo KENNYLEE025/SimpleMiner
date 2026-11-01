@@ -655,7 +655,7 @@ void Game::Render_GameStateUI() const
 	Render_GameInfoUI();
 	if (m_canRenderDebugChunkInfo)
 	{
-		RenderDebugChunkInfo();
+		RenderDebugGameInfo();
 	}
 }
 
@@ -773,13 +773,12 @@ void Game::RenderBasisLabels() const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void Game::RenderDebugChunkInfo() const
+void Game::RenderDebugGameInfo() const
 {
 	std::vector<Vertex> verts;
 	AABB2 camera		= AABB2(Vec2::ZERO, m_screenCamera->GetOrthoTopRight());
 	Vec2 textPosition	= Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 40.f);
 	float fontSize		= 10.f;
-	
 	
 	int numActiveChunks = (int)m_world->m_activeChunks.size();
 	int numVertexes = 0;
@@ -807,13 +806,7 @@ void Game::RenderDebugChunkInfo() const
 		}
 	}
 
-	std::string text = Stringf(
-		"Active: %i | Verts: %i | Indices: %i | VB: %i | IB: %i",
-		numActiveChunks,
-		numVertexes,
-		numIndexes,
-		numChunksWithVertexBuffers,
-		numChunksWithIndexBuffers);
+	std::string text = Stringf("Active: %i | Verts: %i | Indices: %i | VB: %i | IB: %i", numActiveChunks, numVertexes, numIndexes, numChunksWithVertexBuffers, numChunksWithIndexBuffers);
 
 	m_bitmapFont->AddVertsForText2D(verts, text, textPosition, fontSize, Rgba8::WHITE);
 	g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());

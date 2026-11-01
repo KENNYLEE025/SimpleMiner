@@ -31,7 +31,7 @@ BlockDefinition::BlockDefinition(XmlElement const& element)
 	
 	m_inventorySideOverlaySpriteCoords = ParseXmlAttribute(element, "inventorySideOverlaySpriteCoords", m_inventorySideOverlaySpriteCoords);
 
-	m_lighting							= ParseXmlAttribute(element, "lighting", 0);
+	m_indoorLighting							= ParseXmlAttribute(element, "indoorLighting", 0);
 
 	ParseInventoryTint(element, m_inventoryTint);
 	ParseVariants(element);
@@ -135,6 +135,7 @@ void BlockDefinition::ParseVariants(XmlElement const& element)
 		variantDefinition.m_southSpriteCoords		= ParseXmlAttribute(*variantElement, "southSpriteCoords", variantDefinition.m_sideSpriteCoords);
 		variantDefinition.m_eastSpriteCoords		= ParseXmlAttribute(*variantElement, "eastSpriteCoords", variantDefinition.m_sideSpriteCoords);
 		variantDefinition.m_westSpriteCoords		= ParseXmlAttribute(*variantElement, "westSpriteCoords", variantDefinition.m_sideSpriteCoords);
+		variantDefinition.m_lighting = ParseXmlAttribute(*variantElement, "indoorLighting", ParseXmlAttribute(*variantElement, "lighting", m_indoorLighting));
 
 		// Inherit parent tint first
 		variantDefinition.m_inventoryTint = m_inventoryTint;

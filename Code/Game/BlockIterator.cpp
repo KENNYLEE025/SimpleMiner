@@ -17,7 +17,7 @@ BlockIterator::~BlockIterator()
 //-------------------------------------------------------------------------
 Block* BlockIterator::GetBlock() const
 {
-	if (m_chunk == nullptr || m_index < 0 || m_index >= BLOCKS_PER_CHUNK)
+	if (m_chunk == nullptr || m_chunk->m_blocks == nullptr || m_index < 0 || m_index >= BLOCKS_PER_CHUNK)
 	{
 		return nullptr;
 	}
@@ -92,7 +92,7 @@ BlockIterator BlockIterator::GetSouthNeighbor() const
 //-------------------------------------------------------------------------
 BlockIterator BlockIterator::GetTopNeighbor() const
 {
-	if (m_chunk == nullptr || m_index < 0)	return BlockIterator(nullptr, -1);
+	if (!GetBlock())	return BlockIterator(nullptr, -1);
 
 	int z = (m_index & CHUNK_MASK_Z) >> (CHUNK_BITS_X + CHUNK_BITS_Y);
 	if (z >= CHUNK_MAX_Z)	return BlockIterator(nullptr, -1);
@@ -103,7 +103,7 @@ BlockIterator BlockIterator::GetTopNeighbor() const
 //-------------------------------------------------------------------------
 BlockIterator BlockIterator::GetBottomNeighbor() const
 {
-	if (m_chunk == nullptr || m_index < 0)	return BlockIterator(nullptr, -1);
+	if (!GetBlock())	return BlockIterator(nullptr, -1);
 
 	int z = (m_index & CHUNK_MASK_Z) >> (CHUNK_BITS_X + CHUNK_BITS_Y);
 	if (z <= 0)	return BlockIterator(nullptr, -1);

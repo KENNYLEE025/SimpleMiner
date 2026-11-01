@@ -27,8 +27,9 @@ uint8_t Block::GetLightEmitted() const
 	BlockDefinition const* definition = BlockDefinition::GetByID(static_cast<int>(m_blockID));
 	if (definition == nullptr) return 0;
 
-	int light = GetClamped(definition->m_lighting, 0, 15);
-	return (uint8_t)light;
+	BlockVariantDefinition const* variant = definition->GetByVariant(m_variant);
+	int light = variant ? variant->m_lighting : definition->m_indoorLighting;
+	return static_cast<uint8_t>(GetClamped(light, 0, 15));		//TODO: MAYBE STORE 15 AS GAMECOMMON CODE
 }
 
 //-------------------------------------------------------------------------

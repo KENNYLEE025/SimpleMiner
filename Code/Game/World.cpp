@@ -5,8 +5,8 @@
 #include "Game/ChunkLoadingJob.hpp"
 #include "Game/ChunkSavingJob.hpp"
 #include "Engine/Core/Engine.hpp"
-#include "Engine/Core/EngineCommon.hpp"
 #include "Engine/Core/ErrorWarningAssert.hpp"
+#include "Engine/Core/FileUtils.hpp"
 #include "Engine/Core/Image.hpp"
 #include "Engine/Math/IntVec2.hpp"
 #include "Engine/Math/MathUtils.hpp"
@@ -18,8 +18,7 @@ World::World(Game* owner, Player* player, unsigned int seed)
 	, m_player(player)
 {
 	m_seed = seed;
-	InitializeTextures();
-	InitializeSkybox();
+	
 	Startup();
 }
 
@@ -42,10 +41,22 @@ World::~World()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::Startup()
 {
+	InitializeTextures();
+	InitializeSkybox();
+	
+	// InitializeWorldConstants()
 	m_worldConstants.MaximumFogDistance = static_cast<float>(CHUNK_ACTIVATION_RANGE - 2 * CHUNK_SIZE_X);
 	m_worldConstants.MinimumFogDistance = m_worldConstants.MaximumFogDistance * 0.5f;
-
 	m_worldCBO = g_engine->m_renderer->CreateConstantBuffer(sizeof(WorldConstants));
+
+	// InitializeShader()
+	std::vector<uint8_t> shaderBytes;
+	int bytesRead = FileUtils::FileReadToBuffer(shaderBytes, "Data/Shaders/DefaultShader.hlsl");
+	GUARANTEE_OR_DIE(bytesRead > 0, "Unable to read Data/Shaders/DefaultShader.hlsl");
+
+	std::string shaderSource(shaderBytes.begin(), shaderBytes.end());
+	m_worldShader = g_engine->m_renderer->CreateShader("DefaultShader", shaderSource.c_str(), VertexType::Vertex_PCUTBN);
+	GUARANTEE_OR_DIE(m_worldShader != nullptr, "Unable to create DefaultShader")
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -154,7 +165,7 @@ void World::InitializeSkybox()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::Update(float deltaSeconds)
 {
-	UNUSED(deltaSeconds);
+	m_worldClock.TickSystemClock();
 
 	ProcessCompletedChunkJobs();
 
@@ -226,14 +237,13 @@ void World::Render() const
 	for (std::pair<IntVec2 const, Chunk*> const& chunkIndex : m_activeChunks)
 	{
 		Chunk* chunk = chunkIndex.second;
-
 		if (!chunk)		continue;
 		
-
 		chunk->RenderGrassOverlay();
 	}
 
 	// Restore standard render states.
+	g_engine->m_renderer->BindShader(nullptr);
 	g_engine->m_renderer->SetDepthMode(DepthMode::READ_WRITE_LESS_EQUAL);
 	g_engine->m_renderer->SetBlendMode(BlendMode::ALPHA);
 }
@@ -251,10 +261,7 @@ Chunk* World::FindDirtyChunk()
 	// Highest priority: player's current chunk
 	Chunk* playerChunk = GetChunkAtCoords(playerChunkCoords);
 
-	if (playerChunk && playerChunk->m_isDirtyChunk)
-	{
-		return playerChunk;
-	}
+	if (playerChunk && playerChunk->m_isDirtyChunk)		return playerChunk;
 
 	// Otherwise find nearest dirty chunk
 	Chunk* nearestDirtyChunk = nullptr;
@@ -322,30 +329,21 @@ Chunk* World::GetChunkAtCoords(IntVec2 const& chunkCoords) const
 BlockInfo World::GetBlockAtLocalCoords(IntVec3 const& globalCoords) const
 {
 	BlockInfo blockInfo;
-	
 	BlockIterator blockIterator = GetBlockIteratorAtGlobalCoords(globalCoords);
 	Block* block = blockIterator.GetBlock();
 
-	if (!block) return blockInfo;
-
-	BlockID blockID = (BlockID)block->m_blockID;
-	BlockDefinition* blockDefinition = BlockDefinition::GetByID(blockID);
-	if (!blockDefinition)	return blockInfo;
-
-	BlockVariantDefinition const* variantDefinition = blockDefinition->GetByVariant(blockInfo.m_variant);
+	BlockDefinition* blockDefinition = BlockDefinition::GetByID(block->m_blockID);
+	if (!blockDefinition) return blockInfo;
+	
+	BlockVariantDefinition const* blockVariant = blockDefinition->GetByVariant(block->m_variant);
 	blockInfo.m_isValid = true;
 	blockInfo.m_worldCoords = globalCoords;
-	blockInfo.m_blockID = blockID;
-
-	if (variantDefinition)
-	{
-		blockInfo.m_variant = block->m_variant;
-	}
-	blockInfo.m_blockName = blockDefinition->m_name;
-	blockInfo.m_isSolid = blockDefinition->m_isSolid;
-	blockInfo.m_isOpaque = blockDefinition->m_isOpaque;
-	blockInfo.m_isVisible = blockDefinition->m_isVisible;
-
+	blockInfo.m_blockID = block->m_blockID;
+	blockInfo.m_variant = block->m_variant;
+	blockInfo.m_blockName = blockVariant && !blockVariant->m_name.empty() ? blockVariant->m_name : blockDefinition->m_name;
+	blockInfo.m_isSolid = block->IsSolid();
+	blockInfo.m_isOpaque = block->IsOpaque();
+	blockInfo.m_isVisible = block->IsVisible();
 	return blockInfo;
 }
 
@@ -456,26 +454,87 @@ void World::UnhookChunkNeighbors(Chunk* chunk)
 	if (chunk->m_northNeighbor)
 	{
 		chunk->m_northNeighbor->m_southNeighbor = nullptr;
+		if (!m_isShuttingDown) MarkChunkBoundaryLightingDirty(chunk->m_northNeighbor);
+
 		chunk->m_northNeighbor->m_isDirtyChunk = true;
 		chunk->m_northNeighbor = nullptr;
 	}
 	if (chunk->m_eastNeighbor)
 	{
 		chunk->m_eastNeighbor->m_westNeighbor = nullptr;
+		if (!m_isShuttingDown) MarkChunkBoundaryLightingDirty(chunk->m_eastNeighbor);
+
 		chunk->m_eastNeighbor->m_isDirtyChunk = true;
 		chunk->m_eastNeighbor = nullptr;
 	}
 	if (chunk->m_southNeighbor)
 	{
 		chunk->m_southNeighbor->m_northNeighbor = nullptr;
+		if (!m_isShuttingDown) MarkChunkBoundaryLightingDirty(chunk->m_southNeighbor);
+
 		chunk->m_southNeighbor->m_isDirtyChunk = true;
 		chunk->m_southNeighbor = nullptr;
 	}
 	if (chunk->m_westNeighbor)
 	{
 		chunk->m_westNeighbor->m_eastNeighbor = nullptr;
+		if (!m_isShuttingDown) MarkChunkBoundaryLightingDirty(chunk->m_westNeighbor);
+
 		chunk->m_westNeighbor->m_isDirtyChunk = true;
 		chunk->m_westNeighbor = nullptr;
+	}
+}
+
+void World::UpdateLightingAfterBlockEdit(BlockIterator const& blockIterator)
+{
+	Block* block = blockIterator.GetBlock();
+	if (!block) return;
+
+	Chunk* chunk = blockIterator.m_chunk;
+	block->InitializeFlags();
+	int x = chunk->IndexToLocalX(blockIterator.m_index);
+	int y = chunk->IndexToLocalY(blockIterator.m_index);
+	bool isOpenToSky = true;
+
+	for (int z = CHUNK_MAX_Z; z >= 0; z--)
+	{
+		BlockIterator columnIterator(chunk, chunk->LocalCoordsToIndex(x, y, z));
+		Block* columnBlock = columnIterator.GetBlock();
+		if (columnBlock->IsOpaque()) isOpenToSky = false;
+		if (columnBlock->IsSky() == isOpenToSky) continue;
+
+		columnBlock->SetSky(isOpenToSky);
+		MarkLightingDirty(columnIterator);
+	}
+
+	MarkLightingDirty(blockIterator);
+	BlockIterator neighbors[6] = { blockIterator.GetEastNeighbor(), blockIterator.GetWestNeighbor(), blockIterator.GetNorthNeighbor(), blockIterator.GetSouthNeighbor(), blockIterator.GetTopNeighbor(), blockIterator.GetBottomNeighbor() };
+	for (int neighborIndex = 0; neighborIndex < 6; neighborIndex++)
+	{
+		MarkLightingDirtyIfNotOpaque(neighbors[neighborIndex]);
+	}
+
+	MarkBlockAndNeighborMeshesDirty(blockIterator);
+	chunk->m_needsSaving = true;
+}
+
+//-------------------------------------------------------------------------
+void World::MarkChunkBoundaryLightingDirty(Chunk* chunk)
+{
+	if (!chunk || !chunk->m_blocks) return;
+
+	for (int z = 0; z < CHUNK_SIZE_Z; z++)
+	{
+		for (int y = 0; y < CHUNK_SIZE_Y; y++)
+		{
+			MarkLightingDirtyIfNotOpaque(BlockIterator(chunk, chunk->LocalCoordsToIndex(0, y, z)));
+			MarkLightingDirtyIfNotOpaque(BlockIterator(chunk, chunk->LocalCoordsToIndex(CHUNK_MAX_X, y, z)));
+		}
+		for (int x = 0; x < CHUNK_SIZE_X; x++)
+		{
+			MarkLightingDirtyIfNotOpaque(BlockIterator(chunk, chunk->LocalCoordsToIndex(x, 0, z)));
+			MarkLightingDirtyIfNotOpaque(BlockIterator(chunk, chunk->LocalCoordsToIndex(x, CHUNK_MAX_Y, z)));
+		}
 	}
 }
 
@@ -608,9 +667,8 @@ bool World::SetBlockState(IntVec3 const& globalCoords, BlockState const& blockSt
 		chunk->RemoveBlockMetadata(blockIterator.m_index);
 	}
 
-	MarkBlockAndNeighborMeshesDirty(blockIterator);
-	chunk->m_needsSaving = true;
-
+	UpdateLightingAfterBlockEdit(blockIterator);
+	
 	return true;
 }
 
@@ -700,9 +758,6 @@ void World::InitializeChunkLighting(Chunk* chunk)
 {
 	if (!chunk)				return;
 	if (!chunk->m_blocks)	return;
-
-	// Remove any existing queue entries before resetting dirty flags
-	UndirtyAllBlocksInChunk(chunk);
 
 	for (int blockIndex = 0; blockIndex < BLOCKS_PER_CHUNK; blockIndex++)
 	{
@@ -910,19 +965,13 @@ void World::MarkLightingDirtyIfNotOpaque(BlockIterator blockIterator)
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void World::SetBlockAtGlobalCoords(IntVec3 const& globalCoords, BlockID blocKID)
+void World::SetBlockAtGlobalCoords(IntVec3 const& globalCoords, BlockID blockID)
 {
-	BlockIterator iterator = GetBlockIteratorAtGlobalCoords(globalCoords);
-	Block* block = iterator.GetBlock();
-	if (!block)		return;
-
-	block->m_blockID = blocKID;
-
-	Chunk* chunk = iterator.m_chunk;
-	if (!chunk)		return;
-
-	MarkBlockAndNeighborMeshesDirty(iterator);
-	chunk->m_needsSaving = true;
+	BlockState blockState;
+	blockState.m_blockID = blockID;
+	blockState.m_variant = 0;
+	blockState.m_hasMetadata = false;
+	SetBlockState(globalCoords, blockState);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

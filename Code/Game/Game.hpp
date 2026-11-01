@@ -49,62 +49,62 @@ public:
 	Game();
 	~Game();
 
-	void			Startup();
-	void			Shutdown();
+	void					Startup();
+	void					Shutdown();
 
-	void			StartGame();
-	void			ShutdownGame();
+	void					StartGame();
+	void					ShutdownGame();
 
-	void			InitializeGrid();
-	void			RegenerateWorld();
+	void					InitializeGrid();
+	void					RegenerateWorld();
 
-	void			AddPlayerToScene();
-	void			DeletePlayerFromScene();
+	void					AddPlayerToScene();
+	void					DeletePlayerFromScene();
 
-	void			AddWorld();
-	void			DeleteWorld();
-	void			ChangeWorldGenerationPreset();
+	void					AddWorld();
+	void					DeleteWorld();
+	void					ChangeWorldGenerationPreset();
 
-	void			Update();
-	void			UpdateGameStateFromKeyboard();
+	void					Update();
+	void					UpdateGameStateFromKeyboard();
 
-	void			Update_AttractState(float deltaSeconds);
-	void			Update_WorldGenerationMenuState(float deltaSeconds);
-	void			Update_InGameState(float deltaSeconds);
-	void			Update_PauseGameState(float deltaSeconds);
+	void					Update_AttractState(float deltaSeconds);
+	void					Update_WorldGenerationMenuState(float deltaSeconds);
+	void					Update_InGameState(float deltaSeconds);
+	void					Update_PauseGameState(float deltaSeconds);
 
-	void			Update_DebugKeyboard(float deltaSeconds);
+	void					Update_DebugKeyboard(float deltaSeconds);
 
-	void			Render() const;
+	void					Render() const;
 
-	void			Render_AttractState() const;
-	void			Render_WorldGenerationMenuState() const;
-	void			Render_InGameState() const;
-	void			Render_PauseGameState() const;
+	void					Render_AttractState() const;
+	void					Render_WorldGenerationMenuState() const;
+	void					Render_InGameState() const;
+	void					Render_PauseGameState() const;
 
-	void			Render_GameStateUI() const;
-	void			Render_InGameState_ScreenCameraUI() const;
-	void			Render_GameInfoUI() const;
-	void			Render_GameInfoUI_ViewportWorld() const;
-	void			Render_GameInfoUI_ViewportLocal() const;
-	void			RenderGrid() const;
-	void			RenderPlayer() const;
-	void			RenderConsole() const;
-	void			RenderBasis() const;
-	void			RenderBasisLabels() const;
-	void			RenderDebugChunkInfo() const;
-	void			Render_MainViewport() const;
-	void			Render_SecondaryViewport() const;
-	void			RenderWorldViewport(AABB2 const& viewport) const;
-	void			RenderLocalViewport(AABB2 const& viewport) const;
+	void					Render_GameStateUI() const;
+	void					Render_InGameState_ScreenCameraUI() const;
+	void					Render_GameInfoUI() const;
+	void					Render_GameInfoUI_ViewportWorld() const;
+	void					Render_GameInfoUI_ViewportLocal() const;
+	void					RenderGrid() const;
+	void					RenderPlayer() const;
+	void					RenderConsole() const;
+	void					RenderBasis() const;
+	void					RenderBasisLabels() const;
+	void					RenderDebugGameInfo() const;
+	void					Render_MainViewport() const;
+	void					Render_SecondaryViewport() const;
+	void					RenderWorldViewport(AABB2 const& viewport) const;
+	void					RenderLocalViewport(AABB2 const& viewport) const;
 
-	void			RenderViewportBackground(AABB2 const& viewport) const;
+	void					RenderViewportBackground(AABB2 const& viewport) const;
 
-	void			SetMainViewportSpace(ViewportSpace viewportSpace);
-	void			DeleteLocalSpace();
-	void			SetImGUIShown(bool isShown);
+	void					SetMainViewportSpace(ViewportSpace viewportSpace);
+	void					DeleteLocalSpace();
+	void					SetImGUIShown(bool isShown);
 
-	BitmapFont*		GetBitmapFont() const;
+	BitmapFont*				GetBitmapFont() const;
 
 public:
 	/// Make sure to check what class this project is for; SD3 and MT2 go in parallel
@@ -139,6 +139,6 @@ protected:
 	BitmapFont*				m_bitmapFont = nullptr;
 
 private:
-	void			StartupCameras();
-	void			ShutdownCameras();
+	void					StartupCameras();
+	void					ShutdownCameras();
 };
