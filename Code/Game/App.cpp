@@ -126,9 +126,20 @@ void App::Update()
 //-------------------------------------------------------------------------
 void App::Render() const
 {
-	Rgba8 clearColor{0, 0, 0, 255};				
+	// TODO: REFACTOR THIS
+	Rgba8 clearColor = Rgba8::BLACK;
+
+	if (m_game && m_game->m_world && (m_game->m_gameState == GAME || m_game->m_gameState == PAUSED_GAME))
+	{
+		clearColor = m_game->m_world->GetSkyColor();
+	}
+
 	g_engine->m_renderer->ClearScreen(clearColor);
-	m_game->Render();
+
+	if (m_game)
+	{
+		m_game->Render();
+	}
 }
 
 //-------------------------------------------------------------------------

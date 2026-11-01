@@ -31,8 +31,12 @@ constexpr int			MAX_CHUNK_MESH_BUILDS_PER_FRAME = 2;
 
 constexpr uint8_t		MAX_LIGHT_VALUE = 15;
 
+constexpr double		BASE_WORLD_TIME = 500.0;
 constexpr float			ACCELERATED_TIME = 100.f;
-constexpr double		WORLD_TIME_SCALE = 500.0 / (60.0 * 60.0 * 24.0);
+constexpr double		WORLD_TIME_SCALE = BASE_WORLD_TIME / (60.0 * 60.0 * 24.0);
+
+constexpr int			LIGHTNING_OCTAVES = 9;
+constexpr int			LIGHTNING_SCALE = 200;
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 class Game;

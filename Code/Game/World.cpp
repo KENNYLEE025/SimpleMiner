@@ -217,7 +217,6 @@ void World::Update(float deltaSeconds)
 void World::Render() const
 {
 	// Render_Skybox();
-	
 	Vec3 cameraPosition = m_player->GetCamera().GetPosition();
 
 	WorldConstants constants = m_worldConstants;
@@ -553,7 +552,7 @@ void World::MarkChunkBoundaryLightingDirty(Chunk* chunk)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::UpdateWorldTime()
 {
-	double acceleration = g_engine->m_input->IsKeyDown('Y') ? 100.0 : 1.0;
+	double acceleration = g_engine->m_input->IsKeyDown('Y') ? ACCELERATED_TIME : 1.0;
 	m_worldClock.SetTimeScale(WORLD_TIME_SCALE * acceleration);
 
 	double worldTimeDays = m_worldClock.GetTotalSeconds();
@@ -568,31 +567,33 @@ void World::UpdateWorldLightColor()
 {
 	float worldTimeDays = static_cast<float>(m_worldClock.GetTotalSeconds());
 
-	float daylightStrength = 0.f;
-	if (m_time >= 0.25f && m_time <= 0.75f)
+	// Sky remains dark at night and reaches light blue at noon.
+	float skyStrength = RangeMapClamped(fabsf(m_time - 0.5f), 0.f, 0.25f, 1.f, 0.f);
+
+	// Outdoor light is darkest at midnight and white from dawn through dusk.
+	float outdoorStrength = RangeMapClamped(fabsf(m_time - 0.5f), 0.25f, 0.5f, 1.f, 0.f);
+
+	// Lightning: map [0.6, 0.9] to [0, 1].
+	float lightningPerlin = Compute1dPerlinNoise(worldTimeDays, LIGHTNING_SCALE, LIGHTNING_OCTAVES);
+	m_lightingStrength = RangeMapClamped(lightningPerlin, 0.6f, 0.9f, 0.f, 1.f);
+
+	// Glowstone: map [-1, 1] to [0.8, 1].
+	float glowPerlin = Compute1dPerlinNoise(worldTimeDays, BASE_WORLD_TIME, LIGHTNING_OCTAVES);
+	m_glowStrength = RangeMapClamped(glowPerlin, -1.f, 1.f, 0.8f, 1.f);
+
+	float const nightSky[3]			= { 20.f / 255.f, 20.f / 255.f, 40.f / 255.f };
+	float const noonSky[3]			= { 200.f / 255.f, 230.f / 255.f, 1.f };
+	float const midnightOutdoor[3]	= { 40.f / 255.f, 40.f / 255.f, 60.f / 255.f };
+	float const baseIndoor[3]		= { 1.f, 230.f / 255.f, 204.f / 255.f };
+
+	for (int channelColorIndex = 0; channelColorIndex < 3; channelColorIndex++)
 	{
-		daylightStrength = 1.f - std::fabs(m_time - 0.5f) / 0.25f;
-	}
+		float sky = Interpolate(nightSky[channelColorIndex], noonSky[channelColorIndex], skyStrength);
+		float outdoor = Interpolate(midnightOutdoor[channelColorIndex], 1.f, outdoorStrength);
 
-	float lightningPerlin = Compute1dPerlinNoise(worldTimeDays, 200.f, 9);
-	m_lightingStrength = GetClamped((lightningPerlin - 0.6f) / 0.3f, 0.f, 1.f);
-
-	float glowPerlin = Compute1dPerlinNoise(worldTimeDays, 500.f, 9);
-	m_glowStrength = 0.8f + GetClamped((glowPerlin + 1.f) * 0.5f, 0.f, 1.f) * 0.2f;
-
-	float const nightSky[3] = { 20.f / 255.f, 20.f / 255.f, 40.f / 255.f };
-	float const noonSky[3] = { 200.f / 255.f, 230.f / 255.f, 1.f };
-	float const nightOutdoor[3] = { 40.f / 255.f, 40.f / 255.f, 60.f / 255.f };
-	float const baseIndoor[3] = { 1.f, 230.f / 255.f, 204.f / 255.f };
-
-	for (int channel = 0; channel < 3; channel++)
-	{
-		float sky = nightSky[channel] + (noonSky[channel] - nightSky[channel]) * daylightStrength;
-		float outdoor = nightOutdoor[channel] + (1.f - nightOutdoor[channel]) * daylightStrength;
-
-		m_worldConstants.SkyColor[channel] = sky + (1.f - sky) * m_lightingStrength;
-		m_worldConstants.OutdoorLightColor[channel] = outdoor + (1.f - outdoor) * m_lightingStrength;
-		m_worldConstants.IndoorLightColor[channel] = baseIndoor[channel] * m_glowStrength;
+		m_worldConstants.SkyColor[channelColorIndex]			= Interpolate(sky, 1.f, m_lightingStrength);
+		m_worldConstants.OutdoorLightColor[channelColorIndex]	= Interpolate(outdoor, 1.f, m_lightingStrength);
+		m_worldConstants.IndoorLightColor[channelColorIndex]	= baseIndoor[channelColorIndex] * m_glowStrength;
 	}
 
 	m_worldConstants.SkyColor[3] = 1.f;
