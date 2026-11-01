@@ -1,21 +1,26 @@
 #include "Game/World.hpp"
 
+#include "Game/Game.hpp"
 #include "Game/BlockIterator.hpp"
 #include "Game/ChunkGenerationJob.hpp"
 #include "Game/ChunkLoadingJob.hpp"
 #include "Game/ChunkSavingJob.hpp"
 #include "Engine/Core/Engine.hpp"
+#include "Engine/Core/EngineCommon.hpp"
 #include "Engine/Core/ErrorWarningAssert.hpp"
 #include "Engine/Core/FileUtils.hpp"
 #include "Engine/Core/Image.hpp"
 #include "Engine/Math/IntVec2.hpp"
 #include "Engine/Math/MathUtils.hpp"
-#include "Engine/Renderer/ConstantBuffer.hpp"
+#include "ThirdParty/Noise/SmoothNoise.hpp"
+
+#include <cmath>
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 World::World(Game* owner, Player* player, unsigned int seed)
 	: m_owner(owner)
 	, m_player(player)
+	, m_worldClock(owner->m_gameClock)
 {
 	m_seed = seed;
 	
@@ -56,7 +61,11 @@ void World::Startup()
 
 	std::string shaderSource(shaderBytes.begin(), shaderBytes.end());
 	m_worldShader = g_engine->m_renderer->CreateShader("DefaultShader", shaderSource.c_str(), VertexType::Vertex_PCUTBN);
-	GUARANTEE_OR_DIE(m_worldShader != nullptr, "Unable to create DefaultShader")
+	GUARANTEE_OR_DIE(m_worldShader != nullptr, "Unable to create DefaultShader");
+
+	m_worldClock.SetTimeScale(WORLD_TIME_SCALE);
+	UpdateWorldTime();
+	UpdateWorldLightColor();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -165,7 +174,10 @@ void World::InitializeSkybox()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::Update(float deltaSeconds)
 {
-	m_worldClock.TickSystemClock();
+	UNUSED(deltaSeconds);
+
+	UpdateWorldTime();
+	UpdateWorldLightColor();
 
 	ProcessCompletedChunkJobs();
 
@@ -204,7 +216,7 @@ void World::Update(float deltaSeconds)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::Render() const
 {
-	Render_Skybox();
+	// Render_Skybox();
 	
 	Vec3 cameraPosition = m_player->GetCamera().GetPosition();
 
@@ -539,6 +551,56 @@ void World::MarkChunkBoundaryLightingDirty(Chunk* chunk)
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+void World::UpdateWorldTime()
+{
+	double acceleration = g_engine->m_input->IsKeyDown('Y') ? 100.0 : 1.0;
+	m_worldClock.SetTimeScale(WORLD_TIME_SCALE * acceleration);
+
+	double worldTimeDays = m_worldClock.GetTotalSeconds();
+	double completedDays = std::floor(worldTimeDays);
+
+	m_days = static_cast<int>(completedDays);
+	m_time = static_cast<float>(worldTimeDays - completedDays);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void World::UpdateWorldLightColor()
+{
+	float worldTimeDays = static_cast<float>(m_worldClock.GetTotalSeconds());
+
+	float daylightStrength = 0.f;
+	if (m_time >= 0.25f && m_time <= 0.75f)
+	{
+		daylightStrength = 1.f - std::fabs(m_time - 0.5f) / 0.25f;
+	}
+
+	float lightningPerlin = Compute1dPerlinNoise(worldTimeDays, 200.f, 9);
+	m_lightingStrength = GetClamped((lightningPerlin - 0.6f) / 0.3f, 0.f, 1.f);
+
+	float glowPerlin = Compute1dPerlinNoise(worldTimeDays, 500.f, 9);
+	m_glowStrength = 0.8f + GetClamped((glowPerlin + 1.f) * 0.5f, 0.f, 1.f) * 0.2f;
+
+	float const nightSky[3] = { 20.f / 255.f, 20.f / 255.f, 40.f / 255.f };
+	float const noonSky[3] = { 200.f / 255.f, 230.f / 255.f, 1.f };
+	float const nightOutdoor[3] = { 40.f / 255.f, 40.f / 255.f, 60.f / 255.f };
+	float const baseIndoor[3] = { 1.f, 230.f / 255.f, 204.f / 255.f };
+
+	for (int channel = 0; channel < 3; channel++)
+	{
+		float sky = nightSky[channel] + (noonSky[channel] - nightSky[channel]) * daylightStrength;
+		float outdoor = nightOutdoor[channel] + (1.f - nightOutdoor[channel]) * daylightStrength;
+
+		m_worldConstants.SkyColor[channel] = sky + (1.f - sky) * m_lightingStrength;
+		m_worldConstants.OutdoorLightColor[channel] = outdoor + (1.f - outdoor) * m_lightingStrength;
+		m_worldConstants.IndoorLightColor[channel] = baseIndoor[channel] * m_glowStrength;
+	}
+
+	m_worldConstants.SkyColor[3] = 1.f;
+	m_worldConstants.OutdoorLightColor[3] = 1.f;
+	m_worldConstants.IndoorLightColor[3] = 1.f;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 BlockRaycastResult World::RaycastVsBlocks(Vec3 const& rayStart, Vec3 const& rayForwardNormal, float rayLength) const
 {
 	BlockRaycastResult result;
@@ -670,6 +732,15 @@ bool World::SetBlockState(IntVec3 const& globalCoords, BlockState const& blockSt
 	UpdateLightingAfterBlockEdit(blockIterator);
 	
 	return true;
+}
+
+Rgba8 World::GetSkyColor() const
+{
+	unsigned char r = static_cast<unsigned char>(m_worldConstants.SkyColor[0] * 255.f + 0.5f);
+	unsigned char g = static_cast<unsigned char>(m_worldConstants.SkyColor[1] * 255.f + 0.5f);
+	unsigned char b = static_cast<unsigned char>(m_worldConstants.SkyColor[2] * 255.f + 0.5f);
+	unsigned char a = 255;
+	return Rgba8(r, g, b, a);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

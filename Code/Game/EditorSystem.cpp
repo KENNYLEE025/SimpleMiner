@@ -79,6 +79,7 @@ void EditorSystem::Update(float deltaSeconds)
 void EditorSystem::Render() const
 { 
 	if (m_selectionManager)		m_selectionManager->Render();
+	if (m_brushSystem)			m_brushSystem->Render();
 }
 
 //-------------------------------------------------------------------------

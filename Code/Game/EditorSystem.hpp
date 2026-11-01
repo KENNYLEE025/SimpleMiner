@@ -46,5 +46,4 @@ public:
 	SelectionEditor* m_selectionEditor = nullptr;
 	ClipboardManager* m_clipboardManager = nullptr;
 	HistoryManager* m_historyManager = nullptr;
-	
 };

@@ -32,6 +32,7 @@ constexpr int			MAX_CHUNK_MESH_BUILDS_PER_FRAME = 2;
 constexpr uint8_t		MAX_LIGHT_VALUE = 15;
 
 constexpr float			ACCELERATED_TIME = 100.f;
+constexpr double		WORLD_TIME_SCALE = 500.0 / (60.0 * 60.0 * 24.0);
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 class Game;
@@ -113,7 +114,7 @@ public:
 	BlockInfo			GetBlockAtLocalCoords(IntVec3 const& globalCoords) const;
 	BlockIterator		GetBlockIteratorAtGlobalCoords(IntVec3 const& globalCoords) const;
 
-	// Blcok Management Functions
+	// Block Management Functions
 	void				SetBlockAtGlobalCoords(IntVec3 const& globalCoords, BlockID blocKID);		// Validity check to ensure that block placement works
 
 	// Raycast Functions
@@ -127,6 +128,7 @@ public:
 	bool				GetBlockState(IntVec3 const& globalCoords, BlockState& out_blockState) const;
 	bool				SetBlockState(IntVec3 const& globalCoords, BlockState const& blockState);
 
+	Rgba8				GetSkyColor() const;
 private:
 	// Chunk Streaming Functions
 	void				QueueChunksForActivation(Vec2 const& playerPositionXY);
@@ -167,6 +169,10 @@ private:
 	void				UpdateLightingAfterBlockEdit(BlockIterator const& blockIterator);
 	void				MarkChunkBoundaryLightingDirty(Chunk* chunk);
 
+	// World Time Helper Functions
+	void UpdateWorldTime();
+	void UpdateWorldLightColor();
+
 	// Skybox Helper Functions
 	AABB2				GetSkyboxTileUVs(int skyBoxTileX, int skyBoxTileY) const;
 	AABB2				FlipUForSkybox(AABB2 const& uvs) const;
@@ -186,9 +192,14 @@ public:
 	// Shader
 	Shader*						m_worldShader = nullptr;
 
-	// World Clock
+	// Time Related Member Variables
 	Clock						m_worldClock;
 	int							m_days = 0;
+	float						m_time = 0.f;
+
+	// Lighting Variables
+	float m_lightingStrength = 0.f;
+	float m_glowStrength = 0.f;
 
 	// World Rendering
 	Texture*					m_spritesheetTexture			= nullptr;
@@ -231,6 +242,6 @@ public:
 	std::deque<BlockIterator>	m_lightingIterator;
 
 private:
-	WorldConstants m_worldConstants;
-	ConstantBuffer* m_worldCBO = nullptr;
+	WorldConstants		m_worldConstants;
+	ConstantBuffer*		m_worldCBO = nullptr;
 };
