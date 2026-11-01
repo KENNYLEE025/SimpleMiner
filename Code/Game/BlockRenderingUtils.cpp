@@ -567,7 +567,7 @@ namespace BlockRenderUtils
 		float indoorLight = neighbor ? static_cast<float>(neighbor->GetIndoorLight()) / 15.f : 0.f;
 		float directionalShade = static_cast<float>(faceShade) / 255.f;
 
-		return Vec3(outdoorLight, indoorLight, directionalShade);
+		return Vec3(indoorLight, outdoorLight, directionalShade);
 	}
 
 	//-------------------------------------------------------------------------

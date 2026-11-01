@@ -63,17 +63,18 @@ float4 PixelMain(v2p_t input) : SV_Target0
     float4 baseColor = diffuseTexture.Sample(diffuseSampler, input.uv) * ModelColor * input.tint;
     clip(baseColor.a - 0.001f);
 
-    float3 outdoorLight = saturate(OutdoorLightColor.rgb * input.color.r);
-    float3 indoorLight = saturate(IndoorLightColor.rgb * input.color.g);
-    float3 diffuseLight = 1.f - (1.f - outdoorLight) * (1.f - indoorLight);
-
-    float3 litColor = baseColor.rgb * diffuseLight * saturate(input.color.b);
+    float4 inputColor = input.color;
+    float3 faceLightColor = inputColor.bbb;
+    float3 indoorLightColor = IndoorLightColor.rgb * inputColor.rrr;
+    float3 outdoorLightColor = OutdoorLightColor.rgb * inputColor.ggg;
+    float3 lightColor = 1.f - (1.f - indoorLightColor) * (1.f - outdoorLightColor);
+    float3 litColor = baseColor.rgb * faceLightColor * lightColor;
 
     float cameraDistance = length(CameraPosition.xyz - input.worldSpacePosition.xyz);
-    float fogRange = max(MaximumFogDistance - MinimumFogDistance, 0.0001f);
-    float fogFraction = saturate((cameraDistance - MinimumFogDistance) / fogRange);
-    float fogOpacity = saturate(lerp(MinimumFogPercent, MaximumFogPercent, fogFraction));
-    fogOpacity *= saturate(SkyColor.a);
+    float fogDistanceRange = max(MaximumFogDistance - MinimumFogDistance, 0.0001f);
+    float fogFraction = saturate((cameraDistance - MinimumFogDistance) / fogDistanceRange);
+    float fogPercent = saturate(lerp(MinimumFogPercent, MaximumFogPercent, fogFraction));
+    fogPercent *= saturate(SkyColor.a);
 
-    return float4(lerp(litColor, SkyColor.rgb, fogOpacity), baseColor.a);
+    return float4(lerp(litColor, SkyColor.rgb, fogPercent), baseColor.a);
 }
