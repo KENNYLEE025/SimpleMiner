@@ -45,7 +45,7 @@ EditorSystem::~EditorSystem()
 		delete m_clipboardManager;
 		m_clipboardManager = nullptr;
 	}
-	
+
 	if (m_selectionManager)
 	{
 		delete m_selectionManager;
@@ -77,7 +77,7 @@ void EditorSystem::Update(float deltaSeconds)
 
 //-------------------------------------------------------------------------
 void EditorSystem::Render() const
-{ 
+{
 	if (m_selectionManager)		m_selectionManager->Render();
 	if (m_brushSystem)			m_brushSystem->Render();
 }
@@ -100,7 +100,7 @@ std::vector<Block> EditorSystem::GetAllBlocksFromString(std::string const& rawBl
 		}
 
 		Block block = Block(blockID, blockVariant);
-		blocksList .push_back(block);
+		blocksList.push_back(block);
 	}
 	return blocksList;
 }
@@ -108,10 +108,10 @@ std::vector<Block> EditorSystem::GetAllBlocksFromString(std::string const& rawBl
 //-------------------------------------------------------------------------
 void EditorSystem::SubscribeEvents()
 {
-	
+
 }
 //-------------------------------------------------------------------------
 void EditorSystem::UnsubscribeEvents()
 {
-	
+
 }

@@ -593,7 +593,6 @@ void Game::Render_WorldGenerationMenuState() const
 	}
 	std::string worldGenerationRawText = "World Generation Type: " + worldGenerationTypeText;
 
-	//TODO: Maintain consistency for text
 	m_bitmapFont->AddVertsForText2D(verts, worldGenerationRawText, textPosition, fontSize);
 	g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
 	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());

@@ -67,6 +67,7 @@ public:
 	AABB2		GetSecondaryViewport() const;
 
 	bool		WantsPointerCursor() const;
+	bool		CanUseWorldBrushViewport() const;
 
 private:
 	void		InitializeFonts();
@@ -74,6 +75,10 @@ private:
 	void		Update_ImGuiStyle();
 
 	void		Update_EditorUI();
+	void		Update_ImGUI_BrushSettings();
+	void		Update_BrushSettings();
+	void		Update_BrushPainting();
+	bool		TryGetBrushViewport(AABB2& viewport) const;
 
 	// Menu Bar Helper Functions
 	void		Update_MainMenuBar();
@@ -93,16 +98,16 @@ private:
 	void		Update_ImGui_Rulesets();
 	void		Update_ImGui_ReplacementRuleset(ReplacementRuleset& replacementRuleset, int ruleIndex, ImTextureID textureID, IntVec2 const& atlasDimensions);
 	void		Update_ImGui_RulesetBlock(RulesetBlock& rulesetBlock, char const* label, ImTextureID textureID, IntVec2 const& atlasDimensions);
-	 
+
 	// Gameplay UI Update Functions
 	void		Update_GameplayUI();
 
 	// ImGUI World Management Debug Breakdown Functions
 	void		Update_ImGUI_WorldGenerationSettings();
-	
+
 	// ImGUI Widget Functions
 	void		Update_ImGui_BlockInfoWidget();
-	
+
 	// Docker Functions
 	void		Update_ImGUI_Docker();
 	void		Update_ImGUI_Docker_Tools();
@@ -117,32 +122,47 @@ private:
 	std::string GetBlockDisplayName(BlockID blockID, unsigned char variant) const;
 
 public:
-	Game* m_owner;
+	Game*					m_owner;
 
-	ImFont*		m_regularFont		= nullptr;
-	ImFont*		m_boldFont			= nullptr;
-	ImFont*		m_headingFont		= nullptr;
+	ImFont*					m_regularFont						= nullptr;
+	ImFont*					m_boldFont							= nullptr;
+	ImFont*					m_headingFont						= nullptr;
 
-	bool		m_canShowLogs			= false;
+	bool					m_canShowLogs						= false;
 
 public:
-	bool		m_isWorldGenerationSettingsEnabled	= false;
-	bool		m_isSetTintWindowEnabled			= false;
+	bool					m_isWorldGenerationSettingsEnabled	= false;
+	bool					m_isSetTintWindowEnabled			= false;
 
 public:
 	// Ruleset Variables
-	bool		m_isRulesetEditorEnabled = false;
-	std::vector<Ruleset> m_rulesets;
-	BiomeType m_selectedRulesetBiome = BiomeType::PLAINS;
+	bool					m_isRulesetEditorEnabled			= false;
+	std::vector<Ruleset>	m_rulesets;
+	BiomeType				m_selectedRulesetBiome				= BiomeType::PLAINS;
 
 private:
-	bool m_isDockerInitialized	= false;
+	bool					m_isDockerInitialized				= false;
 
 	AABB2 m_mainViewport;
 
 	// Local space
 	AABB2 m_secondaryViewport;
-	bool m_isSecondaryViewportHovered = false;
+	bool m_isSecondaryViewportHovered							= false;
 
-	char m_inventorySearchBuffer[128] = {};						// Buffer from ImGUI for Search
+	// Brush settings
+	bool	m_canShowBrushSettings = false;
+
+	int		m_brushShape										= 0;
+	int		m_brushOperation									= 0;
+	int		m_brushRadius										= 3;
+	int		m_brushHeight										= 5;
+	int		m_cubeBrushSize[3]									= { 5, 5, 5 };
+	bool	m_isBrushHollow										= false;
+
+	char	m_brushPaletteText[256]								= "stone";
+	char	m_brushMaskText[256]								= {};
+	char	m_brushSourceText[128]								= "dirt";
+
+	// Buffer from ImGUI for Search
+	char m_inventorySearchBuffer[128]							= {};
 };

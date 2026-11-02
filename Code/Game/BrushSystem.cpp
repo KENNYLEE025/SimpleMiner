@@ -20,6 +20,7 @@ BrushSystem::BrushSystem(EditorSystem* owner)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 BrushSystem::~BrushSystem()
 {
+	UnsubscribeEvents();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -58,6 +59,7 @@ void BrushSystem::Render() const
 
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool BrushSystem::Configure(BrushSettings const& settings)
 {
 	if (m_isStrokeActive)
@@ -67,17 +69,20 @@ bool BrushSystem::Configure(BrushSettings const& settings)
 	}
 
 	if (!ValidateSettings(settings))	return false;
-	
+
+	if (m_owner && m_owner->m_game && m_owner->m_game->m_player) m_owner->m_game->m_player->CancelBrushPainting();
 	m_settings = settings;
 	ClearPreview();
 	return true;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 BrushSettings const& BrushSystem::GetSettings() const
 {
 	return m_settings;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void BrushSystem::SetEnabled(bool enabled)
 {
 	m_isEnabled = enabled;
@@ -89,16 +94,19 @@ void BrushSystem::SetEnabled(bool enabled)
 	}
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool BrushSystem::IsEnabled() const
 {
 	return m_isEnabled;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool BrushSystem::IsStrokeActive() const
 {
 	return m_isStrokeActive;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool BrushSystem::BuildPreview(IntVec3 const& anchor)
 {
 	if (m_isStrokeActive)
@@ -109,6 +117,7 @@ bool BrushSystem::BuildPreview(IntVec3 const& anchor)
 	return BuildChanges(anchor, m_previewChanges);
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool BrushSystem::ApplyPreview()
 {
 	if (!m_isEnabled)
@@ -126,16 +135,19 @@ bool BrushSystem::ApplyPreview()
 	return true;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void BrushSystem::ClearPreview()
 {
 	m_previewChanges.clear();
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 std::vector<BlockHistoryChange> const& BrushSystem::GetPreviewChanges() const
 {
 	return m_previewChanges;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool BrushSystem::BeginStroke()
 {
 	if (m_isStrokeActive)
@@ -155,6 +167,7 @@ bool BrushSystem::BeginStroke()
 	return true;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool BrushSystem::SampleStroke(IntVec3 const& anchor)
 {
 	if (!m_isStrokeActive)
@@ -219,6 +232,7 @@ bool BrushSystem::SampleStroke(IntVec3 const& anchor)
 	return true;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool BrushSystem::CommitStroke()
 {
 	if (!m_isStrokeActive)
@@ -236,12 +250,14 @@ bool BrushSystem::CommitStroke()
 	return true;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void BrushSystem::CancelStroke()
 {
 	m_strokeChanges.clear();
 	m_isStrokeActive = false;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 std::vector<BlockHistoryChange> const& BrushSystem::GetStrokeChanges() const
 {
 	return m_strokeChanges;
@@ -280,7 +296,7 @@ void BrushSystem::OnCommand_brush(EventArgs& args)
 	{
 		ApplyPreview();
 	}
-	else if (action == "preview")
+	else if (action == "preview" || action == "sample")
 	{
 		if (!args.HasKey("x") || !args.HasKey("y") || !args.HasKey("z"))
 		{
@@ -315,6 +331,7 @@ void BrushSystem::OnCommand_cube(EventArgs& args)
 	ConfigureCommand(args, CUBE);
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void BrushSystem::OnCommand_globalmask(EventArgs& args)
 {
 	BrushSettings settings = m_settings;
@@ -330,6 +347,7 @@ void BrushSystem::OnCommand_globalmask(EventArgs& args)
 	ClearPreview();
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool BrushSystem::ValidateSettings(BrushSettings const& settings)
 {
 	if (settings.m_brushShape != SPHERE && settings.m_brushShape != CYLINDER && settings.m_brushShape != CUBE)
@@ -347,7 +365,6 @@ bool BrushSystem::ValidateSettings(BrushSettings const& settings)
 		g_engine->m_console->AddLine("ERROR: Brush palette cannot be empty", DevConsole::COLOR_ERROR);
 		return false;
 	}
-
 	// Limit dimensions before multiplication or squared-distance calculations.
 	long long x = settings.m_sizeX;
 	long long y = settings.m_sizeY;
@@ -376,6 +393,7 @@ bool BrushSystem::ValidateSettings(BrushSettings const& settings)
 	return true;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool BrushSystem::ParseBlocks(std::string const& text, std::vector<BlockState>& blocks)
 {
 	std::vector<BlockState> parsedBlocks;
@@ -406,6 +424,7 @@ bool BrushSystem::ParseBlocks(std::string const& text, std::vector<BlockState>& 
 	return true;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void BrushSystem::ConfigureCommand(EventArgs& args, BrushType shape)
 {
 	BrushSettings settings = m_settings;
@@ -464,8 +483,6 @@ void BrushSystem::ConfigureCommand(EventArgs& args, BrushType shape)
 		settings.m_replaceSource = source.front();
 	}
 
-	//TODO: Maybe implement seed for patterns
-	// if (args.HasKey("seed")) settings.m_seed = static_cast<unsigned int>(args.GetValue("seed", 0));
 	if (Configure(settings))
 	{
 		SetEnabled(true);
@@ -473,6 +490,7 @@ void BrushSystem::ConfigureCommand(EventArgs& args, BrushType shape)
 	}
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool BrushSystem::BuildChanges(IntVec3 const& anchor, std::vector<BlockHistoryChange>& changes)
 {
 	changes.clear();
@@ -506,21 +524,21 @@ bool BrushSystem::BuildChanges(IntVec3 const& anchor, std::vector<BlockHistoryCh
 	}
 
 	// Reject overflow without relying on signed integer wraparound.
-	// if (static_cast<long long>(anchor.x) + minX < (-2147483647LL - 1) || static_cast<long long>(anchor.x) + maxX > 2147483647LL)
-	// {
-	// 	g_engine->m_console->AddLine("ERROR: Brush X coordinates overflow", DevConsole::COLOR_ERROR);
-	// 	return false;
-	// }
-	// if (static_cast<long long>(anchor.y) + minY < (-2147483647LL - 1) || static_cast<long long>(anchor.y) + maxY > 2147483647LL)
-	// {
-	// 	g_engine->m_console->AddLine("ERROR: Brush Y coordinates overflow", DevConsole::COLOR_ERROR);
-	// 	return false;
-	// }
-	// if (static_cast<long long>(anchor.z) + minZ < (-2147483647LL - 1) || static_cast<long long>(anchor.z) + maxZ > 2147483647LL)
-	// {
-	// 	g_engine->m_console->AddLine("ERROR: Brush Z coordinates overflow", DevConsole::COLOR_ERROR);
-	// 	return false;
-	// }
+	if (static_cast<long long>(anchor.x) + minX < (-2147483647LL - 1) || static_cast<long long>(anchor.x) + maxX > 2147483647LL)
+	{
+		g_engine->m_console->AddLine("ERROR: Brush X coordinates overflow", DevConsole::COLOR_ERROR);
+		return false;
+	}
+	if (static_cast<long long>(anchor.y) + minY < (-2147483647LL - 1) || static_cast<long long>(anchor.y) + maxY > 2147483647LL)
+	{
+		g_engine->m_console->AddLine("ERROR: Brush Y coordinates overflow", DevConsole::COLOR_ERROR);
+		return false;
+	}
+	if (static_cast<long long>(anchor.z) + minZ < (-2147483647LL - 1) || static_cast<long long>(anchor.z) + maxZ > 2147483647LL)
+	{
+		g_engine->m_console->AddLine("ERROR: Brush Z coordinates overflow", DevConsole::COLOR_ERROR);
+		return false;
+	}
 
 	for (int z = minZ; z <= maxZ; z++)
 	{
@@ -560,6 +578,7 @@ bool BrushSystem::BuildChanges(IntVec3 const& anchor, std::vector<BlockHistoryCh
 	return true;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool BrushSystem::ExecuteChanges(std::vector<BlockHistoryChange> const& changes)
 {
 	if (changes.empty())
@@ -584,15 +603,17 @@ bool BrushSystem::ExecuteChanges(std::vector<BlockHistoryChange> const& changes)
 	return true;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 World* BrushSystem::GetWorld() const
 {
 	if (!m_owner)			return nullptr;
 	if (!m_owner->m_game)	return nullptr;
-	
+
 	World* world = m_owner->m_game->m_world;
 	return world;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool BrushSystem::ContainsOffset(int x, int y, int z) const
 {
 	if (m_settings.m_brushShape == CUBE) return true;
@@ -602,21 +623,24 @@ bool BrushSystem::ContainsOffset(int x, int y, int z) const
 	return distanceSquared <= radius * radius;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 size_t BrushSystem::GetPaletteIndex(IntVec3 const& coords) const
 {
-	// Cycle through the palette in diagonal bands; the seed shifts the cycle.
+	// Cycle through the palette in diagonal bands.
 	long long paletteSize = static_cast<long long>(m_settings.m_brushPalette.size());
-	long long position = static_cast<long long>(coords.x) + coords.y + coords.z;	// +m_settings.m_seed;
+	long long position = static_cast<long long>(coords.x) + coords.y + coords.z;
 	long long index = position % paletteSize;
 	if (index < 0) index += paletteSize;
 	return static_cast<size_t>(index);
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool BrushSystem::IsGlobalMaskMatchingBlock(BlockState const& state, BlockState const& filter)
 {
 	return state.m_blockID == filter.m_blockID && state.m_variant == filter.m_variant;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 std::string BrushSystem::GetBlocksArgument(EventArgs& args)
 {
 	return args.HasKey("blocks") ? args.GetValue("blocks", "") : args.GetValue("block", "");

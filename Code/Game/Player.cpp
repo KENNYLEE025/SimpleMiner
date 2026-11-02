@@ -84,9 +84,38 @@ void Player::InitializeInventorySystem()
 //-------------------------------------------------------------------------
 void Player::Update(float deltaSeconds)
 {
-	Update_Inventory(deltaSeconds);
-	if (m_inventorySystem->IsOpen())	return;
+	BrushSystem* brush = m_game->m_editorSystem ? m_game->m_editorSystem->m_brushSystem : nullptr;
+	bool isBrushEnabled = brush && brush->IsEnabled();
+	if (isBrushEnabled && m_playerMode != BRUSH_MODE)
+	{
+		m_modeBeforeBrush = m_playerMode;
+		m_playerMode = BRUSH_MODE;
+	}
+	else if (!isBrushEnabled && m_playerMode == BRUSH_MODE)
+	{
+		CancelBrushPainting();
+		m_playerMode = m_modeBeforeBrush;
+	}
+	if (m_brushWasImGuiShown != m_game->m_isImGUIShown)
+	{
+		CancelBrushPainting();
+		m_brushWasImGuiShown = m_game->m_isImGUIShown;
+	}
+
+	m_lookAtBlockRange = isBrushEnabled ? BRUSH_BLOCK_RANGE : NORMAL_BLOCK_RANGE;
 	
+	if (g_engine->m_console->IsOpen())
+	{
+		CancelBrushPainting();
+		return;
+	}
+	Update_Inventory(deltaSeconds);
+	if (m_inventorySystem->IsOpen())
+	{
+		CancelBrushPainting();
+		return;
+	}
+
 	if (!m_game->m_isImGUIShown)
 	{
 		Update_GameplayMovement(deltaSeconds);
@@ -101,6 +130,14 @@ void Player::Update(float deltaSeconds)
 //-------------------------------------------------------------------------
 void Player::UpdatePlayerMovement_ImGUI(float deltaSeconds)
 {
+	if (m_playerMode == BRUSH_MODE && m_game->m_editorSystem && m_game->m_editorSystem->m_imGuiSystem)
+	{
+		if (!m_game->m_editorSystem->m_imGuiSystem->CanUseWorldBrushViewport())
+		{
+			g_engine->m_input->SetCursorMode(CursorMode::POINTER);
+			return;
+		}
+	}
 	if (g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON))
 	{
 		g_engine->m_input->SetCursorMode(CursorMode::FPS);
@@ -111,7 +148,7 @@ void Player::UpdatePlayerMovement_ImGUI(float deltaSeconds)
 		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
 	}
 
-	if (g_engine->m_input->IsKeyDown(KEYCODE_LEFT_MOUSE_BUTTON))
+	if (m_playerMode != BRUSH_MODE && g_engine->m_input->IsKeyDown(KEYCODE_LEFT_MOUSE_BUTTON))
 	{
 		Update_PlayerRotation();
 	}
@@ -159,7 +196,11 @@ void Player::Update_Gameplay()
 {
 	Update_LookAtBlock();
 
-	if (m_playerMode == WAND_MODE)
+	if (m_playerMode == BRUSH_MODE)
+	{
+		UpdateBrushInteraction(m_blockRaycastResult, g_engine->m_input->IsKeyDown(KEYCODE_LEFT_MOUSE_BUTTON), g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON), true);
+	}
+	else if (m_playerMode == WAND_MODE)
 	{
 		Update_WorldEditInteraction();
 	}
@@ -173,6 +214,7 @@ void Player::Update_Gameplay()
 void Player::Render() const
 {
 	Render_LookAtBlock_Outline();
+	Render_BrushPreview();
 }
 
 //-------------------------------------------------------------------------
@@ -225,7 +267,7 @@ void Player::Update_WorldEditInteraction()
 {
 	if (m_playerMode != WAND_MODE)		return;
 	IntVec3 lookAtCoords = GetPlayerLookAtCoords();
-	
+
 	EventArgs args;
 	args.SetValue("x", Stringf("%i", lookAtCoords.x));
 	args.SetValue("y", Stringf("%i", lookAtCoords.y));
@@ -274,14 +316,14 @@ void Player::Update_Inventory(float deltaSeconds)
 	if (!m_inventorySystem)		return;
 
 	Update_InventoryToggle();
-	m_inventorySystem->Update(deltaSeconds);	
+	m_inventorySystem->Update(deltaSeconds);
 }
 
 //-------------------------------------------------------------------------
 void Player::Update_InventoryToggle()
 {
 	if (!m_inventorySystem)		return;
-	
+
 	// Prioritize ImGui input focus before doing any of what is below this check
 	ImGuiIO& io = ImGui::GetIO();
 	if (io.WantTextInput)	return;
@@ -386,7 +428,7 @@ void Player::AddOutlineAABB3VertsForLookAtBlock(std::vector<Vertex>& verts, AABB
 	Vec3 minsF = Vec3(block.m_maxs.x - lineThickness, block.m_mins.y - lineThickness, block.m_maxs.z - lineThickness);
 	Vec3 minsG = Vec3(block.m_maxs.x - lineThickness, block.m_maxs.y - lineThickness, block.m_mins.z - lineThickness);
 	Vec3 minsH = Vec3(block.m_maxs.x - lineThickness, block.m_maxs.y - lineThickness, block.m_maxs.z - lineThickness);
-					  							  							  
+
 	Vec3 maxsA = Vec3(block.m_mins.x + lineThickness, block.m_mins.y + lineThickness, block.m_mins.z + lineThickness);
 	Vec3 maxsB = Vec3(block.m_mins.x + lineThickness, block.m_mins.y + lineThickness, block.m_maxs.z + lineThickness);
 	Vec3 maxsC = Vec3(block.m_mins.x + lineThickness, block.m_maxs.y + lineThickness, block.m_mins.z + lineThickness);
@@ -450,6 +492,11 @@ void Player::OnCommand_setfov(EventArgs& args)
 void Player::OnCommand_wand(EventArgs& args)
 {
 	UNUSED(args);
+	if (m_game->m_editorSystem && m_game->m_editorSystem->m_brushSystem)
+	{
+		CancelBrushPainting();
+		m_game->m_editorSystem->m_brushSystem->SetEnabled(false);
+	}
 
 	if (m_playerMode != WAND_MODE)
 	{
@@ -480,8 +527,8 @@ void Player::OnCommand_teleport(EventArgs& args)
 		return;
 	}
 
-	float x	= args.GetValue("x", 0.f);
-	float y	= args.GetValue("y", 0.f);
+	float x = args.GetValue("x", 0.f);
+	float y = args.GetValue("y", 0.f);
 	float z = args.GetValue("z", 0.f);
 
 	m_position = Vec3(x, y, z);
@@ -722,7 +769,7 @@ BlockIterator Player::GetHighestSolidBlockBelowPlayer() const
 	}
 
 	for (int z = startZ; z >= 0; z--)
-	{	
+	{
 		IntVec3 blockCoords = IntVec3(cameraCoords.x, cameraCoords.y, z);
 		BlockIterator blockIterator = m_game->m_world->GetBlockIteratorAtGlobalCoords(blockCoords);
 		Block* block = blockIterator.GetBlock();
@@ -741,4 +788,231 @@ IntVec3 Player::GetPlayerLookAtCoords() const
 {
 	if (!m_blockRaycastResult.m_didImpact)		return NO_RAYCAST_RESULT;
 	return m_blockRaycastResult.m_impactBlockCoords;
+}
+//-------------------------------------------------------------------------
+void Player::CancelBrushPainting()
+{
+	if (!m_game)					return;
+	if (!m_game->m_editorSystem)	return;
+
+	BrushSystem* brushSystem = m_game->m_editorSystem->m_brushSystem;
+	if (!brushSystem)				return;
+
+	if (m_isPaintingBrush)
+	{
+		brushSystem->CancelStroke();
+		brushSystem->ClearPreview();
+	}
+	m_isPaintingBrush = false;
+	m_hasBrushAnchor = false;
+	m_hasBrushHover = false;
+}
+
+//-------------------------------------------------------------------------
+void Player::UpdateBrushInteraction(BlockRaycastResult const& hit, bool isKeyDown, bool wasKeyJustPressed, bool canPaint)
+{
+	if (!m_game)					return;
+	if (!m_game->m_editorSystem)	return;
+
+	BrushSystem* brushSystem = m_game->m_editorSystem->m_brushSystem;
+	if (!brushSystem)
+	{
+		CancelBrushPainting();
+		return;
+	}
+	if (!brushSystem->IsEnabled())
+	{
+		CancelBrushPainting();
+		return;
+	}
+	if (!canPaint)
+	{
+		CancelBrushPainting();
+		return;
+	}
+
+	// Reset pointer state if the stroke was cancelled elsewhere.
+	if (m_isPaintingBrush)
+	{
+		if (!brushSystem->IsStrokeActive())
+		{
+			m_isPaintingBrush = false;
+			m_hasBrushAnchor = false;
+		}
+	}
+
+	// Release commits the stroke, even when the ray no longer hits anything.
+	if (m_isPaintingBrush)
+	{
+		if (!isKeyDown)
+		{
+			if (!brushSystem->CommitStroke())
+			{
+				brushSystem->CancelStroke();
+			}
+
+			m_isPaintingBrush = false;
+			m_hasBrushAnchor = false;
+			m_hasBrushHover = false;
+		}
+	}
+
+	if (!hit.m_didImpact)
+	{
+		brushSystem->ClearPreview();
+		m_hasBrushAnchor = false;
+		m_hasBrushHover = false;
+		return;
+	}
+
+	// Add targets the empty coordinate adjacent to the hit block.
+	IntVec3 anchor = hit.m_impactBlockCoords;
+	if (brushSystem->GetSettings().m_brushOperation == BrushOperation::ADD)
+	{
+		anchor = hit.m_previousBlockCoords;
+	}
+
+	if (wasKeyJustPressed)
+	{
+		if (!brushSystem->IsStrokeActive())
+		{
+			m_isPaintingBrush = brushSystem->BeginStroke();
+			m_hasBrushAnchor = false;
+		}
+	}
+
+	// Hover previews only update when the target coordinate changes.
+	if (!isKeyDown)
+	{
+		if (brushSystem->IsStrokeActive())	return;
+
+		if (m_hasBrushHover)
+		{
+			bool isSameX = anchor.x == m_lastBrushHover.x;
+			bool isSameY = anchor.y == m_lastBrushHover.y;
+			bool isSameZ = anchor.z == m_lastBrushHover.z;
+			if (isSameX && isSameY && isSameZ)	return;
+		}
+
+		brushSystem->BuildPreview(anchor);
+		m_lastBrushHover = anchor;
+		m_hasBrushHover = true;
+		return;
+	}
+
+	// Holding the button only paints a stroke started by this input path.
+	if (!m_isPaintingBrush)	return;
+
+	if (m_hasBrushAnchor)
+	{
+		bool isSameX = anchor.x == m_lastBrushAnchor.x;
+		bool isSameY = anchor.y == m_lastBrushAnchor.y;
+		bool isSameZ = anchor.z == m_lastBrushAnchor.z;
+		if (isSameX && isSameY && isSameZ)	return;
+	}
+
+	IntVec3 start = anchor;
+	if (m_hasBrushAnchor)
+	{
+		start = m_lastBrushAnchor;
+	}
+
+	// Calculate distances using wider integers before checking for jumps.
+	long long deltaX = static_cast<long long>(anchor.x) - start.x;
+	long long deltaY = static_cast<long long>(anchor.y) - start.y;
+	long long deltaZ = static_cast<long long>(anchor.z) - start.z;
+
+	bool isJumpX = deltaX < -64 || deltaX > 64;
+	bool isJumpY = deltaY < -64 || deltaY > 64;
+	bool isJumpZ = deltaZ < -64 || deltaZ > 64;
+
+	if (isJumpX || isJumpY || isJumpZ)
+	{
+		start = anchor;
+	}
+
+	// Sample between nearby anchors at one-block intervals.
+	int dx = anchor.x - start.x;
+	int dy = anchor.y - start.y;
+	int dz = anchor.z - start.z;
+
+	int distanceX = dx < 0 ? -dx : dx;
+	int distanceY = dy < 0 ? -dy : dy;
+	int distanceZ = dz < 0 ? -dz : dz;
+
+	int steps = distanceX;
+	if (distanceY > steps)	steps = distanceY;
+	if (distanceZ > steps)	steps = distanceZ;
+	if (steps == 0)			steps = 1;
+
+	for (int step = 1; step <= steps; step++)
+	{
+		int sampleX = start.x + dx * step / steps;
+		int sampleY = start.y + dy * step / steps;
+		int sampleZ = start.z + dz * step / steps;
+		IntVec3 sample(sampleX, sampleY, sampleZ);
+
+		if (!brushSystem->SampleStroke(sample))
+		{
+			CancelBrushPainting();
+			return;
+		}
+	}
+
+	m_lastBrushAnchor = anchor;
+	m_hasBrushAnchor = true;
+}
+
+//-------------------------------------------------------------------------
+void Player::Render_BrushPreview() const
+{
+	if (!m_game)					return;
+	if (!m_game->m_editorSystem)	return;
+
+	BrushSystem* brushSystem = m_game->m_editorSystem->m_brushSystem;
+	if (!brushSystem)				return;
+	if (!brushSystem->IsEnabled())	return;
+
+	std::vector<BlockHistoryChange> const* changes = &brushSystem->GetPreviewChanges();
+	if (brushSystem->IsStrokeActive())
+	{
+		changes = &brushSystem->GetStrokeChanges();
+	}
+	if (changes->empty())	return;
+
+	// Sample the change list to draw at most 256 block outlines.
+	constexpr size_t MAX_PREVIEW_BLOCKS = 256;
+	size_t stride = (changes->size() + MAX_PREVIEW_BLOCKS - 1) / MAX_PREVIEW_BLOCKS;
+
+	std::vector<Vertex> verts;
+	for (size_t index = 0; index < changes->size(); index += stride)
+	{
+		BlockHistoryChange const& change = (*changes)[index];
+		IntVec3 const& coords = change.m_globalCoords;
+
+		float minX = static_cast<float>(coords.x) - 0.01f;
+		float minY = static_cast<float>(coords.y) - 0.01f;
+		float minZ = static_cast<float>(coords.z) - 0.01f;
+
+		Vec3 mins(minX, minY, minZ);
+		Vec3 maxs = mins + Vec3(1.02f, 1.02f, 1.02f);
+		AABB3 bounds(mins, maxs);
+
+		Rgba8 color(255, 130, 200, 255);
+		if (change.m_afterChange.m_blockID == AIR)
+		{
+			color = Rgba8(255, 80, 80, 255);
+		}
+		else if (change.m_beforeChange.m_blockID == AIR)
+		{
+			color = Rgba8(100, 200, 255, 255);
+		}
+
+		AddVertsForAABB3D(verts, bounds, color);
+	}
+
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::WIREFRAME_CULL_BACK);
+	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_NONE);
 }

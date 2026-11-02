@@ -34,7 +34,7 @@ public:
 
 	// Universal Helper Functions 
 	std::vector<Block> GetAllBlocksFromString(std::string const& rawBlocksText);
-	
+
 public:
 	// Reference Variables
 	Game* m_game = nullptr;

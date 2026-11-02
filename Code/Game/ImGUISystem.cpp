@@ -56,13 +56,13 @@ static void DrawImGuiInventoryBlock(ImTextureID textureID, IntVec2 const& atlasD
 	}
 
 	// Same geometry as Update_InventoryUI(), with screen Y inverted.
-	ImVec2 top			= ImVec2(center.x, center.y - halfSize);
-	ImVec2 leftTop		= ImVec2(center.x - halfSize, center.y - halfSize * 0.5f);
-	ImVec2 rightTop		= ImVec2(center.x + halfSize, center.y - halfSize * 0.5f);
-	ImVec2 middle		= ImVec2(center.x, center.y);
-	ImVec2 leftBottom	= ImVec2(center.x - halfSize, center.y + halfSize * 0.5f);
-	ImVec2 rightBottom	= ImVec2(center.x + halfSize, center.y + halfSize * 0.5f);
-	ImVec2 bottom		= ImVec2(center.x, center.y + halfSize);
+	ImVec2 top = ImVec2(center.x, center.y - halfSize);
+	ImVec2 leftTop = ImVec2(center.x - halfSize, center.y - halfSize * 0.5f);
+	ImVec2 rightTop = ImVec2(center.x + halfSize, center.y - halfSize * 0.5f);
+	ImVec2 middle = ImVec2(center.x, center.y);
+	ImVec2 leftBottom = ImVec2(center.x - halfSize, center.y + halfSize * 0.5f);
+	ImVec2 rightBottom = ImVec2(center.x + halfSize, center.y + halfSize * 0.5f);
+	ImVec2 bottom = ImVec2(center.x, center.y + halfSize);
 
 	ImDrawList* drawList = ImGui::GetWindowDrawList();
 
@@ -130,7 +130,7 @@ void ImGUISystem::InitializeFonts()
 		0
 	};
 
-	ImFont* iconFont = io.Fonts->AddFontFromFileTTF("Data/Fonts/Font Awesome 6 Free-Solid-900.otf", defaultFontSize,&iconConfig, iconRanges);
+	ImFont* iconFont = io.Fonts->AddFontFromFileTTF("Data/Fonts/Font Awesome 6 Free-Solid-900.otf", defaultFontSize, &iconConfig, iconRanges);
 
 	GUARANTEE_OR_DIE(iconFont != nullptr, "Icon fonts not loaded");
 
@@ -144,18 +144,18 @@ void ImGUISystem::Update_ImGuiStyle()
 {
 	ImGuiStyle& style = ImGui::GetStyle();
 
-	style.Colors[ImGuiCol_WindowBg]			= ConvertRgba8ToVec4(Rgba8(25, 25, 50, 255));
-	style.Colors[ImGuiCol_TitleBg]			= ConvertRgba8ToVec4(Rgba8(37, 37, 75, 255));
-	style.Colors[ImGuiCol_TitleBgActive]	= ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
-	style.Colors[ImGuiCol_FrameBg]			= ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
-	style.Colors[ImGuiCol_FrameBgHovered]	= ConvertRgba8ToVec4(Rgba8(100, 100, 100, 255));
-	style.Colors[ImGuiCol_FrameBgActive]	= ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
-	style.Colors[ImGuiCol_Header]			= ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
-	style.Colors[ImGuiCol_HeaderHovered]	= ConvertRgba8ToVec4(Rgba8(125, 125, 255, 255));
-	style.Colors[ImGuiCol_HeaderActive]		= ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
-	style.Colors[ImGuiCol_Button]			= ConvertRgba8ToVec4(Rgba8(50, 50, 75, 255));
-	style.Colors[ImGuiCol_ButtonHovered]	= ConvertRgba8ToVec4(Rgba8(100, 100, 150, 255));
-	style.Colors[ImGuiCol_ButtonActive]		= ConvertRgba8ToVec4(Rgba8(75, 75, 130, 255));
+	style.Colors[ImGuiCol_WindowBg] = ConvertRgba8ToVec4(Rgba8(25, 25, 50, 255));
+	style.Colors[ImGuiCol_TitleBg] = ConvertRgba8ToVec4(Rgba8(37, 37, 75, 255));
+	style.Colors[ImGuiCol_TitleBgActive] = ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
+	style.Colors[ImGuiCol_FrameBg] = ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
+	style.Colors[ImGuiCol_FrameBgHovered] = ConvertRgba8ToVec4(Rgba8(100, 100, 100, 255));
+	style.Colors[ImGuiCol_FrameBgActive] = ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
+	style.Colors[ImGuiCol_Header] = ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
+	style.Colors[ImGuiCol_HeaderHovered] = ConvertRgba8ToVec4(Rgba8(125, 125, 255, 255));
+	style.Colors[ImGuiCol_HeaderActive] = ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
+	style.Colors[ImGuiCol_Button] = ConvertRgba8ToVec4(Rgba8(50, 50, 75, 255));
+	style.Colors[ImGuiCol_ButtonHovered] = ConvertRgba8ToVec4(Rgba8(100, 100, 150, 255));
+	style.Colors[ImGuiCol_ButtonActive] = ConvertRgba8ToVec4(Rgba8(75, 75, 130, 255));
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -196,6 +196,8 @@ void ImGUISystem::Update_EditorUI()
 
 	Update_ImGUI_WorldGenerationSettings();
 	Update_ImGui_Rulesets();
+	Update_BrushSettings();
+	Update_BrushPainting();
 }
 
 //-------------------------------------------------------------------------
@@ -242,7 +244,7 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 
 	Camera* screenCamera = m_owner->m_screenCamera;
 	AABB2 screenBox = AABB2(screenCamera->GetOrthoBottomLeft(), screenCamera->GetOrthoTopRight());
-	
+
 	ImGuiViewport const* viewport = ImGui::GetMainViewport();
 	ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - 12.f, viewport->WorkPos.y + 12.f), ImGuiCond_FirstUseEver, ImVec2(1.f, 0.f));
 
@@ -296,13 +298,13 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 		ImGui::Text("Biome: %s", terrainData->m_biome.c_str());
 		ImGui::Text("Biome Type ID: %i", (int)terrainData->m_biomeType);
 		ImGui::Separator();
-		
+
 		ImGui::Text("Temperature: %.3f", terrainData->m_temperature);
 		ImGui::Text("Humidity: %.3f", terrainData->m_humidity);
 		ImGui::Text("Terrain Height: %i", terrainData->m_terrainHeight);
 		ImGui::Text("Dirt Depth: %i", terrainData->m_dirtDepth);
 		ImGui::Separator();
-		
+
 		ImGui::Text("Density: %.3f", terrainData->m_density);
 		ImGui::Text("Continentalness: %.3f", terrainData->m_continentalness);
 		ImGui::Text("Erosion: %.3f", terrainData->m_erosion);
@@ -314,7 +316,7 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 		ImGui::TextDisabled("No terrain column data available");
 	}
 	ImGui::Separator();
-	
+
 	// Block Metadata
 	if (metadata)
 	{
@@ -336,10 +338,10 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_Docker()
-{	
-	ImGuiViewport*		viewport		= ImGui::GetMainViewport();
-	ImGuiID				dockspaceID		= ImGui::GetID("VoxelEngine Dockspace");
-	ImGuiDockNodeFlags	dockspaceFlags	= ImGuiDockNodeFlags_PassthruCentralNode;
+{
+	ImGuiViewport* viewport = ImGui::GetMainViewport();
+	ImGuiID				dockspaceID = ImGui::GetID("VoxelEngine Dockspace");
+	ImGuiDockNodeFlags	dockspaceFlags = ImGuiDockNodeFlags_PassthruCentralNode;
 
 	// 1. Submit or create the actual dockspace host FIRST
 	ImGui::DockSpaceOverViewport(dockspaceID, viewport, dockspaceFlags);
@@ -362,21 +364,21 @@ void ImGUISystem::Update_ImGUI_Docker()
 		ImGui::DockBuilderSplitNode(dockIDMain, ImGuiDir_Right, 0.20f, &dockIDRight, &dockIDMain);
 
 		// Components on Left and Bottom
-		ImGuiID dockIDTopLeft		= 0;
-		ImGuiID dockIDBottomLeft	= 0;
-		ImGuiID dockIDTopRight		= 0;
-		ImGuiID dockIDBottomRight	= 0;
+		ImGuiID dockIDTopLeft = 0;
+		ImGuiID dockIDBottomLeft = 0;
+		ImGuiID dockIDTopRight = 0;
+		ImGuiID dockIDBottomRight = 0;
 
 		// Top Left + Bottom Left equal horizontal split on the left side docker
 		ImGui::DockBuilderSplitNode(dockIDLeft, ImGuiDir_Up, 0.50f, &dockIDTopLeft, &dockIDBottomLeft);
-		
+
 		// Top Right + Bottom Right equal horizontal split on right side of docker
 		ImGui::DockBuilderSplitNode(dockIDRight, ImGuiDir_Up, 0.50f, &dockIDTopRight, &dockIDBottomRight);
 
 		// Populate Docker structure for content
 		ImGui::DockBuilderDockWindow("Properties", dockIDTopLeft);
 		ImGui::DockBuilderDockWindow("Selection Editor###SecondaryViewport", dockIDBottomLeft);
-		ImGui::DockBuilderDockWindow("Tools",dockIDTopRight);
+		ImGui::DockBuilderDockWindow("Tools", dockIDTopRight);
 		ImGui::DockBuilderDockWindow("History", dockIDBottomRight);
 
 		// Finish docker
@@ -410,7 +412,7 @@ void ImGUISystem::Update_ImGUI_Docker_Tools()
 	ImGui::Text("Tools");
 
 	ImGui::Button(ICON_FA_HAND_POINTER, iconSize);
-	ImGui::Button(ICON_FA_PAINTBRUSH, iconSize);
+	if (ImGui::Button(ICON_FA_PAINTBRUSH, iconSize)) Update_ImGUI_BrushSettings();
 	ImGui::Button(ICON_FA_CUBE, iconSize);
 	ImGui::Button(ICON_FA_STAMP, iconSize);
 
@@ -491,11 +493,11 @@ void ImGUISystem::Update_ImGUI_Docker_SecondaryViewport()
 	ImGuiWindowFlags flags = ImGuiWindowFlags_NoBackground;
 
 	ImGui::Begin(windowName, nullptr, flags);
-	
+
 	ImVec2 contentMins = ImGui::GetCursorScreenPos();
 	ImVec2 contentSize = ImGui::GetContentRegionAvail();
 	ImVec2 contentMaxs = ImVec2(contentMins.x + contentSize.x, contentMins.y + contentSize.y);
-	
+
 	m_secondaryViewport = AABB2(Vec2(contentMins.x, contentMins.y), Vec2(contentMaxs.x, contentMaxs.y));
 	m_isSecondaryViewportHovered = ImGui::IsWindowHovered();
 
@@ -505,12 +507,12 @@ void ImGUISystem::Update_ImGUI_Docker_SecondaryViewport()
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_Hotbar()
 {
- 	Player* player = m_owner->m_player;
+	Player* player = m_owner->m_player;
 	if (!player)		return;
 
 	InventorySystem* inventory = player->m_inventorySystem;
 	if (!inventory)		return;
-	
+
 	ImGui::SetNextWindowPos(ImVec2(900.f, 1450.f));
 
 	SpriteSheet* spriteSheet = m_owner->m_world->m_spriteSheet;
@@ -557,7 +559,7 @@ void ImGUISystem::Update_ImGUI_Hotbar()
 		bool isHovered = ImGui::IsItemHovered();
 
 		if (isSelected)		ImGui::PopStyleColor();
-		
+
 		ImVec2 iconCenter = ImVec2((buttonMins.x + buttonMaxs.x) * 0.5f, (buttonMins.y + buttonMaxs.y) * 0.5f);
 		DrawImGuiInventoryBlock(textureID, atlasDimensions, slot->m_blockID, slot->m_variant, iconCenter, 24.f);
 
@@ -610,7 +612,7 @@ void ImGUISystem::Update_ImGui_Inventory()
 		InventorySlot const& slot = slots[inventoryIndex];
 
 		ImGui::PushID(inventoryIndex);
-		
+
 		std::string blockName = GetBlockDisplayName(slot.m_blockID, slot.m_variant);
 		std::string blockText = blockName + "\nID " + std::to_string(slot.m_blockID) + ":" + std::to_string(slot.m_variant);
 
@@ -651,7 +653,7 @@ void ImGUISystem::Update_ImGui_Rulesets()
 	if (!m_owner)									return;
 	if (!m_owner->m_world)							return;
 	if (!m_owner->m_world->m_spritesheetTexture)	return;
-	
+
 	SpriteSheet* spriteSheet = m_owner->m_world->m_spriteSheet;
 	if (!spriteSheet)								return;
 
@@ -659,7 +661,7 @@ void ImGUISystem::Update_ImGui_Rulesets()
 	Texture const& atlasTexture = spriteSheet->GetTexture();
 	ID3D11ShaderResourceView* shaderResourceView = atlasTexture.GetShaderResourceView();
 	if (!shaderResourceView)							return;
-	
+
 	ImTextureID textureID = (ImTextureID)(intptr_t)shaderResourceView;
 
 	ImGui::SetNextWindowSize(ImVec2(1100.f, 800.f), ImGuiCond_FirstUseEver);
@@ -682,7 +684,7 @@ void ImGUISystem::Update_ImGui_Rulesets()
 	ImGui::SeparatorText("Biome Types");
 
 	ImGui::SetNextItemWidth(350.f);
-	
+
 	if (ImGui::BeginCombo("##RulesetBiome", GetBiomeNameFromBiomeType(m_selectedRulesetBiome).c_str()))
 	{
 		for (int biomeIndex = (int)BiomeType::UNKNOWN + 1; biomeIndex < (int)BiomeType::NUM_BIOME_TYPES; biomeIndex++)
@@ -884,15 +886,15 @@ void ImGUISystem::Update_ImGUI_File()
 		ImGui::MenuItem("Save Clipboard As");
 
 		ImGui::Separator();
-		
+
 		ImGui::MenuItem("Save Logs");
 		if (ImGui::MenuItem(ICON_FA_ERASER " Clear Logs"))
 		{
 			g_engine->m_events->FireEvent("clear");
 		}
-		
+
 		ImGui::Separator();
-		
+
 		if (ImGui::MenuItem(ICON_FA_XMARK " Close GUI"))
 		{
 			m_owner->SetImGUIShown(false);
@@ -944,7 +946,7 @@ void ImGUISystem::Update_ImGUI_Edit()
 		ImGui::MenuItem(ICON_FA_ARROW_ROTATE_RIGHT " Redo");
 
 		ImGui::Separator();
-		
+
 		// Disabled until the move action is implemented.
 		ImGui::MenuItem(ICON_FA_ARROWS_UP_DOWN_LEFT_RIGHT " Move");
 		ImGui::MenuItem(ICON_FA_ARROWS_SPIN " Rotate");
@@ -954,7 +956,7 @@ void ImGUISystem::Update_ImGUI_Edit()
 
 		if (ImGui::MenuItem(ICON_FA_TRASH_CAN " Clear Clipboard", nullptr, false, hasClipboardManager))
 		{
-			
+
 			ClipboardManager* clipboardManager = m_owner->m_editorSystem->m_clipboardManager;
 			if (clipboardManager)		clipboardManager->OnCommand_clearclipboard();
 		}
@@ -973,10 +975,10 @@ void ImGUISystem::Update_ImGUI_Tools()
 		{
 			g_engine->m_events->FireEvent("wand");
 		}
-		// if (ImGui::MenuItem())
-		// {
-		// 
-		// }
+		if (ImGui::MenuItem(ICON_FA_PAINTBRUSH " Brush Settings"))
+		{
+			Update_ImGUI_BrushSettings();
+		}
 		ImGui::EndMenu();
 	}
 }
@@ -1026,9 +1028,9 @@ void ImGUISystem::Update_ImGUI_WorldGenerationSettings()
 
 	WorldGenerationSettings& settings = m_owner->m_world->m_generationSettings;
 
-	float const			FLOAT_STEP	= 1.f;
-	float const			BIAS_STEP	= 0.001f;
-	int const			INT_STEP	= 1;
+	float const			FLOAT_STEP = 1.f;
+	float const			BIAS_STEP = 0.001f;
+	int const			INT_STEP = 1;
 	unsigned int const	OCTAVE_STEP = 1u;
 
 	ImGui::SetNextWindowSize(ImVec2(900.f, 900.f), ImGuiCond_FirstUseEver);
@@ -1148,7 +1150,7 @@ void ImGUISystem::Update_ImGUI_WorldGenerationSettings()
 	ImGui::Separator();
 
 	if (ImGui::Button("Regenerate World"))
-	{ 
+	{
 		m_owner->RegenerateWorld();
 	}
 
@@ -1218,3 +1220,267 @@ AABB2 ImGUISystem::GetSecondaryViewport() const
 	return GetNormalizedViewport(m_secondaryViewport);
 }
 #pragma endregion HelperFunctions
+//-------------------------------------------------------------------------
+void ImGUISystem::Update_ImGUI_BrushSettings()
+{
+	m_canShowBrushSettings = true;
+	if (!m_owner->m_editorSystem || !m_owner->m_editorSystem->m_brushSystem) return;
+	BrushSettings const& settings = m_owner->m_editorSystem->m_brushSystem->GetSettings();
+	m_brushShape = settings.m_brushShape == CYLINDER ? 1 : (settings.m_brushShape == CUBE ? 2 : 0);
+	m_brushOperation = static_cast<int>(settings.m_brushOperation);
+	m_brushRadius = settings.m_radius > 0 ? settings.m_radius : 3;
+	m_brushHeight = settings.m_height > 0 ? settings.m_height : 5;
+	m_cubeBrushSize[0] = settings.m_sizeX > 0 ? settings.m_sizeX : 5;
+	m_cubeBrushSize[1] = settings.m_sizeY > 0 ? settings.m_sizeY : 5;
+	m_cubeBrushSize[2] = settings.m_sizeZ > 0 ? settings.m_sizeZ : 5;
+	m_isBrushHollow = settings.m_isHollow;
+	std::string palette;
+	for (BlockState const& state : settings.m_brushPalette)
+	{
+		if (!palette.empty()) palette += ",";
+		palette += GetBlockDisplayName(state.m_blockID, state.m_variant);
+	}
+	if (palette.empty()) palette = "stone";
+	std::string mask;
+	for (BlockState const& state : settings.m_maskedBlocks)
+	{
+		if (!mask.empty()) mask += ",";
+		mask += GetBlockDisplayName(state.m_blockID, state.m_variant);
+	}
+	std::string source = GetBlockDisplayName(settings.m_replaceSource.m_blockID, settings.m_replaceSource.m_variant);
+	m_brushPaletteText[palette.copy(m_brushPaletteText, sizeof(m_brushPaletteText) - 1)] = '\0';
+	m_brushMaskText[mask.copy(m_brushMaskText, sizeof(m_brushMaskText) - 1)] = '\0';
+	m_brushSourceText[source.copy(m_brushSourceText, sizeof(m_brushSourceText) - 1)] = '\0';
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::Update_BrushSettings()
+{
+	if (!m_canShowBrushSettings)					return;
+	if (!m_owner->m_editorSystem)					return;
+	if (!m_owner->m_editorSystem->m_brushSystem)	return;
+
+	BrushSystem* brush = m_owner->m_editorSystem->m_brushSystem;
+	if (!brush)										return;
+
+	if (ImGui::Begin("Brush Settings", &m_canShowBrushSettings))
+	{
+		ImGui::TextUnformatted(brush->IsEnabled() ? "Brush enabled" : "Brush disabled");
+
+		BrushSettings const& brushSettings = brush->GetSettings();
+		ImGui::Text("Applied palette entries: %i", static_cast<int>(brushSettings.m_brushPalette.size()));
+		ImGui::TextUnformatted("Edit draft settings:");
+		ImGui::Combo("Shape", &m_brushShape, "Sphere\0Cylinder\0Cube\0");
+		ImGui::Combo("Operation", &m_brushOperation, "Paint\0Add to air\0Remove\0Replace\0");
+		if (m_brushShape == 2)
+		{
+			ImGui::InputInt3("Size X / Y / Z", m_cubeBrushSize);
+		}
+		else
+		{
+			ImGui::InputInt("Radius", &m_brushRadius);
+			if (m_brushShape == 1)
+			{
+				ImGui::InputInt("Height", &m_brushHeight);
+			}
+		}
+
+		ImGui::Checkbox("Hollow", &m_isBrushHollow);
+		if (m_brushOperation != 2)
+		{
+			ImGui::InputText("Palette", m_brushPaletteText, sizeof(m_brushPaletteText));
+		}
+		if (m_brushOperation == 3)
+		{
+			ImGui::InputText("Replace source", m_brushSourceText, sizeof(m_brushSourceText));
+		}
+		ImGui::TextWrapped("Use comma-separated block names, for example stone,dirt.");
+		if (ImGui::Button("Apply Settings and Enable"))
+		{
+			m_owner->m_player->CancelBrushPainting();
+			EventArgs args;
+			char const* operations[] = { "paint", "add", "remove", "replace" };
+			args.SetValue("operation", operations[m_brushOperation]);
+			args.SetValue("radius", Stringf("%i", m_brushRadius));
+			args.SetValue("height", Stringf("%i", m_brushHeight));
+			args.SetValue("x", Stringf("%i", m_cubeBrushSize[0]));
+			args.SetValue("y", Stringf("%i", m_cubeBrushSize[1]));
+			args.SetValue("z", Stringf("%i", m_cubeBrushSize[2]));
+			args.SetValue("hollow", m_isBrushHollow ? "true" : "false");
+			args.SetValue("blocks", m_brushPaletteText);
+			args.SetValue("source", m_brushSourceText);
+			
+			if (m_brushShape == 0)
+			{
+				brush->OnCommand_sphere(args);
+			}
+			else if (m_brushShape == 1)
+			{
+				brush->OnCommand_cylinder(args);
+			}
+			else
+			{
+				brush->OnCommand_cube(args);
+			}
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Disable Brush"))
+		{
+			m_owner->m_player->CancelBrushPainting();
+			brush->SetEnabled(false);
+		}
+		ImGui::Separator();
+		ImGui::InputText("Global Mask", m_brushMaskText, sizeof(m_brushMaskText));
+		if (ImGui::Button("Apply Mask"))
+		{
+			m_owner->m_player->CancelBrushPainting();
+
+			EventArgs args;
+			if (m_brushMaskText[0] != '\0')
+			{
+				args.SetValue("blocks", m_brushMaskText);
+			}
+			brush->OnCommand_globalmask(args);
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Clear Mask"))
+		{
+			m_owner->m_player->CancelBrushPainting();
+			m_brushMaskText[0] = '\0';
+			EventArgs args;
+			brush->OnCommand_globalmask(args);
+		}
+		ImGui::Text("Current mask entries: %i", static_cast<int>(brush->GetSettings().m_maskedBlocks.size()));
+		if (ImGui::Button("Cancel Stroke"))
+		{
+			m_owner->m_player->CancelBrushPainting();
+		}
+		ImGui::TextWrapped("Hold LMB over the world to paint. Release to apply one undoable stroke. Hold RMB to fly the camera. Leaving the viewport or opening the console/inventory cancels the stroke.");
+		ImGui::TextWrapped("Palette and dimension fields are drafts until Apply Settings. Errors appear in DevConsole. Add anchors outside the hit block; other operations anchor on the hit block.");
+	}
+	ImGui::End();
+}
+
+//-------------------------------------------------------------------------
+bool ImGUISystem::TryGetBrushViewport(AABB2& viewport) const
+{
+	if (!m_owner)											return false;
+	if (!m_owner->m_isImGUIShown)							return false;
+	if (ImGui::IsAnyItemActive())							return false;
+	if (ImGui::IsAnyItemHovered())							return false;
+	if (ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) return false;
+	
+	if (m_owner->m_mainViewportSpace == VIEWPORT_WORLD)
+	{
+		viewport = m_mainViewport;
+		if (ImGui::GetIO().WantCaptureMouse)		return false;
+	}
+	else
+	{
+		viewport = m_secondaryViewport;
+		if (!m_isSecondaryViewportHovered)			return false;
+	}
+	ImVec2 mousePosition = ImGui::GetMousePos();
+	return viewport.m_maxs.x > viewport.m_mins.x && viewport.m_maxs.y > viewport.m_mins.y && mousePosition.x >= viewport.m_mins.x && mousePosition.x < viewport.m_maxs.x && mousePosition.y >= viewport.m_mins.y && mousePosition.y < viewport.m_maxs.y;
+}
+
+//-------------------------------------------------------------------------
+bool ImGUISystem::CanUseWorldBrushViewport() const
+{
+	AABB2 viewport;
+	return TryGetBrushViewport(viewport);
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::Update_BrushPainting()
+{
+	if (!m_owner)					return;
+	if (!m_owner->m_world)			return;
+	if (!m_owner->m_editorSystem)	return;
+
+	Player* player = m_owner->m_player;
+	if (!player)					return;
+
+	BrushSystem* brush = m_owner->m_editorSystem->m_brushSystem;
+	if (!brush || !brush->IsEnabled())
+	{
+		player->CancelBrushPainting();
+		return;
+	}
+
+	// Check whether the viewport can receive brush input.
+	AABB2 viewport;
+	bool isWorldViewportHovered = TryGetBrushViewport(viewport);
+	bool isConsoleOpen = g_engine->m_console->IsOpen();
+	bool isInventoryOpen = player->m_inventorySystem && player->m_inventorySystem->IsOpen();
+	bool isMovingCamera = ImGui::IsMouseDown(ImGuiMouseButton_Right);
+	bool isEscapePressed = ImGui::IsKeyPressed(ImGuiKey_Escape);
+
+	bool canPaint = isWorldViewportHovered && !isConsoleOpen && !isInventoryOpen && !isMovingCamera;
+	bool isPaintHeld = ImGui::IsMouseDown(ImGuiMouseButton_Left);
+	bool isPaintPressed = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+
+	// Convert the mouse position into a world-space ray.
+	BlockRaycastResult blockHitResult;
+	if (canPaint)
+	{
+		float viewportWidth = viewport.m_maxs.x - viewport.m_mins.x;
+		float viewportHeight = viewport.m_maxs.y - viewport.m_mins.y;
+		float aspectRatio = viewportWidth / viewportHeight;
+
+		ImVec2 mousePosition = ImGui::GetMousePos();
+		float normalizedX = (mousePosition.x - viewport.m_mins.x) / viewportWidth;
+		float normalizedY = (mousePosition.y - viewport.m_mins.y) / viewportHeight;
+		float screenX = normalizedX * 2.f - 1.f;
+		float screenY = 1.f - normalizedY * 2.f;
+
+		float halfFov = player->m_fov * 0.5f;
+		float tanHalfFov = SinDegrees(halfFov) / CosDegrees(halfFov);
+		float horizontalOffset = screenX * aspectRatio * tanHalfFov;
+		float verticalOffset = screenY * tanHalfFov;
+
+		Mat44 orientation = player->m_orientation.GetAsMatrix_IFwd_JLeft_KUp();
+		Vec3 forward = orientation.GetIBasis3D();
+		Vec3 right = -orientation.GetJBasis3D();
+		Vec3 up = orientation.GetKBasis3D();
+
+		Vec3 rayStart = player->GetCamera().GetPosition();
+		Vec3 rayDirection = forward + right * horizontalOffset + up * verticalOffset;
+		rayDirection = rayDirection.GetNormalized();
+
+		blockHitResult = m_owner->m_world->RaycastVsBlocks(rayStart, rayDirection, BRUSH_BLOCK_RANGE);
+	}
+
+	// Update targeting and the current brush stroke.
+	player->m_blockRaycastResult = blockHitResult;
+
+	bool canUpdateStroke = canPaint && !isEscapePressed;
+	player->UpdateBrushInteraction(blockHitResult, isPaintHeld, isPaintPressed, canUpdateStroke);
+
+	/// Draw the brush cursor and proposed change count.
+	if (!canPaint || !blockHitResult.m_didImpact)	return;
+
+	ImVec2 mousePosition = ImGui::GetMousePos();
+	ImVec2 viewportMins(viewport.m_mins.x, viewport.m_mins.y);
+	ImVec2 viewportMaxs(viewport.m_maxs.x, viewport.m_maxs.y);
+	ImVec2 labelPosition(mousePosition.x + 12.f, mousePosition.y + 12.f);
+
+	bool isStrokeActive = brush->IsStrokeActive();
+	size_t changeCount = brush->GetPreviewChanges().size();
+	if (isStrokeActive)
+	{
+		changeCount = brush->GetStrokeChanges().size();
+	}
+
+	char const* strokeHint = isStrokeActive ? " - release to apply" : "";
+	std::string label = Stringf("%i block changes%s", static_cast<int>(changeCount), strokeHint);
+
+	ImU32 cursorColor = IM_COL32(80, 190, 255, 255);
+	ImU32 labelColor = IM_COL32(255, 255, 255, 255);
+
+	ImDrawList* drawList = ImGui::GetForegroundDrawList();
+	drawList->PushClipRect(viewportMins, viewportMaxs, true);
+	drawList->AddCircle(mousePosition, 8.f, cursorColor, 24, 2.f);
+	drawList->AddText(labelPosition, labelColor, label.c_str());
+	drawList->PopClipRect();
+}

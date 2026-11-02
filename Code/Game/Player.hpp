@@ -57,14 +57,17 @@ public:
 	void Update(float deltaSeconds);
 
 	void UpdatePlayerMovement_ImGUI(float deltaSeconds);
-	
+	void UpdateBrushInteraction(BlockRaycastResult const& hit, bool isKeyDown, bool wasKeyJustPressed, bool canPaint);
+	void CancelBrushPainting();
+
 	void Render() const;
 	void Render_LookAtBlock_Outline() const;
+	void Render_BrushPreview() const;
 
 	// Outline Block Functions
 	// TODO: Maybe make this a centralized function
 	void AddOutlineAABB3VertsForLookAtBlock(std::vector<Vertex>& verts, AABB3 const& block, float const& lineThickness) const;
-	
+
 	// Camera Helper Functions
 	Camera& GetCamera();
 	Camera const& GetCamera() const;
@@ -97,7 +100,7 @@ private:
 	void Update_PlayerCameraMovementInputXY(float deltaSeconds);
 	void Update_PlayerCameraMovementInputXYZ(float deltaSeconds);
 	void Update_PlayerRotation();
-	
+
 	// Gameplay Updates
 	void Update_Gameplay();
 	void Update_LookAtBlock();
@@ -122,34 +125,42 @@ private:
 	IntVec3 GetPlayerLookAtCoords() const;
 
 public:
-	Game*						m_game;
+	Game* m_game;
 
-	InventorySystem*			m_inventorySystem			= nullptr;
+	InventorySystem* m_inventorySystem = nullptr;
 	std::vector<Block*>			m_availableBlocks;
-	Block*						m_selectedBlock				= nullptr;
-	
-	Rgba8						m_playerPlacementTint		= Rgba8::WHITE;
+	Block* m_selectedBlock = nullptr;
+
+	Rgba8						m_playerPlacementTint = Rgba8::WHITE;
 
 	Camera						m_camera;
-	SpectatorMode				m_spectatorMode				= FREECAM_XYZ;
+	SpectatorMode				m_spectatorMode = FREECAM_XYZ;
 
 	Vec3						m_position;
 	EulerAngles					m_orientation;
 
-	float						m_lookAtBlockRange			= NORMAL_BLOCK_RANGE;
+	float						m_lookAtBlockRange = NORMAL_BLOCK_RANGE;
 
 	BlockRaycastResult			m_blockRaycastResult;
 
 	// Default player perspective view
-	float						m_fov						= 60.f;
-	float						m_zNear						= 0.1f;
-	float						m_zFar						= 1000.f;
+	float						m_fov = 60.f;
+	float						m_zNear = 0.1f;
+	float						m_zFar = 1000.f;
 
 public:
-	PlayerMode					m_playerMode				= NORMAL_MODE;
-	bool						m_isNightVisionEnabled		= false;
+	PlayerMode					m_playerMode = NORMAL_MODE;
+	bool						m_isNightVisionEnabled = false;
 
 private:
+	bool m_isPaintingBrush = false;
+	bool m_hasBrushAnchor = false;
+	bool m_hasBrushHover = false;
+	IntVec3 m_lastBrushHover;
+	bool m_brushWasImGuiShown = false;
+	IntVec3 m_lastBrushAnchor;
+	PlayerMode m_modeBeforeBrush = NORMAL_MODE;
+
 	// This may be good for now but we might make it the same way as 1.18+'s cave generation where the z value may be negative. Ensure that this is maintained properly
 	IntVec3 const				NO_RAYCAST_RESULT = IntVec3(-1, -1, -1);
 };
