@@ -15,6 +15,8 @@ EditorSystem::EditorSystem(Game* game, ImGUISystem* imGuiSystem)
 	m_historyManager = new HistoryManager(this);
 	// Startup all Game-Related Subsystems
 
+	if (m_selectionEditor) m_selectionEditor->SubscribeCommands();
+
 	// Subscribe Events
 	SubscribeEvents();
 	if (m_brushSystem)			m_brushSystem->SubscribeEvents();
@@ -26,10 +28,7 @@ EditorSystem::EditorSystem(Game* game, ImGUISystem* imGuiSystem)
 //-------------------------------------------------------------------------
 EditorSystem::~EditorSystem()
 {
-	// UnSubscribe 
-	// if (m_selectionManager)		m_selectionManager->UnsubscribeEvents();
-	// if (m_clipboardManager)		m_clipboardManager->UnsubscribeEvents();
-
+	UnsubscribeEvents();
 
 	// Shutdown all Game-Related Subsystem
 
@@ -68,8 +67,10 @@ EditorSystem::~EditorSystem()
 //-------------------------------------------------------------------------
 void EditorSystem::Update(float deltaSeconds)
 {
-	if (m_selectionEditor)		m_selectionEditor->Update(deltaSeconds);
 	if (m_selectionManager)		m_selectionManager->Update(deltaSeconds);
+	SynchronizeSelectionEditor();
+	if (m_selectionEditor)		m_selectionEditor->Update(deltaSeconds);
+
 	if (m_clipboardManager)		m_clipboardManager->Update(deltaSeconds);
 	if (m_historyManager)		m_historyManager->Update(deltaSeconds);
 	if (m_brushSystem)			m_brushSystem->Update(deltaSeconds);
@@ -114,4 +115,27 @@ void EditorSystem::SubscribeEvents()
 void EditorSystem::UnsubscribeEvents()
 {
 
+}
+
+//-------------------------------------------------------------------------
+void EditorSystem::SynchronizeSelectionEditor()
+{
+	if (!m_selectionManager)							return;
+	if (!m_selectionEditor)								return;
+
+	unsigned int revision = m_selectionManager->GetSelectionRevision();
+	if (revision == m_selectionEditorRevision)			return;
+	if (m_selectionEditor->HasUncommittedChanges())		return;
+
+	if (!m_selectionManager->HasValidSelection())
+	{
+		m_selectionEditor->ClearSelection();
+	}
+	else
+	{
+		BlockSelection const* selection = m_selectionManager->GetExtractedSelection();
+		if (!selection)									return;
+		m_selectionEditor->SetSelection(*selection);
+	}
+	m_selectionEditorRevision = revision;
 }

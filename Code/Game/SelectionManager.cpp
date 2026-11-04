@@ -1,4 +1,5 @@
 #include "Game/SelectionManager.hpp"
+#include "Game/EditorSystem.hpp"
 
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
@@ -6,7 +7,7 @@
 #include "Engine/Core/Vertex.hpp"
 #include <Engine/Math/RaycastUtils.hpp>
 
-extern SelectionManager* g_selectionManager = nullptr;
+SelectionManager* g_selectionManager = nullptr;
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 SelectionManager::SelectionManager(EditorSystem* owner)
@@ -18,17 +19,18 @@ SelectionManager::SelectionManager(EditorSystem* owner)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 SelectionManager::~SelectionManager()
 {
+	UnsubscribeEvents();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::SubscribeEvents()
 {
+	g_engine->m_events->SubscribeEventCallbackFunction("move", Command_move);
+
 	g_engine->m_events->SubscribeEventCallbackFunction("pos1", Command_pos1);
 	g_engine->m_events->SubscribeEventCallbackFunction("pos2", Command_pos2);
 	g_engine->m_events->SubscribeEventCallbackFunction("clearpos", Command_clearpos);
 	g_engine->m_events->SubscribeEventCallbackFunction("selectioninfo", Command_selectioninfo);
-	g_engine->m_events->SubscribeEventCallbackFunction("flip", Command_flip);
-	g_engine->m_events->SubscribeEventCallbackFunction("rotate", Command_rotate);
 	g_engine->m_events->SubscribeEventCallbackFunction("replace", Command_replace);
 	g_engine->m_events->SubscribeEventCallbackFunction("set", Command_set);
 }
@@ -37,7 +39,7 @@ void SelectionManager::SubscribeEvents()
 void SelectionManager::Update(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
-	
+
 	m_didConsumeSelectionPointInput = false;
 
 	if (!HasValidSelection())		return;
@@ -181,7 +183,7 @@ void SelectionManager::SetSelectionPositionTwo(IntVec3 const& pos2)
 	if (HasValidSelection())
 	{
 		ExtractSelectionPoints();
-		
+
 		m_hasExtractedSelection = false;
 		m_needsSelectionExtraction = true;
 		m_hasLoggedExtractionFailure = false;
@@ -191,10 +193,7 @@ void SelectionManager::SetSelectionPositionTwo(IntVec3 const& pos2)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::ClearSelection()
 {
-	if (m_owner && m_owner->m_selectionEditor)
-	{
-		m_owner->m_selectionEditor->ClearSelection();
-	}
+	++m_selectionRevision;
 
 	// Clear Positions and Status Check for Positions
 	m_positionOne = IntVec3::ZERO;
@@ -237,11 +236,12 @@ bool SelectionManager::HasPositionTwo() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::ExtractSelection()
 {
+	m_hasExtractedSelection = false;
 	// Validation Checks
 	if (!HasValidSelection())	return;
 	if (!m_owner)				return;
 	if (!m_owner->m_game)		return;
-	
+
 	World* world = m_owner->m_game->m_world;
 	if (!world)	return;
 
@@ -293,10 +293,8 @@ void SelectionManager::ExtractSelection()
 	m_hasExtractedSelection = true;
 	m_hasLoggedExtractionFailure = false;
 
-	if (m_owner->m_selectionEditor)
-	{
-		m_owner->m_selectionEditor->SetSelection(m_selection);
-	}
+	m_needsSelectionExtraction = false;
+	++m_selectionRevision;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -311,7 +309,7 @@ void SelectionManager::ExtractSelectionPoints()
 	m_selectionPoints[SELECTION_POINT_BOTTOM_SOUTH_EAST] = IntVec3(selectionMaxs.x, selectionMins.y, selectionMins.z);
 	m_selectionPoints[SELECTION_POINT_BOTTOM_NORTH_EAST] = IntVec3(selectionMaxs.x, selectionMaxs.y, selectionMins.z);
 	m_selectionPoints[SELECTION_POINT_BOTTOM_NORTH_WEST] = IntVec3(selectionMins.x, selectionMaxs.y, selectionMins.z);
-	
+
 	m_selectionPoints[SELECTION_POINT_TOP_SOUTH_WEST] = IntVec3(selectionMins.x, selectionMins.y, selectionMaxs.z);
 	m_selectionPoints[SELECTION_POINT_TOP_SOUTH_EAST] = IntVec3(selectionMaxs.x, selectionMins.y, selectionMaxs.z);
 	m_selectionPoints[SELECTION_POINT_TOP_NORTH_EAST] = IntVec3(selectionMaxs.x, selectionMaxs.y, selectionMaxs.z);
@@ -549,7 +547,7 @@ void SelectionManager::SetSelectionPoint(SelectionPoint point, IntVec3 const& ne
 	m_positionTwo = maxs;
 
 	ExtractSelectionPoints();
-	
+
 	m_hasExtractedSelection = false;
 	m_needsSelectionExtraction = true;
 	m_hasLoggedExtractionFailure = false;
@@ -689,10 +687,10 @@ AABB3 SelectionManager::GetUserWorldSelection() const
 	if (!HasValidSelection())	return AABB3();
 
 	AABB3 selectionBox;
-	
+
 	IntVec3 blockMins = GetSelectionMins();
 	IntVec3 blockMaxs = GetSelectionMaxs();
-	
+
 	Vec3 worldMins = Vec3((float)blockMins.x, (float)blockMins.y, (float)blockMins.z);
 	Vec3 worldMaxs = Vec3((float)blockMaxs.x + 1.f, (float)blockMaxs.y + 1.f, (float)blockMaxs.z + 1.f);
 
@@ -749,7 +747,7 @@ void SelectionManager::DisplaySelectionBoxContents() const
 {
 	if (!m_owner)						return;
 	if (!m_owner->m_game)				return;
-	
+
 	World* world = m_owner->m_game->m_world;
 	if (!world)							return;
 	if (world->m_activeChunks.empty())	return;
@@ -773,7 +771,7 @@ void SelectionManager::OnCommand_pos1(EventArgs& args)
 		selectionPosition = Chunk::GetGlobalCoords(player->m_position);
 
 		g_engine->m_console->AddLine(Stringf("Position 1 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
-		
+
 		SetSelectionPositionOne(selectionPosition);
 		PrintVoxelVolumeSelection();
 		return;
@@ -786,7 +784,7 @@ void SelectionManager::OnCommand_pos1(EventArgs& args)
 		selectionPosition.y = args.GetValue("y", 0);
 		selectionPosition.z = args.GetValue("z", 0);
 
-		g_engine->m_console->AddLine(Stringf("Position 1 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z),  DevConsole::COLOR_INFO_MINOR);
+		g_engine->m_console->AddLine(Stringf("Position 1 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
 
 		SetSelectionPositionOne(selectionPosition);
 		PrintVoxelVolumeSelection();
@@ -814,8 +812,8 @@ void SelectionManager::OnCommand_pos2(EventArgs& args)
 	{
 		selectionPosition = Chunk::GetGlobalCoords(player->m_position);
 
-		g_engine->m_console->AddLine(Stringf("Position 2 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z),  DevConsole::COLOR_INFO_MINOR);
-		
+		g_engine->m_console->AddLine(Stringf("Position 2 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
+
 		SetSelectionPositionTwo(selectionPosition);
 		PrintVoxelVolumeSelection();
 		return;
@@ -827,9 +825,9 @@ void SelectionManager::OnCommand_pos2(EventArgs& args)
 		selectionPosition.x = args.GetValue("x", 0);
 		selectionPosition.y = args.GetValue("y", 0);
 		selectionPosition.z = args.GetValue("z", 0);
-		
-		g_engine->m_console->AddLine(Stringf("Position 2 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z),  DevConsole::COLOR_INFO_MINOR);
-		
+
+		g_engine->m_console->AddLine(Stringf("Position 2 set to coords: %i, %i, %i", selectionPosition.x, selectionPosition.y, selectionPosition.z), DevConsole::COLOR_INFO_MINOR);
+
 		SetSelectionPositionTwo(selectionPosition);
 		PrintVoxelVolumeSelection();
 		return;
@@ -843,7 +841,7 @@ void SelectionManager::OnCommand_pos2(EventArgs& args)
 void SelectionManager::OnCommand_clearpos()
 {
 	ClearSelection();
-	g_engine->m_console->AddLine("pos1 and pos2 cleared",  DevConsole::COLOR_INFO_MINOR);
+	g_engine->m_console->AddLine("pos1 and pos2 cleared", DevConsole::COLOR_INFO_MINOR);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -860,147 +858,16 @@ void SelectionManager::OnCommand_selectioninfo()
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void SelectionManager::OnCommand_flip(EventArgs& args)
-{
-	if (!m_owner)
-	{
-		g_engine->m_console->AddLine("ERROR: EditorSystem is not initialized", DevConsole::COLOR_ERROR);
-		return;
-	}
 
-	ClipboardManager* clipboardManager = m_owner->m_clipboardManager;
-	if (!clipboardManager)
-	{
-		g_engine->m_console->AddLine("ERROR: ClipboardManager is not initialized", DevConsole::COLOR_ERROR);
-		return;
-	}
-	if (!clipboardManager->HasClipboard())
-	{
-		g_engine->m_console->AddLine("ERROR: Provide a region and copy first before using flip", DevConsole::COLOR_ERROR);
-		return;
-	}
-
-	if (!args.HasKey("flip"))
-	{
-		g_engine->m_console->AddLine("ERROR: Provide a flip direction", DevConsole::COLOR_ERROR);
-		g_engine->m_console->AddLine("Usage: flip flip=x", DevConsole::COLOR_ERROR);
-		g_engine->m_console->AddLine("Usage: flip flip=y", DevConsole::COLOR_ERROR);
-		g_engine->m_console->AddLine("Usage: flip flip=z", DevConsole::COLOR_ERROR);
-		return;
-	}
-	
-	char flipDirection = args.GetValue("flip", ' ');		//TODO: Make this a better name for flip direction
-	if (flipDirection != 'x' && flipDirection != 'y' && flipDirection != 'z')
-	{
-		g_engine->m_console->AddLine("ERROR: Invalid character for flip direction", DevConsole::COLOR_ERROR);
-		g_engine->m_console->AddLine("Usage: flip flip=x", DevConsole::COLOR_ERROR);
-		g_engine->m_console->AddLine("Usage: flip flip=y", DevConsole::COLOR_ERROR);
-		g_engine->m_console->AddLine("Usage: flip flip=z", DevConsole::COLOR_ERROR);
-		return;
-	}
-
-	clipboardManager->FlipClipboard(flipDirection);
-	g_engine->m_console->AddLine(Stringf("Successfully flipped clipboard in the %c axis", flipDirection), DevConsole::COLOR_INFO_MINOR);
-}
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void SelectionManager::OnCommand_rotate(EventArgs& args)
-{
-	if (!m_owner)
-	{
-		g_engine->m_console->AddLine("ERROR: EditorSystem is not initialized", DevConsole::COLOR_ERROR);
-		return;
-	}
 
-	ClipboardManager* clipboardManager = m_owner->m_clipboardManager;
-	if (!clipboardManager)
-	{
-		g_engine->m_console->AddLine("ERROR: ClipboardManager is not initialized", DevConsole::COLOR_ERROR);
-		return;
-	}
-	if (!clipboardManager->HasClipboard())
-	{
-		g_engine->m_console->AddLine("ERROR: Provide a region and copy first before using flip", DevConsole::COLOR_ERROR);
-		return;
-	}
-
-	if (!args.HasKey("rotate"))
-	{
-		g_engine->m_console->AddLine("ERROR: Provide a rotation", DevConsole::COLOR_ERROR);
-		g_engine->m_console->AddLine("Usage: rotate rotate=90", DevConsole::COLOR_ERROR);
-		g_engine->m_console->AddLine("Usage: rotate rotate=-90", DevConsole::COLOR_ERROR);
-		return;
-	}
-
-	int rotationDegrees = args.GetValue("rotate", 0);
-	if (rotationDegrees % 90 != 0)
-	{
-		g_engine->m_console->AddLine("ERROR: Rotation must be a multiple of 90 degrees", DevConsole::COLOR_ERROR);
-		return;
-	}
-
-	clipboardManager->RotateClipboard(rotationDegrees);
-	g_engine->m_console->AddLine(Stringf("Successfully rotated the clipboard %i degrees"), DevConsole::COLOR_INFO_MINOR);
-	g_engine->m_console->AddLine(Stringf("Note: All rotations are clockwise"), DevConsole::COLOR_INFO_MINOR);
-}
 
 //-----------------------------------------------------------------------------------------------
 void SelectionManager::OnCommand_localrotate(EventArgs& args)
 {
-	if (!HasValidSelection())
-	{
-		g_engine->m_console->AddLine("ERROR: Make a selection first (pos1 and pos2) before using replace", DevConsole::COLOR_ERROR);
-		return;
-	}
-
-	if (!m_owner)
-	{
-		g_engine->m_console->AddLine("ERROR: EditorSystem is not initialized", DevConsole::COLOR_ERROR);
-		return;
-	}
-
-	ClipboardManager* clipboardManager = m_owner->m_clipboardManager;
-	if (!clipboardManager)
-	{
-		g_engine->m_console->AddLine("ERROR: ClipboardManager is not initialized", DevConsole::COLOR_ERROR);
-		return;
-	}
-	if (!clipboardManager->HasClipboard())
-	{
-		g_engine->m_console->AddLine("ERROR: Provide a region and copy first before using flip", DevConsole::COLOR_ERROR);
-		return;
-	}
-
-	if (!args.HasKey("face"))
-	{
-		g_engine->m_console->AddLine("ERROR: Provide a face to rotate", DevConsole::COLOR_ERROR);
-		g_engine->m_console->AddLine("Usage: localrotate face=w rotate=90", DevConsole::COLOR_ERROR);
-		g_engine->m_console->AddLine("Faces: n, e, s, w, t, b", DevConsole::COLOR_ERROR);
-	}
-
-	if (!args.HasKey("rotate"))
-	{
-		g_engine->m_console->AddLine("ERROR: Provide a value of a face to rotate", DevConsole::COLOR_ERROR);
-		g_engine->m_console->AddLine("Usage: localrotate face=w rotate=90", DevConsole::COLOR_ERROR);
-		g_engine->m_console->AddLine("Faces: n, e, s, w, t, b", DevConsole::COLOR_ERROR);
-	}
-
-	unsigned char faceToRotate = (unsigned char)(std::tolower(args.GetValue("face", ' ')));
-	if (faceToRotate != 'n' && faceToRotate != 'e' && faceToRotate != 's' && faceToRotate != 'w' && faceToRotate != 't' && faceToRotate != 'b')
-	{
-		g_engine->m_console->AddLine("ERROR: Invalid face to rotate", DevConsole::COLOR_ERROR);
-		g_engine->m_console->AddLine("Usage: localrotate face=w rotate=90", DevConsole::COLOR_ERROR);
-		g_engine->m_console->AddLine("Faces: n, e, s, w, t, b", DevConsole::COLOR_ERROR);
-	}
-
-	int rotationDegrees = args.GetValue("rotate", 0);
-	if (rotationDegrees % 90 != 0)
-	{
-		g_engine->m_console->AddLine("ERROR: Rotation must be a multiple of 90 degrees", DevConsole::COLOR_ERROR);
-		return;
-	}
-
-	LocalRotateFace(faceToRotate, rotationDegrees);
+	UNUSED(args);
+	g_engine->m_console->AddLine("ERROR: localrotate is not implemented", DevConsole::COLOR_ERROR);
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -1232,6 +1099,13 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionManager::OnCommand_setbiome(EventArgs& args)
+{
+	UNUSED(args);
+	g_engine->m_console->AddLine("ERROR: setbiome is not implemented", DevConsole::COLOR_ERROR);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::LocalRotateFace(unsigned char faceToRotate, int rotationDegrees)
 {
 	UNUSED(rotationDegrees);
@@ -1258,15 +1132,15 @@ void SelectionManager::PrintBoxVolumeDimensions()
 {
 	if (!HasValidSelection())	return;
 	IntVec3 selectionDimensions = GetUserSelectionDimensions();
-	g_engine->m_console->AddLine(Stringf("Selection Box Dimensions: %i x %i x %i", selectionDimensions.x, selectionDimensions.y, selectionDimensions.z),  DevConsole::COLOR_INFO_MINOR);
+	g_engine->m_console->AddLine(Stringf("Selection Box Dimensions: %i x %i x %i", selectionDimensions.x, selectionDimensions.y, selectionDimensions.z), DevConsole::COLOR_INFO_MINOR);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::PrintBoxPositions()
 {
 	if (!HasValidSelection())	return;
-	g_engine->m_console->AddLine(Stringf("Position 1 Coords: %i, %i, %i", m_positionOne.x, m_positionOne.y, m_positionOne.z),  DevConsole::COLOR_INFO_MINOR);
-	g_engine->m_console->AddLine(Stringf("Position 2 Coords: %i, %i, %i", m_positionTwo.x, m_positionTwo.y, m_positionTwo.z),  DevConsole::COLOR_INFO_MINOR);
+	g_engine->m_console->AddLine(Stringf("Position 1 Coords: %i, %i, %i", m_positionOne.x, m_positionOne.y, m_positionOne.z), DevConsole::COLOR_INFO_MINOR);
+	g_engine->m_console->AddLine(Stringf("Position 2 Coords: %i, %i, %i", m_positionTwo.x, m_positionTwo.y, m_positionTwo.z), DevConsole::COLOR_INFO_MINOR);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1275,12 +1149,12 @@ void SelectionManager::PrintExtractedBlocksInfo()
 	if (!HasExtractedSelection())	return;
 	if (m_selection.m_blockProperties.empty())
 	{
-		g_engine->m_console->AddLine("No blocks extracted",  DevConsole::COLOR_INFO_MINOR);
+		g_engine->m_console->AddLine("No blocks extracted", DevConsole::COLOR_INFO_MINOR);
 	}
 
 	int const BLOCK_ID_SIZE = 256;			//TODO Find a way to make this more scalable as we may have more than 256 blockIDs
-	int blockIDCount[BLOCK_ID_SIZE] = {0};	// Set ALL to zero
-	
+	int blockIDCount[BLOCK_ID_SIZE] = { 0 };	// Set ALL to zero
+
 	for (BlockState blockProperty : m_selection.m_blockProperties)
 	{
 		int blockID = blockProperty.m_blockID;
@@ -1296,7 +1170,7 @@ void SelectionManager::PrintExtractedBlocksInfo()
 		BlockDefinition* blockDefinition = BlockDefinition::GetByID((BlockID)blockIDIndex);
 		if (!blockDefinition)		continue;
 
-		g_engine->m_console->AddLine(Stringf("%s: %i", blockDefinition->m_name.c_str(), count),  DevConsole::COLOR_INFO_MINOR);
+		g_engine->m_console->AddLine(Stringf("%s: %i", blockDefinition->m_name.c_str(), count), DevConsole::COLOR_INFO_MINOR);
 	}
 }
 
@@ -1375,32 +1249,10 @@ bool SelectionManager::Command_selectioninfo(EventArgs& args)
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool SelectionManager::Command_flip(EventArgs& args)
-{
-	UNUSED(args);
-	if (!g_selectionManager)
-	{
-		g_engine->m_console->AddLine("ERROR: g_selectionManager is not instantiated", DevConsole::COLOR_ERROR);
-		return true;
-	}
 
-	g_selectionManager->OnCommand_flip(args);
-	return true;
-}
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool SelectionManager::Command_rotate(EventArgs& args)
-{
-	UNUSED(args);
-	if (!g_selectionManager)
-	{
-		g_engine->m_console->AddLine("ERROR: g_selectionManager is not instantiated", DevConsole::COLOR_ERROR);
-		return true;
-	}
 
-	g_selectionManager->OnCommand_rotate(args);
-	return true;
-}
 
 //-----------------------------------------------------------------------------------------------
 bool SelectionManager::Command_localrotate(EventArgs& args)
@@ -1475,4 +1327,184 @@ bool SelectionManager::Command_set(EventArgs& args)
 
 	g_selectionManager->OnCommand_set(args);
 	return true;
+}
+
+//-----------------------------------------------------------------------------------------------
+bool SelectionManager::Command_setbiome(EventArgs& args)
+{
+	if (!g_selectionManager)
+	{
+		g_engine->m_console->AddLine("ERROR: g_selectionManager is not instantiated", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (!g_selectionManager->m_owner)
+	{
+		g_engine->m_console->AddLine("ERROR: Editor System not found", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (!g_selectionManager->m_owner->m_game)
+	{
+		g_engine->m_console->AddLine("ERROR: Game not found", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	g_selectionManager->OnCommand_setbiome(args);
+	return true;
+}
+
+//-------------------------------------------------------------------------
+void SelectionManager::OnCommand_move(IntVec3 const& moveOffsetCoords)
+{
+	if (!m_owner || !m_owner->m_game || !m_owner->m_selectionManager || !m_owner->m_historyManager) return;
+	World* world = m_owner->m_game->m_world;
+	if (!world) return;
+
+	ExtractSelection();
+	BlockSelection const* selection = GetExtractedSelection();
+	if (!selection)
+	{
+		g_engine->m_console->AddLine("ERROR: There is no selection to move", DevConsole::COLOR_ERROR);
+		return;
+	}
+	if (moveOffsetCoords.x == 0 && moveOffsetCoords.y == 0 && moveOffsetCoords.z == 0) return;
+
+	IntVec3 dimensions = selection->m_dimensions;
+	size_t expectedCount = (size_t)dimensions.x * (size_t)dimensions.y * (size_t)dimensions.z;
+	if (dimensions.x <= 0 || dimensions.y <= 0 || dimensions.z <= 0 || selection->m_blockProperties.size() != expectedCount) return;
+
+	IntVec3 sourceMins = selection->m_sourceWorldMins;
+	IntVec3 destinationMins = sourceMins + moveOffsetCoords;
+	BlockState airState;
+
+	WorldEditTransactionStack transaction;
+	transaction.m_commandName = "move";
+
+	// Every source coordinate is recorded once. Overlapping destination blocks
+	// receive the state from their corresponding original source coordinate.
+	for (int z = 0; z < dimensions.z; z++)
+	{
+		for (int y = 0; y < dimensions.y; y++)
+		{
+			for (int x = 0; x < dimensions.x; x++)
+			{
+				IntVec3 localCoords(x, y, z);
+				BlockHistoryChange change;
+				change.m_globalCoords = sourceMins + localCoords;
+				if (!world->GetBlockState(change.m_globalCoords, change.m_beforeChange))
+				{
+					g_engine->m_console->AddLine("ERROR: Move failed: source block unavailable", DevConsole::COLOR_ERROR);
+					return;
+				}
+
+				IntVec3 incomingLocal = localCoords - moveOffsetCoords;
+				bool isOverlapping = incomingLocal.x >= 0 && incomingLocal.x < dimensions.x && incomingLocal.y >= 0 && incomingLocal.y < dimensions.y && incomingLocal.z >= 0 && incomingLocal.z < dimensions.z;
+
+				if (isOverlapping)
+				{
+					int incomingIndex = incomingLocal.x + dimensions.x * incomingLocal.y + dimensions.x * dimensions.y * incomingLocal.z;
+					change.m_afterChange = selection->m_blockProperties[incomingIndex];
+				}
+				else
+				{
+					change.m_afterChange = airState;
+				}
+
+				if (!AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange))
+				{
+					transaction.m_blockHistoryChanges.push_back(change);
+				}
+			}
+		}
+	}
+
+	// Destination coordinates outside the source region have not been recorded.
+	for (int z = 0; z < dimensions.z; z++)
+	{
+		for (int y = 0; y < dimensions.y; y++)
+		{
+			for (int x = 0; x < dimensions.x; x++)
+			{
+				IntVec3 localCoords(x, y, z);
+				IntVec3 destination = destinationMins + localCoords;
+				IntVec3 sourceLocal = destination - sourceMins;
+				bool isOverlapping = sourceLocal.x >= 0 && sourceLocal.x < dimensions.x && sourceLocal.y >= 0 && sourceLocal.y < dimensions.y && sourceLocal.z >= 0 && sourceLocal.z < dimensions.z;
+				if (isOverlapping) continue;
+
+				BlockHistoryChange change;
+				change.m_globalCoords = destination;
+				if (!world->GetBlockState(destination, change.m_beforeChange))
+				{
+					g_engine->m_console->AddLine("ERROR: Move failed: destination block unavailable", DevConsole::COLOR_ERROR);
+					return;
+				}
+
+				int index = x + dimensions.x * y + dimensions.x * dimensions.y * z;
+				change.m_afterChange = selection->m_blockProperties[index];
+				if (!AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange))
+				{
+					transaction.m_blockHistoryChanges.push_back(change);
+				}
+			}
+		}
+	}
+
+	if (transaction.m_blockHistoryChanges.empty())	return;
+	if (!m_owner->m_historyManager->ExecuteTransaction(std::move(transaction)))
+	{
+		g_engine->m_console->AddLine("ERROR: Move transaction failed", DevConsole::COLOR_ERROR);
+		return;
+	}
+	RequestSelectionExtraction();
+	g_engine->m_console->AddLine(Stringf("Selection moved by x=%i, y=%i, z=%i", moveOffsetCoords.x, moveOffsetCoords.y, moveOffsetCoords.z), DevConsole::COLOR_INFO_MINOR);
+}
+
+//-------------------------------------------------------------------------
+bool SelectionManager::Command_move(EventArgs& args)
+{
+	UNUSED(args);
+	if (!g_selectionManager)
+	{
+		g_engine->m_console->AddLine("ERROR: g_selectionManager does not exist", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (!args.HasKey("x") && !args.HasKey("y") && !args.HasKey("z"))
+	{
+		g_engine->m_console->AddLine("Selection did not move, specify which direction the selection should move to", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	int x = args.GetValue("x", 0);
+	int y = args.GetValue("y", 0);
+	int z = args.GetValue("z", 0);
+
+	if (x == 0 && y == 0 && z == 0)
+	{
+		g_engine->m_console->AddLine("Selection did not move, specify which direction the selection should move to", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	g_selectionManager->OnCommand_move(IntVec3(x, y, z));
+	return true;
+}
+
+//-------------------------------------------------------------------------
+unsigned int SelectionManager::GetSelectionRevision() const
+{
+	return m_selectionRevision;
+}
+
+//-------------------------------------------------------------------------
+void SelectionManager::UnsubscribeEvents()
+{
+	g_engine->m_events->UnSubscribeEventCallbackFunction("move", Command_move);
+
+	g_engine->m_events->UnSubscribeEventCallbackFunction("pos1", Command_pos1);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("pos2", Command_pos2);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("clearpos", Command_clearpos);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("selectioninfo", Command_selectioninfo);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("replace", Command_replace);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("set", Command_set);
 }

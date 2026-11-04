@@ -30,14 +30,26 @@ enum PlayerMode
 {
 	WAND_MODE,
 	BRUSH_MODE,
+	SELECTION_MODE,
 	NORMAL_MODE
 };
 
 //-------------------------------------------------------------------------
 enum SpectatorMode
 {
+	FIRST_PERSON,
+	THIRD_PERSON,		// Over the shoulder
 	FREECAM_XYZ,
-	FREECAM_XY
+	FREECAM_XY,
+	INDEPENDENT
+};
+
+//-------------------------------------------------------------------------
+enum PhysicsMode
+{
+	WALKING,
+	FLYING,
+	NOCLIP
 };
 
 //-------------------------------------------------------------------------

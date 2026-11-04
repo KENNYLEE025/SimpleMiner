@@ -75,8 +75,16 @@ private:
 	void		Update_ImGuiStyle();
 
 	void		Update_EditorUI();
-	void		Update_ImGUI_BrushSettings();
-	void		Update_BrushSettings();
+
+	// Icon Update Functions
+	void		Update_ImGUI_BrushSettingsIcon();
+	void		Update_ImGUI_SelectionSettingsIcon();
+
+	// Icon Helper Functions
+	void		ToggleImGUIIconSettingsOff();
+
+	void		Update_ImGUI_BrushSettingsInfo();
+	void		Update_ImGUI_SelectionSettingsInfo();
 	void		Update_BrushPainting();
 	bool		TryGetBrushViewport(AABB2& viewport) const;
 
@@ -151,6 +159,7 @@ private:
 
 	// Brush settings
 	bool	m_canShowBrushSettings = false;
+	bool	m_canShowSelectionSettings = false;
 
 	int		m_brushShape										= 0;
 	int		m_brushOperation									= 0;

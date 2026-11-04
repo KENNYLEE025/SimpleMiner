@@ -147,6 +147,9 @@
     <ClCompile Include="BrushSystem.cpp">
       <Filter>EditorSystem\Systems</Filter>
     </ClCompile>
+    <ClCompile Include="Entity.cpp">
+      <Filter>Gameplay\PlayerSystems</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="App.hpp">
@@ -241,6 +244,9 @@
     </ClInclude>
     <ClInclude Include="BrushSystem.hpp">
       <Filter>EditorSystem\Systems</Filter>
+    </ClInclude>
+    <ClInclude Include="Entity.hpp">
+      <Filter>Gameplay\PlayerSystems</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

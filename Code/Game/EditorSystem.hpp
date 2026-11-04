@@ -31,6 +31,7 @@ public:
 
 	void Update(float deltaSeconds);
 	void Render() const;
+	void SynchronizeSelectionEditor();
 
 	// Universal Helper Functions 
 	std::vector<Block> GetAllBlocksFromString(std::string const& rawBlocksText);
@@ -46,4 +47,7 @@ public:
 	SelectionEditor* m_selectionEditor = nullptr;
 	ClipboardManager* m_clipboardManager = nullptr;
 	HistoryManager* m_historyManager = nullptr;
+
+private:
+	unsigned int m_selectionEditorRevision = 0;
 };

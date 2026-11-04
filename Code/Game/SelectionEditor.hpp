@@ -52,12 +52,12 @@ public:
 	void					SetSelection(BlockSelection const& blockSelection);
 	void					ClearSelection();
 	bool					HasSelection() const;
-	BlockSelection const&	GetSelection() const;
-	BlockSelection&			GetSelection();
+	BlockSelection const& GetSelection() const;
+	BlockSelection& GetSelection();
 
 	// Selection Editor Viewport Helper Functions
-	Camera&					GetCamera();
-	Camera const&			GetCamera() const;
+	Camera& GetCamera();
+	Camera const& GetCamera() const;
 	BlockRaycastResult		RaycastVsBlocksInLocalSpace(Vec3 const& rayStart, Vec3 const& rayForwardNormal, float rayLength) const;
 	bool					CanRenderFaceAgainstNeighbor(BlockState const* neighborBlock) const;
 	void					SetSelectionEditorViewport(AABB2 const& viewport);
@@ -102,7 +102,7 @@ public:
 	static bool				Command_revertchanges(EventArgs& args);
 
 private:
-	EditorSystem*				m_owner = nullptr;
+	EditorSystem* m_owner = nullptr;
 
 	// Block Selection Variables
 	BlockSelection				m_blockSelection;
@@ -119,15 +119,15 @@ private:
 	// Standard Block Rendering Variables
 	std::vector<VertexPCUTBN>	m_vertexes;
 	std::vector<unsigned int>	m_indexes;
-	VertexBuffer*				m_vertexBuffer = nullptr;
-	IndexBuffer*				m_indexBuffer = nullptr;
+	VertexBuffer* m_vertexBuffer = nullptr;
+	IndexBuffer* m_indexBuffer = nullptr;
 	int							m_indexCount = 0;
 
 	// Grass Block Specific Rendering Variables
 	std::vector<VertexPCUTBN>	m_grassOverlayVertexes;
 	std::vector<unsigned int>	m_grassOverlayIndexes;
-	VertexBuffer*				m_grassOverlayVertexBuffer = nullptr;
-	IndexBuffer*				m_grassOverlayIndexBuffer = nullptr;
+	VertexBuffer* m_grassOverlayVertexBuffer = nullptr;
+	IndexBuffer* m_grassOverlayIndexBuffer = nullptr;
 	unsigned int				m_grassOverlayIndexCount = 0;
 
 	BlockRaycastResult			m_blockRaycastResult;

@@ -9,7 +9,7 @@
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EventSystem.hpp"
 
-extern SelectionEditor* g_selectionEditor = nullptr;
+SelectionEditor* g_selectionEditor = nullptr;
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 SelectionEditor::SelectionEditor(EditorSystem* owner)
@@ -279,6 +279,7 @@ bool SelectionEditor::CommitChanges()
 	}
 
 	m_originalBlockSelection = m_blockSelection;
+	if (m_owner->m_selectionManager) m_owner->m_selectionManager->RequestSelectionExtraction();
 	return true;
 }
 
@@ -293,6 +294,9 @@ void SelectionEditor::RevertChanges()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::SetSelection(BlockSelection const& blockSelection)
 {
+	bool shouldFrameCamera = !m_hasSelection ||
+		!(m_blockSelection.m_sourceWorldMins == blockSelection.m_sourceWorldMins) ||
+		!(m_blockSelection.m_dimensions == blockSelection.m_dimensions);
 	m_sourceBiomes.assign(blockSelection.m_dimensions.x * blockSelection.m_dimensions.y, BiomeType::PLAINS);
 	World* world = m_owner && m_owner->m_game ? m_owner->m_game->m_world : nullptr;
 	for (int y = 0; world && y < blockSelection.m_dimensions.y; y++)
@@ -312,7 +316,7 @@ void SelectionEditor::SetSelection(BlockSelection const& blockSelection)
 	m_isMeshDirty = true;
 
 
-	FrameCameraToSelection();
+	if (shouldFrameCamera) FrameCameraToSelection();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

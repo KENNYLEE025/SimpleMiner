@@ -8,7 +8,7 @@
 #include "Engine/Core/StringUtils.hpp"
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-extern ClipboardManager* g_clipboardManager = nullptr;
+ClipboardManager* g_clipboardManager = nullptr;
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 ClipboardManager::ClipboardManager(EditorSystem* owner)
@@ -20,16 +20,18 @@ ClipboardManager::ClipboardManager(EditorSystem* owner)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 ClipboardManager::~ClipboardManager()
 {
+	UnsubscribeEvents();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void ClipboardManager::SubscribeEvents()
 {
+	g_engine->m_events->SubscribeEventCallbackFunction("rotate", Command_rotate);
+	g_engine->m_events->SubscribeEventCallbackFunction("flip", Command_flip);
 	g_engine->m_events->SubscribeEventCallbackFunction("cut", Command_cut);
 	g_engine->m_events->SubscribeEventCallbackFunction("copy", Command_copy);
 	g_engine->m_events->SubscribeEventCallbackFunction("paste", Command_paste);
 	g_engine->m_events->SubscribeEventCallbackFunction("clearclipboard", Command_clearclipboard);
-	g_engine->m_events->SubscribeEventCallbackFunction("move", Command_move);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -52,6 +54,7 @@ void ClipboardManager::OnCommand_cut()
 	World* world = m_owner->m_game->m_world;
 	if (!world)							return;
 
+	m_owner->m_selectionManager->ExtractSelection();
 	BlockSelection const* selection = m_owner->m_selectionManager->GetExtractedSelection();
 	if (!selection)
 	{
@@ -93,9 +96,7 @@ void ClipboardManager::OnCommand_cut()
 	}
 
 	// Clipboard history is intentionally not part of this world-block undo phase.
-	m_clipboard = *selection;
-	m_copyPlayerOrigin = Chunk::GetGlobalCoords(player->m_position);
-	m_hasClipboard = true;
+	SetClipboard(*selection, Chunk::GetGlobalCoords(player->m_position));
 	m_owner->m_selectionManager->RequestSelectionExtraction();
 	g_engine->m_console->AddLine("Selection cut to clipboard", DevConsole::COLOR_INFO_MINOR);
 }
@@ -105,7 +106,8 @@ void ClipboardManager::OnCommand_copy()
 {
 	// Copy Selection
 	if (!m_owner)						return;
-	if (!m_owner->m_selectionEditor)	return;
+	if (!m_owner->m_game) return;
+	if (!m_owner->m_selectionManager) return;
 
 	Player* player = m_owner->m_game->m_player;
 	if (!player)
@@ -114,6 +116,7 @@ void ClipboardManager::OnCommand_copy()
 		return;
 	}
 
+	m_owner->m_selectionManager->ExtractSelection();
 	BlockSelection const* blockSelection = m_owner->m_selectionManager->GetExtractedSelection();
 	if (!blockSelection)
 	{
@@ -121,9 +124,7 @@ void ClipboardManager::OnCommand_copy()
 		return;
 	}
 
-	m_clipboard = *blockSelection;
-	m_copyPlayerOrigin = Chunk::GetGlobalCoords(player->m_position);
-	m_hasClipboard = true;
+	SetClipboard(*blockSelection, Chunk::GetGlobalCoords(player->m_position));
 
 	g_engine->m_console->AddLine("Selection copied to clipboard", DevConsole::COLOR_INFO_MINOR);
 }
@@ -145,7 +146,7 @@ void ClipboardManager::OnCommand_paste(IntVec3 const& pastePlayerOrigin)
 	if (!m_owner)					return;
 	if (!m_owner->m_game)			return;
 	if (!m_owner->m_historyManager) return;
-	
+
 	World* world = m_owner->m_game->m_world;
 	if (!world)						return;
 
@@ -196,109 +197,7 @@ void ClipboardManager::OnCommand_paste(IntVec3 const& pastePlayerOrigin)
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void ClipboardManager::OnCommand_move(IntVec3 const& moveOffsetCoords)
-{
-	if (!m_owner || !m_owner->m_game || !m_owner->m_selectionManager || !m_owner->m_historyManager) return;
-	World* world = m_owner->m_game->m_world;
-	if (!world) return;
 
-	BlockSelection const* selection = m_owner->m_selectionManager->GetExtractedSelection();
-	if (!selection)
-	{
-		g_engine->m_console->AddLine("ERROR: There is no selection to move", DevConsole::COLOR_ERROR);
-		return;
-	}
-	if (moveOffsetCoords.x == 0 && moveOffsetCoords.y == 0 && moveOffsetCoords.z == 0) return;
-
-	IntVec3 dimensions = selection->m_dimensions;
-	size_t expectedCount = (size_t)dimensions.x * (size_t)dimensions.y * (size_t)dimensions.z;
-	if (dimensions.x <= 0 || dimensions.y <= 0 || dimensions.z <= 0 || selection->m_blockProperties.size() != expectedCount) return;
-
-	IntVec3 sourceMins = selection->m_sourceWorldMins;
-	IntVec3 destinationMins = sourceMins + moveOffsetCoords;
-	BlockState airState;
-
-	WorldEditTransactionStack transaction;
-	transaction.m_commandName = "move";
-
-	// Every source coordinate is recorded once. Overlapping destination blocks
-	// receive the state from their corresponding original source coordinate.
-	for (int z = 0; z < dimensions.z; z++)
-	{
-		for (int y = 0; y < dimensions.y; y++)
-		{
-			for (int x = 0; x < dimensions.x; x++)
-			{
-				IntVec3 localCoords(x, y, z);
-				BlockHistoryChange change;
-				change.m_globalCoords = sourceMins + localCoords;
-				if (!world->GetBlockState(change.m_globalCoords, change.m_beforeChange))
-				{
-					g_engine->m_console->AddLine("ERROR: Move failed: source block unavailable", DevConsole::COLOR_ERROR);
-					return;
-				}
-
-				IntVec3 incomingLocal = localCoords - moveOffsetCoords;
-				bool isOverlapping = incomingLocal.x >= 0 && incomingLocal.x < dimensions.x && incomingLocal.y >= 0 && incomingLocal.y < dimensions.y && incomingLocal.z >= 0 && incomingLocal.z < dimensions.z;
-
-				if (isOverlapping)
-				{
-					int incomingIndex = incomingLocal.x + dimensions.x * incomingLocal.y + dimensions.x * dimensions.y * incomingLocal.z;
-					change.m_afterChange = selection->m_blockProperties[incomingIndex];
-				}
-				else
-				{
-					change.m_afterChange = airState;
-				}
-
-				if (!AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange))
-				{
-					transaction.m_blockHistoryChanges.push_back(change);
-				}
-			}
-		}
-	}
-
-	// Destination coordinates outside the source region have not been recorded.
-	for (int z = 0; z < dimensions.z; z++)
-	{
-		for (int y = 0; y < dimensions.y; y++)
-		{
-			for (int x = 0; x < dimensions.x; x++)
-			{
-				IntVec3 localCoords(x, y, z);
-				IntVec3 destination = destinationMins + localCoords;
-				IntVec3 sourceLocal = destination - sourceMins;
-				bool isOverlapping = sourceLocal.x >= 0 && sourceLocal.x < dimensions.x && sourceLocal.y >= 0 && sourceLocal.y < dimensions.y && sourceLocal.z >= 0 && sourceLocal.z < dimensions.z;
-				if (isOverlapping) continue;
-
-				BlockHistoryChange change;
-				change.m_globalCoords = destination;
-				if (!world->GetBlockState(destination, change.m_beforeChange))
-				{
-					g_engine->m_console->AddLine("ERROR: Move failed: destination block unavailable", DevConsole::COLOR_ERROR);
-					return;
-				}
-
-				int index = x + dimensions.x * y + dimensions.x * dimensions.y * z;
-				change.m_afterChange = selection->m_blockProperties[index];
-				if (!AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange))
-				{
-					transaction.m_blockHistoryChanges.push_back(change);
-				}
-			}
-		}
-	}
-
-	if (transaction.m_blockHistoryChanges.empty())	return;
-	if (!m_owner->m_historyManager->ExecuteTransaction(std::move(transaction)))
-	{
-		g_engine->m_console->AddLine("ERROR: Move transaction failed", DevConsole::COLOR_ERROR);
-		return;
-	}
-	m_owner->m_selectionManager->RequestSelectionExtraction();
-	g_engine->m_console->AddLine(Stringf("Selection moved by x=%i, y=%i, z=%i", moveOffsetCoords.x, moveOffsetCoords.y, moveOffsetCoords.z), DevConsole::COLOR_INFO_MINOR);
-}
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 bool ClipboardManager::HasClipboard() const
@@ -307,7 +206,7 @@ bool ClipboardManager::HasClipboard() const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-BlockSelection ClipboardManager::GetClipboard() const
+BlockSelection const& ClipboardManager::GetClipboard() const
 {
 	return m_clipboard;
 }
@@ -315,8 +214,9 @@ BlockSelection ClipboardManager::GetClipboard() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void ClipboardManager::FlipClipboard(char flipDirection)
 {
-	if (!m_hasClipboard)	return;
-	
+	if (!m_hasClipboard) return;
+	if (flipDirection != 'x' && flipDirection != 'y' && flipDirection != 'z') return;
+
 	BlockSelection originalClipboard = m_clipboard;
 	BlockSelection flippedClipboard = originalClipboard;
 
@@ -386,16 +286,14 @@ void ClipboardManager::FlipClipboard(char flipDirection)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void ClipboardManager::RotateClipboard(int degrees)
 {
-	int rotationDegrees = degrees;
-	if (rotationDegrees < 0)
+	if (!m_hasClipboard) return;
+	if (degrees % 90 != 0)
 	{
-		rotationDegrees += 360;
-	}
-	if (rotationDegrees != 90 && rotationDegrees != 180 && rotationDegrees != 270)
-	{
-		g_engine->m_console->AddLine("ClipboardManager: Cannot rotate by non-multiples of 90 degrees", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("ERROR: Rotation must be a multiple of 90 degrees", DevConsole::COLOR_ERROR);
 		return;
 	}
+	int rotationDegrees = ((degrees % 360) + 360) % 360;
+	if (rotationDegrees == 0) return;
 
 	BlockSelection originalClipboard = m_clipboard;
 	BlockSelection rotatedClipboard = originalClipboard;
@@ -426,8 +324,8 @@ void ClipboardManager::RotateClipboard(int degrees)
 
 				if (rotationDegrees == 90)
 				{
-					destinationX = oldDimensions.y - 1 - y;
-					destinationY = x;
+					destinationX = y;
+					destinationY = oldDimensions.x - 1 - x;
 				}
 				else if (rotationDegrees == 180)
 				{
@@ -436,8 +334,8 @@ void ClipboardManager::RotateClipboard(int degrees)
 				}
 				else if (rotationDegrees == 270)
 				{
-					destinationX = y;
-					destinationY = oldDimensions.x - 1 - x;
+					destinationX = oldDimensions.y - 1 - y;
+					destinationY = x;
 				}
 
 				int destinationIndex = destinationX + (newDimensions.x * destinationY) + (newDimensions.x * newDimensions.y * z);
@@ -478,8 +376,12 @@ void ClipboardManager::RotateClipboard(int degrees)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void ClipboardManager::SetClipboard(BlockSelection const& blockSelectionClipboard)
 {
-	m_clipboard = blockSelectionClipboard;
-	m_hasClipboard = true;
+	IntVec3 origin = blockSelectionClipboard.m_sourceWorldMins;
+	if (m_owner && m_owner->m_game && m_owner->m_game->m_player)
+	{
+		origin = Chunk::GetGlobalCoords(m_owner->m_game->m_player->m_position);
+	}
+	SetClipboard(blockSelectionClipboard, origin);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -577,31 +479,97 @@ bool ClipboardManager::Command_paste(EventArgs& args)
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool ClipboardManager::Command_move(EventArgs& args)
+
+//-------------------------------------------------------------------------
+void ClipboardManager::OnCommand_flip(EventArgs& args)
+{
+	if (!HasClipboard())
+	{
+		g_engine->m_console->AddLine("ERROR: Copy a selection before using flip", DevConsole::COLOR_ERROR);
+		return;
+	}
+	char direction = args.GetValue("flip", ' ');
+	if (direction != 'x' && direction != 'y' && direction != 'z')
+	{
+		g_engine->m_console->AddLine("Usage: flip flip=x (or y, z)", DevConsole::COLOR_ERROR);
+		return;
+	}
+	FlipClipboard(direction);
+	g_engine->m_console->AddLine(Stringf("Flipped clipboard on the %c axis", direction), DevConsole::COLOR_INFO_MINOR);
+}
+
+//-------------------------------------------------------------------------
+void ClipboardManager::OnCommand_rotate(EventArgs& args)
+{
+	if (!HasClipboard())
+	{
+		g_engine->m_console->AddLine("ERROR: Copy a selection before using rotate", DevConsole::COLOR_ERROR);
+		return;
+	}
+	if (!args.HasKey("rotate"))
+	{
+		g_engine->m_console->AddLine("Usage: rotate rotate=90", DevConsole::COLOR_ERROR);
+		return;
+	}
+	int degrees = args.GetValue("rotate", 0);
+	if (degrees % 90 != 0)
+	{
+		g_engine->m_console->AddLine("ERROR: Rotation must be a multiple of 90 degrees", DevConsole::COLOR_ERROR);
+		return;
+	}
+	RotateClipboard(degrees);
+	g_engine->m_console->AddLine(Stringf("Rotated clipboard %i degrees clockwise", degrees), DevConsole::COLOR_INFO_MINOR);
+}
+
+//-------------------------------------------------------------------------
+bool ClipboardManager::Command_flip(EventArgs& args)
 {
 	UNUSED(args);
 	if (!g_clipboardManager)
 	{
-		g_engine->m_console->AddLine("ERROR: g_clipboardManager does not exist", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("ERROR: g_clipboardManager is not instantiated", DevConsole::COLOR_ERROR);
 		return true;
 	}
 
-	if (!args.HasKey("x") && !args.HasKey("y") && !args.HasKey("z"))
-	{
-		g_engine->m_console->AddLine("Selection did not move, specify which direction the selection should move to", DevConsole::COLOR_ERROR);
-		return true;
-	}
-
-	int x = args.GetValue("x", 0);
-	int y = args.GetValue("y", 0);
-	int z = args.GetValue("z", 0);
-
-	if (x == 0 && y == 0 && z == 0)
-	{
-		g_engine->m_console->AddLine("Selection did not move, specify which direction the selection should move to", DevConsole::COLOR_ERROR);
-		return true;
-	}
-
-	g_clipboardManager->OnCommand_move(IntVec3(x, y, z));
+	g_clipboardManager->OnCommand_flip(args);
 	return true;
+}
+
+//-------------------------------------------------------------------------
+bool ClipboardManager::Command_rotate(EventArgs& args)
+{
+	UNUSED(args);
+	if (!g_clipboardManager)
+	{
+		g_engine->m_console->AddLine("ERROR: g_clipboardManager is not instantiated", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	g_clipboardManager->OnCommand_rotate(args);
+	return true;
+}
+
+//-------------------------------------------------------------------------
+void ClipboardManager::SetClipboard(BlockSelection const& selection, IntVec3 const& copyOrigin)
+{
+	IntVec3 dimensions = selection.m_dimensions;
+	if (dimensions.x <= 0 || dimensions.y <= 0 || dimensions.z <= 0) return;
+	size_t count = (size_t)dimensions.x * (size_t)dimensions.y * (size_t)dimensions.z;
+	if (selection.m_blockProperties.size() != count) return;
+	m_clipboard = selection;
+	m_copyPlayerOrigin = copyOrigin;
+	m_hasClipboard = true;
+}
+
+//-------------------------------------------------------------------------
+void ClipboardManager::UnsubscribeEvents()
+{
+	g_engine->m_events->UnSubscribeEventCallbackFunction("rotate", Command_rotate);
+
+	g_engine->m_events->UnSubscribeEventCallbackFunction("flip", Command_flip);
+
+	g_engine->m_events->UnSubscribeEventCallbackFunction("cut", Command_cut);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("copy", Command_copy);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("paste", Command_paste);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("clearclipboard", Command_clearclipboard);
 }

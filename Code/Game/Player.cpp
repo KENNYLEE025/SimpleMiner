@@ -198,7 +198,9 @@ void Player::Update_Gameplay()
 
 	if (m_playerMode == BRUSH_MODE)
 	{
-		UpdateBrushInteraction(m_blockRaycastResult, g_engine->m_input->IsKeyDown(KEYCODE_LEFT_MOUSE_BUTTON), g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON), true);
+		bool isLeftMouseButtonDown = g_engine->m_input->IsKeyDown(KEYCODE_LEFT_MOUSE_BUTTON);
+		bool wasLeftMouseJustPressed = g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON);
+		UpdateBrushInteraction(m_blockRaycastResult, isLeftMouseButtonDown, wasLeftMouseJustPressed, true);
 	}
 	else if (m_playerMode == WAND_MODE)
 	{

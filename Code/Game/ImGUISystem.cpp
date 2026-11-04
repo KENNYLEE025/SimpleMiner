@@ -56,13 +56,13 @@ static void DrawImGuiInventoryBlock(ImTextureID textureID, IntVec2 const& atlasD
 	}
 
 	// Same geometry as Update_InventoryUI(), with screen Y inverted.
-	ImVec2 top = ImVec2(center.x, center.y - halfSize);
-	ImVec2 leftTop = ImVec2(center.x - halfSize, center.y - halfSize * 0.5f);
-	ImVec2 rightTop = ImVec2(center.x + halfSize, center.y - halfSize * 0.5f);
-	ImVec2 middle = ImVec2(center.x, center.y);
-	ImVec2 leftBottom = ImVec2(center.x - halfSize, center.y + halfSize * 0.5f);
-	ImVec2 rightBottom = ImVec2(center.x + halfSize, center.y + halfSize * 0.5f);
-	ImVec2 bottom = ImVec2(center.x, center.y + halfSize);
+	ImVec2 top			= ImVec2(center.x, center.y - halfSize);
+	ImVec2 leftTop		= ImVec2(center.x - halfSize, center.y - halfSize * 0.5f);
+	ImVec2 rightTop		= ImVec2(center.x + halfSize, center.y - halfSize * 0.5f);
+	ImVec2 middle		= ImVec2(center.x, center.y);
+	ImVec2 leftBottom	= ImVec2(center.x - halfSize, center.y + halfSize * 0.5f);
+	ImVec2 rightBottom	= ImVec2(center.x + halfSize, center.y + halfSize * 0.5f);
+	ImVec2 bottom		= ImVec2(center.x, center.y + halfSize);
 
 	ImDrawList* drawList = ImGui::GetWindowDrawList();
 
@@ -144,16 +144,16 @@ void ImGUISystem::Update_ImGuiStyle()
 {
 	ImGuiStyle& style = ImGui::GetStyle();
 
-	style.Colors[ImGuiCol_WindowBg] = ConvertRgba8ToVec4(Rgba8(25, 25, 50, 255));
-	style.Colors[ImGuiCol_TitleBg] = ConvertRgba8ToVec4(Rgba8(37, 37, 75, 255));
-	style.Colors[ImGuiCol_TitleBgActive] = ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
-	style.Colors[ImGuiCol_FrameBg] = ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
-	style.Colors[ImGuiCol_FrameBgHovered] = ConvertRgba8ToVec4(Rgba8(100, 100, 100, 255));
-	style.Colors[ImGuiCol_FrameBgActive] = ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
-	style.Colors[ImGuiCol_Header] = ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
-	style.Colors[ImGuiCol_HeaderHovered] = ConvertRgba8ToVec4(Rgba8(125, 125, 255, 255));
-	style.Colors[ImGuiCol_HeaderActive] = ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
-	style.Colors[ImGuiCol_Button] = ConvertRgba8ToVec4(Rgba8(50, 50, 75, 255));
+	style.Colors[ImGuiCol_WindowBg]			= ConvertRgba8ToVec4(Rgba8(25, 25, 50, 255));
+	style.Colors[ImGuiCol_TitleBg]			= ConvertRgba8ToVec4(Rgba8(37, 37, 75, 255));
+	style.Colors[ImGuiCol_TitleBgActive]	= ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
+	style.Colors[ImGuiCol_FrameBg]			= ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
+	style.Colors[ImGuiCol_FrameBgHovered]	= ConvertRgba8ToVec4(Rgba8(100, 100, 100, 255));
+	style.Colors[ImGuiCol_FrameBgActive]	= ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
+	style.Colors[ImGuiCol_Header]			= ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
+	style.Colors[ImGuiCol_HeaderHovered]	= ConvertRgba8ToVec4(Rgba8(125, 125, 255, 255));
+	style.Colors[ImGuiCol_HeaderActive]		= ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
+	style.Colors[ImGuiCol_Button]	= ConvertRgba8ToVec4(Rgba8(50, 50, 75, 255));
 	style.Colors[ImGuiCol_ButtonHovered] = ConvertRgba8ToVec4(Rgba8(100, 100, 150, 255));
 	style.Colors[ImGuiCol_ButtonActive] = ConvertRgba8ToVec4(Rgba8(75, 75, 130, 255));
 }
@@ -196,7 +196,7 @@ void ImGUISystem::Update_EditorUI()
 
 	Update_ImGUI_WorldGenerationSettings();
 	Update_ImGui_Rulesets();
-	Update_BrushSettings();
+	Update_ImGUI_BrushSettingsInfo();
 	Update_BrushPainting();
 }
 
@@ -411,10 +411,24 @@ void ImGUISystem::Update_ImGUI_Docker_Tools()
 	ImGui::Begin("Tools");
 	ImGui::Text("Tools");
 
-	ImGui::Button(ICON_FA_HAND_POINTER, iconSize);
-	if (ImGui::Button(ICON_FA_PAINTBRUSH, iconSize)) Update_ImGUI_BrushSettings();
-	ImGui::Button(ICON_FA_CUBE, iconSize);
-	ImGui::Button(ICON_FA_STAMP, iconSize);
+	if (ImGui::Button(ICON_FA_HAND_POINTER, iconSize))
+	{
+		ToggleImGUIIconSettingsOff();
+	}
+	if (ImGui::Button(ICON_FA_PAINTBRUSH, iconSize))
+	{
+		Update_ImGUI_BrushSettingsIcon();
+	}
+	if (ImGui::Button(ICON_FA_CUBE, iconSize))
+	{
+		m_canShowBrushSettings = false;
+		Update_ImGUI_SelectionSettingsIcon();
+
+	}
+	if (ImGui::Button(ICON_FA_STAMP, iconSize))
+	{
+		m_canShowBrushSettings = false;
+	}
 
 	ImGui::End();
 }
@@ -977,7 +991,7 @@ void ImGUISystem::Update_ImGUI_Tools()
 		}
 		if (ImGui::MenuItem(ICON_FA_PAINTBRUSH " Brush Settings"))
 		{
-			Update_ImGUI_BrushSettings();
+			Update_ImGUI_BrushSettingsIcon();
 		}
 		ImGui::EndMenu();
 	}
@@ -1221,10 +1235,16 @@ AABB2 ImGUISystem::GetSecondaryViewport() const
 }
 #pragma endregion HelperFunctions
 //-------------------------------------------------------------------------
-void ImGUISystem::Update_ImGUI_BrushSettings()
+void ImGUISystem::Update_ImGUI_BrushSettingsIcon()
 {
+	// Validation Check
+	if (!m_owner->m_editorSystem)					return;
+	if (!m_owner->m_editorSystem->m_brushSystem)	return;
+
+	// Only display one icon setting at a time
+	ToggleImGUIIconSettingsOff();
 	m_canShowBrushSettings = true;
-	if (!m_owner->m_editorSystem || !m_owner->m_editorSystem->m_brushSystem) return;
+
 	BrushSettings const& settings = m_owner->m_editorSystem->m_brushSystem->GetSettings();
 	m_brushShape = settings.m_brushShape == CYLINDER ? 1 : (settings.m_brushShape == CUBE ? 2 : 0);
 	m_brushOperation = static_cast<int>(settings.m_brushOperation);
@@ -1254,7 +1274,26 @@ void ImGUISystem::Update_ImGUI_BrushSettings()
 }
 
 //-------------------------------------------------------------------------
-void ImGUISystem::Update_BrushSettings()
+void ImGUISystem::Update_ImGUI_SelectionSettingsIcon()
+{
+	// Validation Check
+	if (!m_owner->m_editorSystem)					return;
+	if (!m_owner->m_editorSystem->m_brushSystem)	return;
+
+	// Only display one icon setting at a time
+	ToggleImGUIIconSettingsOff();
+	m_canShowSelectionSettings = true;
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::ToggleImGUIIconSettingsOff()
+{
+	m_canShowBrushSettings = false;
+	m_canShowSelectionSettings = false;
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::Update_ImGUI_BrushSettingsInfo()
 {
 	if (!m_canShowBrushSettings)					return;
 	if (!m_owner->m_editorSystem)					return;
@@ -1362,6 +1401,20 @@ void ImGUISystem::Update_BrushSettings()
 }
 
 //-------------------------------------------------------------------------
+void ImGUISystem::Update_ImGUI_SelectionSettingsInfo()
+{
+	if (!m_canShowSelectionSettings)					return;
+	if (!m_owner->m_editorSystem)						return;
+	if (!m_owner->m_editorSystem->m_selectionManager)	return;
+
+	ImGui::Begin("Selection Settings");
+	
+	ImGui::Text("");
+	
+	ImGui::End();
+}
+
+//-------------------------------------------------------------------------
 bool ImGUISystem::TryGetBrushViewport(AABB2& viewport) const
 {
 	if (!m_owner)											return false;
@@ -1410,15 +1463,15 @@ void ImGUISystem::Update_BrushPainting()
 
 	// Check whether the viewport can receive brush input.
 	AABB2 viewport;
-	bool isWorldViewportHovered = TryGetBrushViewport(viewport);
-	bool isConsoleOpen = g_engine->m_console->IsOpen();
-	bool isInventoryOpen = player->m_inventorySystem && player->m_inventorySystem->IsOpen();
-	bool isMovingCamera = ImGui::IsMouseDown(ImGuiMouseButton_Right);
-	bool isEscapePressed = ImGui::IsKeyPressed(ImGuiKey_Escape);
+	bool isWorldViewportHovered		= TryGetBrushViewport(viewport);
+	bool isConsoleOpen				= g_engine->m_console->IsOpen();
+	bool isInventoryOpen			= player->m_inventorySystem && player->m_inventorySystem->IsOpen();
+	bool isMovingCamera = g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON);
+	bool isEscapePressed = g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC);
 
 	bool canPaint = isWorldViewportHovered && !isConsoleOpen && !isInventoryOpen && !isMovingCamera;
-	bool isPaintHeld = ImGui::IsMouseDown(ImGuiMouseButton_Left);
-	bool isPaintPressed = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+	bool isPaintHeld = g_engine->m_input->IsKeyDown(KEYCODE_LEFT_MOUSE_BUTTON);
+	bool isPaintPressed = g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON);
 
 	// Convert the mouse position into a world-space ray.
 	BlockRaycastResult blockHitResult;
@@ -1426,7 +1479,7 @@ void ImGUISystem::Update_BrushPainting()
 	{
 		float viewportWidth = viewport.m_maxs.x - viewport.m_mins.x;
 		float viewportHeight = viewport.m_maxs.y - viewport.m_mins.y;
-		float aspectRatio = viewportWidth / viewportHeight;
+		float viewportAspectRatio = viewportWidth / viewportHeight;
 
 		ImVec2 mousePosition = ImGui::GetMousePos();
 		float normalizedX = (mousePosition.x - viewport.m_mins.x) / viewportWidth;
@@ -1436,7 +1489,7 @@ void ImGUISystem::Update_BrushPainting()
 
 		float halfFov = player->m_fov * 0.5f;
 		float tanHalfFov = SinDegrees(halfFov) / CosDegrees(halfFov);
-		float horizontalOffset = screenX * aspectRatio * tanHalfFov;
+		float horizontalOffset = screenX * viewportAspectRatio * tanHalfFov;
 		float verticalOffset = screenY * tanHalfFov;
 
 		Mat44 orientation = player->m_orientation.GetAsMatrix_IFwd_JLeft_KUp();
@@ -1463,7 +1516,8 @@ void ImGUISystem::Update_BrushPainting()
 	ImVec2 mousePosition = ImGui::GetMousePos();
 	ImVec2 viewportMins(viewport.m_mins.x, viewport.m_mins.y);
 	ImVec2 viewportMaxs(viewport.m_maxs.x, viewport.m_maxs.y);
-	ImVec2 labelPosition(mousePosition.x + 12.f, mousePosition.y + 12.f);
+	float labelOffset = 12.f;
+	ImVec2 labelPosition(mousePosition.x + labelOffset, mousePosition.y + labelOffset);
 
 	bool isStrokeActive = brush->IsStrokeActive();
 	size_t changeCount = brush->GetPreviewChanges().size();

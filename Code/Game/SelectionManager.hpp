@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Game/EditorSystem.hpp"
 #include "Game/BlockSelection.hpp"
 
 #include "Engine/Core/EventSystem.hpp"
@@ -33,6 +32,7 @@ public:
 	~SelectionManager();
 
 	void					SubscribeEvents();
+	void UnsubscribeEvents();
 
 	void					Update(float deltaSeconds);
 	void					Render() const;
@@ -78,15 +78,15 @@ public:
 	void					DisplaySelectionBoxContents() const;
 
 	// On Command Functions
+	void				OnCommand_move(IntVec3 const& moveOffsetCoords);
 	void					OnCommand_pos1(EventArgs& args);
 	void					OnCommand_pos2(EventArgs& args);
 	void					OnCommand_clearpos();
 	void					OnCommand_selectioninfo();
-	void					OnCommand_flip(EventArgs& args);
-	void					OnCommand_rotate(EventArgs& args);
 	void					OnCommand_localrotate(EventArgs& args);
 	void					OnCommand_replace(EventArgs& args);
 	void					OnCommand_set(EventArgs& args);
+	void					OnCommand_setbiome(EventArgs& args);
 
 	// Rotation Helper Functions
 	void					LocalRotateFace(unsigned char faceToRotate, int rotationDegrees);
@@ -100,7 +100,7 @@ public:
 	// Selection Block Extraction Functions
 	void					ExtractSelection();
 	void					ExtractSelectionPoints();
-	BlockSelection const*	GetExtractedSelection() const;
+	BlockSelection const* GetExtractedSelection() const;
 	bool					HasExtractedSelection() const;
 
 	// Flipped Selection Point Helper Functions
@@ -116,19 +116,19 @@ public:
 	void					RequestSelectionExtraction();
 
 public:
+	static bool			Command_move(EventArgs& args);
 	static bool				Command_pos1(EventArgs& args);
 	static bool				Command_pos2(EventArgs& args);
 	static bool				Command_clearpos(EventArgs& args);
 	static bool				Command_selectioninfo(EventArgs& args);
-	static bool				Command_flip(EventArgs& args);
-	static bool				Command_rotate(EventArgs& args);
 	static bool				Command_localrotate(EventArgs& args);
 	static bool				Command_replace(EventArgs& args);
 	static bool				Command_set(EventArgs& args);
+	static bool				Command_setbiome(EventArgs& args);
 
 public:
-	EditorSystem* m_owner;
-	
+	EditorSystem* m_owner = nullptr;
+
 	bool m_canShowSelection = true;
 
 	bool m_hasPositionOne = false;
@@ -136,7 +136,11 @@ public:
 
 	bool m_hasExtractedSelection = false;
 
+public:
+	unsigned int GetSelectionRevision() const;
+
 private:
+	unsigned int m_selectionRevision = 0;
 	BlockSelection m_selection;
 
 	IntVec3 m_positionOne = IntVec3::ZERO;
