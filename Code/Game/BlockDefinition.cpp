@@ -93,6 +93,7 @@ BlockID BlockDefinition::ResolveBlockID(int blockID_int)
 		case QUARTZ_BLOCK:				return QUARTZ_BLOCK;
 		case STAINED_TERRACOTTA:		return STAINED_TERRACOTTA;
 		case PRISMARINE:				return PRISMARINE;
+		case SEA_LANTERN:				return SEA_LANTERN;
 		case HAY_BALE:					return HAY_BALE;
 		case TERRACOTTA:				return TERRACOTTA;
 		case COAL_BLOCK:				return COAL_BLOCK;

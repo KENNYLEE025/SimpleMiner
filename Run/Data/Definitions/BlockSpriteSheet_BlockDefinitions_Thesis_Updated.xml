@@ -23,7 +23,7 @@ This XML file does not appear to have any style information associated with it. 
 	</BlockDefinition>
 	<BlockDefinition id="7" name="Bedrock" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="21, 19" bottomSpriteCoords="21, 19" sideSpriteCoords="21, 19" northSpriteCoords="21, 19" southSpriteCoords="21, 19" eastSpriteCoords="21, 19" westSpriteCoords="21, 19"/>
 	<BlockDefinition id="9" name="Water" isVisible="true" isSolid="false" isOpaque="true" topSpriteCoords="25, 4" bottomSpriteCoords="25, 4" sideSpriteCoords="25, 4" northSpriteCoords="25, 4" southSpriteCoords="25, 4" eastSpriteCoords="25, 4" westSpriteCoords="25, 4"/>
-	<BlockDefinition id="11" name="Lava" isVisible="true" isSolid="false" isOpaque="true" topSpriteCoords="24, 4" bottomSpriteCoords="24, 4" sideSpriteCoords="24, 4" northSpriteCoords="24, 4" southSpriteCoords="24, 4" eastSpriteCoords="24, 4" westSpriteCoords="24, 4"/>
+	<BlockDefinition id="11" name="Lava" isVisible="true" isSolid="false" isOpaque="true" topSpriteCoords="24, 4" bottomSpriteCoords="24, 4" sideSpriteCoords="24, 4" northSpriteCoords="24, 4" southSpriteCoords="24, 4" eastSpriteCoords="24, 4" westSpriteCoords="24, 4" indoorLighting="15"/>
 	<BlockDefinition id="12" name="Sand" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="17, 8" bottomSpriteCoords="17, 8" sideSpriteCoords="17, 8" northSpriteCoords="17, 8" southSpriteCoords="17, 8" eastSpriteCoords="17, 8" westSpriteCoords="17, 8"/>
 	<BlockDefinition id="13" name="Gravel" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="2, 13" bottomSpriteCoords="2, 13" sideSpriteCoords="2, 13" northSpriteCoords="2, 13" southSpriteCoords="2, 13" eastSpriteCoords="2, 13" westSpriteCoords="2, 13"/>
 	<BlockDefinition id="14" name="Gold" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="29, 14" bottomSpriteCoords="29, 14" sideSpriteCoords="29, 14" northSpriteCoords="29, 14" southSpriteCoords="29, 14" eastSpriteCoords="29, 14" westSpriteCoords="29, 14"/>
@@ -181,6 +181,9 @@ This XML file does not appear to have any style information associated with it. 
 			<Variant variant="2" name="DarkPrismarine" topSpriteCoords="4, 15" bottomSpriteCoords="4, 15" sideSpriteCoords="4, 15" northSpriteCoords="4, 15" southSpriteCoords="4, 15" eastSpriteCoords="4, 15" westSpriteCoords="4, 15"/>
 		</Variants>
 	</BlockDefinition>
+	
+	<BlockDefinition id="169" name="SeaLantern" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="26, 4" bottomSpriteCoords="26, 4" sideSpriteCoords="26, 4" northSpriteCoords="26, 4" southSpriteCoords="26, 4" eastSpriteCoords="26, 4" westSpriteCoords="26, 4" indoorLighting="15"/>
+	
 	<BlockDefinition id="170" name="HayBale" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="16, 13" bottomSpriteCoords="16, 13" sideSpriteCoords="15, 13" northSpriteCoords="15, 13" southSpriteCoords="15, 13" eastSpriteCoords="15, 13" westSpriteCoords="15, 13"/>
 	<BlockDefinition id="172" name="Terracotta" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="20, 6" bottomSpriteCoords="20, 6" sideSpriteCoords="20, 6" northSpriteCoords="20, 6" southSpriteCoords="20, 6" eastSpriteCoords="20, 6" westSpriteCoords="20, 6"/>
 	<BlockDefinition id="173" name="CoalBlock" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="26, 17" bottomSpriteCoords="26, 17" sideSpriteCoords="26, 17" northSpriteCoords="26, 17" southSpriteCoords="26, 17" eastSpriteCoords="26, 17" westSpriteCoords="26, 17"/>

@@ -34,9 +34,6 @@
     <Filter Include="Gameplay\StampGeneration">
       <UniqueIdentifier>{68b281b0-94b8-4c0f-ba3b-8315ea026c42}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Gameplay\PlayerSystems">
-      <UniqueIdentifier>{3e55af36-fdab-4c5e-ae7c-eb09f48f798d}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Gameplay\StandaloneHeaders">
       <UniqueIdentifier>{7363bf61-f1a5-4a5c-8911-72a204f30ba9}</UniqueIdentifier>
     </Filter>
@@ -58,6 +55,9 @@
     <Filter Include="RUN_FILES\Shader">
       <UniqueIdentifier>{b92832b1-14a2-422a-baed-b060b00e574a}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Gameplay\EntitySystem">
+      <UniqueIdentifier>{3e55af36-fdab-4c5e-ae7c-eb09f48f798d}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="App.cpp">
@@ -70,7 +70,7 @@
       <Filter>Gameplay\GameConfig</Filter>
     </ClCompile>
     <ClCompile Include="Player.cpp">
-      <Filter>Gameplay\PlayerSystems</Filter>
+      <Filter>Gameplay\EntitySystem</Filter>
     </ClCompile>
     <ClCompile Include="Block.cpp">
       <Filter>Gameplay\VoxelProperties</Filter>
@@ -106,7 +106,7 @@
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClCompile>
     <ClCompile Include="InventorySystem.cpp">
-      <Filter>Gameplay\PlayerSystems</Filter>
+      <Filter>Gameplay\EntitySystem</Filter>
     </ClCompile>
     <ClCompile Include="ChunkGenerationJob.cpp">
       <Filter>Gameplay\GameRelatedJobs</Filter>
@@ -148,7 +148,7 @@
       <Filter>EditorSystem\Systems</Filter>
     </ClCompile>
     <ClCompile Include="Entity.cpp">
-      <Filter>Gameplay\PlayerSystems</Filter>
+      <Filter>Gameplay\EntitySystem</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -165,7 +165,7 @@
       <Filter>Gameplay\GameConfig</Filter>
     </ClInclude>
     <ClInclude Include="Player.hpp">
-      <Filter>Gameplay\PlayerSystems</Filter>
+      <Filter>Gameplay\EntitySystem</Filter>
     </ClInclude>
     <ClInclude Include="Block.hpp">
       <Filter>Gameplay\VoxelProperties</Filter>
@@ -201,7 +201,7 @@
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClInclude>
     <ClInclude Include="InventorySystem.hpp">
-      <Filter>Gameplay\PlayerSystems</Filter>
+      <Filter>Gameplay\EntitySystem</Filter>
     </ClInclude>
     <ClInclude Include="ChunkGenerationJob.hpp">
       <Filter>Gameplay\GameRelatedJobs</Filter>
@@ -246,7 +246,7 @@
       <Filter>EditorSystem\Systems</Filter>
     </ClInclude>
     <ClInclude Include="Entity.hpp">
-      <Filter>Gameplay\PlayerSystems</Filter>
+      <Filter>Gameplay\EntitySystem</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
