@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Game/BlockSelection.hpp"
+#include "Game/BlockMetadata.hpp"
 
 #include "Engine/Core/EventSystem.hpp"
 #include "Engine/Math/AABB3.hpp"
@@ -51,6 +52,9 @@ public:
 	IntVec3					GetSelectionMins() const;
 	IntVec3					GetSelectionMaxs() const;
 
+	IntVec3					GetPositionOne() const;
+	IntVec3					GetPositionTwo() const;
+
 	// Selection Point Helper Functions
 	IntVec3					GetSelectionPoint(SelectionPoint point) const;
 	void					SetSelectionPoint(SelectionPoint point, IntVec3 const& newPosition);
@@ -78,18 +82,19 @@ public:
 	void					DisplaySelectionBoxContents() const;
 
 	// On Command Functions
-	void				OnCommand_move(IntVec3 const& moveOffsetCoords);
+	void					OnCommand_move(IntVec3 const& moveOffsetCoords);
 	void					OnCommand_pos1(EventArgs& args);
 	void					OnCommand_pos2(EventArgs& args);
 	void					OnCommand_clearpos();
 	void					OnCommand_selectioninfo();
-	void					OnCommand_localrotate(EventArgs& args);
+	void					OnCommand_rotateaxis(EventArgs& args);
+	void OnCommand_rotateface(EventArgs& args);
 	void					OnCommand_replace(EventArgs& args);
 	void					OnCommand_set(EventArgs& args);
 	void					OnCommand_setbiome(EventArgs& args);
 
 	// Rotation Helper Functions
-	void					LocalRotateFace(unsigned char faceToRotate, int rotationDegrees);
+	void					ApplySelectionRotation(bool setAxis, BlockAxis axis, char face, int rotationDegrees);
 
 	// Selection Debug Info
 	void					PrintVoxelVolumeSelection();
@@ -116,12 +121,13 @@ public:
 	void					RequestSelectionExtraction();
 
 public:
-	static bool			Command_move(EventArgs& args);
+	static bool				Command_move(EventArgs& args);
 	static bool				Command_pos1(EventArgs& args);
 	static bool				Command_pos2(EventArgs& args);
 	static bool				Command_clearpos(EventArgs& args);
 	static bool				Command_selectioninfo(EventArgs& args);
-	static bool				Command_localrotate(EventArgs& args);
+	static bool				Command_rotateaxis(EventArgs& args);
+	static bool				Command_rotateface(EventArgs& args);
 	static bool				Command_replace(EventArgs& args);
 	static bool				Command_set(EventArgs& args);
 	static bool				Command_setbiome(EventArgs& args);

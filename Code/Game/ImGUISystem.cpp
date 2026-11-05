@@ -153,9 +153,9 @@ void ImGUISystem::Update_ImGuiStyle()
 	style.Colors[ImGuiCol_Header]			= ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
 	style.Colors[ImGuiCol_HeaderHovered]	= ConvertRgba8ToVec4(Rgba8(125, 125, 255, 255));
 	style.Colors[ImGuiCol_HeaderActive]		= ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
-	style.Colors[ImGuiCol_Button]	= ConvertRgba8ToVec4(Rgba8(50, 50, 75, 255));
-	style.Colors[ImGuiCol_ButtonHovered] = ConvertRgba8ToVec4(Rgba8(100, 100, 150, 255));
-	style.Colors[ImGuiCol_ButtonActive] = ConvertRgba8ToVec4(Rgba8(75, 75, 130, 255));
+	style.Colors[ImGuiCol_Button]			= ConvertRgba8ToVec4(Rgba8(50, 50, 75, 255));
+	style.Colors[ImGuiCol_ButtonHovered]	= ConvertRgba8ToVec4(Rgba8(100, 100, 150, 255));
+	style.Colors[ImGuiCol_ButtonActive]		= ConvertRgba8ToVec4(Rgba8(75, 75, 130, 255));
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -196,8 +196,11 @@ void ImGUISystem::Update_EditorUI()
 
 	Update_ImGUI_WorldGenerationSettings();
 	Update_ImGui_Rulesets();
+
 	Update_ImGUI_BrushSettingsInfo();
 	Update_BrushPainting();
+
+	Update_ImGUI_SelectionSettingsInfo();
 }
 
 //-------------------------------------------------------------------------
@@ -1245,15 +1248,16 @@ void ImGUISystem::Update_ImGUI_BrushSettingsIcon()
 	ToggleImGUIIconSettingsOff();
 	m_canShowBrushSettings = true;
 
-	BrushSettings const& settings = m_owner->m_editorSystem->m_brushSystem->GetSettings();
-	m_brushShape = settings.m_brushShape == CYLINDER ? 1 : (settings.m_brushShape == CUBE ? 2 : 0);
-	m_brushOperation = static_cast<int>(settings.m_brushOperation);
-	m_brushRadius = settings.m_radius > 0 ? settings.m_radius : 3;
-	m_brushHeight = settings.m_height > 0 ? settings.m_height : 5;
-	m_cubeBrushSize[0] = settings.m_sizeX > 0 ? settings.m_sizeX : 5;
-	m_cubeBrushSize[1] = settings.m_sizeY > 0 ? settings.m_sizeY : 5;
-	m_cubeBrushSize[2] = settings.m_sizeZ > 0 ? settings.m_sizeZ : 5;
-	m_isBrushHollow = settings.m_isHollow;
+	BrushSettings const& settings	= m_owner->m_editorSystem->m_brushSystem->GetSettings();
+	m_brushShape					= settings.m_brushShape == CYLINDER ? 1 : (settings.m_brushShape == CUBE ? 2 : 0);
+	m_brushOperation				= static_cast<int>(settings.m_brushOperation);
+	m_brushRadius					= settings.m_radius > 0 ? settings.m_radius : 3;
+	m_brushHeight					= settings.m_height > 0 ? settings.m_height : 5;
+	m_cubeBrushSize[0]				= settings.m_sizeX > 0 ? settings.m_sizeX : 5;
+	m_cubeBrushSize[1]				= settings.m_sizeY > 0 ? settings.m_sizeY : 5;
+	m_cubeBrushSize[2]				= settings.m_sizeZ > 0 ? settings.m_sizeZ : 5;
+	m_isBrushHollow					= settings.m_isHollow;
+	
 	std::string palette;
 	for (BlockState const& state : settings.m_brushPalette)
 	{
@@ -1277,8 +1281,11 @@ void ImGUISystem::Update_ImGUI_BrushSettingsIcon()
 void ImGUISystem::Update_ImGUI_SelectionSettingsIcon()
 {
 	// Validation Check
-	if (!m_owner->m_editorSystem)					return;
-	if (!m_owner->m_editorSystem->m_brushSystem)	return;
+	if (!m_owner->m_editorSystem)						return;
+	if (!m_owner->m_editorSystem->m_selectionManager)	return;
+
+	Player* player = m_owner->m_player;
+	if (!player)		return;
 
 	// Only display one icon setting at a time
 	ToggleImGUIIconSettingsOff();
@@ -1403,14 +1410,30 @@ void ImGUISystem::Update_ImGUI_BrushSettingsInfo()
 //-------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_SelectionSettingsInfo()
 {
-	if (!m_canShowSelectionSettings)					return;
+	// Validation Check
 	if (!m_owner->m_editorSystem)						return;
-	if (!m_owner->m_editorSystem->m_selectionManager)	return;
 
-	ImGui::Begin("Selection Settings");
+	SelectionManager* selectionManager = m_owner->m_editorSystem->m_selectionManager;
+	if (!selectionManager)	return;
+
+	Player* player = m_owner->m_player;
+	if (!player)		return;
+
+	if (!m_canShowSelectionSettings)		return;
+
+	IntVec3 positionOne = selectionManager->GetPositionOne();
+	IntVec3 positionTwo = selectionManager->GetPositionTwo();
+	std::string positionOneText = Stringf("Positon 1: (%i, %i, %i)", positionOne.x, positionOne.y, positionOne.z);
+	std::string positionTwoText = Stringf("Positon 2: (%i, %i, %i)", positionTwo.x, positionTwo.y, positionTwo.z);
+
+
+	ImGui::Begin("Selection Settings", &m_canShowSelectionSettings);
 	
-	ImGui::Text("");
-	
+	ImGui::Separator();
+	ImGui::Text("Selection Info");
+	ImGui::Text(positionOneText.c_str());
+	ImGui::Text(positionTwoText.c_str());
+	  
 	ImGui::End();
 }
 
@@ -1466,12 +1489,12 @@ void ImGUISystem::Update_BrushPainting()
 	bool isWorldViewportHovered		= TryGetBrushViewport(viewport);
 	bool isConsoleOpen				= g_engine->m_console->IsOpen();
 	bool isInventoryOpen			= player->m_inventorySystem && player->m_inventorySystem->IsOpen();
-	bool isMovingCamera = g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON);
-	bool isEscapePressed = g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC);
+	bool isMovingCamera				= g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON);
+	bool isEscapePressed			= g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC);
 
-	bool canPaint = isWorldViewportHovered && !isConsoleOpen && !isInventoryOpen && !isMovingCamera;
-	bool isPaintHeld = g_engine->m_input->IsKeyDown(KEYCODE_LEFT_MOUSE_BUTTON);
-	bool isPaintPressed = g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON);
+	bool canPaint					= isWorldViewportHovered && !isConsoleOpen && !isInventoryOpen && !isMovingCamera;
+	bool isPaintHeld				= g_engine->m_input->IsKeyDown(KEYCODE_LEFT_MOUSE_BUTTON);
+	bool isPaintPressed				= g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON);
 
 	// Convert the mouse position into a world-space ray.
 	BlockRaycastResult blockHitResult;

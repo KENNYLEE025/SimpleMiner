@@ -83,7 +83,7 @@ void Player::InitializeInventorySystem()
 
 //-------------------------------------------------------------------------
 void Player::Update(float deltaSeconds)
-{
+{	
 	BrushSystem* brush = m_game->m_editorSystem ? m_game->m_editorSystem->m_brushSystem : nullptr;
 	bool isBrushEnabled = brush && brush->IsEnabled();
 	if (isBrushEnabled && m_playerMode != BRUSH_MODE)
@@ -217,6 +217,7 @@ void Player::Render() const
 {
 	Render_LookAtBlock_Outline();
 	Render_BrushPreview();
+	Render_DebugHitbox();
 }
 
 //-------------------------------------------------------------------------
@@ -982,8 +983,8 @@ void Player::Render_BrushPreview() const
 	}
 	if (changes->empty())	return;
 
-	// Sample the change list to draw at most 256 block outlines.
-	constexpr size_t MAX_PREVIEW_BLOCKS = 256;
+	// Sample the change list to draw at most 1024 block outlines.
+	constexpr size_t MAX_PREVIEW_BLOCKS = 1024;
 	size_t stride = (changes->size() + MAX_PREVIEW_BLOCKS - 1) / MAX_PREVIEW_BLOCKS;
 
 	std::vector<Vertex> verts;
@@ -1017,4 +1018,20 @@ void Player::Render_BrushPreview() const
 	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::WIREFRAME_CULL_BACK);
 	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
 	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_NONE);
+}
+
+//-------------------------------------------------------------------------
+void Player::Render_DebugHitbox() const
+{
+	Vec3 hitboxMins = Vec3(m_position.x - 0.3f, m_position.y - 0.3f, m_position.z - 1.65f);
+	Vec3 hitboxMaxs = Vec3(m_position.x + 0.3f, m_position.y + 0.3f, m_position.z + 0.15f);
+	AABB3 playerBox = AABB3(hitboxMins, hitboxMaxs);
+
+	std::vector<Vertex> hitboxVerts;
+	AddVertsForAABB3D(hitboxVerts, playerBox);
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::WIREFRAME_CULL_NONE);
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->DrawVertexArray((int)hitboxVerts.size(), hitboxVerts.data());
+	
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
 }

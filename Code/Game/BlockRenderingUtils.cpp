@@ -1,14 +1,151 @@
 #include "Game/BlockRenderingUtils.hpp"
 
 #include "Game/Block.hpp"
+#include "Game/BlockRotationUtils.hpp"
 #include "Game/BlockMetadata.hpp"
 #include "Game/World.hpp"
 #include "Engine/Core/VertexUtils.hpp"
 #include "Engine/Math/MathUtils.hpp"
 
 //------------------------------------------------------------------------------------------------------------------------
-namespace BlockRenderUtils
+namespace BlockRenderingUtils
 {
+	//--------------------------------------------------------------------------------------------------------------------
+	void CalculateOrientedFaceUVs(int face, BlockAxis axis, AABB2 const& northTextureUVBox, AABB2 const& eastTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, BlockFaceRotation rotation, Vec2& out_bottomLeft, Vec2& out_bottomRight, Vec2& out_topRight, Vec2& out_topLeft)
+	{
+		if (face < 0 || face >= NUM_BLOCK_RENDER_FACES) return;
+
+		int sourceFace = face;
+		int axisQuarterTurns = 0;
+
+		// Determine which original texture faces this world direction.
+		switch (axis)
+		{
+			case BLOCK_AXIS_X:
+			{
+				switch (face)
+				{
+					case BLOCK_RENDER_FACE_NORTH:
+						sourceFace = BLOCK_RENDER_FACE_NORTH;
+						axisQuarterTurns = 3;
+						break;
+
+					case BLOCK_RENDER_FACE_EAST:
+						sourceFace = BLOCK_RENDER_FACE_TOP;
+						axisQuarterTurns = 1;
+						break;
+
+					case BLOCK_RENDER_FACE_SOUTH:
+						sourceFace = BLOCK_RENDER_FACE_SOUTH;
+						axisQuarterTurns = 1;
+						break;
+
+					case BLOCK_RENDER_FACE_WEST:
+						sourceFace = BLOCK_RENDER_FACE_BOTTOM;
+						axisQuarterTurns = 2;
+						break;
+
+					case BLOCK_RENDER_FACE_TOP:
+						sourceFace = BLOCK_RENDER_FACE_WEST;
+						axisQuarterTurns = 1;
+						break;
+
+					case BLOCK_RENDER_FACE_BOTTOM:
+						sourceFace = BLOCK_RENDER_FACE_EAST;
+						break;
+				}
+				break;
+			}
+
+			case BLOCK_AXIS_Y:
+			{
+				switch (face)
+				{
+					case BLOCK_RENDER_FACE_NORTH:
+						sourceFace = BLOCK_RENDER_FACE_TOP;
+						axisQuarterTurns = 2;
+						break;
+
+					case BLOCK_RENDER_FACE_EAST:
+						sourceFace = BLOCK_RENDER_FACE_EAST;
+						axisQuarterTurns = 1;
+						break;
+
+					case BLOCK_RENDER_FACE_SOUTH:
+						sourceFace = BLOCK_RENDER_FACE_BOTTOM;
+						axisQuarterTurns = 1;
+						break;
+
+					case BLOCK_RENDER_FACE_WEST:
+						sourceFace = BLOCK_RENDER_FACE_WEST;
+						axisQuarterTurns = 3;
+						break;
+
+					case BLOCK_RENDER_FACE_TOP:
+						sourceFace = BLOCK_RENDER_FACE_SOUTH;
+						break;
+
+					case BLOCK_RENDER_FACE_BOTTOM:
+						sourceFace = BLOCK_RENDER_FACE_NORTH;
+						axisQuarterTurns = 1;
+						break;
+				}
+				break;
+			}
+
+			default:
+				break; // Z, or an unknown axis, uses the upright mapping.
+		}
+
+		AABB2 textureUVBox;
+
+		switch (sourceFace)
+		{
+			case BLOCK_RENDER_FACE_NORTH:
+				textureUVBox = northTextureUVBox;
+				break;
+
+			case BLOCK_RENDER_FACE_EAST:
+				textureUVBox = eastTextureUVBox;
+				break;
+
+			case BLOCK_RENDER_FACE_SOUTH:
+				textureUVBox = southTextureUVBox;
+				break;
+
+			case BLOCK_RENDER_FACE_WEST:
+				textureUVBox = westTextureUVBox;
+				break;
+
+			case BLOCK_RENDER_FACE_TOP:
+				textureUVBox = topTextureUVBox;
+				break;
+
+			case BLOCK_RENDER_FACE_BOTTOM:
+				textureUVBox = bottomTextureUVBox;
+				break;
+
+			default:
+				return;
+		}
+
+		Vec2 const corners[4] =
+		{
+			Vec2(textureUVBox.m_mins.x, textureUVBox.m_mins.y), // Bottom left
+			Vec2(textureUVBox.m_maxs.x, textureUVBox.m_mins.y), // Bottom right
+			Vec2(textureUVBox.m_maxs.x, textureUVBox.m_maxs.y), // Top right
+			Vec2(textureUVBox.m_mins.x, textureUVBox.m_maxs.y)  // Top left
+		};
+
+		int faceQuarterTurns = BlockRotationUtils::GetQuarterTurns(rotation);
+		int firstCorner = (axisQuarterTurns + faceQuarterTurns) % 4;
+
+		out_bottomLeft = corners[firstCorner];
+		out_bottomRight = corners[(firstCorner + 1) % 4];
+		out_topRight = corners[(firstCorner + 2) % 4];
+		out_topLeft = corners[(firstCorner + 3) % 4];
+	}
+
 	//--------------------------------------------------------------------------------------------------------------------
 	IntVec2 GetBiomeColormapCoords(float temperature, float downfall)
 	{
@@ -48,7 +185,7 @@ namespace BlockRenderUtils
 			case BiomeType::SAVANNA_PLATEAU:
 				return 0.f;
 
-			// Downfall: 0.3
+				// Downfall: 0.3
 			case BiomeType::SNOWY_BEACH:
 			case BiomeType::STONY_SHORE:
 			case BiomeType::STONY_PEAKS:
@@ -57,7 +194,7 @@ namespace BlockRenderUtils
 			case BiomeType::WINDSWEPT_GRAVELLY_HILLS:
 				return 0.3f;
 
-			// Downfall: 0.4
+				// Downfall: 0.4
 			case BiomeType::PLAINS:
 			case BiomeType::SUNFLOWER_PLAINS:
 			case BiomeType::SNOWY_TAIGA:
@@ -66,7 +203,7 @@ namespace BlockRenderUtils
 			case BiomeType::DEEP_DARK:
 				return 0.4f;
 
-			// Downfall: 0.5
+				// Downfall: 0.5
 			case BiomeType::OCEAN:
 			case BiomeType::COLD_OCEAN:
 			case BiomeType::LUKEWARM_OCEAN:
@@ -83,12 +220,12 @@ namespace BlockRenderUtils
 			case BiomeType::LUSH_CAVES:
 				return 0.5f;
 
-			// Downfall: 0.6
+				// Downfall: 0.6
 			case BiomeType::BIRCH_FOREST:
 			case BiomeType::OLD_GROWTH_BIRCH_FOREST:
 				return 0.6f;
 
-			// Downfall: 0.8
+				// Downfall: 0.8
 			case BiomeType::FOREST:
 			case BiomeType::FLOWER_FOREST:
 			case BiomeType::DARK_FOREST:
@@ -102,7 +239,7 @@ namespace BlockRenderUtils
 			case BiomeType::SPARSE_JUNGLE:
 				return 0.8f;
 
-			// Downfall: 0.9
+				// Downfall: 0.9
 			case BiomeType::JUNGLE:
 			case BiomeType::BAMBOO_JUNGLE:
 			case BiomeType::SWAMP:
@@ -112,11 +249,11 @@ namespace BlockRenderUtils
 			case BiomeType::FROZEN_PEAKS:
 				return 0.9f;
 
-			// Downfall: 1.0
+				// Downfall: 1.0
 			case BiomeType::MUSHROOM_FIELDS:
 				return 1.f;
 
-			// Default Downfall: 0.5
+				// Default Downfall: 0.5
 			case BiomeType::UNKNOWN:
 			case BiomeType::NUM_BIOME_TYPES:
 			default:
@@ -135,46 +272,46 @@ namespace BlockRenderUtils
 			case BiomeType::FROZEN_PEAKS:
 				return -0.7f;
 
-			// Temperature: -0.5
+				// Temperature: -0.5
 			case BiomeType::SNOWY_TAIGA:
 				return -0.5f;
 
-			// Temperature: -0.3
+				// Temperature: -0.3
 			case BiomeType::SNOWY_SLOPES:
 				return -0.3f;
 
-			// Temperature: -0.2
+				// Temperature: -0.2
 			case BiomeType::GROVE:
 				return -0.2f;
 
-			// Temperature: 0.0
+				// Temperature: 0.0
 			case BiomeType::FROZEN_OCEAN:
 			case BiomeType::FROZEN_RIVER:
 			case BiomeType::SNOWY_PLAINS:
 			case BiomeType::ICE_SPIKES:
 				return 0.f;
 
-			// Temperature: 0.05
+				// Temperature: 0.05
 			case BiomeType::SNOWY_BEACH:
 				return 0.05f;
 
-			// Temperature: 0.2
+				// Temperature: 0.2
 			case BiomeType::STONY_SHORE:
 			case BiomeType::WINDSWEPT_HILLS:
 			case BiomeType::WINDSWEPT_FOREST:
 			case BiomeType::WINDSWEPT_GRAVELLY_HILLS:
 				return 0.2f;
 
-			// Temperature: 0.25
+				// Temperature: 0.25
 			case BiomeType::TAIGA:
 				return 0.25f;
 
-			// Temperature: 0.3
+				// Temperature: 0.3
 			case BiomeType::OLD_GROWTH_PINE_TAIGA:
 			case BiomeType::OLD_GROWTH_SPRUCE_TAIGA:
 				return 0.3f;
 
-			// Temperature: 0.5
+				// Temperature: 0.5
 			case BiomeType::OCEAN:
 			case BiomeType::COLD_OCEAN:
 			case BiomeType::LUKEWARM_OCEAN:
@@ -189,19 +326,19 @@ namespace BlockRenderUtils
 			case BiomeType::LUSH_CAVES:
 				return 0.5f;
 
-			// Temperature: 0.6
+				// Temperature: 0.6
 			case BiomeType::BIRCH_FOREST:
 			case BiomeType::OLD_GROWTH_BIRCH_FOREST:
 				return 0.6f;
 
-			// Temperature: 0.7
+				// Temperature: 0.7
 			case BiomeType::FOREST:
 			case BiomeType::FLOWER_FOREST:
 			case BiomeType::DARK_FOREST:
 			case BiomeType::PALE_GARDEN:
 				return 0.7f;
 
-			// Temperature: 0.8
+				// Temperature: 0.8
 			case BiomeType::PLAINS:
 			case BiomeType::SUNFLOWER_PLAINS:
 			case BiomeType::SWAMP:
@@ -211,29 +348,29 @@ namespace BlockRenderUtils
 			case BiomeType::DEEP_DARK:
 				return 0.8f;
 
-			// Temperature: 0.9
+				// Temperature: 0.9
 			case BiomeType::MUSHROOM_FIELDS:
 				return 0.9f;
 
-			// Temperature: 0.95
+				// Temperature: 0.95
 			case BiomeType::JUNGLE:
 			case BiomeType::SPARSE_JUNGLE:
 			case BiomeType::BAMBOO_JUNGLE:
 				return 0.95f;
 
-			// Temperature: 1.0
+				// Temperature: 1.0
 			case BiomeType::STONY_PEAKS:
 				return 1.f;
 
-			// Temperature: 1.2
+				// Temperature: 1.2
 			case BiomeType::SAVANNA:
 				return 1.2f;
 
-			// Temperature: 1.0
+				// Temperature: 1.0
 			case BiomeType::SAVANNA_PLATEAU:
 				return 1.f;
 
-			// Temperature: 2.0
+				// Temperature: 2.0
 			case BiomeType::DESERT:
 			case BiomeType::BADLANDS:
 			case BiomeType::WOODED_BADLANDS:
@@ -241,7 +378,7 @@ namespace BlockRenderUtils
 			case BiomeType::WINDSWEPT_SAVANNA:
 				return 2.f;
 
-			// Default Temperature: 0.5
+				// Default Temperature: 0.5
 			case BiomeType::UNKNOWN:
 			case BiomeType::NUM_BIOME_TYPES:
 			default:
@@ -337,11 +474,11 @@ namespace BlockRenderUtils
 	void ResolveBlockTints(World const& world, Block const& block, BiomeType biomeType, BlockMetadata const* blockMetadata, Rgba8& baseTint, Rgba8& topTint, Rgba8& grassTint)
 	{
 		if (biomeType == BiomeType::UNKNOWN) biomeType = BiomeType::PLAINS;
-		
+
 		// Block Tint
-		baseTint	= Rgba8::WHITE;
-		grassTint	= Rgba8::WHITE;
-		topTint		= Rgba8::WHITE;
+		baseTint = Rgba8::WHITE;
+		grassTint = Rgba8::WHITE;
+		topTint = Rgba8::WHITE;
 
 		/// Resolve automatic biome tint
 		if (block.m_blockID == GRASS_BLOCK)
@@ -381,7 +518,7 @@ namespace BlockRenderUtils
 	}
 
 	//--------------------------------------------------------------------------------------------------------------------
-	void AddBlockFaces(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, Rgba8 const& baseTint, Rgba8 const& topTint)
+	void AddBlockFaces(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, Rgba8 const& baseTint, Rgba8 const& topTint, BlockMetadata const* blockMetadata)
 	{
 		//             D O-----------O H
 		//              /|          /|
@@ -402,41 +539,86 @@ namespace BlockRenderUtils
 		Vec3 G = Vec3(block.m_maxs.x, block.m_maxs.y, block.m_mins.z);
 		Vec3 H = Vec3(block.m_maxs.x, block.m_maxs.y, block.m_maxs.z);
 
-		// Top UVs
-		Vec2 topTexturesBottomLeft = Vec2(topTextureUVBox.m_mins.x, topTextureUVBox.m_mins.y);
-		Vec2 topTexturesBottomRight = Vec2(topTextureUVBox.m_maxs.x, topTextureUVBox.m_mins.y);
-		Vec2 topTexturesTopLeft = Vec2(topTextureUVBox.m_mins.x, topTextureUVBox.m_maxs.y);
-		Vec2 topTexturesTopRight = Vec2(topTextureUVBox.m_maxs.x, topTextureUVBox.m_maxs.y);
+		BlockMetadata const defaultMetadata;
+		BlockMetadata const& orientation = blockMetadata ? *blockMetadata : defaultMetadata;
 
-		// Bottom UVs
-		Vec2 bottomTexturesBottomLeft = Vec2(bottomTextureUVBox.m_mins.x, bottomTextureUVBox.m_mins.y);
-		Vec2 bottomTexturesBottomRight = Vec2(bottomTextureUVBox.m_maxs.x, bottomTextureUVBox.m_mins.y);
-		Vec2 bottomTexturesTopLeft = Vec2(bottomTextureUVBox.m_mins.x, bottomTextureUVBox.m_maxs.y);
-		Vec2 bottomTexturesTopRight = Vec2(bottomTextureUVBox.m_maxs.x, bottomTextureUVBox.m_maxs.y);
+		// North face UVs
+		Vec2 northTexturesBottomLeft;
+		Vec2 northTexturesBottomRight;
+		Vec2 northTexturesTopRight;
+		Vec2 northTexturesTopLeft;
+		CalculateOrientedFaceUVs(
+			BLOCK_RENDER_FACE_NORTH, orientation.m_axis,
+			northTextureUVBox, eastTextureUVBox, southTextureUVBox,
+			westTextureUVBox, topTextureUVBox, bottomTextureUVBox,
+			orientation.m_localNorthRotation,
+			northTexturesBottomLeft, northTexturesBottomRight,
+			northTexturesTopRight, northTexturesTopLeft);
 
-		// North UVs
-		Vec2 northTexturesBottomLeft = Vec2(northTextureUVBox.m_mins.x, northTextureUVBox.m_mins.y);
-		Vec2 northTexturesBottomRight = Vec2(northTextureUVBox.m_maxs.x, northTextureUVBox.m_mins.y);
-		Vec2 northTexturesTopLeft = Vec2(northTextureUVBox.m_mins.x, northTextureUVBox.m_maxs.y);
-		Vec2 northTexturesTopRight = Vec2(northTextureUVBox.m_maxs.x, northTextureUVBox.m_maxs.y);
+		// East face UVs
+		Vec2 eastTexturesBottomLeft;
+		Vec2 eastTexturesBottomRight;
+		Vec2 eastTexturesTopRight;
+		Vec2 eastTexturesTopLeft;
+		CalculateOrientedFaceUVs(
+			BLOCK_RENDER_FACE_EAST, orientation.m_axis,
+			northTextureUVBox, eastTextureUVBox, southTextureUVBox,
+			westTextureUVBox, topTextureUVBox, bottomTextureUVBox,
+			orientation.m_localEastRotation,
+			eastTexturesBottomLeft, eastTexturesBottomRight,
+			eastTexturesTopRight, eastTexturesTopLeft);
 
-		// South UVs
-		Vec2 southTexturesBottomLeft = Vec2(southTextureUVBox.m_mins.x, southTextureUVBox.m_mins.y);
-		Vec2 southTexturesBottomRight = Vec2(southTextureUVBox.m_maxs.x, southTextureUVBox.m_mins.y);
-		Vec2 southTexturesTopLeft = Vec2(southTextureUVBox.m_mins.x, southTextureUVBox.m_maxs.y);
-		Vec2 southTexturesTopRight = Vec2(southTextureUVBox.m_maxs.x, southTextureUVBox.m_maxs.y);
+		// South face UVs
+		Vec2 southTexturesBottomLeft;
+		Vec2 southTexturesBottomRight;
+		Vec2 southTexturesTopRight;
+		Vec2 southTexturesTopLeft;
+		CalculateOrientedFaceUVs(
+			BLOCK_RENDER_FACE_SOUTH, orientation.m_axis,
+			northTextureUVBox, eastTextureUVBox, southTextureUVBox,
+			westTextureUVBox, topTextureUVBox, bottomTextureUVBox,
+			orientation.m_localSouthRotation,
+			southTexturesBottomLeft, southTexturesBottomRight,
+			southTexturesTopRight, southTexturesTopLeft);
 
-		// West UVs
-		Vec2 westTexturesBottomLeft = Vec2(westTextureUVBox.m_mins.x, westTextureUVBox.m_mins.y);
-		Vec2 westTexturesBottomRight = Vec2(westTextureUVBox.m_maxs.x, westTextureUVBox.m_mins.y);
-		Vec2 westTexturesTopLeft = Vec2(westTextureUVBox.m_mins.x, westTextureUVBox.m_maxs.y);
-		Vec2 westTexturesTopRight = Vec2(westTextureUVBox.m_maxs.x, westTextureUVBox.m_maxs.y);
+		// West face UVs
+		Vec2 westTexturesBottomLeft;
+		Vec2 westTexturesBottomRight;
+		Vec2 westTexturesTopRight;
+		Vec2 westTexturesTopLeft;
+		CalculateOrientedFaceUVs(
+			BLOCK_RENDER_FACE_WEST, orientation.m_axis,
+			northTextureUVBox, eastTextureUVBox, southTextureUVBox,
+			westTextureUVBox, topTextureUVBox, bottomTextureUVBox,
+			orientation.m_localWestRotation,
+			westTexturesBottomLeft, westTexturesBottomRight,
+			westTexturesTopRight, westTexturesTopLeft);
 
-		// East UVs
-		Vec2 eastTexturesBottomLeft = Vec2(eastTextureUVBox.m_mins.x, eastTextureUVBox.m_mins.y);
-		Vec2 eastTexturesBottomRight = Vec2(eastTextureUVBox.m_maxs.x, eastTextureUVBox.m_mins.y);
-		Vec2 eastTexturesTopLeft = Vec2(eastTextureUVBox.m_mins.x, eastTextureUVBox.m_maxs.y);
-		Vec2 eastTexturesTopRight = Vec2(eastTextureUVBox.m_maxs.x, eastTextureUVBox.m_maxs.y);
+		// Top face UVs
+		Vec2 topTexturesBottomLeft;
+		Vec2 topTexturesBottomRight;
+		Vec2 topTexturesTopRight;
+		Vec2 topTexturesTopLeft;
+		CalculateOrientedFaceUVs(
+			BLOCK_RENDER_FACE_TOP, orientation.m_axis,
+			northTextureUVBox, eastTextureUVBox, southTextureUVBox,
+			westTextureUVBox, topTextureUVBox, bottomTextureUVBox,
+			orientation.m_localTopRotation,
+			topTexturesBottomLeft, topTexturesBottomRight,
+			topTexturesTopRight, topTexturesTopLeft);
+
+		// Bottom face UVs
+		Vec2 bottomTexturesBottomLeft;
+		Vec2 bottomTexturesBottomRight;
+		Vec2 bottomTexturesTopRight;
+		Vec2 bottomTexturesTopLeft;
+		CalculateOrientedFaceUVs(
+			BLOCK_RENDER_FACE_BOTTOM, orientation.m_axis,
+			northTextureUVBox, eastTextureUVBox, southTextureUVBox,
+			westTextureUVBox, topTextureUVBox, bottomTextureUVBox,
+			orientation.m_localBottomRotation,
+			bottomTexturesBottomLeft, bottomTexturesBottomRight,
+			bottomTexturesTopRight, bottomTexturesTopLeft);
 
 		// Preserve Minecraft directional shading
 		Rgba8 topColor = Rgba8::WHITE;
@@ -472,7 +654,7 @@ namespace BlockRenderUtils
 	}
 
 	//--------------------------------------------------------------------------------------------------------------------
-	void AddGrassSideOverlayVerts(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, Rgba8 const& tint, IntVec2 const& spriteSheetDimensions)
+	void AddGrassSideOverlayVerts(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, Rgba8 const& tint, IntVec2 const& spriteSheetDimensions, BlockMetadata const* blockMetadata)
 	{
 		float const OVERLAY_OFFSET = 0.0001f;
 
@@ -484,10 +666,11 @@ namespace BlockRenderUtils
 		Vec2 textureMins = Vec2((float)grassSideOverlaySpriteCoords.x / (float)spriteSheetDimensionsX, (float)grassSideOverlaySpriteCoords.y / (float)spriteSheetDimensionsY);
 		Vec2 textureMaxs = Vec2((float)(grassSideOverlaySpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(grassSideOverlaySpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
 
-		Vec2 bottomLeft = Vec2(textureMins.x, textureMins.y);
-		Vec2 bottomRight = Vec2(textureMaxs.x, textureMins.y);
-		Vec2 topLeft = Vec2(textureMins.x, textureMaxs.y);
-		Vec2 topRight = Vec2(textureMaxs.x, textureMaxs.y);
+		AABB2 const overlayUVBox(textureMins, textureMaxs);
+		Vec2 bottomLeft;
+		Vec2 bottomRight;
+		Vec2 topRight;
+		Vec2 topLeft;
 
 		// Base geometry coordinates
 		float minX = block.m_mins.x;
@@ -508,6 +691,13 @@ namespace BlockRenderUtils
 		// West (-X)
 		if (canAddWestSide)
 		{
+			CalculateOrientedFaceUVs(
+				BLOCK_RENDER_FACE_WEST, BLOCK_AXIS_Z,
+				overlayUVBox, overlayUVBox, overlayUVBox,
+				overlayUVBox, overlayUVBox, overlayUVBox,
+				blockMetadata ? blockMetadata->m_localWestRotation : BLOCK_ROTATION_0,
+				bottomLeft, bottomRight, topRight, topLeft);
+
 			float xOverlay = minX - OVERLAY_OFFSET;
 
 			Vec3 C = Vec3(xOverlay, maxY, minZ);
@@ -521,6 +711,13 @@ namespace BlockRenderUtils
 		// East (+X)
 		if (canAddEastSide)
 		{
+			CalculateOrientedFaceUVs(
+				BLOCK_RENDER_FACE_EAST, BLOCK_AXIS_Z,
+				overlayUVBox, overlayUVBox, overlayUVBox,
+				overlayUVBox, overlayUVBox, overlayUVBox,
+				blockMetadata ? blockMetadata->m_localEastRotation : BLOCK_ROTATION_0,
+				bottomLeft, bottomRight, topRight, topLeft);
+
 			float xOverlay = maxX + OVERLAY_OFFSET;
 
 			Vec3 E = Vec3(xOverlay, minY, minZ);
@@ -534,6 +731,13 @@ namespace BlockRenderUtils
 		// South (-Y)
 		if (canAddSouthSide)
 		{
+			CalculateOrientedFaceUVs(
+				BLOCK_RENDER_FACE_SOUTH, BLOCK_AXIS_Z,
+				overlayUVBox, overlayUVBox, overlayUVBox,
+				overlayUVBox, overlayUVBox, overlayUVBox,
+				blockMetadata ? blockMetadata->m_localSouthRotation : BLOCK_ROTATION_0,
+				bottomLeft, bottomRight, topRight, topLeft);
+
 			float yOverlay = minY - OVERLAY_OFFSET;
 
 			Vec3 A = Vec3(minX, yOverlay, minZ);
@@ -547,6 +751,13 @@ namespace BlockRenderUtils
 		// North (+Y)
 		if (canAddNorthSide)
 		{
+			CalculateOrientedFaceUVs(
+				BLOCK_RENDER_FACE_NORTH, BLOCK_AXIS_Z,
+				overlayUVBox, overlayUVBox, overlayUVBox,
+				overlayUVBox, overlayUVBox, overlayUVBox,
+				blockMetadata ? blockMetadata->m_localNorthRotation : BLOCK_ROTATION_0,
+				bottomLeft, bottomRight, topRight, topLeft);
+
 			float yOverlay = maxY + OVERLAY_OFFSET;
 
 			Vec3 G = Vec3(maxX, yOverlay, minZ);

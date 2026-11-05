@@ -1,5 +1,9 @@
 #include "Game/SelectionManager.hpp"
 #include "Game/EditorSystem.hpp"
+#include "Game/BlockRotationUtils.hpp"
+#include "Game/BlockState.hpp"
+#include <string>
+#include <utility>
 
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
@@ -33,6 +37,8 @@ void SelectionManager::SubscribeEvents()
 	g_engine->m_events->SubscribeEventCallbackFunction("selectioninfo", Command_selectioninfo);
 	g_engine->m_events->SubscribeEventCallbackFunction("replace", Command_replace);
 	g_engine->m_events->SubscribeEventCallbackFunction("set", Command_set);
+	g_engine->m_events->SubscribeEventCallbackFunction("rotateaxis", Command_rotateaxis);
+	g_engine->m_events->SubscribeEventCallbackFunction("rotateface", Command_rotateface);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -193,7 +199,7 @@ void SelectionManager::SetSelectionPositionTwo(IntVec3 const& pos2)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::ClearSelection()
 {
-	++m_selectionRevision;
+	m_selectionRevision++;
 
 	// Clear Positions and Status Check for Positions
 	m_positionOne = IntVec3::ZERO;
@@ -446,6 +452,18 @@ IntVec3 SelectionManager::GetSelectionMaxs() const
 	maxs.y = GetMax(m_positionOne.y, m_positionTwo.y);
 	maxs.z = GetMax(m_positionOne.z, m_positionTwo.z);
 	return maxs;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+IntVec3 SelectionManager::GetPositionOne() const
+{
+	return m_positionOne;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+IntVec3 SelectionManager::GetPositionTwo() const
+{
+	return m_positionTwo;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -864,10 +882,84 @@ void SelectionManager::OnCommand_selectioninfo()
 
 
 //-----------------------------------------------------------------------------------------------
-void SelectionManager::OnCommand_localrotate(EventArgs& args)
+void SelectionManager::OnCommand_rotateaxis(EventArgs& args)
 {
-	UNUSED(args);
-	g_engine->m_console->AddLine("ERROR: localrotate is not implemented", DevConsole::COLOR_ERROR);
+	if (!args.HasKey("axis"))
+	{
+		g_engine->m_console->AddLine("Usage: rotateaxis axis=<x,y,z>", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	std::string axisText = ToLower(args.GetValue("axis", ""));
+	BlockAxis axis = BLOCK_AXIS_Z;
+	if (axisText == "x") axis = BLOCK_AXIS_X;
+	else if (axisText == "y") axis = BLOCK_AXIS_Y;
+	else if (axisText != "z")
+	{
+		g_engine->m_console->AddLine("ERROR: Axis must be x, y, or z", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	ApplySelectionRotation(true, axis, ' ', 0);
+}
+
+//-------------------------------------------------------------------------
+void SelectionManager::OnCommand_rotateface(EventArgs& args)
+{
+	if (!args.HasKey("face") || !args.HasKey("rotate"))
+	{
+		g_engine->m_console->AddLine("Usage: rotateface face=<north,east,south,west,top,bottom> rotate=90", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	std::string faceText = ToLower(args.GetValue("face", ""));
+	char face = ' ';
+	if (faceText == "north") face = 'n';
+	else if (faceText == "east") face = 'e';
+	else if (faceText == "south") face = 's';
+	else if (faceText == "west") face = 'w';
+	else if (faceText == "top") face = 't';
+	else if (faceText == "bottom") face = 'b';
+	else
+	{
+		g_engine->m_console->AddLine("ERROR: Invalid face; use north, east, south, west, top, or bottom", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	// Parse the whole value; integer GetValue can accept malformed numeric text.
+	std::string rotationText = args.GetValue("rotate", "");
+	size_t digitIndex = 0;
+	bool negative = false;
+	if (!rotationText.empty() && (rotationText[0] == '+' || rotationText[0] == '-'))
+	{
+		negative = rotationText[0] == '-';
+		digitIndex = 1;
+	}
+	if (digitIndex == rotationText.size())
+	{
+		g_engine->m_console->AddLine("ERROR: Rotation must be an integer multiple of 90 degrees", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	int rotationDegrees = 0;
+	for (; digitIndex < rotationText.size(); digitIndex++)
+	{
+		char digit = rotationText[digitIndex];
+		if (digit < '0' || digit > '9')
+		{
+			g_engine->m_console->AddLine("ERROR: Rotation must be an integer multiple of 90 degrees", DevConsole::COLOR_ERROR);
+			return;
+		}
+		rotationDegrees = (rotationDegrees * 10 + digit - '0') % 360;
+	}
+	if (negative) rotationDegrees = -rotationDegrees;
+	if (rotationDegrees % 90 != 0)
+	{
+		g_engine->m_console->AddLine("ERROR: Rotation must be a multiple of 90 degrees", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	ApplySelectionRotation(false, BLOCK_AXIS_Z, face, rotationDegrees);
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -1106,18 +1198,62 @@ void SelectionManager::OnCommand_setbiome(EventArgs& args)
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void SelectionManager::LocalRotateFace(unsigned char faceToRotate, int rotationDegrees)
+void SelectionManager::ApplySelectionRotation(bool setAxis, BlockAxis axis, char face, int rotationDegrees)
 {
-	UNUSED(rotationDegrees);
-	switch (faceToRotate)
+	if (!HasValidSelection())
 	{
-		case 'n': break;
-		case 'e': break;
-		case 's': break;
-		case 'w': break;
-		case 't': break;
-		case 'b': break;
+		g_engine->m_console->AddLine("ERROR: Make a selection first using pos1 and pos2", DevConsole::COLOR_ERROR);
+		return;
 	}
+	if (!m_owner || !m_owner->m_game || !m_owner->m_game->m_world || !m_owner->m_historyManager)
+	{
+		g_engine->m_console->AddLine("ERROR: World or HistoryManager is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	World* world = m_owner->m_game->m_world;
+	IntVec3 selectionMins = GetSelectionMins();
+	IntVec3 selectionMaxs = GetSelectionMaxs();
+	WorldEditTransactionStack transaction;
+	transaction.m_commandName = setAxis ? "rotateaxis" : "rotateface";
+
+	// Capture the full selection before executing any changes.
+	for (int z = selectionMins.z; z <= selectionMaxs.z; z++)
+	{
+		for (int y = selectionMins.y; y <= selectionMaxs.y; y++)
+		{
+			for (int x = selectionMins.x; x <= selectionMaxs.x; x++)
+			{
+				BlockHistoryChange change;
+				change.m_globalCoords = IntVec3(x, y, z);
+				if (!world->GetBlockState(change.m_globalCoords, change.m_beforeChange))
+				{
+					g_engine->m_console->AddLine("ERROR: Cannot rotate selection because an affected block is unavailable", DevConsole::COLOR_ERROR);
+					return;
+				}
+
+				change.m_afterChange = change.m_beforeChange;
+				bool changed = setAxis ? BlockRotationUtils::GetStatusForSetAxis(change.m_afterChange, axis) : BlockRotationUtils::GetRotateFaceStatus(change.m_afterChange, face, rotationDegrees);
+				if (!changed || AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange)) continue;
+				transaction.m_blockHistoryChanges.push_back(change);
+			}
+		}
+	}
+
+	int changedBlockCount = (int)transaction.m_blockHistoryChanges.size();
+	if (changedBlockCount == 0)
+	{
+		g_engine->m_console->AddLine("No blocks needed to be changed (air and unsupported axis changes are skipped)", DevConsole::COLOR_INFO_MINOR);
+		return;
+	}
+	if (!m_owner->m_historyManager->ExecuteTransaction(std::move(transaction)))
+	{
+		g_engine->m_console->AddLine("ERROR: Failed to execute rotation transaction", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	ExtractSelection();
+	g_engine->m_console->AddLine(Stringf("%s changed %i block(s)", setAxis ? "rotateaxis" : "rotateface", changedBlockCount), DevConsole::COLOR_INFO_MINOR);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1255,27 +1391,28 @@ bool SelectionManager::Command_selectioninfo(EventArgs& args)
 
 
 //-----------------------------------------------------------------------------------------------
-bool SelectionManager::Command_localrotate(EventArgs& args)
+bool SelectionManager::Command_rotateaxis(EventArgs& args)
 {
 	if (!g_selectionManager)
 	{
-		g_engine->m_console->AddLine("ERROR: g_selectionManager is not instantiated", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("ERROR: SelectionManager is not initialized", DevConsole::COLOR_ERROR);
 		return true;
 	}
 
-	if (!g_selectionManager->m_owner)
+	g_selectionManager->OnCommand_rotateaxis(args);
+	return true;
+}
+
+//-------------------------------------------------------------------------
+bool SelectionManager::Command_rotateface(EventArgs& args)
+{
+	if (!g_selectionManager)
 	{
-		g_engine->m_console->AddLine("ERROR: Editor System not found", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("ERROR: SelectionManager is not initialized", DevConsole::COLOR_ERROR);
 		return true;
 	}
 
-	if (!g_selectionManager->m_owner->m_game)
-	{
-		g_engine->m_console->AddLine("ERROR: Game not found", DevConsole::COLOR_ERROR);
-		return true;
-	}
-
-	g_selectionManager->OnCommand_localrotate(args);
+	g_selectionManager->OnCommand_rotateface(args);
 	return true;
 }
 
@@ -1507,4 +1644,6 @@ void SelectionManager::UnsubscribeEvents()
 	g_engine->m_events->UnSubscribeEventCallbackFunction("selectioninfo", Command_selectioninfo);
 	g_engine->m_events->UnSubscribeEventCallbackFunction("replace", Command_replace);
 	g_engine->m_events->UnSubscribeEventCallbackFunction("set", Command_set);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("rotateaxis", Command_rotateaxis);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("rotateface", Command_rotateface);
 }

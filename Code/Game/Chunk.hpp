@@ -59,7 +59,7 @@ constexpr int			BEDROCK_Z = 0;
 
 //---------------------------------------------------------------------------------------------------------------------------------
 // Chunk File Version Variables
-constexpr uint8_t		CHUNK_FILE_VERSION = 3;
+constexpr uint8_t		CHUNK_FILE_VERSION = 4;
 constexpr int			CHUNK_FILE_HEADER_SIZE = 8;
 
 //---------------------------------------------------------------------------------------------------------------------------------

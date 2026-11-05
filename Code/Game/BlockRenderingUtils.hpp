@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Game/BiomeType.hpp"
+#include "Game/BlockMetadata.hpp"
 #include "Engine/Core/Rgba8.hpp"
 #include "Engine/Core/Vertex.hpp"
 #include "Engine/Math/IntVec2.hpp"
@@ -14,23 +15,37 @@ class World;
 struct BlockMetadata;
 
 // Shared block appearance and CPU mesh functions.
-namespace BlockRenderUtils
+namespace BlockRenderingUtils
 {
+	enum BlockRenderFace
+	{
+		BLOCK_RENDER_FACE_NORTH,
+		BLOCK_RENDER_FACE_EAST,
+		BLOCK_RENDER_FACE_SOUTH,
+		BLOCK_RENDER_FACE_WEST,
+		BLOCK_RENDER_FACE_TOP,
+		BLOCK_RENDER_FACE_BOTTOM,
+
+		NUM_BLOCK_RENDER_FACES
+	};
+
+	void CalculateOrientedFaceUVs(int face, BlockAxis axis, AABB2 const& northTextureUVBox, AABB2 const& eastTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, BlockFaceRotation rotation, Vec2& out_bottomLeft, Vec2& out_bottomRight, Vec2& out_topRight, Vec2& out_topLeft);
+
 	// Lighting Colormap Helper Functions
 	IntVec2 GetBiomeColormapCoords(float temperature, float downfall);
 	IntVec2 GetFoliageColormapCoords(BiomeType biomeType);
 	Rgba8 GetFoliageColorFromBiome(World const& world, BiomeType biomeType);
 	Rgba8 GetFoliageColorFromBlock(World const& world, Block const& block, BiomeType biomeType);
 	Rgba8 GetGrassColorFromBiome(World const& world, BiomeType biomeType);
-	
+
 	// 
 	float GetDownfallValueFromBiome(BiomeType biomeType);
 	float GetTemperatureValueFromBiome(BiomeType biomeType);
 	void ResolveBlockTints(World const& world, Block const& block, BiomeType biomeType, BlockMetadata const* blockMetadata, Rgba8& baseTint, Rgba8& topTint, Rgba8& grassTint);
-	
+
 	// Verts Helper Functions
-	void AddBlockFaces(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, Rgba8 const& baseTint, Rgba8 const& topTint);
-	void AddGrassSideOverlayVerts(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, Rgba8 const& tint, IntVec2 const& spriteSheetDimensions);
+	void AddBlockFaces(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, Rgba8 const& baseTint, Rgba8 const& topTint, BlockMetadata const* blockMetadata = nullptr);
+	void AddGrassSideOverlayVerts(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, Rgba8 const& tint, IntVec2 const& spriteSheetDimensions, BlockMetadata const* blockMetadata = nullptr);
 
 	void ApplyBlockLighting(std::vector<VertexPCUTBN>& verts, size_t firstVertex, BlockIterator const& blockIterator, Rgba8 const& baseTint, Rgba8 const& topTint);
 	Vec3 GetFaceLight(BlockIterator const& neighborIterator, unsigned char faceShade, bool isAboveWorld = false);

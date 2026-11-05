@@ -568,14 +568,14 @@ void Chunk::AddVertsForBlocksPerChunk()
 		Vec2 westBlockTextureMaxs = Vec2((float)(westSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(westSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
 
 		size_t firstBlockVertex = m_vertexes.size();
-		AddBlocksForChunk_PerFace(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(northBlockTextureMins, northBlockTextureMaxs), AABB2(southBlockTextureMins, southBlockTextureMaxs), AABB2(westBlockTextureMins, westBlockTextureMaxs), AABB2(eastBlockTextureMins, eastBlockTextureMaxs), canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, baseTint, topTint);
-		BlockRenderUtils::ApplyBlockLighting(m_vertexes, firstBlockVertex, blockIterator, baseTint, topTint);
-		
+		BlockRenderingUtils::AddBlockFaces(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(northBlockTextureMins, northBlockTextureMaxs), AABB2(southBlockTextureMins, southBlockTextureMaxs), AABB2(westBlockTextureMins, westBlockTextureMaxs), AABB2(eastBlockTextureMins, eastBlockTextureMaxs), canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, baseTint, topTint, GetBlockMetadata(blockIndex));
+		BlockRenderingUtils::ApplyBlockLighting(m_vertexes, firstBlockVertex, blockIterator, baseTint, topTint);
+
 		if (block->m_blockID == GRASS_BLOCK)
 		{
 			size_t firstOverlayVertex = m_grassOverlayVertexes.size();
-			AddGrassSideOverlayVerts(m_grassOverlayVertexes, m_grassOverlayIndexes, AABB3(globalBlockMins, globalBlockMaxs), canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, grassTint);
-			BlockRenderUtils::ApplyBlockLighting(m_grassOverlayVertexes, firstOverlayVertex, blockIterator, grassTint, grassTint);
+			BlockRenderingUtils::AddGrassSideOverlayVerts(m_grassOverlayVertexes, m_grassOverlayIndexes, AABB3(globalBlockMins, globalBlockMaxs), canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, grassTint, IntVec2(spriteSheetDimensionsX, spriteSheetDimensionsY), GetBlockMetadata(blockIndex));
+			BlockRenderingUtils::ApplyBlockLighting(m_grassOverlayVertexes, firstOverlayVertex, blockIterator, grassTint, grassTint);
 		}
 	}
 
@@ -687,7 +687,7 @@ void Chunk::AppendChunkUInt(std::vector<uint8_t>& buffer, uint32_t value)
 //-------------------------------------------------------------------------
 bool Chunk::ReadChunkUInt(std::vector<uint8_t> const& buffer, int& offset, uint32_t& value)
 {
-	if (offset < 0 || (size_t)offset + 4 > buffer.size()) return false;
+	if (offset < 0 || (size_t)offset > buffer.size() || buffer.size() - (size_t)offset < 4) return false;
 	value = 0;
 	for (int shift = 0; shift < 32; shift += 8) value |= (uint32_t)buffer[offset++] << shift;
 	return true;
@@ -696,6 +696,9 @@ bool Chunk::ReadChunkUInt(std::vector<uint8_t> const& buffer, int& offset, uint3
 //-------------------------------------------------------------------------
 bool Chunk::SaveChunkToFile() const
 {
+	if (!m_blocks || CHUNK_FILE_VERSION != 4 || CHUNK_FILE_HEADER_SIZE != 8) return false;
+	if (m_blockMetadata.size() > (size_t)BLOCKS_PER_CHUNK) return false;
+
 	std::vector<uint8_t> buffer;
 
 	// Header
@@ -714,6 +717,7 @@ bool Chunk::SaveChunkToFile() const
 
 	while (blockIndex < BLOCKS_PER_CHUNK)
 	{
+		if ((int)m_blocks[blockIndex].m_blockID < 0 || (int)m_blocks[blockIndex].m_blockID > 255) return false;
 		uint8_t blockType = static_cast<uint8_t>(m_blocks[blockIndex].m_blockID);
 		uint8_t variant = m_blocks[blockIndex].m_variant;
 		uint8_t runLength = 1;
@@ -738,14 +742,24 @@ bool Chunk::SaveChunkToFile() const
 	for (int columnIndex = 0; columnIndex < CHUNK_SIZE_X * CHUNK_SIZE_Y; columnIndex++)
 	{
 		BiomeType biome = columnIndex < (int)m_terrainColumnData.size() ? m_terrainColumnData[columnIndex].m_biomeType : BiomeType::PLAINS;
+		if ((uint32_t)biome >= (uint32_t)BiomeType::NUM_BIOME_TYPES) return false;
 		AppendChunkUInt(buffer, (uint32_t)biome);
 	}
-	
+
 	uint32_t tintCount = (uint32_t)m_blockMetadata.size();
 	AppendChunkUInt(buffer, tintCount);
 
 	for (std::pair<int const, BlockMetadata> const& entry : m_blockMetadata)
 	{
+		if (entry.first < 0 || entry.first >= BLOCKS_PER_CHUNK) return false;
+		if (entry.second.m_axis > BLOCK_AXIS_Y) return false;
+		if (entry.second.m_localNorthRotation < BLOCK_ROTATION_0 || entry.second.m_localNorthRotation > BLOCK_ROTATION_270) return false;
+		if (entry.second.m_localSouthRotation < BLOCK_ROTATION_0 || entry.second.m_localSouthRotation > BLOCK_ROTATION_270) return false;
+		if (entry.second.m_localWestRotation < BLOCK_ROTATION_0 || entry.second.m_localWestRotation > BLOCK_ROTATION_270) return false;
+		if (entry.second.m_localEastRotation < BLOCK_ROTATION_0 || entry.second.m_localEastRotation > BLOCK_ROTATION_270) return false;
+		if (entry.second.m_localTopRotation < BLOCK_ROTATION_0 || entry.second.m_localTopRotation > BLOCK_ROTATION_270) return false;
+		if (entry.second.m_localBottomRotation < BLOCK_ROTATION_0 || entry.second.m_localBottomRotation > BLOCK_ROTATION_270) return false;
+
 		AppendChunkUInt(buffer, (uint32_t)entry.first);
 		Rgba8 const& tint = entry.second.m_tint;
 		buffer.push_back(tint.r);
@@ -767,11 +781,12 @@ bool Chunk::SaveChunkToFile() const
 		buffer.push_back((uint8_t)entry.second.m_localEastRotation);
 		buffer.push_back((uint8_t)entry.second.m_localTopRotation);
 		buffer.push_back((uint8_t)entry.second.m_localBottomRotation);
+		buffer.push_back((uint8_t)entry.second.m_axis);
 
 	}
 	std::string filePath = GetChunkFilePath();
 	int bytesWritten = FileUtils::FileWriteFromBuffer(buffer, filePath);
-	return bytesWritten == (int)buffer.size();
+	return bytesWritten >= 0 && (size_t)bytesWritten == buffer.size();
 }
 
 //-------------------------------------------------------------------------
@@ -781,19 +796,20 @@ bool Chunk::LoadChunkFromFile()
 
 	// Open and verify 8-byte file size
 	int bytesRead = FileUtils::FileReadToBuffer(buffer, GetChunkFilePath());
-	if (bytesRead < CHUNK_FILE_HEADER_SIZE)		return false;
+	if (!m_blocks || CHUNK_FILE_HEADER_SIZE != 8) return false;
+	if (bytesRead < CHUNK_FILE_HEADER_SIZE || (size_t)bytesRead != buffer.size()) return false;
 	if (!IsChunkNamingConventionValid(buffer))	return false;
 
 	int rleDataSize = bytesRead - CHUNK_FILE_HEADER_SIZE;
 	uint8_t fileVersion = buffer[4];
 	int bytesPerRun = fileVersion == 1 ? 2 : 3;
-	if (fileVersion != 3 && (rleDataSize % bytesPerRun) != 0) return false;
+	if (fileVersion < 3 && (rleDataSize % bytesPerRun) != 0) return false;
 
 	int byteIndex = CHUNK_FILE_HEADER_SIZE;
 	int blockIndex = 0;
 	std::vector<Block> loadedBlocks(BLOCKS_PER_CHUNK);
 
-	while (byteIndex + bytesPerRun <= bytesRead && blockIndex < BLOCKS_PER_CHUNK)
+	while (bytesRead - byteIndex >= bytesPerRun && blockIndex < BLOCKS_PER_CHUNK)
 	{
 		uint8_t blockType = buffer[byteIndex];
 		uint8_t variant = fileVersion == 1 ? 0 : buffer[byteIndex + 1];
@@ -817,62 +833,86 @@ bool Chunk::LoadChunkFromFile()
 
 	std::vector<TerrainColumnData> columns(CHUNK_SIZE_X * CHUNK_SIZE_Y);
 	std::map<int, BlockMetadata> metadata;
-	
-	
-	for (int index = 0; index < (int)columns.size(); index++)
+
+	if (fileVersion < 3)
 	{
-		uint32_t biome = 0;
-		if (!ReadChunkUInt(buffer, byteIndex, biome) || biome >= (uint32_t)BiomeType::NUM_BIOME_TYPES) return false;
-		columns[index].m_biomeType = (BiomeType)biome;
-		columns[index].m_biome = GetBiomeNameFromBiomeType(columns[index].m_biomeType);
+		for (int index = 0; index < (int)columns.size(); index++)
+		{
+			columns[index].m_biomeType = BiomeType::PLAINS;
+			columns[index].m_biome = GetBiomeNameFromBiomeType(columns[index].m_biomeType);
+		}
 	}
-	uint32_t count = 0;
-	if (!ReadChunkUInt(buffer, byteIndex, count) || count > BLOCKS_PER_CHUNK) return false;
-	for (uint32_t index = 0; index < count; index++)
+
+	if (fileVersion >= 3)
 	{
-		uint32_t block = 0;
-		if (!ReadChunkUInt(buffer, byteIndex, block))		return false;
-		if (block >= BLOCKS_PER_CHUNK)						return false;
-		if (byteIndex + 19 > (int)buffer.size())			return false;
-		if (metadata.find((int)block) != metadata.end())	return false;
+		for (int index = 0; index < (int)columns.size(); index++)
+		{
+			uint32_t biome = 0;
+			if (!ReadChunkUInt(buffer, byteIndex, biome) || biome >= (uint32_t)BiomeType::NUM_BIOME_TYPES) return false;
+			columns[index].m_biomeType = (BiomeType)biome;
+			columns[index].m_biome = GetBiomeNameFromBiomeType(columns[index].m_biomeType);
+		}
+		uint32_t count = 0;
+		if (!ReadChunkUInt(buffer, byteIndex, count) || count > BLOCKS_PER_CHUNK) return false;
+		for (uint32_t index = 0; index < count; index++)
+		{
+			uint32_t block = 0;
+			if (!ReadChunkUInt(buffer, byteIndex, block))		return false;
+			if (block >= BLOCKS_PER_CHUNK)						return false;
+			if (buffer.size() - (size_t)byteIndex < (size_t)(fileVersion >= 4 ? 20 : 19)) return false;
+			if (metadata.find((int)block) != metadata.end())	return false;
 
-		BlockMetadata tintMetadata;
-		tintMetadata.m_tint = Rgba8(buffer[byteIndex], buffer[byteIndex + 1], buffer[byteIndex + 2], buffer[byteIndex + 3]);
-		byteIndex += 4;
+			BlockMetadata tintMetadata;
+			tintMetadata.m_tint = Rgba8(buffer[byteIndex], buffer[byteIndex + 1], buffer[byteIndex + 2], buffer[byteIndex + 3]);
+			byteIndex += 4;
 
-		if (buffer[byteIndex] > 1) return false;
-		
-		tintMetadata.m_hasTintOverride = buffer[byteIndex++] != 0;
+			if (buffer[byteIndex] > 1) return false;
 
-		uint32_t bits = 0;
-		
-		if (!ReadChunkUInt(buffer, byteIndex, bits)) return false;
-		std::memcpy(&tintMetadata.m_temperature, &bits, sizeof(bits));
-		
-		if (!ReadChunkUInt(buffer, byteIndex, bits)) return false;
-		std::memcpy(&tintMetadata.m_humidity, &bits, sizeof(bits));
-			
-		if (buffer[byteIndex] > BLOCK_ROTATION_270)			return false;
-		tintMetadata.m_localNorthRotation = (BlockFaceRotation)buffer[byteIndex++];
-			
-		if (buffer[byteIndex] > BLOCK_ROTATION_270)			return false;
-		tintMetadata.m_localSouthRotation = (BlockFaceRotation)buffer[byteIndex++];
-			
-		if (buffer[byteIndex] > BLOCK_ROTATION_270) return false;
-		tintMetadata.m_localWestRotation = (BlockFaceRotation)buffer[byteIndex++];
-			
-		if (buffer[byteIndex] > BLOCK_ROTATION_270) return false;
-		tintMetadata.m_localEastRotation = (BlockFaceRotation)buffer[byteIndex++];
-			
-		if (buffer[byteIndex] > BLOCK_ROTATION_270) return false;
-		tintMetadata.m_localTopRotation = (BlockFaceRotation)buffer[byteIndex++];
-			
-		if (buffer[byteIndex] > BLOCK_ROTATION_270) return false;
-		tintMetadata.m_localBottomRotation = (BlockFaceRotation)buffer[byteIndex++];
+			tintMetadata.m_hasTintOverride = buffer[byteIndex++] != 0;
 
-		metadata[(int)block] = tintMetadata;
+			uint32_t bits = 0;
+
+			if (!ReadChunkUInt(buffer, byteIndex, bits)) return false;
+			std::memcpy(&tintMetadata.m_temperature, &bits, sizeof(bits));
+
+			if (!ReadChunkUInt(buffer, byteIndex, bits)) return false;
+			std::memcpy(&tintMetadata.m_humidity, &bits, sizeof(bits));
+
+			if (buffer[byteIndex] > BLOCK_ROTATION_270)			return false;
+			tintMetadata.m_localNorthRotation = (BlockFaceRotation)buffer[byteIndex++];
+			if (tintMetadata.m_localNorthRotation == INVALID_ROTATION) tintMetadata.m_localNorthRotation = BLOCK_ROTATION_0;
+
+			if (buffer[byteIndex] > BLOCK_ROTATION_270)			return false;
+			tintMetadata.m_localSouthRotation = (BlockFaceRotation)buffer[byteIndex++];
+			if (tintMetadata.m_localSouthRotation == INVALID_ROTATION) tintMetadata.m_localSouthRotation = BLOCK_ROTATION_0;
+
+			if (buffer[byteIndex] > BLOCK_ROTATION_270) return false;
+			tintMetadata.m_localWestRotation = (BlockFaceRotation)buffer[byteIndex++];
+			if (tintMetadata.m_localWestRotation == INVALID_ROTATION) tintMetadata.m_localWestRotation = BLOCK_ROTATION_0;
+
+			if (buffer[byteIndex] > BLOCK_ROTATION_270) return false;
+			tintMetadata.m_localEastRotation = (BlockFaceRotation)buffer[byteIndex++];
+			if (tintMetadata.m_localEastRotation == INVALID_ROTATION) tintMetadata.m_localEastRotation = BLOCK_ROTATION_0;
+
+			if (buffer[byteIndex] > BLOCK_ROTATION_270) return false;
+			tintMetadata.m_localTopRotation = (BlockFaceRotation)buffer[byteIndex++];
+			if (tintMetadata.m_localTopRotation == INVALID_ROTATION) tintMetadata.m_localTopRotation = BLOCK_ROTATION_0;
+
+			if (buffer[byteIndex] > BLOCK_ROTATION_270) return false;
+			tintMetadata.m_localBottomRotation = (BlockFaceRotation)buffer[byteIndex++];
+			if (tintMetadata.m_localBottomRotation == INVALID_ROTATION) tintMetadata.m_localBottomRotation = BLOCK_ROTATION_0;
+
+			if (fileVersion >= 4)
+			{
+				if (buffer[byteIndex] > BLOCK_AXIS_Y) return false;
+				tintMetadata.m_axis = (BlockAxis)buffer[byteIndex++];
+			}
+
+			metadata[(int)block] = tintMetadata;
+		}
+
 	}
-	
+
 	if (byteIndex != bytesRead) return false;
 
 	for (int index = 0; index < BLOCKS_PER_CHUNK; index++)
@@ -881,6 +921,7 @@ bool Chunk::LoadChunkFromFile()
 	}
 	m_terrainColumnData.swap(columns);
 	m_blockMetadata.swap(metadata);
+	m_needsSaving = false;
 	m_isDirtyChunk = true;
 	return true;
 }
@@ -894,10 +935,10 @@ std::string Chunk::GetChunkFilePath() const
 //-------------------------------------------------------------------------
 bool Chunk::IsChunkNamingConventionValid(std::vector<uint8_t> const& buffer) const
 {
-	if (buffer.size() < CHUNK_FILE_HEADER_SIZE) return false;
+	if (CHUNK_FILE_HEADER_SIZE != 8 || buffer.size() < CHUNK_FILE_HEADER_SIZE) return false;
 	// Validate GuildHall file format
 	if (buffer[0] != 'G' || buffer[1] != 'C' || buffer[2] != 'H' || buffer[3] != 'K')			return false;		// GCHK for first 4
-	if (buffer[4] < 1 || buffer[4] > CHUNK_FILE_VERSION)														return false;		// Chunk version compatibility
+	if (buffer[4] < 1 || buffer[4] > 4 || buffer[4] > CHUNK_FILE_VERSION)														return false;		// Chunk version compatibility
 	if (buffer[5] != CHUNK_BITS_X || buffer[6] != CHUNK_BITS_Y || buffer[7] != CHUNK_BITS_Z)	return false;		// Dimension checking
 	return true;
 }
@@ -1681,13 +1722,13 @@ void Chunk::AddBlocksForChunk_Default(std::vector<VertexPCUTBN>& verts, std::vec
 //-------------------------------------------------------------------------
 void Chunk::AddBlocksForChunk_PerFace(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, Rgba8 const& baseTint, Rgba8 const& topTint)
 {
-	BlockRenderUtils::AddBlockFaces(verts, indexes, block, topTextureUVBox, bottomTextureUVBox, northTextureUVBox, southTextureUVBox, westTextureUVBox, eastTextureUVBox, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, baseTint, topTint);
+	BlockRenderingUtils::AddBlockFaces(verts, indexes, block, topTextureUVBox, bottomTextureUVBox, northTextureUVBox, southTextureUVBox, westTextureUVBox, eastTextureUVBox, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, baseTint, topTint);
 }
 
 //-------------------------------------------------------------------------
 void Chunk::AddGrassSideOverlayVerts(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, Rgba8 const& tint)
 {
-	BlockRenderUtils::AddGrassSideOverlayVerts(verts, indexes, block, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, tint, IntVec2(m_owner->m_spriteSheet->GetSpritesPerRow(), m_owner->m_spriteSheet->GetSpritesPerColumn()));
+	BlockRenderingUtils::AddGrassSideOverlayVerts(verts, indexes, block, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, tint, IntVec2(m_owner->m_spriteSheet->GetSpritesPerRow(), m_owner->m_spriteSheet->GetSpritesPerColumn()));
 }
 
 //-------------------------------------------------------------------------
@@ -1900,13 +1941,13 @@ TerrainColumnData const* Chunk::GetTerrainColumnData(IntVec3 const& globalCoords
 //-------------------------------------------------------------------------
 IntVec2 Chunk::GetBiomeColormapCoords(float temperature, float downfall) const
 {
-	return BlockRenderUtils::GetBiomeColormapCoords(temperature, downfall);
+	return BlockRenderingUtils::GetBiomeColormapCoords(temperature, downfall);
 }
 
 //-------------------------------------------------------------------------
 IntVec2 Chunk::GetFoliageColormapCoords(BiomeType biomeType) const
 {
-	return BlockRenderUtils::GetFoliageColormapCoords(biomeType);
+	return BlockRenderingUtils::GetFoliageColormapCoords(biomeType);
 }
 
 //-------------------------------------------------------------------------
@@ -2027,7 +2068,7 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_subsurfaceDepth = 3;
 			break;
 
-		// Deep Ocean
+			// Deep Ocean
 		case BiomeType::DEEP_OCEAN:
 		case BiomeType::DEEP_COLD_OCEAN:
 		case BiomeType::DEEP_LUKEWARM_OCEAN:
@@ -2044,7 +2085,7 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_canFreezeWaterSurface = GetTemperatureValueFromBiome(biomeType) <= 0.15f;
 			break;
 
-		// Frozen Ocean
+			// Frozen Ocean
 		case BiomeType::FROZEN_OCEAN:
 		case BiomeType::DEEP_FROZEN_OCEAN:
 			rules.m_surfaceBlock = isAboveSeaLevel ? SNOW_BLOCK : STONE;
@@ -2053,7 +2094,7 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_canFreezeWaterSurface = true;
 			break;
 
-		// Beaches
+			// Beaches
 		case BiomeType::BEACH:
 			rules.m_surfaceBlock = SAND;
 			rules.m_subsurfaceBlock = SAND;
@@ -2069,34 +2110,34 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_subsurfaceDepth = 0;
 			break;
 
-		// Desert
+			// Desert
 		case BiomeType::DESERT:
 			rules.m_surfaceBlock = SAND;
 			rules.m_subsurfaceBlock = SAND;
 			rules.m_subsurfaceDepth = 5;
 			break;
 
-		// Savanna
+			// Savanna
 		case BiomeType::SAVANNA:
 		case BiomeType::SAVANNA_PLATEAU:
 		case BiomeType::WINDSWEPT_SAVANNA:
 			rules.m_surfaceBlock = GRASS_BLOCK;
 			break;
 
-		// Plains
+			// Plains
 		case BiomeType::PLAINS:
 		case BiomeType::SUNFLOWER_PLAINS:
 			rules.m_surfaceBlock = GRASS_BLOCK;
 			break;
 
-		// Snowy Plains
+			// Snowy Plains
 		case BiomeType::SNOWY_PLAINS:
 		case BiomeType::ICE_SPIKES:
 			rules.m_surfaceBlock = SNOW_BLOCK;
 			rules.m_canFreezeWaterSurface = true;
 			break;
 
-		// Forests
+			// Forests
 		case BiomeType::FOREST:
 		case BiomeType::FLOWER_FOREST:
 		case BiomeType::BIRCH_FOREST:
@@ -2105,27 +2146,27 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_surfaceBlock = GRASS_BLOCK;
 			break;
 
-		// Jungle
+			// Jungle
 		case BiomeType::JUNGLE:
 		case BiomeType::SPARSE_JUNGLE:
 		case BiomeType::BAMBOO_JUNGLE:
 			rules.m_surfaceBlock = GRASS_BLOCK;
 			break;
 
-		// Taiga
+			// Taiga
 		case BiomeType::TAIGA:
 		case BiomeType::OLD_GROWTH_PINE_TAIGA:
 		case BiomeType::OLD_GROWTH_SPRUCE_TAIGA:
 			rules.m_surfaceBlock = GRASS_BLOCK;
 			break;
 
-		// Snowy Taiga
+			// Snowy Taiga
 		case BiomeType::SNOWY_TAIGA:
 			rules.m_surfaceBlock = SNOW_BLOCK;
 			rules.m_canFreezeWaterSurface = true;
 			break;
 
-		// Stony Peaks
+			// Stony Peaks
 		case BiomeType::STONY_PEAKS:
 		case BiomeType::JAGGED_PEAKS:
 			rules.m_surfaceBlock = STONE;
@@ -2133,7 +2174,7 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_subsurfaceDepth = 0;
 			break;
 
-		// Snowy Peaks
+			// Snowy Peaks
 		case BiomeType::FROZEN_PEAKS:
 		case BiomeType::SNOWY_SLOPES:
 		case BiomeType::GROVE:
@@ -2143,7 +2184,7 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_canFreezeWaterSurface = true;
 			break;
 
-		// Badlands
+			// Badlands
 		case BiomeType::BADLANDS:
 		case BiomeType::WOODED_BADLANDS:
 		case BiomeType::ERODED_BADLANDS:
@@ -2152,7 +2193,7 @@ BiomeSurfaceRules Chunk::GetBiomeSurfaceRules(BiomeType biomeType, int terrainHe
 			rules.m_subsurfaceDepth = 4;
 			break;
 
-		// Remaining biomes
+			// Remaining biomes
 		default:
 			break;
 	}
@@ -2528,34 +2569,34 @@ BiomeType Chunk::GetSnowyOrStonyPeakBiome(TemperatureCategory temperatureCategor
 //-------------------------------------------------------------------------
 float Chunk::GetDownfallValueFromBiome(BiomeType biomeType) const
 {
-	return BlockRenderUtils::GetDownfallValueFromBiome(biomeType);
+	return BlockRenderingUtils::GetDownfallValueFromBiome(biomeType);
 }
 
 //-------------------------------------------------------------------------
 float Chunk::GetTemperatureValueFromBiome(BiomeType biomeType) const
 {
-	return BlockRenderUtils::GetTemperatureValueFromBiome(biomeType);
+	return BlockRenderingUtils::GetTemperatureValueFromBiome(biomeType);
 }
 
 //-------------------------------------------------------------------------
 Rgba8 Chunk::GetFoliageColorFromBiome(BiomeType biomeType) const
 {
 	if (!m_owner)	return Rgba8::WHITE;
-	return BlockRenderUtils::GetFoliageColorFromBiome(*m_owner, biomeType);
+	return BlockRenderingUtils::GetFoliageColorFromBiome(*m_owner, biomeType);
 }
 
 //-------------------------------------------------------------------------
 Rgba8 Chunk::GetFoliageColorFromBlock(Block const& block, BiomeType biomeType) const
 {
 	if (!m_owner)	return Rgba8::WHITE;
-	return BlockRenderUtils::GetFoliageColorFromBlock(*m_owner, block, biomeType);
+	return BlockRenderingUtils::GetFoliageColorFromBlock(*m_owner, block, biomeType);
 }
 
 //-------------------------------------------------------------------------
 Rgba8 Chunk::GetGrassColorFromBiome(BiomeType biomeType) const
 {
 	if (!m_owner)	return Rgba8::WHITE;
-	return BlockRenderUtils::GetGrassColorFromBiome(*m_owner, biomeType);
+	return BlockRenderingUtils::GetGrassColorFromBiome(*m_owner, biomeType);
 }
 
 //-------------------------------------------------------------------------
@@ -2591,5 +2632,5 @@ bool Chunk::DoesChunkFileExist() const
 void Chunk::ResolveBlockTints(Block const& block, BiomeType biomeType, BlockMetadata const* blockMetadata, Rgba8& baseTint, Rgba8& topTint, Rgba8& grassTint) const
 {
 	if (!m_owner)	return;
-	BlockRenderUtils::ResolveBlockTints(*m_owner, block, biomeType, blockMetadata, baseTint, topTint, grassTint);
+	BlockRenderingUtils::ResolveBlockTints(*m_owner, block, biomeType, blockMetadata, baseTint, topTint, grassTint);
 }

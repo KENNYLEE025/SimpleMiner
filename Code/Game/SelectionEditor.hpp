@@ -52,12 +52,12 @@ public:
 	void					SetSelection(BlockSelection const& blockSelection);
 	void					ClearSelection();
 	bool					HasSelection() const;
-	BlockSelection const& GetSelection() const;
-	BlockSelection& GetSelection();
+	BlockSelection const&	GetSelection() const;
+	BlockSelection&			GetSelection();
 
 	// Selection Editor Viewport Helper Functions
-	Camera& GetCamera();
-	Camera const& GetCamera() const;
+	Camera&					GetCamera();
+	Camera const&			GetCamera() const;
 	BlockRaycastResult		RaycastVsBlocksInLocalSpace(Vec3 const& rayStart, Vec3 const& rayForwardNormal, float rayLength) const;
 	bool					CanRenderFaceAgainstNeighbor(BlockState const* neighborBlock) const;
 	void					SetSelectionEditorViewport(AABB2 const& viewport);

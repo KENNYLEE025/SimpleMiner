@@ -66,26 +66,28 @@ void SelectionEditor::UnsubscribeCommands()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::InitializeSelectionEditorCamera()
 {
+	if (!m_owner)			return;
+	if (!m_owner->m_game)	return;
+
 	Player* player = m_owner->m_game->m_player;
-	if (player)
-	{
-		m_selectionEditorFov = player->m_fov;
-		m_selectionEditorZNear = player->m_zNear;
-		m_selectionEditorZFar = player->m_zFar;
+	if (!player)	return;
 
-		m_camera.SetPerspectiveView(1.f, m_selectionEditorFov, m_selectionEditorZNear, m_selectionEditorZFar);
+	m_selectionEditorFov = player->m_fov;
+	m_selectionEditorZNear = player->m_zNear;
+	m_selectionEditorZFar = player->m_zFar;
 
-		Vec3 iBasis = Vec3(1.f, 0.f, 0.f);
-		Vec3 jBasis = Vec3(0.f, 1.f, 0.f);
-		Vec3 kBasis = Vec3(0.f, 0.f, 1.f);
-		Vec3 tBasis = Vec3(0.f, 0.f, 0.f);
+	m_camera.SetPerspectiveView(1.f, m_selectionEditorFov, m_selectionEditorZNear, m_selectionEditorZFar);
 
-		Mat44 cameraToRender;
-		cameraToRender.SetIJKT3D(kBasis, -iBasis, jBasis, tBasis);
+	Vec3 iBasis = Vec3(1.f, 0.f, 0.f);
+	Vec3 jBasis = Vec3(0.f, 1.f, 0.f);
+	Vec3 kBasis = Vec3(0.f, 0.f, 1.f);
+	Vec3 tBasis = Vec3(0.f, 0.f, 0.f);
 
-		m_camera.SetCameraToRenderTransform(cameraToRender);
-		m_camera.SetPositionAndOrientation(Vec3(-10.f, -10.f, 10.f), EulerAngles(45.f, 30.f, 0.f));
-	}
+	Mat44 cameraToRender;
+	cameraToRender.SetIJKT3D(kBasis, -iBasis, jBasis, tBasis);
+
+	m_camera.SetCameraToRenderTransform(cameraToRender);
+	m_camera.SetPositionAndOrientation(Vec3(-10.f, -10.f, 10.f), EulerAngles(45.f, 30.f, 0.f));
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -134,9 +136,9 @@ void SelectionEditor::Update(float deltaSeconds)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::Render() const
 {
-	if (!m_hasSelection)	return;
+	if (!m_owner)												return;
+	if (!m_hasSelection)										return;
 	if (!m_vertexBuffer || !m_indexBuffer || m_indexCount == 0)	return;
-	if (!m_owner)		return;
 
 	World* world = m_owner->m_game->m_world;
 	if (!world)		return;
@@ -147,7 +149,11 @@ void SelectionEditor::Render() const
 	g_engine->m_renderer->DrawIndexedVertexBuffer(m_vertexBuffer, m_indexBuffer, m_indexCount);
 	g_engine->m_renderer->SetBlendMode(BlendMode::ALPHA);
 	g_engine->m_renderer->SetDepthMode(DepthMode::READ_ONLY_LESS_EQUAL);
-	if (m_grassOverlayVertexBuffer && m_grassOverlayIndexBuffer && m_grassOverlayIndexCount > 0) g_engine->m_renderer->DrawIndexedVertexBuffer(m_grassOverlayVertexBuffer, m_grassOverlayIndexBuffer, m_grassOverlayIndexCount);
+
+	if (m_grassOverlayVertexBuffer && m_grassOverlayIndexBuffer && m_grassOverlayIndexCount > 0)
+	{
+		g_engine->m_renderer->DrawIndexedVertexBuffer(m_grassOverlayVertexBuffer, m_grassOverlayIndexBuffer, m_grassOverlayIndexCount);
+	}
 	g_engine->m_renderer->SetDepthMode(DepthMode::READ_WRITE_LESS_EQUAL);
 }
 
@@ -294,10 +300,9 @@ void SelectionEditor::RevertChanges()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::SetSelection(BlockSelection const& blockSelection)
 {
-	bool shouldFrameCamera = !m_hasSelection ||
-		!(m_blockSelection.m_sourceWorldMins == blockSelection.m_sourceWorldMins) ||
-		!(m_blockSelection.m_dimensions == blockSelection.m_dimensions);
+	bool shouldFrameCamera = !m_hasSelection || !(m_blockSelection.m_sourceWorldMins == blockSelection.m_sourceWorldMins) || !(m_blockSelection.m_dimensions == blockSelection.m_dimensions);
 	m_sourceBiomes.assign(blockSelection.m_dimensions.x * blockSelection.m_dimensions.y, BiomeType::PLAINS);
+
 	World* world = m_owner && m_owner->m_game ? m_owner->m_game->m_world : nullptr;
 	for (int y = 0; world && y < blockSelection.m_dimensions.y; y++)
 	{
@@ -335,11 +340,15 @@ void SelectionEditor::ClearSelection()
 	}
 
 	m_indexCount = 0;
+
 	delete m_grassOverlayVertexBuffer;
-	delete m_grassOverlayIndexBuffer;
 	m_grassOverlayVertexBuffer = nullptr;
+
+	delete m_grassOverlayIndexBuffer;
 	m_grassOverlayIndexBuffer = nullptr;
+
 	m_grassOverlayIndexCount = 0;
+
 	m_sourceBiomes.clear();
 
 	m_blockSelection = BlockSelection();
@@ -350,6 +359,7 @@ void SelectionEditor::ClearSelection()
 
 	m_grassOverlayVertexes.clear();
 	m_grassOverlayIndexes.clear();
+
 	m_hasSelection = false;
 	m_isMeshDirty = false;
 }
@@ -564,7 +574,7 @@ BlockID SelectionEditor::GetBlockIDAtLocalCoords(IntVec3 const& localCoords) con
 	{
 		return AIR;
 	}
-	return (BlockID)m_blockSelection.m_blockProperties[blockIndex].m_blockID;
+	return m_blockSelection.m_blockProperties[blockIndex].m_blockID;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -576,14 +586,14 @@ void SelectionEditor::RebuildUserSelectionMesh()
 	m_grassOverlayVertexes.clear();
 	m_grassOverlayIndexes.clear();
 
-	if (!m_owner)		return;
+	if (!m_owner)			return;
 	if (!m_owner->m_game)	return;
 
 	World* world = m_owner->m_game->m_world;
-	if (!world)		return;
+	if (!world)				return;
 
 	SpriteSheet* spriteSheet = world->m_spriteSheet;
-	if (!spriteSheet)	return;
+	if (!spriteSheet)		return;
 
 	int spriteSheetDimensionsX = spriteSheet->GetSpritesPerRow();
 	int spriteSheetDimensionsY = spriteSheet->GetSpritesPerColumn();
@@ -668,15 +678,19 @@ void SelectionEditor::RebuildUserSelectionMesh()
 	}
 
 	delete m_grassOverlayVertexBuffer;
-	delete m_grassOverlayIndexBuffer;
 	m_grassOverlayVertexBuffer = nullptr;
+
+	delete m_grassOverlayIndexBuffer;
 	m_grassOverlayIndexBuffer = nullptr;
+
 	m_grassOverlayIndexCount = (unsigned int)m_grassOverlayIndexes.size();
+
 	if (m_grassOverlayIndexCount > 0)
 	{
 		unsigned int overlaySize = (unsigned int)m_grassOverlayVertexes.size() * sizeof(VertexPCUTBN);
 		m_grassOverlayVertexBuffer = g_engine->m_renderer->CreateVertexBuffer(overlaySize, sizeof(VertexPCUTBN), "Selection Grass Overlay");
 		g_engine->m_renderer->CopyCPUToGPU(m_grassOverlayVertexes.data(), overlaySize, m_grassOverlayVertexBuffer);
+
 		unsigned int overlayIndexSize = m_grassOverlayIndexCount * sizeof(unsigned int);
 		m_grassOverlayIndexBuffer = g_engine->m_renderer->CreateIndexBuffer(overlayIndexSize, "Selection Grass Overlay Indices");
 		g_engine->m_renderer->CopyCPUToGPU(m_grassOverlayIndexes.data(), overlayIndexSize, m_grassOverlayIndexBuffer);
@@ -739,9 +753,9 @@ void SelectionEditor::AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDe
 	block.m_blockID = blockState.m_blockID;
 	block.m_variant = blockState.m_variant;
 	Rgba8 baseTint, topTint, grassTint;
-	BlockRenderUtils::ResolveBlockTints(*world, block, biomeType, blockState.m_hasMetadata ? &blockState.m_metadata : nullptr, baseTint, topTint, grassTint);
-	BlockRenderUtils::AddBlockFaces(m_vertexes, m_indexes, blockBounds, topUVs, bottomUVs, northUVs, southUVs, westUVs, eastUVs, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, baseTint, topTint);
-	if (block.m_blockID == GRASS_BLOCK) BlockRenderUtils::AddGrassSideOverlayVerts(m_grassOverlayVertexes, m_grassOverlayIndexes, blockBounds, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, grassTint, IntVec2(spriteSheetDimensionsX, spriteSheetDimensionsY));
+	BlockRenderingUtils::ResolveBlockTints(*world, block, biomeType, blockState.m_hasMetadata ? &blockState.m_metadata : nullptr, baseTint, topTint, grassTint);
+	BlockRenderingUtils::AddBlockFaces(m_vertexes, m_indexes, blockBounds, topUVs, bottomUVs, northUVs, southUVs, westUVs, eastUVs, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, baseTint, topTint, blockState.m_hasMetadata ? &blockState.m_metadata : nullptr);
+	if (block.m_blockID == GRASS_BLOCK) BlockRenderingUtils::AddGrassSideOverlayVerts(m_grassOverlayVertexes, m_grassOverlayIndexes, blockBounds, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, grassTint, IntVec2(spriteSheetDimensionsX, spriteSheetDimensionsY), blockState.m_hasMetadata ? &blockState.m_metadata : nullptr);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

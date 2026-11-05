@@ -15,12 +15,22 @@ enum BlockFaceRotation : uint8_t
 };
 
 //-------------------------------------------------------------------------
+enum BlockAxis : uint8_t
+{
+	BLOCK_AXIS_Z = 0,
+	BLOCK_AXIS_X,
+	BLOCK_AXIS_Y
+};
+
+//-------------------------------------------------------------------------
 struct BlockMetadata
 {
 	Rgba8 m_tint = Rgba8::WHITE;
 	float m_temperature = 0.f;	// TODO Check if we really need this
 	float m_humidity = 0.f;		// TODO Check if we really need this
 	bool m_hasTintOverride = false;
+
+	BlockAxis m_axis = BLOCK_AXIS_Z;
 
 	BlockFaceRotation m_localNorthRotation	= BLOCK_ROTATION_0;
 	BlockFaceRotation m_localSouthRotation	= BLOCK_ROTATION_0;

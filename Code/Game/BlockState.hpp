@@ -26,6 +26,8 @@ inline bool AreBlockStatesEqual(BlockState const& stateA, BlockState const& stat
 	BlockMetadata const& metadataA = stateA.m_metadata;
 	BlockMetadata const& metadataB = stateB.m_metadata;
 
+	if (metadataA.m_axis != metadataB.m_axis) return false;
+
 	if (metadataA.m_hasTintOverride != metadataB.m_hasTintOverride)			return false;
 
 	if (metadataA.m_tint.r != metadataB.m_tint.r)							return false;

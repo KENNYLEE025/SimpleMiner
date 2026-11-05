@@ -70,7 +70,10 @@ bool BrushSystem::Configure(BrushSettings const& settings)
 
 	if (!ValidateSettings(settings))	return false;
 
-	if (m_owner && m_owner->m_game && m_owner->m_game->m_player) m_owner->m_game->m_player->CancelBrushPainting();
+	if (m_owner && m_owner->m_game && m_owner->m_game->m_player)
+	{
+		m_owner->m_game->m_player->CancelBrushPainting();
+	}
 	m_settings = settings;
 	ClearPreview();
 	return true;
@@ -350,6 +353,7 @@ void BrushSystem::OnCommand_globalmask(EventArgs& args)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 bool BrushSystem::ValidateSettings(BrushSettings const& settings)
 {
+	/// Brush Mode Validation Check
 	if (settings.m_brushShape != SPHERE && settings.m_brushShape != CYLINDER && settings.m_brushShape != CUBE)
 	{
 		g_engine->m_console->AddLine("ERROR: Select sphere, cylinder, or cube", DevConsole::COLOR_ERROR);
@@ -365,6 +369,8 @@ bool BrushSystem::ValidateSettings(BrushSettings const& settings)
 		g_engine->m_console->AddLine("ERROR: Brush palette cannot be empty", DevConsole::COLOR_ERROR);
 		return false;
 	}
+
+
 	// Limit dimensions before multiplication or squared-distance calculations.
 	long long x = settings.m_sizeX;
 	long long y = settings.m_sizeY;

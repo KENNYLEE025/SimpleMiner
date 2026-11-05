@@ -150,6 +150,9 @@
     <ClCompile Include="Entity.cpp">
       <Filter>Gameplay\EntitySystem</Filter>
     </ClCompile>
+    <ClCompile Include="BlockRotationUtils.cpp">
+      <Filter>Gameplay\VoxelRenderingUtils</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="App.hpp">
@@ -247,6 +250,9 @@
     </ClInclude>
     <ClInclude Include="Entity.hpp">
       <Filter>Gameplay\EntitySystem</Filter>
+    </ClInclude>
+    <ClInclude Include="BlockRotationUtils.hpp">
+      <Filter>Gameplay\VoxelRenderingUtils</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Game/Game.hpp"
-#include "Game/BlockIterator.hpp"
+#include "Game/Entity.hpp"
 #include "Game/BlockRaycastResult.hpp"
 #include "Game/InventorySystem.hpp"
 #include "Engine/Core/EventSystem.hpp"
@@ -53,7 +53,7 @@ enum PhysicsMode
 };
 
 //-------------------------------------------------------------------------
-class Player
+class Player : public Entity
 {
 public:
 	Player() = default;
@@ -75,6 +75,7 @@ public:
 	void Render() const;
 	void Render_LookAtBlock_Outline() const;
 	void Render_BrushPreview() const;
+	void Render_DebugHitbox() const;
 
 	// Outline Block Functions
 	// TODO: Maybe make this a centralized function
@@ -113,6 +114,7 @@ private:
 	void Update_PlayerCameraMovementInputXYZ(float deltaSeconds);
 	void Update_PlayerRotation();
 
+
 	// Gameplay Updates
 	void Update_Gameplay();
 	void Update_LookAtBlock();
@@ -139,39 +141,34 @@ private:
 public:
 	Game* m_game;
 
-	InventorySystem* m_inventorySystem = nullptr;
+	InventorySystem*			m_inventorySystem = nullptr;
 	std::vector<Block*>			m_availableBlocks;
-	Block* m_selectedBlock = nullptr;
+	Block*						m_selectedBlock = nullptr;
 
 	Rgba8						m_playerPlacementTint = Rgba8::WHITE;
 
-	Camera						m_camera;
+	// Camera						m_camera;
 	SpectatorMode				m_spectatorMode = FREECAM_XYZ;
 
-	Vec3						m_position;
-	EulerAngles					m_orientation;
+	// Vec3						m_position;
+	// EulerAngles					m_orientation;
 
 	float						m_lookAtBlockRange = NORMAL_BLOCK_RANGE;
 
 	BlockRaycastResult			m_blockRaycastResult;
-
-	// Default player perspective view
-	float						m_fov = 60.f;
-	float						m_zNear = 0.1f;
-	float						m_zFar = 1000.f;
 
 public:
 	PlayerMode					m_playerMode = NORMAL_MODE;
 	bool						m_isNightVisionEnabled = false;
 
 private:
-	bool m_isPaintingBrush = false;
-	bool m_hasBrushAnchor = false;
-	bool m_hasBrushHover = false;
-	IntVec3 m_lastBrushHover;
-	bool m_brushWasImGuiShown = false;
-	IntVec3 m_lastBrushAnchor;
-	PlayerMode m_modeBeforeBrush = NORMAL_MODE;
+	bool						m_isPaintingBrush = false;
+	bool						m_hasBrushAnchor = false;
+	bool						m_hasBrushHover = false;
+	IntVec3						m_lastBrushHover;
+	bool						m_brushWasImGuiShown = false;
+	IntVec3						m_lastBrushAnchor;
+	PlayerMode					m_modeBeforeBrush = NORMAL_MODE;
 
 	// This may be good for now but we might make it the same way as 1.18+'s cave generation where the z value may be negative. Ensure that this is maintained properly
 	IntVec3 const				NO_RAYCAST_RESULT = IntVec3(-1, -1, -1);
