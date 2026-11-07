@@ -98,6 +98,7 @@ private:
 	void		Update_SelectionInteraction();
 
 	bool		CanUseWorldEditInput() const;
+	bool		CanUseWorldEditShortcuts() const;
 
 	// Menu Bar Helper Functions
 	void		Update_MainMenuBar();

@@ -527,13 +527,13 @@ void ImGUISystem::Update_ImGUI_Docker_SecondaryViewport()
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_WorldEditShortcuts()
 {
-	if (!CanUseWorldEditInput())	return;
+	if (!CanUseWorldEditShortcuts())	return;
 
 	SelectionManager* selectionManager = m_owner->m_editorSystem->m_selectionManager;
 	if (!selectionManager)			return;
 
 	ClipboardManager* clipboardManager = m_owner->m_editorSystem->m_clipboardManager;
-	if (clipboardManager)			return;
+	if (!clipboardManager)			return;
 
 	Player* player = m_owner->m_player;
 	if (!player)					return;
@@ -544,11 +544,11 @@ void ImGUISystem::Update_WorldEditShortcuts()
 	if (g_engine->m_input->IsKeyDown(KEYCODE_LWIN))	return;
 	if (g_engine->m_input->IsKeyDown(KEYCODE_RWIN))	return;
 
-	bool IsEscapeKeyPressed	= g_engine->m_input->IsKeyDown(KEYCODE_ESC);
-	bool IsDeleteKeyPressed = g_engine->m_input->IsKeyDown(KEYCODE_DELETE);
-	bool IsControlKeyDown	= g_engine->m_input->IsKeyDown(KEYCODE_LCONTROL);
-	bool IsShiftKeyDown		= g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT);
-	
+	bool IsEscapeKeyPressed	= g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC);
+	bool IsDeleteKeyPressed = g_engine->m_input->WasKeyJustPressed(KEYCODE_DELETE);
+	bool IsControlKeyDown = g_engine->m_input->IsKeyDown(KEYCODE_CONTROL) || g_engine->m_input->IsKeyDown(KEYCODE_LCONTROL) || g_engine->m_input->IsKeyDown(KEYCODE_RCONTROL);
+	bool IsShiftKeyDown = g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT) || g_engine->m_input->IsKeyDown(KEYCODE_RSHIFT);	
+
 	bool IsCopyKeyPressed	= g_engine->m_input->WasKeyJustPressed('C');
 	bool IsCutKeyPressed	= g_engine->m_input->WasKeyJustPressed('X');
 	bool IsPasteKeyPressed	= g_engine->m_input->WasKeyJustPressed('V');
@@ -1672,6 +1672,31 @@ bool ImGUISystem::CanUseWorldEditInput() const
 
 	AABB2 viewport;
 	return TryGetBrushViewport(viewport);
+}
+
+//-------------------------------------------------------------------------
+bool ImGUISystem::CanUseWorldEditShortcuts() const
+{
+	if (!m_owner) return false;
+	if (!m_owner->m_editorSystem) return false;
+	if (!m_owner->m_player) return false;
+	if (!m_owner->m_isImGUIShown) return false;
+	if (g_engine->m_console->IsOpen()) return false;
+	if (g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON)) return false;
+
+	Player* player = m_owner->m_player;
+	if (player->m_inventorySystem && player->m_inventorySystem->IsOpen()) return false;
+
+	ImGuiIO const& io = ImGui::GetIO();
+	if (io.WantTextInput) return false;
+	if (io.WantCaptureKeyboard) return false;
+	if (ImGui::IsAnyItemActive()) return false;
+	if (ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) return false;
+
+	BrushSystem* brushSystem = m_owner->m_editorSystem->m_brushSystem;
+	if (brushSystem && brushSystem->IsStrokeActive()) return false;
+
+	return true;
 }
 
 //-------------------------------------------------------------------------

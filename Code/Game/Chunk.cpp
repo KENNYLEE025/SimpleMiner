@@ -927,7 +927,7 @@ bool Chunk::LoadChunkFromFile()
 }
 
 //-------------------------------------------------------------------------
-std::string Chunk::GetChunkFilePath() const`
+std::string Chunk::GetChunkFilePath() const
 {
 	return Stringf("Saves/Chunk(%i,%i).chunk", m_chunkCoords.x, m_chunkCoords.y);
 }
