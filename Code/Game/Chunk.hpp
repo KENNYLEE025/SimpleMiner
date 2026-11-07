@@ -333,7 +333,7 @@ public:
 	// Verts Helper Functions
 	void						AddVertsForBlocksPerChunk();
 
-	// Chunk Saving Functions
+	// Chunk File Management Functions
 	bool						SaveChunkToFile() const;
 	bool						LoadChunkFromFile();
 	bool						DoesChunkFileExist() const;

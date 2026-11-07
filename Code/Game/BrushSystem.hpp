@@ -55,6 +55,8 @@ constexpr size_t MAX_BRUSH_CANDIDATES = 1000000;
 constexpr size_t MAX_STROKE_CHANGES = 1000000;
 constexpr long long int MAX_BRUSH_SIZE = 256;
 
+constexpr size_t MAX_PREVIEW_BLOCKS = 10000;
+
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 class BrushSystem
 {

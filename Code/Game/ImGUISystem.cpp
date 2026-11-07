@@ -201,6 +201,9 @@ void ImGUISystem::Update_EditorUI()
 	Update_BrushPainting();
 
 	Update_ImGUI_SelectionSettingsInfo();
+	Update_SelectionInteraction();
+
+	Update_WorldEditShortcuts();
 }
 
 //-------------------------------------------------------------------------
@@ -522,6 +525,78 @@ void ImGUISystem::Update_ImGUI_Docker_SecondaryViewport()
 }
 
 //-----------------------------------------------------------------------------------------------
+void ImGUISystem::Update_WorldEditShortcuts()
+{
+	if (!CanUseWorldEditInput())	return;
+
+	SelectionManager* selectionManager = m_owner->m_editorSystem->m_selectionManager;
+	if (!selectionManager)			return;
+
+	ClipboardManager* clipboardManager = m_owner->m_editorSystem->m_clipboardManager;
+	if (clipboardManager)			return;
+
+	Player* player = m_owner->m_player;
+	if (!player)					return;
+
+	// Escape Input Check
+	if (g_engine->m_input->IsKeyDown(KEYCODE_LALT))	return;
+	if (g_engine->m_input->IsKeyDown(KEYCODE_RALT))	return;
+	if (g_engine->m_input->IsKeyDown(KEYCODE_LWIN))	return;
+	if (g_engine->m_input->IsKeyDown(KEYCODE_RWIN))	return;
+
+	bool IsEscapeKeyPressed	= g_engine->m_input->IsKeyDown(KEYCODE_ESC);
+	bool IsDeleteKeyPressed = g_engine->m_input->IsKeyDown(KEYCODE_DELETE);
+	bool IsControlKeyDown	= g_engine->m_input->IsKeyDown(KEYCODE_LCONTROL);
+	bool IsShiftKeyDown		= g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT);
+	
+	bool IsCopyKeyPressed	= g_engine->m_input->WasKeyJustPressed('C');
+	bool IsCutKeyPressed	= g_engine->m_input->WasKeyJustPressed('X');
+	bool IsPasteKeyPressed	= g_engine->m_input->WasKeyJustPressed('V');
+	bool IsZKeyPressed		= g_engine->m_input->WasKeyJustPressed('Z');
+	bool IsRedoKeyPressed	= g_engine->m_input->WasKeyJustPressed('Y');
+
+	if (IsControlKeyDown)
+	{
+		if (IsCopyKeyPressed && selectionManager->HasValidSelection() && IsClipboardManagerValid())
+		{
+			clipboardManager->OnCommand_copy();
+		}
+		else if (IsCutKeyPressed && selectionManager->HasValidSelection() && IsClipboardManagerValid())
+		{
+			clipboardManager->OnCommand_cut();
+		}
+		else if (IsPasteKeyPressed && IsClipboardManagerValid())
+		{
+			IntVec3 pasteCoords = Chunk::GetGlobalCoords(player->m_position);
+			clipboardManager->OnCommand_paste(pasteCoords);
+		}
+		else if (IsZKeyPressed)
+		{
+			std::string stringCommand = IsShiftKeyDown ? "redo" : "undo";
+			g_engine->m_console->SubmitCommand(stringCommand);
+		}
+		else if (IsRedoKeyPressed)
+		{
+			g_engine->m_console->SubmitCommand("redo");
+		}
+		return;
+	}
+	
+	if (!IsSelectionToolActive())	return;
+
+	if (IsEscapeKeyPressed)
+	{
+		selectionManager->DeselectSelectionPoint();
+	}
+	else if (IsDeleteKeyPressed)
+	{
+		EventArgs args;
+		args.SetValue("block", "air");
+		g_engine->m_events->FireEvent("set", args);
+	}
+}
+
+//-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_Hotbar()
 {
 	Player* player = m_owner->m_player;
@@ -650,6 +725,7 @@ void ImGUISystem::Update_ImGui_InventorySearch()
 {
 	if (!m_owner)			return;
 	if (!m_owner->m_player)	return;
+
 	InventorySystem* inventorySystem = m_owner->m_player->m_inventorySystem;
 	if (!inventorySystem)	return;
 
@@ -674,9 +750,9 @@ void ImGUISystem::Update_ImGui_Rulesets()
 	SpriteSheet* spriteSheet = m_owner->m_world->m_spriteSheet;
 	if (!spriteSheet)								return;
 
-	IntVec2 atlasDimensions = IntVec2(spriteSheet->GetSpritesPerRow(), spriteSheet->GetSpritesPerColumn());
-	Texture const& atlasTexture = spriteSheet->GetTexture();
-	ID3D11ShaderResourceView* shaderResourceView = atlasTexture.GetShaderResourceView();
+	IntVec2 atlasDimensions							= IntVec2(spriteSheet->GetSpritesPerRow(), spriteSheet->GetSpritesPerColumn());
+	Texture const& atlasTexture						= spriteSheet->GetTexture();
+	ID3D11ShaderResourceView* shaderResourceView	= atlasTexture.GetShaderResourceView();
 	if (!shaderResourceView)							return;
 
 	ImTextureID textureID = (ImTextureID)(intptr_t)shaderResourceView;
@@ -1185,6 +1261,13 @@ bool ImGUISystem::IsClipboardManagerValid() const
 	return true;
 }
 
+bool ImGUISystem::IsSelectionToolActive() const
+{
+	if (!m_owner)	return false;
+	if (!m_owner->m_isImGUIShown) return false;
+	return m_canShowSelectionSettings;
+}
+
 //-------------------------------------------------------------------------
 bool ImGUISystem::WantsPointerCursor() const
 {
@@ -1281,15 +1364,36 @@ void ImGUISystem::Update_ImGUI_BrushSettingsIcon()
 void ImGUISystem::Update_ImGUI_SelectionSettingsIcon()
 {
 	// Validation Check
+	if (!m_owner)										return;
 	if (!m_owner->m_editorSystem)						return;
-	if (!m_owner->m_editorSystem->m_selectionManager)	return;
+	
+	SelectionManager* selectionManager = m_owner->m_editorSystem->m_selectionManager;
+	if (!selectionManager)		return;
 
 	Player* player = m_owner->m_player;
-	if (!player)		return;
+	if (!player)				return;
 
-	// Only display one icon setting at a time
+	player->CancelBrushPainting();
+
+	BrushSystem* brush = m_owner->m_editorSystem->m_brushSystem;
+	if (brush)
+	{
+		brush->SetEnabled(false);
+	}
+
 	ToggleImGUIIconSettingsOff();
 	m_canShowSelectionSettings = true;
+
+	IntVec3 positionOne = selectionManager->GetPositionOne();
+	IntVec3 positionTwo = selectionManager->GetPositionTwo();
+
+	m_selectionPositionOne[0] = positionOne.x;
+	m_selectionPositionOne[1] = positionOne.y;
+	m_selectionPositionOne[2] = positionOne.z;
+
+	m_selectionPositionTwo[0] = positionTwo.x;
+	m_selectionPositionTwo[1] = positionTwo.y;
+	m_selectionPositionTwo[2] = positionTwo.z;
 }
 
 //-------------------------------------------------------------------------
@@ -1303,6 +1407,7 @@ void ImGUISystem::ToggleImGUIIconSettingsOff()
 void ImGUISystem::Update_ImGUI_BrushSettingsInfo()
 {
 	if (!m_canShowBrushSettings)					return;
+	if (!m_owner)									return;
 	if (!m_owner->m_editorSystem)					return;
 	if (!m_owner->m_editorSystem->m_brushSystem)	return;
 
@@ -1411,7 +1516,9 @@ void ImGUISystem::Update_ImGUI_BrushSettingsInfo()
 void ImGUISystem::Update_ImGUI_SelectionSettingsInfo()
 {
 	// Validation Check
-	if (!m_owner->m_editorSystem)						return;
+	if (!m_canShowSelectionSettings)	return;
+	if (!m_owner)						return;
+	if (!m_owner->m_editorSystem)		return;
 
 	SelectionManager* selectionManager = m_owner->m_editorSystem->m_selectionManager;
 	if (!selectionManager)	return;
@@ -1419,22 +1526,152 @@ void ImGUISystem::Update_ImGUI_SelectionSettingsInfo()
 	Player* player = m_owner->m_player;
 	if (!player)		return;
 
-	if (!m_canShowSelectionSettings)		return;
+	if (ImGui::Begin("Selection Settings", &m_canShowSelectionSettings))
+	{
+		IntVec3 positionOne = selectionManager->GetPositionOne();
+		IntVec3 positionTwo = selectionManager->GetPositionTwo();
 
-	IntVec3 positionOne = selectionManager->GetPositionOne();
-	IntVec3 positionTwo = selectionManager->GetPositionTwo();
-	std::string positionOneText = Stringf("Positon 1: (%i, %i, %i)", positionOne.x, positionOne.y, positionOne.z);
-	std::string positionTwoText = Stringf("Positon 2: (%i, %i, %i)", positionTwo.x, positionTwo.y, positionTwo.z);
+		ImGui::TextUnformatted(selectionManager->HasValidSelection() ? "Selection ready" : "Select both positions");
 
+		if (selectionManager->HasPositionOne())
+		{
+			ImGui::Text("Position 1: (%i, %i, %i)", positionOne.x, positionOne.y, positionOne.z);
+		}
+		if (selectionManager->HasPositionTwo())
+		{
+			ImGui::Text("Position 2: (%i, %i, %i)", positionTwo.x, positionTwo.y, positionTwo.z);
+		}
 
-	ImGui::Begin("Selection Settings", &m_canShowSelectionSettings);
-	
-	ImGui::Separator();
-	ImGui::Text("Selection Info");
-	ImGui::Text(positionOneText.c_str());
-	ImGui::Text(positionTwoText.c_str());
-	  
+		ImGui::TextUnformatted("Edit draft positions:");
+		ImGui::InputInt3("Position 1", m_selectionPositionOne);
+		ImGui::InputInt3("Position 2", m_selectionPositionTwo);
+
+		if (ImGui::Button("Apply Positions"))
+		{
+			selectionManager->SetSelectionPositionOne(IntVec3(m_selectionPositionOne[0], m_selectionPositionOne[1], m_selectionPositionOne[2]));
+			selectionManager->SetSelectionPositionTwo(IntVec3(m_selectionPositionTwo[0], m_selectionPositionTwo[1], m_selectionPositionTwo[2]));
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Read Current Positions"))
+		{
+			m_selectionPositionOne[0] = positionOne.x;
+			m_selectionPositionOne[1] = positionOne.y;
+			m_selectionPositionOne[2] = positionOne.z;
+
+			m_selectionPositionTwo[0] = positionTwo.x;
+			m_selectionPositionTwo[1] = positionTwo.y;
+			m_selectionPositionTwo[2] = positionTwo.z;
+		}
+
+		ImGui::Separator();
+
+		ImGui::BeginDisabled(!selectionManager->HasValidSelection());
+
+		ImGui::InputText("Fill block", m_selectionBlockText, sizeof(m_selectionBlockText));
+		if (ImGui::Button("Fill Selection"))
+		{
+			EventArgs args;
+			args.SetValue("block", m_selectionBlockText);
+			selectionManager->OnCommand_set(args);
+		}
+
+		ImGui::InputText("Replace source", m_selectionReplaceSourceText, sizeof(m_selectionReplaceSourceText));
+		ImGui::InputText("Replace target", m_selectionReplaceTargetText, sizeof(m_selectionReplaceTargetText));
+		if (ImGui::Button("Replace Blocks"))
+		{
+			EventArgs args;
+			args.SetValue("from", m_selectionReplaceSourceText);
+			args.SetValue("to", m_selectionReplaceTargetText);
+			selectionManager->OnCommand_replace(args);
+		}
+
+		ImGui::InputInt3("Move offset", m_selectionMoveOffset);
+		if (ImGui::Button("Move Blocks"))
+		{
+			IntVec3 offset(m_selectionMoveOffset[0], m_selectionMoveOffset[1], m_selectionMoveOffset[2]);
+			if (offset != IntVec3::ZERO)
+			{
+				selectionManager->OnCommand_move(offset);
+			}
+		}
+
+		ImGui::EndDisabled();
+
+		ImGui::Separator();
+
+		if (ImGui::Button("Clear Selection"))
+		{
+			selectionManager->ClearSelection();
+		}
+
+		ImGui::TextWrapped("LMB sets position 1. Shift + LMB sets position 2. Click a selection handle to adjust it. Hold RMB to fly the camera.");
+		ImGui::TextWrapped("Ctrl+C copies, Ctrl+X cuts, Ctrl+V pastes, and Ctrl+Z undoes while the world viewport receives keyboard input.");
+		ImGui::TextWrapped("Position fields are drafts until Apply Positions. Read Current Positions refreshes them after viewport edits. Errors appear in DevConsole.");
+	}
 	ImGui::End();
+	
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::Update_SelectionInteraction()
+{
+	if (!IsSelectionToolActive())	return;
+	if (!CanUseWorldEditInput())	return;
+
+	SelectionManager* selectionManager = m_owner->m_editorSystem->m_selectionManager;
+	if (!selectionManager) return;
+
+	AABB2 viewport;
+	if (!TryGetBrushViewport(viewport)) return;
+
+	Player* player = m_owner->m_player;
+	ImVec2 mousePosition = ImGui::GetMousePos();
+	Vec2 pointerPosition(mousePosition.x, mousePosition.y);
+
+	BlockRaycastResult raycastBlockHit = player->RaycastLookAtBlock(viewport, pointerPosition, SELECTION_BLOCK_RANGE);
+	player->m_blockRaycastResult = raycastBlockHit;
+
+	if (!g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON)) return;
+
+	bool isControlDown = g_engine->m_input->IsKeyDown(KEYCODE_CONTROL);
+	bool isAltDown = g_engine->m_input->IsKeyDown(KEYCODE_ALT);
+	bool isSuperDown = g_engine->m_input->IsKeyDown(KEYCODE_LWIN) || g_engine->m_input->IsKeyDown(KEYCODE_RWIN);
+	if (isControlDown || isAltDown || isSuperDown) return;
+
+	if (selectionManager->IsSelectionPointHovered() || selectionManager->IsSelectionPointSelected()) return;
+	if (!raycastBlockHit.m_didImpact) return;
+
+	if (g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT))
+	{
+		selectionManager->SetSelectionPositionTwo(raycastBlockHit.m_impactBlockCoords);
+	}
+	else
+	{
+		selectionManager->SetSelectionPositionOne(raycastBlockHit.m_impactBlockCoords);
+	}
+}
+
+//-------------------------------------------------------------------------
+bool ImGUISystem::CanUseWorldEditInput() const
+{
+	if (!m_owner) return false;
+	if (!m_owner->m_editorSystem) return false;
+	if (!m_owner->m_player) return false;
+	if (!m_owner->m_isImGUIShown) return false;
+	if (g_engine->m_console->IsOpen()) return false;
+	if (g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON)) return false;
+
+	Player* player = m_owner->m_player;
+	if (player->m_inventorySystem && player->m_inventorySystem->IsOpen()) return false;
+
+	ImGuiIO const& io = ImGui::GetIO();
+	if (io.WantTextInput) return false;
+
+	BrushSystem* brushSystem = m_owner->m_editorSystem->m_brushSystem;
+	if (brushSystem && brushSystem->IsStrokeActive()) return false;
+
+	AABB2 viewport;
+	return TryGetBrushViewport(viewport);
 }
 
 //-------------------------------------------------------------------------
@@ -1463,6 +1700,22 @@ bool ImGUISystem::TryGetBrushViewport(AABB2& viewport) const
 //-------------------------------------------------------------------------
 bool ImGUISystem::CanUseWorldBrushViewport() const
 {
+	if (!m_owner)													return false;
+	if (!m_owner->m_world)											return false;
+	if (!m_owner->m_editorSystem)									return false;
+	
+	Player* player = m_owner->m_player;
+	if (!player)													return false;
+
+	if (g_engine->m_console->IsOpen())								return false;
+	if (g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON))	return false;
+
+	ImGuiIO const& io = ImGui::GetIO();
+	if (io.WantTextInput || io.WantCaptureKeyboard)					return false;
+		
+	BrushSystem* brush = m_owner->m_editorSystem->m_brushSystem;
+	if (brush && brush->IsStrokeActive())							return false;
+
 	AABB2 viewport;
 	return TryGetBrushViewport(viewport);
 }
@@ -1511,7 +1764,7 @@ void ImGUISystem::Update_BrushPainting()
 		float screenY = 1.f - normalizedY * 2.f;
 
 		float halfFov = player->m_fov * 0.5f;
-		float tanHalfFov = SinDegrees(halfFov) / CosDegrees(halfFov);
+		float tanHalfFov = TanDegrees(halfFov);
 		float horizontalOffset = screenX * viewportAspectRatio * tanHalfFov;
 		float verticalOffset = screenY * tanHalfFov;
 
@@ -1524,8 +1777,9 @@ void ImGUISystem::Update_BrushPainting()
 		Vec3 rayDirection = forward + right * horizontalOffset + up * verticalOffset;
 		rayDirection = rayDirection.GetNormalized();
 
-		blockHitResult = m_owner->m_world->RaycastVsBlocks(rayStart, rayDirection, BRUSH_BLOCK_RANGE);
+		blockHitResult = m_owner->m_world->RaycastVsBlocks(rayStart, rayDirection, PAINTER_BLOCK_RANGE);
 	}
+
 
 	// Update targeting and the current brush stroke.
 	player->m_blockRaycastResult = blockHitResult;

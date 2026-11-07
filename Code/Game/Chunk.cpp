@@ -927,7 +927,7 @@ bool Chunk::LoadChunkFromFile()
 }
 
 //-------------------------------------------------------------------------
-std::string Chunk::GetChunkFilePath() const
+std::string Chunk::GetChunkFilePath() const`
 {
 	return Stringf("Saves/Chunk(%i,%i).chunk", m_chunkCoords.x, m_chunkCoords.y);
 }
@@ -938,7 +938,7 @@ bool Chunk::IsChunkNamingConventionValid(std::vector<uint8_t> const& buffer) con
 	if (CHUNK_FILE_HEADER_SIZE != 8 || buffer.size() < CHUNK_FILE_HEADER_SIZE) return false;
 	// Validate GuildHall file format
 	if (buffer[0] != 'G' || buffer[1] != 'C' || buffer[2] != 'H' || buffer[3] != 'K')			return false;		// GCHK for first 4
-	if (buffer[4] < 1 || buffer[4] > 4 || buffer[4] > CHUNK_FILE_VERSION)														return false;		// Chunk version compatibility
+	if (buffer[4] < 1 || buffer[4] > 4 || buffer[4] > CHUNK_FILE_VERSION)						return false;		// Chunk version compatibility
 	if (buffer[5] != CHUNK_BITS_X || buffer[6] != CHUNK_BITS_Y || buffer[7] != CHUNK_BITS_Z)	return false;		// Dimension checking
 	return true;
 }

@@ -176,8 +176,17 @@ void World::Update(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
 
-	UpdateWorldTime();
-	UpdateWorldLightColor();
+	if (m_canFreezeTime)
+	{
+		m_worldClock.Pause();
+	}
+	else
+	{
+		m_worldClock.Unpause();
+		UpdateWorldTime();
+		UpdateWorldLightColor();
+	}
+	
 
 	ProcessCompletedChunkJobs();
 
@@ -581,7 +590,7 @@ void World::UpdateWorldLightColor()
 	float glowPerlin = Compute1dPerlinNoise(worldTimeDays, BASE_WORLD_TIME, LIGHTNING_OCTAVES);
 	m_glowStrength = RangeMapClamped(glowPerlin, -1.f, 1.f, 0.8f, 1.f);
 
-	float const nightSky[3]			= { 20.f / 255.f, 20.f / 255.f, 40.f / 255.f };
+	float const nightSky[3]			= { 20.f / 255.f, 20.f / 255.f, 40.f / 255.f };		// Rgba8(20, 20, 40, 255)
 	float const noonSky[3]			= { 200.f / 255.f, 230.f / 255.f, 1.f };
 	float const midnightOutdoor[3]	= { 40.f / 255.f, 40.f / 255.f, 60.f / 255.f };
 	float const baseIndoor[3]		= { 1.f, 230.f / 255.f, 204.f / 255.f };

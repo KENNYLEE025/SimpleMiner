@@ -18,12 +18,18 @@ constexpr float MIN_ROLL_DEGREES = -45.f;
 constexpr float MAX_ROLL_DEGREES = 45.f;
 
 constexpr float NORMAL_BLOCK_RANGE = 10.f;
-constexpr float BRUSH_BLOCK_RANGE = 100.f;
+constexpr float PAINTER_BLOCK_RANGE = 1000.f;
 
 class BlockIterator;
 class Game;
 
 struct AABB3;
+
+//-------------------------------------------------------------------------
+enum Gamerules
+{
+	
+};
 
 //-------------------------------------------------------------------------
 enum PlayerMode
@@ -60,18 +66,20 @@ public:
 	Player(Game* owner);
 	~Player();
 
+	// Subscription Helper Functions
 	void SubscribeFunctions();
 	void UnsubscribeFunctions();
 
+	// Initialization Helper Functions
 	void InitializeDefaultPlayerProperties();
 	void InitializeInventorySystem();
 
+	// Update + Helper Functions
 	void Update(float deltaSeconds);
-
 	void UpdatePlayerMovement_ImGUI(float deltaSeconds);
 	void UpdateBrushInteraction(BlockRaycastResult const& hit, bool isKeyDown, bool wasKeyJustPressed, bool canPaint);
-	void CancelBrushPainting();
 
+	// Render + Helper Functions
 	void Render() const;
 	void Render_LookAtBlock_Outline() const;
 	void Render_BrushPreview() const;
@@ -80,6 +88,11 @@ public:
 	// Outline Block Functions
 	// TODO: Maybe make this a centralized function
 	void AddOutlineAABB3VertsForLookAtBlock(std::vector<Vertex>& verts, AABB3 const& block, float const& lineThickness) const;
+	void CancelBrushPainting();
+
+	// Block Raycast Result Helper Functions
+	BlockRaycastResult RaycastLookAtBlock(Vec3 const& rayDirection, float maxDistance) const;
+	BlockRaycastResult RaycastLookAtBlock(AABB2 const& viewport, Vec2 const& pointerPosition, float maxDistance) const;
 
 	// Camera Helper Functions
 	Camera& GetCamera();
@@ -87,6 +100,7 @@ public:
 
 	// Player Position Helper Functions
 	Vec3 GetForward() const;
+	IntVec3 GetPlayerLookAtCoords() const;
 
 	// On Command Functions
 	void OnCommand_settint(EventArgs& args);
@@ -95,6 +109,7 @@ public:
 	void OnCommand_clearhotbar(EventArgs& args);
 	void OnCommand_teleport(EventArgs& args);
 	void OnCommand_nightvision(EventArgs& args);
+	void OnCommand_gamerule(EventArgs& args);
 
 public:
 	static bool Command_settint(EventArgs& args);
@@ -103,6 +118,7 @@ public:
 	static bool Command_clearhotbar(EventArgs& args);
 	static bool Command_teleport(EventArgs& args);
 	static bool Command_nightvision(EventArgs& args);
+	static bool Command_gamerule(EventArgs& args);
 
 private:
 	void ApplyPlayerCameraMovementViaInput(float deltaSeconds);
@@ -132,11 +148,8 @@ private:
 	void Update_OnBlockPlace_BelowPlayer();
 
 	// Private Helper Functions
-	bool IsSpeedActivated() const;
-
-	BlockIterator GetHighestSolidBlockBelowPlayer() const;
-
-	IntVec3 GetPlayerLookAtCoords() const;
+	bool			IsSpeedActivated() const;
+	BlockIterator	GetHighestSolidBlockBelowPlayer() const;
 
 public:
 	Game* m_game;
@@ -149,9 +162,6 @@ public:
 
 	// Camera						m_camera;
 	SpectatorMode				m_spectatorMode = FREECAM_XYZ;
-
-	// Vec3						m_position;
-	// EulerAngles					m_orientation;
 
 	float						m_lookAtBlockRange = NORMAL_BLOCK_RANGE;
 

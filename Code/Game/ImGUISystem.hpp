@@ -15,6 +15,11 @@
 
 class Game;
 
+struct IntVec3;
+struct Vec3;
+
+constexpr float SELECTION_BLOCK_RANGE = 1000.f;
+
 //-------------------------------------------------------------------------
 enum BlockLocalRotations
 {
@@ -68,6 +73,8 @@ public:
 
 	bool		WantsPointerCursor() const;
 	bool		CanUseWorldBrushViewport() const;
+	bool		IsSelectionToolActive() const;
+
 
 private:
 	void		InitializeFonts();
@@ -84,9 +91,13 @@ private:
 	void		ToggleImGUIIconSettingsOff();
 
 	void		Update_ImGUI_BrushSettingsInfo();
-	void		Update_ImGUI_SelectionSettingsInfo();
 	void		Update_BrushPainting();
 	bool		TryGetBrushViewport(AABB2& viewport) const;
+	
+	void		Update_ImGUI_SelectionSettingsInfo();
+	void		Update_SelectionInteraction();
+
+	bool		CanUseWorldEditInput() const;
 
 	// Menu Bar Helper Functions
 	void		Update_MainMenuBar();
@@ -122,6 +133,9 @@ private:
 	void		Update_ImGUI_Docker_History();
 	void		Update_ImGUI_Docker_SecondaryViewport();
 
+	// Shortcut Functions
+	void		Update_WorldEditShortcuts();
+
 	// Validation Check Functions - Subsystems
 	bool		IsClipboardManagerValid() const;
 
@@ -151,11 +165,11 @@ public:
 private:
 	bool					m_isDockerInitialized				= false;
 
-	AABB2 m_mainViewport;
+	AABB2					m_mainViewport;
 
 	// Local space
-	AABB2 m_secondaryViewport;
-	bool m_isSecondaryViewportHovered							= false;
+	AABB2					m_secondaryViewport;
+	bool					m_isSecondaryViewportHovered							= false;
 
 	// Brush settings
 	bool	m_canShowBrushSettings = false;
@@ -168,6 +182,16 @@ private:
 	int		m_cubeBrushSize[3]									= { 5, 5, 5 };
 	bool	m_isBrushHollow										= false;
 
+	// Selection Text Variables
+	int m_selectionPositionOne[3] = {};
+	int m_selectionPositionTwo[3] = {};
+	int m_selectionMoveOffset[3] = {};
+
+	char m_selectionBlockText[128] = "stone";
+	char m_selectionReplaceSourceText[128] = "dirt";
+	char m_selectionReplaceTargetText[128] = "stone";
+
+	// Brush Input Text Variables
 	char	m_brushPaletteText[256]								= "stone";
 	char	m_brushMaskText[256]								= {};
 	char	m_brushSourceText[128]								= "dirt";

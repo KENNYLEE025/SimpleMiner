@@ -38,8 +38,10 @@ void Player::SubscribeFunctions()
 	g_engine->m_events->SubscribeEventCallbackFunction("teleport", Command_teleport);
 	g_engine->m_events->SubscribeEventCallbackFunction("nv", Command_nightvision);
 	g_engine->m_events->SubscribeEventCallbackFunction("nightvision", Command_nightvision);
+	g_engine->m_events->SubscribeEventCallbackFunction("gamerule", Command_nightvision);
 }
 
+//-------------------------------------------------------------------------
 void Player::UnsubscribeFunctions()
 {
 	g_engine->m_events->UnSubscribeEventCallbackFunction("settint", Command_settint);
@@ -50,6 +52,7 @@ void Player::UnsubscribeFunctions()
 	g_engine->m_events->UnSubscribeEventCallbackFunction("teleport", Command_teleport);
 	g_engine->m_events->UnSubscribeEventCallbackFunction("nv", Command_nightvision);
 	g_engine->m_events->UnSubscribeEventCallbackFunction("nightvision", Command_nightvision);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("gamerule", Command_nightvision);
 }
 
 //-------------------------------------------------------------------------
@@ -102,7 +105,7 @@ void Player::Update(float deltaSeconds)
 		m_brushWasImGuiShown = m_game->m_isImGUIShown;
 	}
 
-	m_lookAtBlockRange = isBrushEnabled ? BRUSH_BLOCK_RANGE : NORMAL_BLOCK_RANGE;
+	m_lookAtBlockRange = isBrushEnabled ? PAINTER_BLOCK_RANGE : NORMAL_BLOCK_RANGE;
 	
 	if (g_engine->m_console->IsOpen())
 	{
@@ -130,14 +133,6 @@ void Player::Update(float deltaSeconds)
 //-------------------------------------------------------------------------
 void Player::UpdatePlayerMovement_ImGUI(float deltaSeconds)
 {
-	if (m_playerMode == BRUSH_MODE && m_game->m_editorSystem && m_game->m_editorSystem->m_imGuiSystem)
-	{
-		if (!m_game->m_editorSystem->m_imGuiSystem->CanUseWorldBrushViewport())
-		{
-			g_engine->m_input->SetCursorMode(CursorMode::POINTER);
-			return;
-		}
-	}
 	if (g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON))
 	{
 		g_engine->m_input->SetCursorMode(CursorMode::FPS);
@@ -146,6 +141,15 @@ void Player::UpdatePlayerMovement_ImGUI(float deltaSeconds)
 	else
 	{
 		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
+	}
+
+	if (m_playerMode == BRUSH_MODE && m_game->m_editorSystem && m_game->m_editorSystem->m_imGuiSystem)
+	{
+		if (!m_game->m_editorSystem->m_imGuiSystem->CanUseWorldBrushViewport())
+		{
+			g_engine->m_input->SetCursorMode(CursorMode::POINTER);
+			return;
+		}
 	}
 
 	if (m_playerMode != BRUSH_MODE && g_engine->m_input->IsKeyDown(KEYCODE_LEFT_MOUSE_BUTTON))
@@ -198,8 +202,8 @@ void Player::Update_Gameplay()
 
 	if (m_playerMode == BRUSH_MODE)
 	{
-		bool isLeftMouseButtonDown = g_engine->m_input->IsKeyDown(KEYCODE_LEFT_MOUSE_BUTTON);
-		bool wasLeftMouseJustPressed = g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON);
+		bool isLeftMouseButtonDown		= g_engine->m_input->IsKeyDown(KEYCODE_LEFT_MOUSE_BUTTON);
+		bool wasLeftMouseJustPressed	= g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON);
 		UpdateBrushInteraction(m_blockRaycastResult, isLeftMouseButtonDown, wasLeftMouseJustPressed, true);
 	}
 	else if (m_playerMode == WAND_MODE)
@@ -331,9 +335,14 @@ void Player::Update_InventoryToggle()
 	ImGuiIO& io = ImGui::GetIO();
 	if (io.WantTextInput)	return;
 
-	if (g_engine->m_input->WasKeyJustPressed('I') || g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC))		//TODO CHANGE TO E INSTEAD OF I
+	if (g_engine->m_input->WasKeyJustPressed('I'))		//TODO CHANGE TO E INSTEAD OF I
 	{
 		m_inventorySystem->ToggleOpen();
+	}
+
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC) && m_inventorySystem->IsOpen())
+	{
+		m_inventorySystem->Close();
 	}
 }
 
@@ -456,6 +465,48 @@ void Player::AddOutlineAABB3VertsForLookAtBlock(std::vector<Vertex>& verts, AABB
 }
 
 //-------------------------------------------------------------------------
+BlockRaycastResult Player::RaycastLookAtBlock(Vec3 const& rayDirection, float maxDistance) const
+{
+	if (!m_game || !m_game->m_world)	return BlockRaycastResult();
+	if (maxDistance <= 0.f)				return BlockRaycastResult();
+
+	World* world = m_game->m_world;
+	if (!world)		return BlockRaycastResult();
+
+	Vec3 cameraPosition = m_camera.GetPosition();
+	Vec3 normalizedRayDirection = rayDirection.GetNormalized();
+
+	return world->RaycastVsBlocks(cameraPosition, normalizedRayDirection, maxDistance);
+}
+
+//-------------------------------------------------------------------------
+BlockRaycastResult Player::RaycastLookAtBlock(AABB2 const& viewport, Vec2 const& pointerPosition, float maxDistance) const
+{
+	float viewportWidth = viewport.m_maxs.x - viewport.m_mins.x;
+	float viewportHeight = viewport.m_maxs.y - viewport.m_mins.y;
+	if (viewportWidth <= 0.f || viewportHeight <= 0.f) return BlockRaycastResult();
+	if (m_camera.GetCameraMode() != eMode_Perspective) return BlockRaycastResult();
+
+	float screenX = ((pointerPosition.x - viewport.m_mins.x) / viewportWidth) * 2.f - 1.f;
+	float screenY = 1.f - ((pointerPosition.y - viewport.m_mins.y) / viewportHeight) * 2.f;
+
+	Mat44 projection = m_camera.GetRenderToClipTransform();
+	float scaleX = projection.m_values[Mat44::Ix];
+	float scaleY = projection.m_values[Mat44::Jy];
+	if (scaleX == 0.f || scaleY == 0.f) return BlockRaycastResult();
+
+	Vec3 renderDirection(screenX / scaleX, screenY / scaleY, 1.f);
+
+	Mat44 renderToCamera = m_camera.GetCameraToRenderTransform().GetOrthonormalInverse();
+	Vec3 cameraDirection = renderToCamera.TransformVectorQuantity3D(renderDirection);
+
+	Mat44 cameraToWorld = m_camera.GetCameraToWorldTransform();
+	Vec3 worldDirection = cameraToWorld.TransformVectorQuantity3D(cameraDirection);
+
+	return RaycastLookAtBlock(worldDirection, maxDistance);
+}
+
+//-------------------------------------------------------------------------
 Camera& Player::GetCamera()
 {
 	return m_camera;
@@ -544,6 +595,16 @@ void Player::OnCommand_nightvision(EventArgs& args)
 	m_isNightVisionEnabled = !m_isNightVisionEnabled;
 	std::string nightVisionResult = m_isNightVisionEnabled ? "ON" : "OFF";
 	g_engine->m_console->AddLine("Night vision: " + nightVisionResult, DevConsole::COLOR_INFO_MINOR);
+}
+
+//-------------------------------------------------------------------------
+void Player::OnCommand_gamerule(EventArgs& args)
+{
+	if (!args.HasKey("rule"))
+	{
+		g_engine->m_console->AddLine("ERROR: Command gamerule must have rule as an argument", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: gamerule rule=daylightcycle set=false", DevConsole::COLOR_ERROR);
+	}
 }
 
 //-------------------------------------------------------------------------
@@ -644,6 +705,18 @@ bool Player::Command_nightvision(EventArgs& args)
 
 	g_player->OnCommand_nightvision(args);
 	return true;
+}
+
+//-------------------------------------------------------------------------
+bool Player::Command_gamerule(EventArgs& args)
+{
+	if (!g_player)
+	{
+		g_engine->m_console->AddLine("ERROR: g_player is not initialized", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	g_player->OnCommand_gamerule(args);
 }
 
 //-------------------------------------------------------------------------
@@ -792,6 +865,7 @@ IntVec3 Player::GetPlayerLookAtCoords() const
 	if (!m_blockRaycastResult.m_didImpact)		return NO_RAYCAST_RESULT;
 	return m_blockRaycastResult.m_impactBlockCoords;
 }
+
 //-------------------------------------------------------------------------
 void Player::CancelBrushPainting()
 {
@@ -953,7 +1027,7 @@ void Player::UpdateBrushInteraction(BlockRaycastResult const& hit, bool isKeyDow
 		int sampleX = start.x + dx * step / steps;
 		int sampleY = start.y + dy * step / steps;
 		int sampleZ = start.z + dz * step / steps;
-		IntVec3 sample(sampleX, sampleY, sampleZ);
+		IntVec3 sample = IntVec3(sampleX, sampleY, sampleZ);
 
 		if (!brushSystem->SampleStroke(sample))
 		{
@@ -984,18 +1058,18 @@ void Player::Render_BrushPreview() const
 	if (changes->empty())	return;
 
 	// Sample the change list to draw at most 1024 block outlines.
-	constexpr size_t MAX_PREVIEW_BLOCKS = 1024;
-	size_t stride = (changes->size() + MAX_PREVIEW_BLOCKS - 1) / MAX_PREVIEW_BLOCKS;
+	size_t changeSize = changes->size();
+	size_t stride = (changeSize + MAX_PREVIEW_BLOCKS - 1) / MAX_PREVIEW_BLOCKS;
 
 	std::vector<Vertex> verts;
 	for (size_t index = 0; index < changes->size(); index += stride)
 	{
 		BlockHistoryChange const& change = (*changes)[index];
 		IntVec3 const& coords = change.m_globalCoords;
-
-		float minX = static_cast<float>(coords.x) - 0.01f;
-		float minY = static_cast<float>(coords.y) - 0.01f;
-		float minZ = static_cast<float>(coords.z) - 0.01f;
+		float minOffset = 0.01f;
+		float minX = static_cast<float>(coords.x) - minOffset;
+		float minY = static_cast<float>(coords.y) - minOffset;
+		float minZ = static_cast<float>(coords.z) - minOffset;
 
 		Vec3 mins(minX, minY, minZ);
 		Vec3 maxs = mins + Vec3(1.02f, 1.02f, 1.02f);

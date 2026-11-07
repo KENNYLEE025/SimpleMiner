@@ -174,8 +174,8 @@ private:
 	void				MarkChunkBoundaryLightingDirty(Chunk* chunk);
 
 	// World Time Helper Functions
-	void UpdateWorldTime();
-	void UpdateWorldLightColor();
+	void				UpdateWorldTime();
+	void				UpdateWorldLightColor();
 
 	// Skybox Helper Functions
 	AABB2				GetSkyboxTileUVs(int skyBoxTileX, int skyBoxTileY) const;
@@ -197,13 +197,14 @@ public:
 	Shader*						m_worldShader = nullptr;
 
 	// Time Related Member Variables
+	bool						m_canFreezeTime					= false;
 	Clock						m_worldClock;
 	int							m_days = 0;
 	float						m_time = 0.f;
 
 	// Lighting Variables
-	float m_lightingStrength = 0.f;
-	float m_glowStrength = 0.f;
+	float						m_lightingStrength = 0.f;
+	float						m_glowStrength = 0.f;
 
 	// World Rendering
 	Texture*					m_spritesheetTexture			= nullptr;
