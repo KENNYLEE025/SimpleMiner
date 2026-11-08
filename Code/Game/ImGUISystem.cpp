@@ -56,13 +56,13 @@ static void DrawImGuiInventoryBlock(ImTextureID textureID, IntVec2 const& atlasD
 	}
 
 	// Same geometry as Update_InventoryUI(), with screen Y inverted.
-	ImVec2 top			= ImVec2(center.x, center.y - halfSize);
-	ImVec2 leftTop		= ImVec2(center.x - halfSize, center.y - halfSize * 0.5f);
-	ImVec2 rightTop		= ImVec2(center.x + halfSize, center.y - halfSize * 0.5f);
-	ImVec2 middle		= ImVec2(center.x, center.y);
-	ImVec2 leftBottom	= ImVec2(center.x - halfSize, center.y + halfSize * 0.5f);
-	ImVec2 rightBottom	= ImVec2(center.x + halfSize, center.y + halfSize * 0.5f);
-	ImVec2 bottom		= ImVec2(center.x, center.y + halfSize);
+	ImVec2 top = ImVec2(center.x, center.y - halfSize);
+	ImVec2 leftTop = ImVec2(center.x - halfSize, center.y - halfSize * 0.5f);
+	ImVec2 rightTop = ImVec2(center.x + halfSize, center.y - halfSize * 0.5f);
+	ImVec2 middle = ImVec2(center.x, center.y);
+	ImVec2 leftBottom = ImVec2(center.x - halfSize, center.y + halfSize * 0.5f);
+	ImVec2 rightBottom = ImVec2(center.x + halfSize, center.y + halfSize * 0.5f);
+	ImVec2 bottom = ImVec2(center.x, center.y + halfSize);
 
 	ImDrawList* drawList = ImGui::GetWindowDrawList();
 
@@ -144,18 +144,18 @@ void ImGUISystem::Update_ImGuiStyle()
 {
 	ImGuiStyle& style = ImGui::GetStyle();
 
-	style.Colors[ImGuiCol_WindowBg]			= ConvertRgba8ToVec4(Rgba8(25, 25, 50, 255));
-	style.Colors[ImGuiCol_TitleBg]			= ConvertRgba8ToVec4(Rgba8(37, 37, 75, 255));
-	style.Colors[ImGuiCol_TitleBgActive]	= ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
-	style.Colors[ImGuiCol_FrameBg]			= ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
-	style.Colors[ImGuiCol_FrameBgHovered]	= ConvertRgba8ToVec4(Rgba8(100, 100, 100, 255));
-	style.Colors[ImGuiCol_FrameBgActive]	= ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
-	style.Colors[ImGuiCol_Header]			= ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
-	style.Colors[ImGuiCol_HeaderHovered]	= ConvertRgba8ToVec4(Rgba8(125, 125, 255, 255));
-	style.Colors[ImGuiCol_HeaderActive]		= ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
-	style.Colors[ImGuiCol_Button]			= ConvertRgba8ToVec4(Rgba8(50, 50, 75, 255));
-	style.Colors[ImGuiCol_ButtonHovered]	= ConvertRgba8ToVec4(Rgba8(100, 100, 150, 255));
-	style.Colors[ImGuiCol_ButtonActive]		= ConvertRgba8ToVec4(Rgba8(75, 75, 130, 255));
+	style.Colors[ImGuiCol_WindowBg] = ConvertRgba8ToVec4(Rgba8(25, 25, 50, 255));
+	style.Colors[ImGuiCol_TitleBg] = ConvertRgba8ToVec4(Rgba8(37, 37, 75, 255));
+	style.Colors[ImGuiCol_TitleBgActive] = ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
+	style.Colors[ImGuiCol_FrameBg] = ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
+	style.Colors[ImGuiCol_FrameBgHovered] = ConvertRgba8ToVec4(Rgba8(100, 100, 100, 255));
+	style.Colors[ImGuiCol_FrameBgActive] = ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
+	style.Colors[ImGuiCol_Header] = ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
+	style.Colors[ImGuiCol_HeaderHovered] = ConvertRgba8ToVec4(Rgba8(125, 125, 255, 255));
+	style.Colors[ImGuiCol_HeaderActive] = ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
+	style.Colors[ImGuiCol_Button] = ConvertRgba8ToVec4(Rgba8(50, 50, 75, 255));
+	style.Colors[ImGuiCol_ButtonHovered] = ConvertRgba8ToVec4(Rgba8(100, 100, 150, 255));
+	style.Colors[ImGuiCol_ButtonActive] = ConvertRgba8ToVec4(Rgba8(75, 75, 130, 255));
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -544,16 +544,16 @@ void ImGUISystem::Update_WorldEditShortcuts()
 	if (g_engine->m_input->IsKeyDown(KEYCODE_LWIN))	return;
 	if (g_engine->m_input->IsKeyDown(KEYCODE_RWIN))	return;
 
-	bool IsEscapeKeyPressed	= g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC);
+	bool IsEscapeKeyPressed = g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC);
 	bool IsDeleteKeyPressed = g_engine->m_input->WasKeyJustPressed(KEYCODE_DELETE);
 	bool IsControlKeyDown = g_engine->m_input->IsKeyDown(KEYCODE_CONTROL) || g_engine->m_input->IsKeyDown(KEYCODE_LCONTROL) || g_engine->m_input->IsKeyDown(KEYCODE_RCONTROL);
-	bool IsShiftKeyDown = g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT) || g_engine->m_input->IsKeyDown(KEYCODE_RSHIFT);	
+	bool IsShiftKeyDown = g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT) || g_engine->m_input->IsKeyDown(KEYCODE_RSHIFT);
 
-	bool IsCopyKeyPressed	= g_engine->m_input->WasKeyJustPressed('C');
-	bool IsCutKeyPressed	= g_engine->m_input->WasKeyJustPressed('X');
-	bool IsPasteKeyPressed	= g_engine->m_input->WasKeyJustPressed('V');
-	bool IsZKeyPressed		= g_engine->m_input->WasKeyJustPressed('Z');
-	bool IsRedoKeyPressed	= g_engine->m_input->WasKeyJustPressed('Y');
+	bool IsCopyKeyPressed = g_engine->m_input->WasKeyJustPressed('C');
+	bool IsCutKeyPressed = g_engine->m_input->WasKeyJustPressed('X');
+	bool IsPasteKeyPressed = g_engine->m_input->WasKeyJustPressed('V');
+	bool IsZKeyPressed = g_engine->m_input->WasKeyJustPressed('Z');
+	bool IsRedoKeyPressed = g_engine->m_input->WasKeyJustPressed('Y');
 
 	if (IsControlKeyDown)
 	{
@@ -581,7 +581,7 @@ void ImGUISystem::Update_WorldEditShortcuts()
 		}
 		return;
 	}
-	
+
 	if (!IsSelectionToolActive())	return;
 
 	if (IsEscapeKeyPressed)
@@ -750,9 +750,9 @@ void ImGUISystem::Update_ImGui_Rulesets()
 	SpriteSheet* spriteSheet = m_owner->m_world->m_spriteSheet;
 	if (!spriteSheet)								return;
 
-	IntVec2 atlasDimensions							= IntVec2(spriteSheet->GetSpritesPerRow(), spriteSheet->GetSpritesPerColumn());
-	Texture const& atlasTexture						= spriteSheet->GetTexture();
-	ID3D11ShaderResourceView* shaderResourceView	= atlasTexture.GetShaderResourceView();
+	IntVec2 atlasDimensions = IntVec2(spriteSheet->GetSpritesPerRow(), spriteSheet->GetSpritesPerColumn());
+	Texture const& atlasTexture = spriteSheet->GetTexture();
+	ID3D11ShaderResourceView* shaderResourceView = atlasTexture.GetShaderResourceView();
 	if (!shaderResourceView)							return;
 
 	ImTextureID textureID = (ImTextureID)(intptr_t)shaderResourceView;
@@ -1331,16 +1331,16 @@ void ImGUISystem::Update_ImGUI_BrushSettingsIcon()
 	ToggleImGUIIconSettingsOff();
 	m_canShowBrushSettings = true;
 
-	BrushSettings const& settings	= m_owner->m_editorSystem->m_brushSystem->GetSettings();
-	m_brushShape					= settings.m_brushShape == CYLINDER ? 1 : (settings.m_brushShape == CUBE ? 2 : 0);
-	m_brushOperation				= static_cast<int>(settings.m_brushOperation);
-	m_brushRadius					= settings.m_radius > 0 ? settings.m_radius : 3;
-	m_brushHeight					= settings.m_height > 0 ? settings.m_height : 5;
-	m_cubeBrushSize[0]				= settings.m_sizeX > 0 ? settings.m_sizeX : 5;
-	m_cubeBrushSize[1]				= settings.m_sizeY > 0 ? settings.m_sizeY : 5;
-	m_cubeBrushSize[2]				= settings.m_sizeZ > 0 ? settings.m_sizeZ : 5;
-	m_isBrushHollow					= settings.m_isHollow;
-	
+	BrushSettings const& settings = m_owner->m_editorSystem->m_brushSystem->GetSettings();
+	m_brushShape = settings.m_brushShape == CYLINDER ? 1 : (settings.m_brushShape == CUBE ? 2 : 0);
+	m_brushOperation = static_cast<int>(settings.m_brushOperation);
+	m_brushRadius = settings.m_radius > 0 ? settings.m_radius : 3;
+	m_brushHeight = settings.m_height > 0 ? settings.m_height : 5;
+	m_cubeBrushSize[0] = settings.m_sizeX > 0 ? settings.m_sizeX : 5;
+	m_cubeBrushSize[1] = settings.m_sizeY > 0 ? settings.m_sizeY : 5;
+	m_cubeBrushSize[2] = settings.m_sizeZ > 0 ? settings.m_sizeZ : 5;
+	m_isBrushHollow = settings.m_isHollow;
+
 	std::string palette;
 	for (BlockState const& state : settings.m_brushPalette)
 	{
@@ -1366,7 +1366,7 @@ void ImGUISystem::Update_ImGUI_SelectionSettingsIcon()
 	// Validation Check
 	if (!m_owner)										return;
 	if (!m_owner->m_editorSystem)						return;
-	
+
 	SelectionManager* selectionManager = m_owner->m_editorSystem->m_selectionManager;
 	if (!selectionManager)		return;
 
@@ -1440,10 +1440,12 @@ void ImGUISystem::Update_ImGUI_BrushSettingsInfo()
 		if (m_brushOperation != 2)
 		{
 			ImGui::InputText("Palette", m_brushPaletteText, sizeof(m_brushPaletteText));
+			RenderRotationControls("Destination rotation", m_brushRotation);
 		}
 		if (m_brushOperation == 3)
 		{
 			ImGui::InputText("Replace source", m_brushSourceText, sizeof(m_brushSourceText));
+			RenderRotationControls("Source rotation filter", m_brushSourceRotation);
 		}
 		ImGui::TextWrapped("Use comma-separated block names, for example stone,dirt.");
 		if (ImGui::Button("Apply Settings and Enable"))
@@ -1460,7 +1462,35 @@ void ImGUISystem::Update_ImGUI_BrushSettingsInfo()
 			args.SetValue("hollow", m_isBrushHollow ? "true" : "false");
 			args.SetValue("blocks", m_brushPaletteText);
 			args.SetValue("source", m_brushSourceText);
-			
+			if (m_brushOperation != 2)
+			{
+				if (m_brushRotation[0] != 0)
+				{
+					char const* axes[] = { "", "x", "y", "z" };
+					args.SetValue("axis", axes[m_brushRotation[0]]);
+				}
+				if (m_brushRotation[1] != 0)
+				{
+					char const* faces[] = { "", "north", "east", "south", "west", "top", "bottom" };
+					args.SetValue("face", faces[m_brushRotation[1]]);
+					args.SetValue("rotate", Stringf("%i", m_brushRotation[2]));
+				}
+			}
+			if (m_brushOperation == 3)
+			{
+				if (m_brushSourceRotation[0] != 0)
+				{
+					char const* axes[] = { "", "x", "y", "z" };
+					args.SetValue("sourceaxis", axes[m_brushSourceRotation[0]]);
+				}
+				if (m_brushSourceRotation[1] != 0)
+				{
+					char const* faces[] = { "", "north", "east", "south", "west", "top", "bottom" };
+					args.SetValue("sourceface", faces[m_brushSourceRotation[1]]);
+					args.SetValue("sourcerotate", Stringf("%i", m_brushSourceRotation[2]));
+				}
+			}
+
 			if (m_brushShape == 0)
 			{
 				brush->OnCommand_sphere(args);
@@ -1482,6 +1512,7 @@ void ImGUISystem::Update_ImGUI_BrushSettingsInfo()
 		}
 		ImGui::Separator();
 		ImGui::InputText("Global Mask", m_brushMaskText, sizeof(m_brushMaskText));
+		RenderRotationControls("Mask rotation filter", m_brushMaskRotation);
 		if (ImGui::Button("Apply Mask"))
 		{
 			m_owner->m_player->CancelBrushPainting();
@@ -1490,6 +1521,18 @@ void ImGUISystem::Update_ImGUI_BrushSettingsInfo()
 			if (m_brushMaskText[0] != '\0')
 			{
 				args.SetValue("blocks", m_brushMaskText);
+				if (m_brushMaskRotation[0] != 0)
+				{
+					char const* axes[] = { "", "x", "y", "z" };
+					args.SetValue("axis", axes[m_brushMaskRotation[0]]);
+				}
+				if (m_brushMaskRotation[1] != 0)
+				{
+					char const* faces[] = { "", "north", "east", "south", "west", "top", "bottom" };
+					args.SetValue("face", faces[m_brushMaskRotation[1]]);
+					args.SetValue("rotate", Stringf("%i", m_brushMaskRotation[2]));
+				}
+
 			}
 			brush->OnCommand_globalmask(args);
 		}
@@ -1567,21 +1610,58 @@ void ImGUISystem::Update_ImGUI_SelectionSettingsInfo()
 
 		ImGui::BeginDisabled(!selectionManager->HasValidSelection());
 
+		RenderRotationControls("Destination rotation", m_selectionRotation);
 		ImGui::InputText("Fill block", m_selectionBlockText, sizeof(m_selectionBlockText));
 		if (ImGui::Button("Fill Selection"))
 		{
 			EventArgs args;
 			args.SetValue("block", m_selectionBlockText);
+			if (m_selectionRotation[0] != 0)
+			{
+				char const* axes[] = { "", "x", "y", "z" };
+				args.SetValue("axis", axes[m_selectionRotation[0]]);
+			}
+			if (m_selectionRotation[1] != 0)
+			{
+				char const* faces[] = { "", "north", "east", "south", "west", "top", "bottom" };
+				args.SetValue("face", faces[m_selectionRotation[1]]);
+				args.SetValue("rotate", Stringf("%i", m_selectionRotation[2]));
+			}
+
 			selectionManager->OnCommand_set(args);
 		}
 
 		ImGui::InputText("Replace source", m_selectionReplaceSourceText, sizeof(m_selectionReplaceSourceText));
+		RenderRotationControls("Source rotation filter", m_selectionSourceRotation);
 		ImGui::InputText("Replace target", m_selectionReplaceTargetText, sizeof(m_selectionReplaceTargetText));
 		if (ImGui::Button("Replace Blocks"))
 		{
 			EventArgs args;
 			args.SetValue("from", m_selectionReplaceSourceText);
 			args.SetValue("to", m_selectionReplaceTargetText);
+			if (m_selectionRotation[0] != 0)
+			{
+				char const* axes[] = { "", "x", "y", "z" };
+				args.SetValue("axis", axes[m_selectionRotation[0]]);
+			}
+			if (m_selectionRotation[1] != 0)
+			{
+				char const* faces[] = { "", "north", "east", "south", "west", "top", "bottom" };
+				args.SetValue("face", faces[m_selectionRotation[1]]);
+				args.SetValue("rotate", Stringf("%i", m_selectionRotation[2]));
+			}
+			if (m_selectionSourceRotation[0] != 0)
+			{
+				char const* axes[] = { "", "x", "y", "z" };
+				args.SetValue("sourceaxis", axes[m_selectionSourceRotation[0]]);
+			}
+			if (m_selectionSourceRotation[1] != 0)
+			{
+				char const* faces[] = { "", "north", "east", "south", "west", "top", "bottom" };
+				args.SetValue("sourceface", faces[m_selectionSourceRotation[1]]);
+				args.SetValue("sourcerotate", Stringf("%i", m_selectionSourceRotation[2]));
+			}
+
 			selectionManager->OnCommand_replace(args);
 		}
 
@@ -1609,7 +1689,7 @@ void ImGUISystem::Update_ImGUI_SelectionSettingsInfo()
 		ImGui::TextWrapped("Position fields are drafts until Apply Positions. Read Current Positions refreshes them after viewport edits. Errors appear in DevConsole.");
 	}
 	ImGui::End();
-	
+
 }
 
 //-------------------------------------------------------------------------
@@ -1707,7 +1787,7 @@ bool ImGUISystem::TryGetBrushViewport(AABB2& viewport) const
 	if (ImGui::IsAnyItemActive())							return false;
 	if (ImGui::IsAnyItemHovered())							return false;
 	if (ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) return false;
-	
+
 	if (m_owner->m_mainViewportSpace == VIEWPORT_WORLD)
 	{
 		viewport = m_mainViewport;
@@ -1728,7 +1808,7 @@ bool ImGUISystem::CanUseWorldBrushViewport() const
 	if (!m_owner)													return false;
 	if (!m_owner->m_world)											return false;
 	if (!m_owner->m_editorSystem)									return false;
-	
+
 	Player* player = m_owner->m_player;
 	if (!player)													return false;
 
@@ -1737,7 +1817,7 @@ bool ImGUISystem::CanUseWorldBrushViewport() const
 
 	ImGuiIO const& io = ImGui::GetIO();
 	if (io.WantTextInput || io.WantCaptureKeyboard)					return false;
-		
+
 	BrushSystem* brush = m_owner->m_editorSystem->m_brushSystem;
 	if (brush && brush->IsStrokeActive())							return false;
 
@@ -1839,4 +1919,14 @@ void ImGUISystem::Update_BrushPainting()
 	drawList->AddCircle(mousePosition, 8.f, cursorColor, 24, 2.f);
 	drawList->AddText(labelPosition, labelColor, label.c_str());
 	drawList->PopClipRect();
+}
+//-------------------------------------------------------------------------
+void ImGUISystem::RenderRotationControls(char const* label, int* settings)
+{
+	ImGui::PushID(label);
+	ImGui::TextUnformatted(label);
+	ImGui::Combo("Axis", &settings[0], "Unspecified\0X\0Y\0Z\0");
+	ImGui::Combo("Face", &settings[1], "Unspecified\0North\0East\0South\0West\0Top\0Bottom\0");
+	if (settings[1] != 0) ImGui::InputInt("Rotate (degrees)", &settings[2], 90, 90);
+	ImGui::PopID();
 }

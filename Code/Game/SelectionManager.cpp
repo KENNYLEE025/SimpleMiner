@@ -37,6 +37,7 @@ void SelectionManager::SubscribeEvents()
 	g_engine->m_events->SubscribeEventCallbackFunction("selectioninfo", Command_selectioninfo);
 	g_engine->m_events->SubscribeEventCallbackFunction("replace", Command_replace);
 	g_engine->m_events->SubscribeEventCallbackFunction("set", Command_set);
+	g_engine->m_events->SubscribeEventCallbackFunction("setbiome", Command_setbiome);
 	g_engine->m_events->SubscribeEventCallbackFunction("rotateaxis", Command_rotateaxis);
 	g_engine->m_events->SubscribeEventCallbackFunction("rotateface", Command_rotateface);
 }
@@ -115,7 +116,7 @@ void SelectionManager::RenderSelectionNodes() const
 	g_engine->m_renderer->BindTexture(nullptr);
 	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::WIREFRAME_CULL_NONE);
 	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
-
+	
 	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
 }
 
@@ -1656,8 +1657,95 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::OnCommand_setbiome(EventArgs& args)
 {
-	UNUSED(args);
-	g_engine->m_console->AddLine("ERROR: setbiome is not implemented", DevConsole::COLOR_ERROR);
+	if (!HasValidSelection())
+	{
+		g_engine->m_console->AddLine("ERROR: Make a selection first using pos1 and pos2", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	if (!m_owner)
+	{
+		g_engine->m_console->AddLine("ERROR: EditorSystem is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+	if (!m_owner->m_game)
+	{
+		g_engine->m_console->AddLine("ERROR: Game is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+	World* world = m_owner->m_game->m_world;
+	if (!world)
+	{
+		g_engine->m_console->AddLine("ERROR: World is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	std::string biomeText = ToLower(args.GetValue("biome", ""));
+	if (biomeText.empty())
+	{
+		g_engine->m_console->AddLine("ERROR: Biome argument is empty", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: setbiome biome=darkforest", DevConsole::COLOR_ERROR);
+	}
+
+	BiomeType biomeType = BiomeType::UNKNOWN;
+	for (int biomeIndex = 0; biomeIndex < (int)BiomeType::NUM_BIOME_TYPES; biomeIndex++)
+	{
+		BiomeType candidate = (BiomeType)biomeIndex;
+		if (candidate == BiomeType::UNKNOWN) continue;
+
+		std::string candidateBiome = ToLower(GetBiomeNameFromBiomeType_NoSpacing(candidate));
+		
+		if (candidateBiome == biomeText)
+		{
+			biomeType = candidate;
+			break;
+		}
+	}
+	if (biomeType == BiomeType::UNKNOWN)
+	{
+		g_engine->m_console->AddLine(Stringf("ERROR: Unknown biome '%s'", biomeText.c_str()), DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	IntVec3 selectionMins = GetSelectionMins();
+	IntVec3 selectionMaxs = GetSelectionMaxs();
+
+	// Validate the complete X/Y selection before changing any columns.
+	for (int y = selectionMins.y; y <= selectionMaxs.y; y++)
+	{
+		for (int x = selectionMins.x; x <= selectionMaxs.x; x++)
+		{
+			IntVec3 columnCoords(x, y, 0);
+			Chunk* chunk = world->GetChunkAtCoords(Chunk::GetChunkCoords(columnCoords));
+			if (!chunk || !chunk->GetTerrainColumnData(columnCoords))
+			{
+				g_engine->m_console->AddLine("ERROR: Cannot set biome because an affected column is unavailable", DevConsole::COLOR_ERROR);
+				return;
+			}
+		}
+	}
+
+	int changedColumnCount = 0;
+	for (int y = selectionMins.y; y <= selectionMaxs.y; y++)
+	{
+		for (int x = selectionMins.x; x <= selectionMaxs.x; x++)
+		{
+			IntVec3 columnCoords(x, y, 0);
+			Chunk* chunk = world->GetChunkAtCoords(Chunk::GetChunkCoords(columnCoords));
+			if (chunk->TrySetColumnBiome(columnCoords, biomeType)) changedColumnCount++;
+		}
+	}
+
+	if (changedColumnCount == 0)
+	{
+		g_engine->m_console->AddLine("No columns needed to be changed", DevConsole::COLOR_INFO_MINOR);
+		return;
+	}
+
+	ExtractSelection();
+	std::string biomeName = GetBiomeNameFromBiomeType(biomeType);
+	g_engine->m_console->AddLine(Stringf("Set biome to %s (%i column(s) affected across their full height)", biomeName.c_str(), changedColumnCount), DevConsole::COLOR_INFO_MINOR);
+
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1668,13 +1756,29 @@ void SelectionManager::ApplySelectionRotation(bool setAxis, BlockAxis axis, char
 		g_engine->m_console->AddLine("ERROR: Make a selection first using pos1 and pos2", DevConsole::COLOR_ERROR);
 		return;
 	}
-	if (!m_owner || !m_owner->m_game || !m_owner->m_game->m_world || !m_owner->m_historyManager)
+	if (!m_owner)
 	{
-		g_engine->m_console->AddLine("ERROR: World or HistoryManager is not initialized", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("ERROR: EditorSystem is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+	if (!m_owner->m_game)
+	{
+		g_engine->m_console->AddLine("ERROR: Game is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+	World* world = m_owner->m_game->m_world;
+	if (!world)
+	{
+		g_engine->m_console->AddLine("ERROR: World is not initialized", DevConsole::COLOR_ERROR);
 		return;
 	}
 
-	World* world = m_owner->m_game->m_world;
+	if (!m_owner->m_historyManager)
+	{
+		g_engine->m_console->AddLine("ERROR: HistoryManager is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+
 	IntVec3 selectionMins = GetSelectionMins();
 	IntVec3 selectionMaxs = GetSelectionMaxs();
 	WorldEditTransactionStack transaction;
@@ -2101,6 +2205,7 @@ void SelectionManager::UnsubscribeEvents()
 	g_engine->m_events->UnSubscribeEventCallbackFunction("selectioninfo", Command_selectioninfo);
 	g_engine->m_events->UnSubscribeEventCallbackFunction("replace", Command_replace);
 	g_engine->m_events->UnSubscribeEventCallbackFunction("set", Command_set);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("setbiome", Command_setbiome);
 	g_engine->m_events->UnSubscribeEventCallbackFunction("rotateaxis", Command_rotateaxis);
 	g_engine->m_events->UnSubscribeEventCallbackFunction("rotateface", Command_rotateface);
 }

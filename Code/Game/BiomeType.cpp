@@ -90,6 +90,95 @@ std::vector<std::string> const& GetBiomeNames()
 	return biomeList;
 }
 
+std::vector<std::string> const& GetBiomeNames_NoSpacing()
+{
+	static std::vector<std::string> const biomeList =
+	{
+		"Unknown",
+
+		// Oceans
+		"Ocean",
+		"ColdOcean",
+		"LukewarmOcean",
+		"WarmOcean",
+		"FrozenOcean",
+		"DeepOcean",
+		"DeepColdOcean",
+		"DeepLukewarmOcean",
+		"DeepFrozenOcean",
+
+		// Rivers / Shores
+		"River",
+		"FrozenRiver",
+		"Beach",
+		"SnowyBeach",
+		"StonyShore",
+
+		// Plains
+		"Plains",
+		"SunflowerPlains",
+		"SnowyPlains",
+		"IceSpikes",
+
+		// Forests
+		"Forest",
+		"FlowerForest",
+		"BirchForest",
+		"OldGrowthBirchForest",
+		"DarkForest",
+		"CherryGrove",
+		"PaleGarden",
+
+		// Taiga
+		"Taiga",
+		"SnowyTaiga",
+		"OldGrowthPineTaiga",
+		"OldGrowthSpruceTaiga",
+
+		// Jungle
+		"Jungle",
+		"SparseJungle",
+		"BambooJungle",
+
+		// Swamps
+		"Swamp",
+		"MangroveSwamp",
+
+		// Savanna
+		"Savanna",
+		"SavannaPlateau",
+		"WindsweptSavanna",
+
+		// Desert / Badlands
+		"Desert",
+		"Badlands",
+		"WoodedBadlands",
+		"ErodedBadlands",
+
+		// Windswept terrain
+		"WindsweptHills",
+		"WindsweptForest",
+		"WindsweptGravellyHills",
+
+		// Mountain biomes
+		"Meadow",
+		"Grove",
+		"SnowySlopes",
+		"JaggedPeaks",
+		"FrozenPeaks",
+		"StonyPeaks",
+
+		// Special
+		"MushroomFields",
+
+		// Cave biomes
+		"LushCaves",
+		"DripstoneCaves",
+		"DeepDark"
+	};
+	return biomeList;
+}
+
 std::string const& GetBiomeNameFromBiomeType(BiomeType biomeType)
 {
 	int biomeIndex = (int)biomeType;
@@ -101,5 +190,19 @@ std::string const& GetBiomeNameFromBiomeType(BiomeType biomeType)
 	}
 
 	std::vector<std::string> const& biomeList = GetBiomeNames();
+	return biomeList[biomeIndex];
+}
+
+std::string const& GetBiomeNameFromBiomeType_NoSpacing(BiomeType biomeType)
+{
+	int biomeIndex = (int)biomeType;
+	int biomeCount = (int)BiomeType::NUM_BIOME_TYPES;
+
+	if (biomeIndex < 0 || biomeIndex >= biomeCount)
+	{
+		biomeIndex = static_cast<int>(BiomeType::UNKNOWN);
+	}
+
+	std::vector<std::string> const& biomeList = GetBiomeNames_NoSpacing();
 	return biomeList[biomeIndex];
 }

@@ -341,12 +341,12 @@ public:
 	bool						IsChunkNamingConventionValid(std::vector<uint8_t> const& buffer) const;
 
 	// Metadata Helper Functions
-	BlockMetadata* GetBlockMetaData(int blockIndex);
-	BlockMetadata const* GetBlockMetadata(int blockIndex) const;
-	BlockMetadata& GetOrCreateBlockMetadata(int blockIndex);
+	BlockMetadata*				GetBlockMetaData(int blockIndex);
+	BlockMetadata const*		GetBlockMetadata(int blockIndex) const;
+	BlockMetadata&				GetOrCreateBlockMetadata(int blockIndex);
 
 	// Terrain Column Data Helper Functions
-	TerrainColumnData const* GetTerrainColumnData(IntVec3 const& globalCoords) const;
+	TerrainColumnData const*	GetTerrainColumnData(IntVec3 const& globalCoords) const;
 	// std::string					GetBiomeNameFromBiomeType(BiomeType biomeType) const;
 
 	IntVec2						GetBiomeColormapCoords(float temperature, float downfall) const;
@@ -357,10 +357,13 @@ public:
 	// Public Miscellaneous Helper Functions
 	bool						RemoveBlockMetadata(int blockIndex);
 
+	// Biome Override Helper Functions
+	bool						TrySetColumnBiome(IntVec3 const& globalCoords, BiomeType biomeType);
+
 private:
 	// Chunk Serialization Helpers
-	static void AppendChunkUInt(std::vector<uint8_t>& buffer, uint32_t value);
-	static bool ReadChunkUInt(std::vector<uint8_t> const& buffer, int& offset, uint32_t& value);
+	static void					AppendChunkUInt(std::vector<uint8_t>& buffer, uint32_t value);
+	static bool					ReadChunkUInt(std::vector<uint8_t> const& buffer, int& offset, uint32_t& value);
 
 	// Terrain Helper Functions
 	ContinentalnessCategory		GetContinentalnessCategory(float rawContinentalnessValue);

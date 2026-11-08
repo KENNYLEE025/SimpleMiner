@@ -2567,6 +2567,31 @@ BiomeType Chunk::GetSnowyOrStonyPeakBiome(TemperatureCategory temperatureCategor
 }
 
 //-------------------------------------------------------------------------
+bool Chunk::TrySetColumnBiome(IntVec3 const& globalCoords, BiomeType biomeType)
+{
+	if ((int)biomeType <= (int)BiomeType::UNKNOWN)			return false;
+	if ((int)biomeType >= (int)BiomeType::NUM_BIOME_TYPES)	return false;
+
+	IntVec2 chunkCoords = GetChunkCoords(globalCoords);
+	if (chunkCoords != m_chunkCoords)						return false;
+
+	IntVec3 localCoords = GlobalCoordsToLocalCoords(globalCoords);
+	int indexXY = localCoords.y * CHUNK_SIZE_X + localCoords.x;
+	if (indexXY < 0)										return false;
+	if (indexXY >= (int)m_terrainColumnData.size())			return false;
+
+	TerrainColumnData& columnData = m_terrainColumnData[indexXY];
+	if (columnData.m_biomeType == biomeType)				return false;
+
+	columnData.m_biomeType = biomeType;
+	columnData.m_biome = GetBiomeNameFromBiomeType(biomeType);
+
+	m_needsSaving = true;
+	m_isDirtyChunk = true;
+	return true;
+}
+
+//-------------------------------------------------------------------------
 float Chunk::GetDownfallValueFromBiome(BiomeType biomeType) const
 {
 	return BlockRenderingUtils::GetDownfallValueFromBiome(biomeType);

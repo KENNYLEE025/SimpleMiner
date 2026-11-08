@@ -145,6 +145,7 @@ void Player::Update_PlayerMovement_ImGUI(float deltaSeconds)
 	{
 		g_engine->m_input->SetCursorMode(CursorMode::FPS);
 		Update_GameplayMovement(deltaSeconds);
+		return;
 	}
 	else
 	{
