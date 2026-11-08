@@ -12,8 +12,8 @@ constexpr float MOVE_SPEED = 4.f;
 constexpr float SPEED_FACTOR = 100.f;		//TODO CHANGE TO 20
 constexpr float MOUSE_DEGREES_PER_DELTA = 0.075f;
 constexpr float ROLL_DEGREES_PER_SECOND = 90.f;
-constexpr float MIN_PITCH_DEGREES = -85.f;
-constexpr float MAX_PITCH_DEGREES = 85.f;
+constexpr float MIN_PITCH_DEGREES = -89.9f;
+constexpr float MAX_PITCH_DEGREES = 89.9f;
 constexpr float MIN_ROLL_DEGREES = -45.f;
 constexpr float MAX_ROLL_DEGREES = 45.f;
 
@@ -76,8 +76,10 @@ public:
 
 	// Update + Helper Functions
 	void Update(float deltaSeconds);
-	void UpdatePlayerMovement_ImGUI(float deltaSeconds);
-	void UpdateBrushInteraction(BlockRaycastResult const& hit, bool isKeyDown, bool wasKeyJustPressed, bool canPaint);
+	void Update_BrushState(float deltaSeconds);
+
+	void Update_PlayerMovement_ImGUI(float deltaSeconds);
+	void Update_BrushInteraction(BlockRaycastResult const& hit, bool isKeyDown, bool wasKeyJustPressed, bool canPaint);
 
 	// Render + Helper Functions
 	void Render() const;
@@ -167,9 +169,15 @@ public:
 
 	BlockRaycastResult			m_blockRaycastResult;
 
-public:
+	// Default player perspective view
+	float						m_fov = 60.f;
+	float						m_zNear = 0.1f;
+	float						m_zFar = 1000.f;
+
 	PlayerMode					m_playerMode = NORMAL_MODE;
 	bool						m_isNightVisionEnabled = false;
+
+	Camera						m_camera;
 
 private:
 	bool						m_isPaintingBrush = false;

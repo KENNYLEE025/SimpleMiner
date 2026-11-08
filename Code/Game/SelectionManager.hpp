@@ -33,7 +33,7 @@ public:
 	~SelectionManager();
 
 	void					SubscribeEvents();
-	void UnsubscribeEvents();
+	void					UnsubscribeEvents();
 
 	void					Update(float deltaSeconds);
 	void					Render() const;
@@ -51,9 +51,9 @@ public:
 	// Selection Extraction Helper Functions
 	IntVec3					GetSelectionMins() const;
 	IntVec3					GetSelectionMaxs() const;
-
 	IntVec3					GetPositionOne() const;
 	IntVec3					GetPositionTwo() const;
+	AABB3					GetSelectionPointBounds(SelectionPoint point) const;
 
 	// Selection Point Helper Functions
 	IntVec3					GetSelectionPoint(SelectionPoint point) const;
@@ -65,7 +65,6 @@ public:
 	bool					UpdateInputConsumption_SelectionPointInput();
 	void					UpdateSelectedSelectionPoint();
 
-	AABB3					GetSelectionPointBounds(SelectionPoint point) const;
 
 	//TODO: Change from AABB3 WIREFRAME_CULL_NONE to AABB3 SOLID_CULL_NONE outline 
 	void					RenderPositionOne() const;
@@ -88,10 +87,10 @@ public:
 	void					OnCommand_clearpos();
 	void					OnCommand_selectioninfo();
 	void					OnCommand_rotateaxis(EventArgs& args);
-	void OnCommand_rotateface(EventArgs& args);
+	void					OnCommand_rotateface(EventArgs& args);
 	void					OnCommand_replace(EventArgs& args);
 	void					OnCommand_set(EventArgs& args);
-	void					OnCommand_setbiome(EventArgs& args);
+	void					OnCommand_setbiome(EventArgs& args); 
 
 	// Rotation Helper Functions
 	void					ApplySelectionRotation(bool setAxis, BlockAxis axis, char face, int rotationDegrees);
@@ -105,7 +104,7 @@ public:
 	// Selection Block Extraction Functions
 	void					ExtractSelection();
 	void					ExtractSelectionPoints();
-	BlockSelection const* GetExtractedSelection() const;
+	BlockSelection const*	GetExtractedSelection() const;
 	bool					HasExtractedSelection() const;
 
 	// Flipped Selection Point Helper Functions

@@ -166,36 +166,35 @@ public:
 private:
 	bool					m_isDockerInitialized				= false;
 
+	// Viewport Variables
 	AABB2					m_mainViewport;
-
-	// Local space
 	AABB2					m_secondaryViewport;
-	bool					m_isSecondaryViewportHovered							= false;
+	bool					m_isSecondaryViewportHovered		= false;
 
 	// Brush settings
-	bool	m_canShowBrushSettings = false;
-	bool	m_canShowSelectionSettings = false;
+	bool					m_canShowBrushSettings				= false;
+	bool					m_canShowSelectionSettings			= false;
 
-	int		m_brushShape										= 0;
-	int		m_brushOperation									= 0;
-	int		m_brushRadius										= 3;
-	int		m_brushHeight										= 5;
-	int		m_cubeBrushSize[3]									= { 5, 5, 5 };
-	bool	m_isBrushHollow										= false;
+	int						m_brushShape						= 0;
+	int						m_brushOperation					= 0;
+	int						m_brushRadius						= 3;
+	int						m_brushHeight						= 5;
+	int						m_cubeBrushSize[3]					= { 5, 5, 5 };
+	bool					m_isBrushHollow						= false;
 
 	// Selection Text Variables
-	int m_selectionPositionOne[3] = {};
-	int m_selectionPositionTwo[3] = {};
-	int m_selectionMoveOffset[3] = {};
+	int						m_selectionPositionOne[3]			= {};
+	int						m_selectionPositionTwo[3]			= {};
+	int						m_selectionMoveOffset[3]			= {};
 
-	char m_selectionBlockText[128] = "stone";
-	char m_selectionReplaceSourceText[128] = "dirt";
-	char m_selectionReplaceTargetText[128] = "stone";
+	char					m_selectionBlockText[128]			= "stone";
+	char					m_selectionReplaceSourceText[128]	= "dirt";
+	char					m_selectionReplaceTargetText[128]	= "stone";
 
 	// Brush Input Text Variables
-	char	m_brushPaletteText[256]								= "stone";
-	char	m_brushMaskText[256]								= {};
-	char	m_brushSourceText[128]								= "dirt";
+	char					m_brushPaletteText[256]				= "stone";
+	char					m_brushMaskText[256]				= {};
+	char					m_brushSourceText[128]				= "dirt";
 
 	// Buffer from ImGUI for Search
 	char m_inventorySearchBuffer[128]							= {};

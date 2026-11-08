@@ -26,8 +26,6 @@ inline bool AreBlockStatesEqual(BlockState const& stateA, BlockState const& stat
 	BlockMetadata const& metadataA = stateA.m_metadata;
 	BlockMetadata const& metadataB = stateB.m_metadata;
 
-	if (metadataA.m_axis != metadataB.m_axis) return false;
-
 	if (metadataA.m_hasTintOverride != metadataB.m_hasTintOverride)			return false;
 
 	if (metadataA.m_tint.r != metadataB.m_tint.r)							return false;
@@ -37,6 +35,8 @@ inline bool AreBlockStatesEqual(BlockState const& stateA, BlockState const& stat
 
 	if (metadataA.m_temperature != metadataB.m_temperature)					return false;
 	if (metadataA.m_humidity != metadataB.m_humidity)						return false;
+
+	if (metadataA.m_axis != metadataB.m_axis) return false;
 
 	if (metadataA.m_localNorthRotation != metadataB.m_localNorthRotation)	return false;
 	if (metadataA.m_localSouthRotation != metadataB.m_localSouthRotation)	return false;

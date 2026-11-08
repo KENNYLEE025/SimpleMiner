@@ -87,6 +87,36 @@ void Player::InitializeInventorySystem()
 //-------------------------------------------------------------------------
 void Player::Update(float deltaSeconds)
 {	
+	Update_BrushState(deltaSeconds);
+	if (g_engine->m_console->IsOpen())
+	{
+		CancelBrushPainting();
+		return;
+	}
+
+	Update_Inventory(deltaSeconds);
+	if (m_inventorySystem->IsOpen())
+	{
+		CancelBrushPainting();
+		return;
+	}
+
+	if (!m_game->m_isImGUIShown)
+	{
+		Update_GameplayMovement(deltaSeconds);
+		Update_Gameplay();
+	}
+	else
+	{
+		Update_PlayerMovement_ImGUI(deltaSeconds);
+	}
+}
+
+//-------------------------------------------------------------------------
+void Player::Update_BrushState(float deltaSeconds)
+{
+	UNUSED(deltaSeconds);
+
 	BrushSystem* brush = m_game->m_editorSystem ? m_game->m_editorSystem->m_brushSystem : nullptr;
 	bool isBrushEnabled = brush && brush->IsEnabled();
 	if (isBrushEnabled && m_playerMode != BRUSH_MODE)
@@ -106,32 +136,10 @@ void Player::Update(float deltaSeconds)
 	}
 
 	m_lookAtBlockRange = isBrushEnabled ? PAINTER_BLOCK_RANGE : NORMAL_BLOCK_RANGE;
-	
-	if (g_engine->m_console->IsOpen())
-	{
-		CancelBrushPainting();
-		return;
-	}
-	Update_Inventory(deltaSeconds);
-	if (m_inventorySystem->IsOpen())
-	{
-		CancelBrushPainting();
-		return;
-	}
-
-	if (!m_game->m_isImGUIShown)
-	{
-		Update_GameplayMovement(deltaSeconds);
-		Update_Gameplay();
-	}
-	else
-	{
-		UpdatePlayerMovement_ImGUI(deltaSeconds);
-	}
 }
 
 //-------------------------------------------------------------------------
-void Player::UpdatePlayerMovement_ImGUI(float deltaSeconds)
+void Player::Update_PlayerMovement_ImGUI(float deltaSeconds)
 {
 	if (g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON))
 	{
@@ -204,7 +212,7 @@ void Player::Update_Gameplay()
 	{
 		bool isLeftMouseButtonDown		= g_engine->m_input->IsKeyDown(KEYCODE_LEFT_MOUSE_BUTTON);
 		bool wasLeftMouseJustPressed	= g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON);
-		UpdateBrushInteraction(m_blockRaycastResult, isLeftMouseButtonDown, wasLeftMouseJustPressed, true);
+		Update_BrushInteraction(m_blockRaycastResult, isLeftMouseButtonDown, wasLeftMouseJustPressed, true);
 	}
 	else if (m_playerMode == WAND_MODE)
 	{
@@ -877,8 +885,8 @@ void Player::CancelBrushPainting()
 
 	if (m_isPaintingBrush)
 	{
-		brushSystem->CancelStroke();
-		brushSystem->ClearPreview();
+		brushSystem->CancelBrushStroke();
+		brushSystem->ClearBrushPreview();
 	}
 	m_isPaintingBrush = false;
 	m_hasBrushAnchor = false;
@@ -886,7 +894,7 @@ void Player::CancelBrushPainting()
 }
 
 //-------------------------------------------------------------------------
-void Player::UpdateBrushInteraction(BlockRaycastResult const& hit, bool isKeyDown, bool wasKeyJustPressed, bool canPaint)
+void Player::Update_BrushInteraction(BlockRaycastResult const& hit, bool isKeyDown, bool wasKeyJustPressed, bool canPaint)
 {
 	if (!m_game)					return;
 	if (!m_game->m_editorSystem)	return;
@@ -925,7 +933,7 @@ void Player::UpdateBrushInteraction(BlockRaycastResult const& hit, bool isKeyDow
 		{
 			if (!brushSystem->CommitStroke())
 			{
-				brushSystem->CancelStroke();
+				brushSystem->CancelBrushStroke();
 			}
 
 			m_isPaintingBrush = false;
@@ -936,7 +944,7 @@ void Player::UpdateBrushInteraction(BlockRaycastResult const& hit, bool isKeyDow
 
 	if (!hit.m_didImpact)
 	{
-		brushSystem->ClearPreview();
+		brushSystem->ClearBrushPreview();
 		m_hasBrushAnchor = false;
 		m_hasBrushHover = false;
 		return;

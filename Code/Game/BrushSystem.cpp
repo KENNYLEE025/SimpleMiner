@@ -60,7 +60,7 @@ void BrushSystem::Render() const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool BrushSystem::Configure(BrushSettings const& settings)
+bool BrushSystem::TryConfigureBrushSettings(BrushSettings const& settings)
 {
 	if (m_isStrokeActive)
 	{
@@ -68,14 +68,14 @@ bool BrushSystem::Configure(BrushSettings const& settings)
 		return false;
 	}
 
-	if (!ValidateSettings(settings))	return false;
+	if (!ValidateBrushSettings(settings))	return false;
 
 	if (m_owner && m_owner->m_game && m_owner->m_game->m_player)
 	{
 		m_owner->m_game->m_player->CancelBrushPainting();
 	}
 	m_settings = settings;
-	ClearPreview();
+	ClearBrushPreview();
 	return true;
 }
 
@@ -92,8 +92,8 @@ void BrushSystem::SetEnabled(bool enabled)
 
 	if (!enabled)
 	{
-		ClearPreview();
-		CancelStroke();
+		ClearBrushPreview();
+		CancelBrushStroke();
 	}
 }
 
@@ -133,13 +133,13 @@ bool BrushSystem::ApplyPreview()
 		g_engine->m_console->AddLine("ERROR: Commit or cancel the active stroke first", DevConsole::COLOR_ERROR);
 		return false;
 	}
-	if (!ExecuteChanges(m_previewChanges)) return false;
-	ClearPreview();
+	if (!CanExecuteChanges(m_previewChanges)) return false;
+	ClearBrushPreview();
 	return true;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void BrushSystem::ClearPreview()
+void BrushSystem::ClearBrushPreview()
 {
 	m_previewChanges.clear();
 }
@@ -163,8 +163,8 @@ bool BrushSystem::BeginStroke()
 		g_engine->m_console->AddLine("ERROR: Brush is disabled", DevConsole::COLOR_ERROR);
 		return false;
 	}
-	if (!ValidateSettings(m_settings)) return false;
-	ClearPreview();
+	if (!ValidateBrushSettings(m_settings)) return false;
+	ClearBrushPreview();
 	m_strokeChanges.clear();
 	m_isStrokeActive = true;
 	return true;
@@ -180,8 +180,9 @@ bool BrushSystem::SampleStroke(IntVec3 const& anchor)
 	}
 	std::vector<BlockHistoryChange> sample;
 	if (!BuildChanges(anchor, sample)) return false;
+	
 	// BuildChanges emits coordinates in Z/Y/X order. Merge the two ordered
-	// vectors to deduplicate overlaps without an additional lookup container.
+	// vectors to de-duplicate overlaps without an additional lookup container.
 	std::vector<BlockHistoryChange> mergedChanges;
 	size_t strokeIndex = 0;
 	size_t sampleIndex = 0;
@@ -245,16 +246,16 @@ bool BrushSystem::CommitStroke()
 	}
 	if (m_strokeChanges.empty())
 	{
-		CancelStroke();
+		CancelBrushStroke();
 		return true;
 	}
-	if (!ExecuteChanges(m_strokeChanges)) return false;
-	CancelStroke();
+	if (!CanExecuteChanges(m_strokeChanges)) return false;
+	CancelBrushStroke();
 	return true;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void BrushSystem::CancelStroke()
+void BrushSystem::CancelBrushStroke()
 {
 	m_strokeChanges.clear();
 	m_isStrokeActive = false;
@@ -284,8 +285,8 @@ void BrushSystem::OnCommand_brush(EventArgs& args)
 	}
 	else if (action == "cancel")
 	{
-		ClearPreview();
-		CancelStroke();
+		ClearBrushPreview();
+		CancelBrushStroke();
 	}
 	else if (action == "begin")
 	{
@@ -319,19 +320,19 @@ void BrushSystem::OnCommand_brush(EventArgs& args)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void BrushSystem::OnCommand_sphere(EventArgs& args)
 {
-	ConfigureCommand(args, SPHERE);
+	ConfigureBrushCommand(args, SPHERE);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void BrushSystem::OnCommand_cylinder(EventArgs& args)
 {
-	ConfigureCommand(args, CYLINDER);
+	ConfigureBrushCommand(args, CYLINDER);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void BrushSystem::OnCommand_cube(EventArgs& args)
 {
-	ConfigureCommand(args, CUBE);
+	ConfigureBrushCommand(args, CUBE);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -347,11 +348,11 @@ void BrushSystem::OnCommand_globalmask(EventArgs& args)
 		return;
 	}
 	m_settings.m_maskedBlocks = settings.m_maskedBlocks;
-	ClearPreview();
+	ClearBrushPreview();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool BrushSystem::ValidateSettings(BrushSettings const& settings)
+bool BrushSystem::ValidateBrushSettings(BrushSettings const& settings)
 {
 	/// Brush Mode Validation Check
 	if (settings.m_brushShape != SPHERE && settings.m_brushShape != CYLINDER && settings.m_brushShape != CUBE)
@@ -431,7 +432,7 @@ bool BrushSystem::ParseBlocks(std::string const& text, std::vector<BlockState>& 
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void BrushSystem::ConfigureCommand(EventArgs& args, BrushType shape)
+void BrushSystem::ConfigureBrushCommand(EventArgs& args, BrushType shape)
 {
 	BrushSettings settings = m_settings;
 	settings.m_brushShape = shape;
@@ -489,7 +490,7 @@ void BrushSystem::ConfigureCommand(EventArgs& args, BrushType shape)
 		settings.m_replaceSource = source.front();
 	}
 
-	if (Configure(settings))
+	if (TryConfigureBrushSettings(settings))
 	{
 		SetEnabled(true);
 		g_engine->m_console->AddLine("Brush configured and enabled", DevConsole::COLOR_INFO_MINOR);
@@ -505,7 +506,7 @@ bool BrushSystem::BuildChanges(IntVec3 const& anchor, std::vector<BlockHistoryCh
 		g_engine->m_console->AddLine("ERROR: Brush is disabled", DevConsole::COLOR_ERROR);
 		return false;
 	}
-	if (!ValidateSettings(m_settings)) return false;
+	if (!ValidateBrushSettings(m_settings)) return false;
 	World* world = GetWorld();
 	if (!world)
 	{
@@ -585,7 +586,7 @@ bool BrushSystem::BuildChanges(IntVec3 const& anchor, std::vector<BlockHistoryCh
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool BrushSystem::ExecuteChanges(std::vector<BlockHistoryChange> const& changes)
+bool BrushSystem::CanExecuteChanges(std::vector<BlockHistoryChange> const& changes)
 {
 	if (changes.empty())
 	{

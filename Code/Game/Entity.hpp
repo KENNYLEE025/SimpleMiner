@@ -16,13 +16,13 @@ class Entity
 public:
 	Entity() = default;
 	Entity(Vec3 position, EulerAngles orientation, AABB3 hitbox); 
-	~Entity();
+	virtual ~Entity();
 
-	void Update(float deltaSeconds);
-	void Update_Camera(float deltaSeconds);
+	virtual void Update(float deltaSeconds);
+	virtual void Render() const;
 
-	void Render() const;
-
+	Vec3 GetEyePosition() const;
+	AABB3 GetBounds() const;
 	bool CanJump() const;
 	
 
@@ -37,15 +37,10 @@ public:
 	float			m_angularVelocity	= 0.f;
 
 	AABB3			m_hitbox			= AABB3::ZERO_TO_ONE;
-
-	// Default player perspective view
-	float						m_fov = 60.f;
-	float						m_zNear = 0.1f;
-	float						m_zFar = 1000.f;
+	float			m_eyeHeight			= 0.f;
 
 protected:
 	bool			m_isMidair			= false;
 	float			m_jumpCooldownTimer = 0.f;
 
-	Camera			m_camera;
 };

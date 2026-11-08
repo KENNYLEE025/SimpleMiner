@@ -1810,7 +1810,7 @@ void ImGUISystem::Update_BrushPainting()
 	player->m_blockRaycastResult = blockHitResult;
 
 	bool canUpdateStroke = canPaint && !isEscapePressed;
-	player->UpdateBrushInteraction(blockHitResult, isPaintHeld, isPaintPressed, canUpdateStroke);
+	player->Update_BrushInteraction(blockHitResult, isPaintHeld, isPaintPressed, canUpdateStroke);
 
 	/// Draw the brush cursor and proposed change count.
 	if (!canPaint || !blockHitResult.m_didImpact)	return;

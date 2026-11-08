@@ -35,19 +35,19 @@ enum class BrushOperation
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 struct BrushSettings
 {
-	BrushType m_brushShape = SPHERE;
-	BrushOperation m_brushOperation = BrushOperation::PAINT;
+	BrushType				m_brushShape		= SPHERE;
+	BrushOperation			m_brushOperation	= BrushOperation::PAINT;
 
-	int					m_radius = 0;			// Radius of a cylinder/sphere
-	int					m_height = 0;			// Height of a cylinder
-	int					m_sizeX = 0;			// Size of face X
-	int					m_sizeY = 0;			// Size of face Y
-	int					m_sizeZ = 0;			// Size of face Z
-	bool				m_isHollow = false;
+	int						m_radius			= 0;			// Radius of a cylinder/sphere
+	int						m_height			= 0;			// Height of a cylinder
+	int						m_sizeX				= 0;			// Size of face X
+	int						m_sizeY				= 0;			// Size of face Y
+	int						m_sizeZ				= 0;			// Size of face Z
+	bool					m_isHollow			= false;
 
 	std::vector<BlockState>	m_brushPalette;
 	std::vector<BlockState>	m_maskedBlocks;
-	BlockState			m_replaceSource;
+	BlockState				m_replaceSource;
 };
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -72,7 +72,7 @@ public:
 	void									Render() const;
 
 	// Configuration and Error Helepr Functions
-	bool									Configure(BrushSettings const& settings);
+	bool									TryConfigureBrushSettings(BrushSettings const& settings);
 	BrushSettings const& GetSettings() const;
 	void									SetEnabled(bool enabled);
 	bool									IsEnabled() const;
@@ -81,15 +81,15 @@ public:
 	// Preview Helper Functions
 	bool									BuildPreview(IntVec3 const& anchor);
 	bool									ApplyPreview();
-	void									ClearPreview();
-	std::vector<BlockHistoryChange> const& GetPreviewChanges() const;
+	void									ClearBrushPreview();
+	std::vector<BlockHistoryChange> const&	GetPreviewChanges() const;
 
 	// Stroke (Brush Action) Helper Functions
 	bool									BeginStroke();
 	bool									SampleStroke(IntVec3 const& anchor);
 	bool									CommitStroke();
-	void									CancelStroke();
-	std::vector<BlockHistoryChange> const& GetStrokeChanges() const;
+	void									CancelBrushStroke();
+	std::vector<BlockHistoryChange> const&	GetStrokeChanges() const;
 
 	// On Command Helper Functions
 	void									OnCommand_brush(EventArgs& args);
@@ -99,11 +99,11 @@ public:
 	void									OnCommand_globalmask(EventArgs& args);
 
 private:
-	bool									ValidateSettings(BrushSettings const& settings);
+	bool									ValidateBrushSettings(BrushSettings const& settings);
 	bool									ParseBlocks(std::string const& text, std::vector<BlockState>& blocks);
-	void									ConfigureCommand(EventArgs& args, BrushType shape);
+	void									ConfigureBrushCommand(EventArgs& args, BrushType shape);
 	bool									BuildChanges(IntVec3 const& anchor, std::vector<BlockHistoryChange>& changes);
-	bool									ExecuteChanges(std::vector<BlockHistoryChange> const& changes);
+	bool									CanExecuteChanges(std::vector<BlockHistoryChange> const& changes);
 	World* GetWorld() const;
 	bool									ContainsOffset(int x, int y, int z) const;
 	size_t									GetPaletteIndex(IntVec3 const& coords) const;

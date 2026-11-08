@@ -875,12 +875,6 @@ void SelectionManager::OnCommand_selectioninfo()
 	PrintExtractedBlocksInfo();
 }
 
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-
-
 //-----------------------------------------------------------------------------------------------
 void SelectionManager::OnCommand_rotateaxis(EventArgs& args)
 {
@@ -928,13 +922,15 @@ void SelectionManager::OnCommand_rotateface(EventArgs& args)
 
 	// Parse the whole value; integer GetValue can accept malformed numeric text.
 	std::string rotationText = args.GetValue("rotate", "");
+	
 	size_t digitIndex = 0;
-	bool negative = false;
-	if (!rotationText.empty() && (rotationText[0] == '+' || rotationText[0] == '-'))
+	bool isNegative = false;
+	if (!rotationText.empty() && rotationText[0] == '-')
 	{
-		negative = rotationText[0] == '-';
+		isNegative = true;
 		digitIndex = 1;
 	}
+
 	if (digitIndex == rotationText.size())
 	{
 		g_engine->m_console->AddLine("ERROR: Rotation must be an integer multiple of 90 degrees", DevConsole::COLOR_ERROR);
@@ -942,7 +938,7 @@ void SelectionManager::OnCommand_rotateface(EventArgs& args)
 	}
 
 	int rotationDegrees = 0;
-	for (; digitIndex < rotationText.size(); digitIndex++)
+	for (/*digitIndex = 0 or 1 depending on positive or negative*/; digitIndex < rotationText.size(); digitIndex++)
 	{
 		char digit = rotationText[digitIndex];
 		if (digit < '0' || digit > '9')
@@ -952,7 +948,7 @@ void SelectionManager::OnCommand_rotateface(EventArgs& args)
 		}
 		rotationDegrees = (rotationDegrees * 10 + digit - '0') % 360;
 	}
-	if (negative) rotationDegrees = -rotationDegrees;
+	if (isNegative) rotationDegrees = -rotationDegrees;
 	if (rotationDegrees % 90 != 0)
 	{
 		g_engine->m_console->AddLine("ERROR: Rotation must be a multiple of 90 degrees", DevConsole::COLOR_ERROR);
@@ -965,13 +961,24 @@ void SelectionManager::OnCommand_rotateface(EventArgs& args)
 //-----------------------------------------------------------------------------------------------
 void SelectionManager::OnCommand_replace(EventArgs& args)
 {
+	/// Validation Checks for Selection
 	if (!HasValidSelection())
 	{
 		g_engine->m_console->AddLine("ERROR: Make a selection first (pos1 and pos2) before using replace", DevConsole::COLOR_ERROR);
 		return;
 	}
-
-	if (!m_owner || !m_owner->m_game || !m_owner->m_game->m_world)
+	if (!m_owner)
+	{
+		g_engine->m_console->AddLine("ERROR: EditorSystem is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+	if (!m_owner->m_game)
+	{
+		g_engine->m_console->AddLine("ERROR: Game is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+	World* world = m_owner->m_game->m_world;
+	if (!world)
 	{
 		g_engine->m_console->AddLine("ERROR: World is not initialized", DevConsole::COLOR_ERROR);
 		return;
@@ -980,45 +987,232 @@ void SelectionManager::OnCommand_replace(EventArgs& args)
 	if (!args.HasKey("from") || !args.HasKey("to"))
 	{
 		g_engine->m_console->AddLine("ERROR: replace requires from= and to=", DevConsole::COLOR_ERROR);
-		g_engine->m_console->AddLine("Usage: replace from=Stone to=Dirt", DevConsole::COLOR_ERROR);
 		return;
 	}
-
 	std::string blockToReplaceName = args.GetValue("from", "");
 	std::string newBlockName = args.GetValue("to", "");
-
 	if (blockToReplaceName.empty() || newBlockName.empty())
 	{
 		g_engine->m_console->AddLine("ERROR: from= and to= cannot be empty", DevConsole::COLOR_ERROR);
 		return;
 	}
-
-	std::string blockToReplaceNameLower = ToLower(blockToReplaceName);
-	std::string newBlockNameLower = ToLower(newBlockName);
-
+	bool hasSource = true;
 	BlockID fromBlockID = AIR;
 	unsigned char fromVariant = 0;
-
 	BlockID toBlockID = AIR;
 	unsigned char toVariant = 0;
-
-	bool isFromBlockFound = BlockDefinition::GetBlockAndVariantByName(blockToReplaceName, fromBlockID, fromVariant);
-	bool isToBlockFound = BlockDefinition::GetBlockAndVariantByName(newBlockName, toBlockID, toVariant);
-
-	if (!isFromBlockFound)
+	if (hasSource)
 	{
-		g_engine->m_console->AddLine(Stringf("ERROR: Could not find block '%s'", blockToReplaceName.c_str()), DevConsole::COLOR_ERROR);
-		return;
+		std::string sourceName = args.GetValue("from", "");
+		bool isFromBlockFound = BlockDefinition::GetBlockAndVariantByName(sourceName, fromBlockID, fromVariant);
+		if (!isFromBlockFound)
+		{
+			g_engine->m_console->AddLine(Stringf("ERROR: Could not find block '%s'", sourceName.c_str()), DevConsole::COLOR_ERROR);
+			return;
+		}
 	}
-
+	bool isToBlockFound = BlockDefinition::GetBlockAndVariantByName(newBlockName, toBlockID, toVariant);
 	if (!isToBlockFound)
 	{
 		g_engine->m_console->AddLine(Stringf("ERROR: Could not find block '%s'", newBlockName.c_str()), DevConsole::COLOR_ERROR);
 		return;
 	}
+	if (!hasSource && (args.HasKey("sourceaxis") || args.HasKey("sourceface") || args.HasKey("sourcerotate")))
+	{
+		g_engine->m_console->AddLine("ERROR: Source rotation filters require from=", DevConsole::COLOR_ERROR);
+		return;
+	}
 
-	World* world = m_owner->m_game->m_world;
+	bool hasAxis = args.HasKey("axis");
+	BlockAxis axis = BLOCK_AXIS_Z;
+	if (hasAxis)
+	{
+		std::string axisText = ToLower(args.GetValue("axis", ""));
+		if (axisText == "x")
+		{
+			axis = BLOCK_AXIS_X;
+		}
+		else if (axisText == "y")
+		{
+			axis = BLOCK_AXIS_Y;
+		}
+		else if (axisText == "z")
+		{
+			axis = BLOCK_AXIS_Z;
+		}
+		else
+		{
+			g_engine->m_console->AddLine("ERROR: axis must be x, y, or z", DevConsole::COLOR_ERROR);
+			return;
+		}
+		if (toBlockID == AIR || toBlockID == GRASS_BLOCK)
+		{
+			g_engine->m_console->AddLine("ERROR: Axis arguments are not supported for air or grass blocks", DevConsole::COLOR_ERROR);
+			return;
+		}
+	}
 
+	/// Per Face Rotation Parameters
+	bool hasFaceRotation = args.HasKey("face") || args.HasKey("rotate") || args.HasKey("rotateface");
+	char face = ' ';
+	int rotationDegrees = 0;
+	BlockFaceRotation faceRotation = BLOCK_ROTATION_0;
+	if (hasFaceRotation)
+	{
+		if (!args.HasKey("face") || !args.HasKey("rotate"))
+		{
+			g_engine->m_console->AddLine("ERROR: Specify both face= and rotate=", DevConsole::COLOR_ERROR);
+			return;
+		}
+		if (toBlockID == AIR)
+		{
+			g_engine->m_console->AddLine("ERROR: Face rotation is not supported for air", DevConsole::COLOR_ERROR);
+			return;
+		}
+		std::string faceText = ToLower(args.GetValue("face", ""));
+		if (faceText == "north") face = 'n';
+		else if (faceText == "east") face = 'e';
+		else if (faceText == "south") face = 's';
+		else if (faceText == "west") face = 'w';
+		else if (faceText == "top") face = 't';
+		else if (faceText == "bottom") face = 'b';
+		else
+		{
+			g_engine->m_console->AddLine("ERROR: Face must be north, east, south, west, top, or bottom", DevConsole::COLOR_ERROR);
+			return;
+		}
+
+		std::string rotationText = args.GetValue("rotate", "");
+
+		size_t digitIndex = 0;
+		bool negative = false;
+		if (!rotationText.empty() && rotationText[0] == '-')
+		{
+			negative = true;
+			digitIndex = 1;
+		}
+		if (digitIndex == rotationText.size())
+		{
+			g_engine->m_console->AddLine("ERROR: Rotation must be an integer multiple of 90 degrees", DevConsole::COLOR_ERROR);
+			return;
+		}
+		for (/*digitIndex = 0 or 1 depending on positive or negative*/; digitIndex < rotationText.size(); digitIndex++)
+		{
+			char digit = rotationText[digitIndex];
+			if (digit < '0' || digit > '9')
+			{
+				g_engine->m_console->AddLine("ERROR: Rotation must be an integer multiple of 90 degrees", DevConsole::COLOR_ERROR);
+				return;
+			}
+			rotationDegrees = (rotationDegrees * 10 + digit - '0') % 360;
+		}
+		if (negative) rotationDegrees = -rotationDegrees;
+		if (rotationDegrees % 90 != 0)
+		{
+			g_engine->m_console->AddLine("ERROR: Rotation must be a multiple of 90 degrees", DevConsole::COLOR_ERROR);
+			return;
+		}
+		if (rotationDegrees < 0) rotationDegrees += 360;
+		BlockFaceRotation const rotations[4] = { BLOCK_ROTATION_0, BLOCK_ROTATION_90, BLOCK_ROTATION_180, BLOCK_ROTATION_270 };
+		faceRotation = rotations[rotationDegrees / 90];
+	}
+
+	/// Axis Parameter Rotation
+	bool hasSourceAxis = args.HasKey("sourceaxis");
+	BlockAxis sourceAxis = BLOCK_AXIS_Z;
+	if (hasSourceAxis)
+	{
+		std::string axisText = ToLower(args.GetValue("sourceaxis", ""));
+		if (axisText == "x")
+		{
+			sourceAxis = BLOCK_AXIS_X;
+		}
+		else if (axisText == "y")
+		{
+			sourceAxis = BLOCK_AXIS_Y;
+		}
+		else if (axisText == "z")
+		{
+			sourceAxis = BLOCK_AXIS_Z;
+		}
+		else
+		{
+			g_engine->m_console->AddLine("ERROR: sourceaxis must be x, y, or z", DevConsole::COLOR_ERROR);
+			return;
+		}
+		if (fromBlockID == AIR || fromBlockID == GRASS_BLOCK)
+		{
+			g_engine->m_console->AddLine("ERROR: Axis arguments are not supported for air or grass blocks", DevConsole::COLOR_ERROR);
+			return;
+		}
+	}
+
+	bool hasSourceFaceRotation = args.HasKey("sourceface") || args.HasKey("sourcerotate");
+	char sourceFace = ' ';
+	int sourceRotationDegrees = 0;
+	BlockFaceRotation sourceFaceRotation = BLOCK_ROTATION_0;
+	if (hasSourceFaceRotation)
+	{
+		if (!args.HasKey("sourceface") || !args.HasKey("sourcerotate"))
+		{
+			g_engine->m_console->AddLine("ERROR: Specify both sourceface= and sourcerotate=", DevConsole::COLOR_ERROR);
+			return;
+		}
+		if (fromBlockID == AIR)
+		{
+			g_engine->m_console->AddLine("ERROR: Face rotation is not supported for air", DevConsole::COLOR_ERROR);
+			return;
+		}
+		std::string faceText = ToLower(args.GetValue("sourceface", ""));
+		if (faceText == "north") sourceFace = 'n';
+		else if (faceText == "east") sourceFace = 'e';
+		else if (faceText == "south") sourceFace = 's';
+		else if (faceText == "west") sourceFace = 'w';
+		else if (faceText == "top") sourceFace = 't';
+		else if (faceText == "bottom") sourceFace = 'b';
+		else
+		{
+			g_engine->m_console->AddLine("ERROR: Face must be north, east, south, west, top, or bottom", DevConsole::COLOR_ERROR);
+			return;
+		}
+
+		std::string rotationText = args.GetValue("sourcerotate", "");
+		
+		size_t digitIndex = 0;
+		bool negative = false;
+		if (!rotationText.empty() && rotationText[0] == '-')
+		{
+			negative = true;
+			digitIndex = 1;
+		}
+
+		if (digitIndex == rotationText.size())
+		{
+			g_engine->m_console->AddLine("ERROR: Rotation must be an integer multiple of 90 degrees", DevConsole::COLOR_ERROR);
+			return;
+		}
+		for (; digitIndex < rotationText.size(); digitIndex++)
+		{
+			char digit = rotationText[digitIndex];
+			if (digit < '0' || digit > '9')
+			{
+				g_engine->m_console->AddLine("ERROR: Rotation must be an integer multiple of 90 degrees", DevConsole::COLOR_ERROR);
+				return;
+			}
+			sourceRotationDegrees = (sourceRotationDegrees * 10 + digit - '0') % 360;
+		}
+		if (negative) sourceRotationDegrees = -sourceRotationDegrees;
+		if (sourceRotationDegrees % 90 != 0)
+		{
+			g_engine->m_console->AddLine("ERROR: Rotation must be a multiple of 90 degrees", DevConsole::COLOR_ERROR);
+			return;
+		}
+		if (sourceRotationDegrees < 0) sourceRotationDegrees += 360;
+		BlockFaceRotation const rotations[4] = { BLOCK_ROTATION_0, BLOCK_ROTATION_90, BLOCK_ROTATION_180, BLOCK_ROTATION_270 };
+		sourceFaceRotation = rotations[sourceRotationDegrees / 90];
+	}
+
+	/// Validation Successful
 	IntVec3 selectionMins = GetSelectionMins();
 	IntVec3 selectionMaxs = GetSelectionMaxs();
 
@@ -1028,6 +1222,21 @@ void SelectionManager::OnCommand_replace(EventArgs& args)
 	BlockState newBlockState;
 	newBlockState.m_blockID = toBlockID;
 	newBlockState.m_variant = toVariant;
+	if (hasAxis)
+	{
+		newBlockState.m_hasMetadata = true;
+		newBlockState.m_metadata.m_axis = axis;
+	}
+	if (hasFaceRotation)
+	{
+		newBlockState.m_hasMetadata = true;
+		if (face == 'n') newBlockState.m_metadata.m_localNorthRotation = faceRotation;
+		else if (face == 'e') newBlockState.m_metadata.m_localEastRotation = faceRotation;
+		else if (face == 's') newBlockState.m_metadata.m_localSouthRotation = faceRotation;
+		else if (face == 'w') newBlockState.m_metadata.m_localWestRotation = faceRotation;
+		else if (face == 't') newBlockState.m_metadata.m_localTopRotation = faceRotation;
+		else if (face == 'b') newBlockState.m_metadata.m_localBottomRotation = faceRotation;
+	}
 
 	// Capture all affected blocks before modifying the world.
 	for (int z = selectionMins.z; z <= selectionMaxs.z; z++)
@@ -1047,11 +1256,26 @@ void SelectionManager::OnCommand_replace(EventArgs& args)
 					return;
 				}
 
-				if (change.m_beforeChange.m_blockID != fromBlockID) continue;
-				if (change.m_beforeChange.m_variant != fromVariant) continue;
+				if (hasSource)
+				{
+					if (change.m_beforeChange.m_blockID != fromBlockID) continue;
+					if (change.m_beforeChange.m_variant != fromVariant) continue;
+					BlockMetadata sourceMetadata = change.m_beforeChange.m_hasMetadata ? change.m_beforeChange.m_metadata : BlockMetadata();
+					if (hasSourceAxis && sourceMetadata.m_axis != sourceAxis) continue;
+					if (hasSourceFaceRotation)
+					{
+						BlockFaceRotation currentRotation = BLOCK_ROTATION_0;
+						if (sourceFace == 'n') currentRotation = sourceMetadata.m_localNorthRotation;
+						else if (sourceFace == 'e') currentRotation = sourceMetadata.m_localEastRotation;
+						else if (sourceFace == 's') currentRotation = sourceMetadata.m_localSouthRotation;
+						else if (sourceFace == 'w') currentRotation = sourceMetadata.m_localWestRotation;
+						else if (sourceFace == 't') currentRotation = sourceMetadata.m_localTopRotation;
+						else if (sourceFace == 'b') currentRotation = sourceMetadata.m_localBottomRotation;
+						if (currentRotation != sourceFaceRotation) continue;
+					}
+				}
 
 				change.m_afterChange = newBlockState;
-
 				if (AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange)) continue;
 
 				transaction.m_blockHistoryChanges.push_back(change);
@@ -1085,16 +1309,27 @@ void SelectionManager::OnCommand_replace(EventArgs& args)
 	g_engine->m_console->AddLine(Stringf("Replaced %i block(s): %s -> %s", replacedBlockCount, blockToReplaceName.c_str(), newBlockName.c_str()), DevConsole::COLOR_INFO_MINOR);
 }
 
-//--------------------------------------------------------------------------------------------------------------------------------------------------
+//-----------------------------------------------------------------------------------------------
 void SelectionManager::OnCommand_set(EventArgs& args)
 {
+	/// Validation Checks for Selection
 	if (!HasValidSelection())
 	{
-		g_engine->m_console->AddLine("ERROR: Make a selection first (pos1 and pos2) before using replace", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("ERROR: Make a selection first (pos1 and pos2) before using set", DevConsole::COLOR_ERROR);
 		return;
 	}
-
-	if (!m_owner || !m_owner->m_game || !m_owner->m_game->m_world)
+	if (!m_owner)
+	{
+		g_engine->m_console->AddLine("ERROR: EditorSystem is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+	if (!m_owner->m_game)
+	{
+		g_engine->m_console->AddLine("ERROR: Game is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+	World* world = m_owner->m_game->m_world;
+	if (!world)
 	{
 		g_engine->m_console->AddLine("ERROR: World is not initialized", DevConsole::COLOR_ERROR);
 		return;
@@ -1102,32 +1337,228 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 
 	if (!args.HasKey("block"))
 	{
-		g_engine->m_console->AddLine("ERROR: replace requires block=", DevConsole::COLOR_ERROR);
-		g_engine->m_console->AddLine("Usage: set block=Stone", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("ERROR: set requires block=", DevConsole::COLOR_ERROR);
 		return;
 	}
-
 	std::string blockToReplaceName = args.GetValue("block", "");
-	if (blockToReplaceName.empty())
+	std::string newBlockName = blockToReplaceName;
+	if (newBlockName.empty())
 	{
 		g_engine->m_console->AddLine("ERROR: block= cannot be empty", DevConsole::COLOR_ERROR);
 		return;
 	}
-
-	std::string blockToReplaceNameLowercase = ToLower(blockToReplaceName);
-
-	BlockID replaceBlockID = AIR;
-	unsigned char blockVariant = 0;
-
-	bool isBlockFound = BlockDefinition::GetBlockAndVariantByName(blockToReplaceName.c_str(), replaceBlockID, blockVariant);
-	if (!isBlockFound)
+	bool hasSource = args.HasKey("from");
+	BlockID fromBlockID = AIR;
+	unsigned char fromVariant = 0;
+	BlockID toBlockID = AIR;
+	unsigned char toVariant = 0;
+	if (hasSource)
 	{
-		g_engine->m_console->AddLine(Stringf("ERROR: Could not find block '%s'", blockToReplaceName.c_str()), DevConsole::COLOR_ERROR);
+		std::string sourceName = args.GetValue("from", "");
+		bool isFromBlockFound = BlockDefinition::GetBlockAndVariantByName(sourceName, fromBlockID, fromVariant);
+		if (!isFromBlockFound)
+		{
+			g_engine->m_console->AddLine(Stringf("ERROR: Could not find block '%s'", sourceName.c_str()), DevConsole::COLOR_ERROR);
+			return;
+		}
+	}
+	bool isToBlockFound = BlockDefinition::GetBlockAndVariantByName(newBlockName, toBlockID, toVariant);
+	if (!isToBlockFound)
+	{
+		g_engine->m_console->AddLine(Stringf("ERROR: Could not find block '%s'", newBlockName.c_str()), DevConsole::COLOR_ERROR);
+		return;
+	}
+	if (!hasSource && (args.HasKey("sourceaxis") || args.HasKey("sourceface") || args.HasKey("sourcerotate")))
+	{
+		g_engine->m_console->AddLine("ERROR: Source rotation filters require from=", DevConsole::COLOR_ERROR);
 		return;
 	}
 
-	World* world = m_owner->m_game->m_world;
+	bool hasAxis = args.HasKey("axis");
+	BlockAxis axis = BLOCK_AXIS_Z;
+	if (hasAxis)
+	{
+		std::string axisText = ToLower(args.GetValue("axis", ""));
+		if (axisText == "x")
+		{
+			axis = BLOCK_AXIS_X;
+		}
+		else if (axisText == "y")
+		{
+			axis = BLOCK_AXIS_Y;
+		}
+		else if (axisText == "z")
+		{
+			axis = BLOCK_AXIS_Z;
+		}
+		else
+		{
+			g_engine->m_console->AddLine("ERROR: axis must be x, y, or z", DevConsole::COLOR_ERROR);
+			return;
+		}
+		if (toBlockID == AIR || toBlockID == GRASS_BLOCK)
+		{
+			g_engine->m_console->AddLine("ERROR: Axis arguments are not supported for air or grass blocks", DevConsole::COLOR_ERROR);
+			return;
+		}
+	}
 
+	bool hasFaceRotation = args.HasKey("face") || args.HasKey("rotate") || args.HasKey("rotateface");
+	char face = ' ';
+	int rotationDegrees = 0;
+	BlockFaceRotation faceRotation = BLOCK_ROTATION_0;
+	if (hasFaceRotation)
+	{
+		if (!args.HasKey("face") || !args.HasKey("rotate"))
+		{
+			g_engine->m_console->AddLine("ERROR: Specify both face= and rotate=", DevConsole::COLOR_ERROR);
+			return;
+		}
+		if (toBlockID == AIR)
+		{
+			g_engine->m_console->AddLine("ERROR: Face rotation is not supported for air", DevConsole::COLOR_ERROR);
+			return;
+		}
+		std::string faceText = ToLower(args.GetValue("face", ""));
+		if (faceText == "north") face = 'n';
+		else if (faceText == "east") face = 'e';
+		else if (faceText == "south") face = 's';
+		else if (faceText == "west") face = 'w';
+		else if (faceText == "top") face = 't';
+		else if (faceText == "bottom") face = 'b';
+		else
+		{
+			g_engine->m_console->AddLine("ERROR: Face must be north, east, south, west, top, or bottom", DevConsole::COLOR_ERROR);
+			return;
+		}
+
+		std::string rotationText = args.GetValue("rotate", "");
+		size_t digitIndex = 0;
+		bool isNegative = false;
+		if (!rotationText.empty() && (rotationText[0] == '+' || rotationText[0] == '-'))
+		{
+			isNegative = rotationText[0] == '-';
+			digitIndex = 1;
+		}
+		if (digitIndex == rotationText.size())
+		{
+			g_engine->m_console->AddLine("ERROR: Rotation must be an integer multiple of 90 degrees", DevConsole::COLOR_ERROR);
+			return;
+		}
+		for (/*digitIndex = 0 or 1 depending on positive or negative*/; digitIndex < rotationText.size(); digitIndex++)
+		{
+			char digit = rotationText[digitIndex];
+			if (digit < '0' || digit > '9')
+			{
+				g_engine->m_console->AddLine("ERROR: Rotation must be an integer multiple of 90 degrees", DevConsole::COLOR_ERROR);
+				return;
+			}
+			rotationDegrees = (rotationDegrees * 10 + digit - '0') % 360;
+		}
+		if (isNegative) rotationDegrees = -rotationDegrees;
+		if (rotationDegrees % 90 != 0)
+		{
+			g_engine->m_console->AddLine("ERROR: Rotation must be a multiple of 90 degrees", DevConsole::COLOR_ERROR);
+			return;
+		}
+		if (rotationDegrees < 0) rotationDegrees += 360;
+		BlockFaceRotation const rotations[4] = { BLOCK_ROTATION_0, BLOCK_ROTATION_90, BLOCK_ROTATION_180, BLOCK_ROTATION_270 };
+		faceRotation = rotations[rotationDegrees / 90];
+	}
+
+	bool hasSourceAxis = args.HasKey("sourceaxis");
+	BlockAxis sourceAxis = BLOCK_AXIS_Z;
+	if (hasSourceAxis)
+	{
+		std::string axisText = ToLower(args.GetValue("sourceaxis", ""));
+		if (axisText == "x")
+		{
+			sourceAxis = BLOCK_AXIS_X;
+		}
+		else if (axisText == "y")
+		{
+			sourceAxis = BLOCK_AXIS_Y;
+		}
+		else if (axisText == "z")
+		{
+			sourceAxis = BLOCK_AXIS_Z;
+		}
+		else
+		{
+			g_engine->m_console->AddLine("ERROR: sourceaxis must be x, y, or z", DevConsole::COLOR_ERROR);
+			return;
+		}
+		if (fromBlockID == AIR || fromBlockID == GRASS_BLOCK)
+		{
+			g_engine->m_console->AddLine("ERROR: Axis arguments are not supported for air or grass blocks", DevConsole::COLOR_ERROR);
+			return;
+		}
+	}
+
+	bool hasSourceFaceRotation = args.HasKey("sourceface") || args.HasKey("sourcerotate");
+	char sourceFace = ' ';
+	int sourceRotationDegrees = 0;
+	BlockFaceRotation sourceFaceRotation = BLOCK_ROTATION_0;
+	if (hasSourceFaceRotation)
+	{
+		if (!args.HasKey("sourceface") || !args.HasKey("sourcerotate"))
+		{
+			g_engine->m_console->AddLine("ERROR: Specify both sourceface= and sourcerotate=", DevConsole::COLOR_ERROR);
+			return;
+		}
+		if (fromBlockID == AIR)
+		{
+			g_engine->m_console->AddLine("ERROR: Face rotation is not supported for air", DevConsole::COLOR_ERROR);
+			return;
+		}
+		std::string faceText = ToLower(args.GetValue("sourceface", ""));
+		if (faceText == "north") sourceFace = 'n';
+		else if (faceText == "east") sourceFace = 'e';
+		else if (faceText == "south") sourceFace = 's';
+		else if (faceText == "west") sourceFace = 'w';
+		else if (faceText == "top") sourceFace = 't';
+		else if (faceText == "bottom") sourceFace = 'b';
+		else
+		{
+			g_engine->m_console->AddLine("ERROR: Face must be north, east, south, west, top, or bottom", DevConsole::COLOR_ERROR);
+			return;
+		}
+
+		std::string rotationText = args.GetValue("sourcerotate", "");
+		size_t digitIndex = 0;
+		bool isNegative = false;
+		if (!rotationText.empty() && (rotationText[0] == '+' || rotationText[0] == '-'))
+		{
+			isNegative = rotationText[0] == '-';
+			digitIndex = 1;
+		}
+		if (digitIndex == rotationText.size())
+		{
+			g_engine->m_console->AddLine("ERROR: Rotation must be an integer multiple of 90 degrees", DevConsole::COLOR_ERROR);
+			return;
+		}
+		for (; digitIndex < rotationText.size(); digitIndex++)
+		{
+			char digit = rotationText[digitIndex];
+			if (digit < '0' || digit > '9')
+			{
+				g_engine->m_console->AddLine("ERROR: Rotation must be an integer multiple of 90 degrees", DevConsole::COLOR_ERROR);
+				return;
+			}
+			sourceRotationDegrees = (sourceRotationDegrees * 10 + digit - '0') % 360;
+		}
+		if (isNegative) sourceRotationDegrees = -sourceRotationDegrees;
+		if (sourceRotationDegrees % 90 != 0)
+		{
+			g_engine->m_console->AddLine("ERROR: Rotation must be a multiple of 90 degrees", DevConsole::COLOR_ERROR);
+			return;
+		}
+		if (sourceRotationDegrees < 0) sourceRotationDegrees += 360;
+		BlockFaceRotation const rotations[4] = { BLOCK_ROTATION_0, BLOCK_ROTATION_90, BLOCK_ROTATION_180, BLOCK_ROTATION_270 };
+		sourceFaceRotation = rotations[sourceRotationDegrees / 90];
+	}
+
+	/// Validation Successful
 	IntVec3 selectionMins = GetSelectionMins();
 	IntVec3 selectionMaxs = GetSelectionMaxs();
 
@@ -1135,8 +1566,23 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 	transaction.m_commandName = "set";
 
 	BlockState newBlockState;
-	newBlockState.m_blockID = replaceBlockID;
-	newBlockState.m_variant = blockVariant;
+	newBlockState.m_blockID = toBlockID;
+	newBlockState.m_variant = toVariant;
+	if (hasAxis)
+	{
+		newBlockState.m_hasMetadata = true;
+		newBlockState.m_metadata.m_axis = axis;
+	}
+	if (hasFaceRotation)
+	{
+		newBlockState.m_hasMetadata = true;
+		if (face == 'n') newBlockState.m_metadata.m_localNorthRotation = faceRotation;
+		else if (face == 'e') newBlockState.m_metadata.m_localEastRotation = faceRotation;
+		else if (face == 's') newBlockState.m_metadata.m_localSouthRotation = faceRotation;
+		else if (face == 'w') newBlockState.m_metadata.m_localWestRotation = faceRotation;
+		else if (face == 't') newBlockState.m_metadata.m_localTopRotation = faceRotation;
+		else if (face == 'b') newBlockState.m_metadata.m_localBottomRotation = faceRotation;
+	}
 
 	// Capture changes without modifying the world.
 	for (int z = selectionMins.z; z <= selectionMaxs.z; z++)
@@ -1156,6 +1602,24 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 					return;
 				}
 
+				if (hasSource)
+				{
+					if (change.m_beforeChange.m_blockID != fromBlockID) continue;
+					if (change.m_beforeChange.m_variant != fromVariant) continue;
+					BlockMetadata sourceMetadata = change.m_beforeChange.m_hasMetadata ? change.m_beforeChange.m_metadata : BlockMetadata();
+					if (hasSourceAxis && sourceMetadata.m_axis != sourceAxis) continue;
+					if (hasSourceFaceRotation)
+					{
+						BlockFaceRotation currentRotation = BLOCK_ROTATION_0;
+						if (sourceFace == 'n') currentRotation = sourceMetadata.m_localNorthRotation;
+						else if (sourceFace == 'e') currentRotation = sourceMetadata.m_localEastRotation;
+						else if (sourceFace == 's') currentRotation = sourceMetadata.m_localSouthRotation;
+						else if (sourceFace == 'w') currentRotation = sourceMetadata.m_localWestRotation;
+						else if (sourceFace == 't') currentRotation = sourceMetadata.m_localTopRotation;
+						else if (sourceFace == 'b') currentRotation = sourceMetadata.m_localBottomRotation;
+						if (currentRotation != sourceFaceRotation) continue;
+					}
+				}
 				change.m_afterChange = newBlockState;
 
 				if (AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange))	continue;
@@ -1166,7 +1630,6 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 	}
 
 	int replacedBlockCount = (int)transaction.m_blockHistoryChanges.size();
-
 	if (replacedBlockCount == 0)
 	{
 		g_engine->m_console->AddLine("No blocks needed to be changed", DevConsole::COLOR_INFO_MINOR);
@@ -1383,12 +1846,6 @@ bool SelectionManager::Command_selectioninfo(EventArgs& args)
 	g_selectionManager->OnCommand_selectioninfo();
 	return true;
 }
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-
 
 //-----------------------------------------------------------------------------------------------
 bool SelectionManager::Command_rotateaxis(EventArgs& args)
