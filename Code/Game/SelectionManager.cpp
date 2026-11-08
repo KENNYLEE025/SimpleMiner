@@ -1673,10 +1673,18 @@ void SelectionManager::OnCommand_setbiome(EventArgs& args)
 		g_engine->m_console->AddLine("ERROR: Game is not initialized", DevConsole::COLOR_ERROR);
 		return;
 	}
+
 	World* world = m_owner->m_game->m_world;
 	if (!world)
 	{
 		g_engine->m_console->AddLine("ERROR: World is not initialized", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	HistoryManager* historyManager = m_owner->m_historyManager;
+	if (!historyManager)
+	{
+		g_engine->m_console->AddLine("ERROR: HistoryManager is not initialized", DevConsole::COLOR_ERROR);
 		return;
 	}
 
@@ -1685,6 +1693,7 @@ void SelectionManager::OnCommand_setbiome(EventArgs& args)
 	{
 		g_engine->m_console->AddLine("ERROR: Biome argument is empty", DevConsole::COLOR_ERROR);
 		g_engine->m_console->AddLine("Usage: setbiome biome=darkforest", DevConsole::COLOR_ERROR);
+		return;
 	}
 
 	BiomeType biomeType = BiomeType::UNKNOWN;
@@ -1694,7 +1703,6 @@ void SelectionManager::OnCommand_setbiome(EventArgs& args)
 		if (candidate == BiomeType::UNKNOWN) continue;
 
 		std::string candidateBiome = ToLower(GetBiomeNameFromBiomeType_NoSpacing(candidate));
-		
 		if (candidateBiome == biomeText)
 		{
 			biomeType = candidate;
@@ -1710,42 +1718,48 @@ void SelectionManager::OnCommand_setbiome(EventArgs& args)
 	IntVec3 selectionMins = GetSelectionMins();
 	IntVec3 selectionMaxs = GetSelectionMaxs();
 
-	// Validate the complete X/Y selection before changing any columns.
+	WorldEditTransactionStack transaction;
+	transaction.m_commandName = "setbiome";
+
+	// Capture each column once without modifying the world.
 	for (int y = selectionMins.y; y <= selectionMaxs.y; y++)
 	{
 		for (int x = selectionMins.x; x <= selectionMaxs.x; x++)
 		{
 			IntVec3 columnCoords(x, y, 0);
 			Chunk* chunk = world->GetChunkAtCoords(Chunk::GetChunkCoords(columnCoords));
-			if (!chunk || !chunk->GetTerrainColumnData(columnCoords))
+			TerrainColumnData const* column = chunk ? chunk->GetTerrainColumnData(columnCoords) : nullptr;
+			if (!column)
 			{
 				g_engine->m_console->AddLine("ERROR: Cannot set biome because an affected column is unavailable", DevConsole::COLOR_ERROR);
 				return;
 			}
+			if (column->m_biomeType == biomeType) continue;
+
+			BiomeHistoryChange change;
+			change.m_globalCoords = columnCoords;
+			change.m_beforeChange = column->m_biomeType;
+			change.m_afterChange = biomeType;
+			transaction.m_biomeHistoryChanges.push_back(change);
 		}
 	}
 
-	int changedColumnCount = 0;
-	for (int y = selectionMins.y; y <= selectionMaxs.y; y++)
-	{
-		for (int x = selectionMins.x; x <= selectionMaxs.x; x++)
-		{
-			IntVec3 columnCoords(x, y, 0);
-			Chunk* chunk = world->GetChunkAtCoords(Chunk::GetChunkCoords(columnCoords));
-			if (chunk->TrySetColumnBiome(columnCoords, biomeType)) changedColumnCount++;
-		}
-	}
-
+	int changedColumnCount = (int)transaction.m_biomeHistoryChanges.size();
 	if (changedColumnCount == 0)
 	{
 		g_engine->m_console->AddLine("No columns needed to be changed", DevConsole::COLOR_INFO_MINOR);
 		return;
 	}
 
+	if (!historyManager->ExecuteTransaction(std::move(transaction)))
+	{
+		g_engine->m_console->AddLine("ERROR: Failed to execute setbiome transaction", DevConsole::COLOR_ERROR);
+		return;
+	}
+
 	ExtractSelection();
 	std::string biomeName = GetBiomeNameFromBiomeType(biomeType);
 	g_engine->m_console->AddLine(Stringf("Set biome to %s (%i column(s) affected across their full height)", biomeName.c_str(), changedColumnCount), DevConsole::COLOR_INFO_MINOR);
-
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

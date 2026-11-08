@@ -56,7 +56,10 @@ void HistoryManager::Render() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void HistoryManager::PushTransaction(WorldEditTransactionStack&& worldeditTransactionStack)
 {
-	if (worldeditTransactionStack.m_blockHistoryChanges.empty())	return;
+	if (worldeditTransactionStack.m_blockHistoryChanges.empty() && worldeditTransactionStack.m_biomeHistoryChanges.empty())
+	{
+		return;
+	}
 
 	m_redoHistory.clear();
 	m_undoHistory.push_back(std::move(worldeditTransactionStack));
@@ -70,8 +73,10 @@ void HistoryManager::PushTransaction(WorldEditTransactionStack&& worldeditTransa
 //-------------------------------------------------------------------------
 bool HistoryManager::ExecuteTransaction(WorldEditTransactionStack&& worldeditTransactionStack)
 {
-	if (worldeditTransactionStack.m_blockHistoryChanges.empty())	return false;
-
+	if (worldeditTransactionStack.m_blockHistoryChanges.empty() && worldeditTransactionStack.m_biomeHistoryChanges.empty())
+	{
+		return false;
+	}
 	if (!ApplyTransaction(worldeditTransactionStack, false))
 	{
 		return false;
@@ -262,27 +267,27 @@ bool HistoryManager::ApplyTransaction(WorldEditTransactionStack const& worldedit
 	World* world = m_owner->m_game->m_world;
 	if (!world)				return false;
 
-	std::vector<BlockHistoryChange> const& blockHistoryChanges = worldeditTransaction.m_blockHistoryChanges;
-	if (blockHistoryChanges.empty())	return false;
+	std::vector<BlockHistoryChange> const& blockChanges = worldeditTransaction.m_blockHistoryChanges;
+	std::vector<BiomeHistoryChange> const& biomeChanges = worldeditTransaction.m_biomeHistoryChanges;
+	if (blockChanges.empty() && biomeChanges.empty())	return false;
 
 	// Store the actual world states before modifying anything.
 	std::vector<BlockState> originalBlockStates;
-	originalBlockStates.reserve(blockHistoryChanges.size());
+	originalBlockStates.reserve(blockChanges.size());
 
-	// Validate and capture every affected block before applying changes.
-	for (int changeIndex = 0; changeIndex < (int)blockHistoryChanges.size(); changeIndex++)
+	std::vector<BiomeType> originalBiomes;
+	originalBiomes.reserve(biomeChanges.size());
+
+	for (BlockHistoryChange const& change : blockChanges)
 	{
-		BlockHistoryChange const& change = blockHistoryChanges[changeIndex];
-		
-		BlockState const&	expectedState = canUseBeforeState ? change.m_afterChange : change.m_beforeChange;
-		BlockState			currentState;
+		BlockState currentState;
+		BlockState const& expectedState = canUseBeforeState ? change.m_afterChange : change.m_beforeChange;
 
 		if (!world->GetBlockState(change.m_globalCoords, currentState))
 		{
-			g_engine->m_console->AddLine("ERROR: Cannot apply history transaction because an affected block is unavailable", DevConsole::COLOR_ERROR);
+			g_engine->m_console->AddLine("ERROR: An affected history block is unavailable", DevConsole::COLOR_ERROR);
 			return false;
 		}
-
 		if (!AreBlockStatesEqual(currentState, expectedState))
 		{
 			g_engine->m_console->AddLine(Stringf("ERROR: History conflict at (%i, %i, %i)", change.m_globalCoords.x, change.m_globalCoords.y, change.m_globalCoords.z), DevConsole::COLOR_ERROR);
@@ -292,30 +297,108 @@ bool HistoryManager::ApplyTransaction(WorldEditTransactionStack const& worldedit
 		originalBlockStates.push_back(currentState);
 	}
 
-	// Apply all recorded changes.
-	for (int changeIndex = 0; changeIndex < (int)blockHistoryChanges.size(); changeIndex++)
+	// Validate all biome changes before modifying the world.
+	for (int changeIndex = 0; changeIndex < (int)biomeChanges.size(); changeIndex++)
 	{
-		BlockHistoryChange const& change = blockHistoryChanges[changeIndex];
+		BiomeHistoryChange const& change = biomeChanges[changeIndex];
+		BiomeType expectedBiome = canUseBeforeState ? change.m_afterChange : change.m_beforeChange;
+		BiomeType targetBiome = canUseBeforeState ? change.m_beforeChange : change.m_afterChange;
+
+		// UNKNOWN is valid as an original biome and must be restorable.
+		if ((int)targetBiome < 0 || (int)targetBiome >= (int)BiomeType::NUM_BIOME_TYPES)
+		{
+			g_engine->m_console->AddLine("ERROR: Invalid biome in history transaction", DevConsole::COLOR_ERROR);
+			return false;
+		}
+
+		// A transaction must contain only one change per X/Y column.
+		for (int previousIndex = 0; previousIndex < changeIndex; previousIndex++)
+		{
+			IntVec3 const& previousCoords = biomeChanges[previousIndex].m_globalCoords;
+			if (previousCoords.x == change.m_globalCoords.x && previousCoords.y == change.m_globalCoords.y)
+			{
+				g_engine->m_console->AddLine("ERROR: Duplicate biome column in history transaction", DevConsole::COLOR_ERROR);
+				return false;
+			}
+		}
+
+		Chunk* chunk = world->GetChunkAtCoords(Chunk::GetChunkCoords(change.m_globalCoords));
+		TerrainColumnData const* column = chunk ? chunk->GetTerrainColumnData(change.m_globalCoords) : nullptr;
+		if (!column)
+		{
+			g_engine->m_console->AddLine("ERROR: An affected history column is unavailable", DevConsole::COLOR_ERROR);
+			return false;
+		}
+		if (column->m_biomeType != expectedBiome)
+		{
+			g_engine->m_console->AddLine(Stringf("ERROR: Biome history conflict at (%i, %i)", change.m_globalCoords.x, change.m_globalCoords.y), DevConsole::COLOR_ERROR);
+			return false;
+		}
+
+		originalBiomes.push_back(column->m_biomeType);
+	}
+
+	int appliedBlockCount = 0;
+	int appliedBiomeCount = 0;
+	bool didFail = false;
+
+	for (int changeIndex = 0; changeIndex < (int)blockChanges.size(); changeIndex++)
+	{
+		BlockHistoryChange const& change = blockChanges[changeIndex];
 		BlockState const& targetState = canUseBeforeState ? change.m_beforeChange : change.m_afterChange;
 
+		// Include the attempted write in rollback if it fails.
+		appliedBlockCount = changeIndex + 1;
 		if (!world->SetBlockState(change.m_globalCoords, targetState))
 		{
-			// Restore the actual states captured before applying this transaction.
-			for (int rollbackIndex = changeIndex; rollbackIndex >= 0; rollbackIndex--)
-			{
-				BlockHistoryChange const& rollbackChange = blockHistoryChanges[rollbackIndex];
-				BlockState const& originalState = originalBlockStates[rollbackIndex];
-
-				if (!world->SetBlockState(rollbackChange.m_globalCoords, originalState))
-				{
-					g_engine->m_console->AddLine("ERROR: Failed to roll back WorldEdit history transaction", DevConsole::COLOR_ERROR);
-				}
-			}
-
-			g_engine->m_console->AddLine("ERROR: Failed to apply WorldEdit history transaction", DevConsole::COLOR_ERROR);
-			return false;
+			didFail = true;
+			break;
 		}
 	}
 
-	return true;
+	if (!didFail)
+	{
+		for (int changeIndex = 0; changeIndex < (int)biomeChanges.size(); changeIndex++)
+		{
+			BiomeHistoryChange const& change = biomeChanges[changeIndex];
+			BiomeType targetBiome = canUseBeforeState ? change.m_beforeChange : change.m_afterChange;
+
+			// Do not treat a recorded no-op as a setter failure.
+			if (originalBiomes[changeIndex] == targetBiome) continue;
+
+			Chunk* chunk = world->GetChunkAtCoords(Chunk::GetChunkCoords(change.m_globalCoords));
+			appliedBiomeCount = changeIndex + 1;
+			if (!chunk || !chunk->TrySetColumnBiome(change.m_globalCoords, targetBiome))
+			{
+				didFail = true;
+				break;
+			}
+		}
+	}
+
+	if (!didFail) return true;
+
+	for (int changeIndex = appliedBiomeCount - 1; changeIndex >= 0; changeIndex--)
+	{
+		BiomeHistoryChange const& change = biomeChanges[changeIndex];
+		Chunk* chunk = world->GetChunkAtCoords(Chunk::GetChunkCoords(change.m_globalCoords));
+		TerrainColumnData const* column = chunk ? chunk->GetTerrainColumnData(change.m_globalCoords) : nullptr;
+
+		if (column && column->m_biomeType == originalBiomes[changeIndex]) continue;
+		if (!chunk || !column || !chunk->TrySetColumnBiome(change.m_globalCoords, originalBiomes[changeIndex]))
+		{
+			g_engine->m_console->AddLine("ERROR: Failed to roll back biome history", DevConsole::COLOR_ERROR);
+		}
+	}
+
+	for (int changeIndex = appliedBlockCount - 1; changeIndex >= 0; changeIndex--)
+	{
+		if (!world->SetBlockState(blockChanges[changeIndex].m_globalCoords, originalBlockStates[changeIndex]))
+		{
+			g_engine->m_console->AddLine("ERROR: Failed to roll back block history", DevConsole::COLOR_ERROR);
+		}
+	}
+
+	g_engine->m_console->AddLine("ERROR: Failed to apply WorldEdit history transaction", DevConsole::COLOR_ERROR);
+	return false;
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Game/BiomeType.hpp"
 #include "Game/Block.hpp"
 #include "Game/BlockMetadata.hpp"
 #include "Game/BlockState.hpp"
@@ -19,10 +20,19 @@ struct BlockHistoryChange
 };
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+struct BiomeHistoryChange
+{ 
+	IntVec3 m_globalCoords		= IntVec3::ZERO;
+	BiomeType m_beforeChange	= BiomeType::UNKNOWN;
+	BiomeType m_afterChange		= BiomeType::UNKNOWN;
+};
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 struct WorldEditTransactionStack
 {
 	std::string m_commandName;
 	std::vector<BlockHistoryChange> m_blockHistoryChanges;
+	std::vector<BiomeHistoryChange> m_biomeHistoryChanges;
 };
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
