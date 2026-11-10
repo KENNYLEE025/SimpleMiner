@@ -7,12 +7,17 @@
 #include "Engine/Math/IntVec2.hpp"
 #include "Engine/Math/AABB2.hpp"
 #include "Engine/Math/AABB3.hpp"
+
 #include <vector>
 
 class Block;
 class BlockIterator;
 class World;
+
 struct BlockMetadata;
+struct BlockHistoryChange;
+struct BlockState;
+struct IntVec3;
 
 // Shared block appearance and CPU mesh functions.
 namespace BlockRenderingUtils
@@ -49,4 +54,10 @@ namespace BlockRenderingUtils
 
 	void		ApplyBlockLighting(std::vector<VertexPCUTBN>& verts, size_t firstVertex, BlockIterator const& blockIterator, Rgba8 const& baseTint, Rgba8 const& topTint);
 	Vec3		GetFaceLight(BlockIterator const& neighborIterator, unsigned char faceShade, bool isAboveWorld = false);
+
+	// Shared textured preview rendering
+	void		RenderBlockPreview(World* world, std::vector<BlockHistoryChange> const& changes, size_t maxPreviewBlocks);
+	void		AddPreviewBlock(World* world, BlockState const& blockState, IntVec3 const& sourceCoords, AABB3 const& blockBounds, std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, std::vector<VertexPCUTBN>& overlayVerts, std::vector<unsigned int>& overlayIndexes);
+	void		DrawPreviewMesh(std::vector<VertexPCUTBN> const& verts, std::vector<unsigned int> const& indexes);
+	Rgba8		GetPreviewChangeColor(BlockHistoryChange const& change);
 }

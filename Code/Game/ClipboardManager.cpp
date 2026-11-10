@@ -1,6 +1,7 @@
 #include "Game/ClipboardManager.hpp"
 
 #include "Game/EditorSystem.hpp"
+#include "Game/BlockRenderingUtils.hpp"
 #include "Engine/Core/DevConsole.hpp"
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
@@ -38,6 +39,49 @@ void ClipboardManager::SubscribeEvents()
 void ClipboardManager::Update(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void ClipboardManager::Render() const
+{
+	if (!m_hasClipboard || !m_canShowPreview) return;
+	if (!m_owner)				return;
+	if (!m_owner->m_game)		return;
+	if (!m_owner->m_game->m_world) return;
+
+	if (m_owner->m_brushSystem && m_owner->m_brushSystem->IsEnabled()) return;
+	Player* player = m_owner->m_game->m_player;
+	if (!player) return;
+
+	IntVec3 dimensions = m_clipboard.m_dimensions;
+	if (dimensions.x <= 0 || dimensions.y <= 0 || dimensions.z <= 0) return;
+
+	size_t expectedCount = (size_t)dimensions.x * (size_t)dimensions.y * (size_t)dimensions.z;
+	if (m_clipboard.m_blockProperties.size() != expectedCount) return;
+
+	IntVec3 pasteOrigin = Chunk::GetGlobalCoords(player->m_position);
+	IntVec3 pasteMins = pasteOrigin + (m_clipboard.m_sourceWorldMins - m_copyPlayerOrigin);
+	std::vector<BlockHistoryChange> changes;
+	for (int z = 0; z < dimensions.z; z++)
+	{
+		for (int y = 0; y < dimensions.y; y++)
+		{
+			for (int x = 0; x < dimensions.x; x++)
+			{
+				int index = x + dimensions.x * (y + dimensions.y * z);
+				BlockState const& state = m_clipboard.m_blockProperties[index];
+				if (state.m_blockID == AIR) continue;
+
+				BlockHistoryChange change;
+				change.m_globalCoords = pasteMins + IntVec3(x, y, z);
+				// An unavailable destination has no reliable change classification.
+				if (!m_owner->m_game->m_world->GetBlockState(change.m_globalCoords, change.m_beforeChange)) change.m_beforeChange = state;
+				change.m_afterChange = state;
+				changes.push_back(change);
+			}
+		}
+	}
+	BlockRenderingUtils::RenderBlockPreview(m_owner->m_game->m_world, changes, MAX_PREVIEW_BLOCKS);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -133,6 +177,7 @@ void ClipboardManager::OnCommand_copy()
 void ClipboardManager::OnCommand_clearclipboard()
 {
 	m_hasClipboard = false;
+	m_canShowPreview = false;
 	m_copyPlayerOrigin = IntVec3::ZERO;
 	m_clipboard = BlockSelection();
 
@@ -195,9 +240,6 @@ void ClipboardManager::OnCommand_paste(IntVec3 const& pastePlayerOrigin)
 	if (m_owner->m_selectionManager) m_owner->m_selectionManager->RequestSelectionExtraction();
 	g_engine->m_console->AddLine(Stringf("Selection pasted at x=%i, y=%i, z=%i", pastePlayerOrigin.x, pastePlayerOrigin.y, pastePlayerOrigin.z), DevConsole::COLOR_INFO_MINOR);
 }
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 bool ClipboardManager::HasClipboard() const
@@ -479,8 +521,6 @@ bool ClipboardManager::Command_paste(EventArgs& args)
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-
-//-------------------------------------------------------------------------
 void ClipboardManager::OnCommand_flip(EventArgs& args)
 {
 	if (!HasClipboard())
@@ -498,7 +538,7 @@ void ClipboardManager::OnCommand_flip(EventArgs& args)
 	g_engine->m_console->AddLine(Stringf("Flipped clipboard on the %c axis", direction), DevConsole::COLOR_INFO_MINOR);
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void ClipboardManager::OnCommand_rotate(EventArgs& args)
 {
 	if (!HasClipboard())
@@ -521,7 +561,7 @@ void ClipboardManager::OnCommand_rotate(EventArgs& args)
 	g_engine->m_console->AddLine(Stringf("Rotated clipboard %i degrees clockwise", degrees), DevConsole::COLOR_INFO_MINOR);
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool ClipboardManager::Command_flip(EventArgs& args)
 {
 	UNUSED(args);
@@ -535,7 +575,7 @@ bool ClipboardManager::Command_flip(EventArgs& args)
 	return true;
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool ClipboardManager::Command_rotate(EventArgs& args)
 {
 	UNUSED(args);
@@ -549,7 +589,7 @@ bool ClipboardManager::Command_rotate(EventArgs& args)
 	return true;
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void ClipboardManager::SetClipboard(BlockSelection const& selection, IntVec3 const& copyOrigin)
 {
 	IntVec3 dimensions = selection.m_dimensions;
@@ -559,9 +599,10 @@ void ClipboardManager::SetClipboard(BlockSelection const& selection, IntVec3 con
 	m_clipboard = selection;
 	m_copyPlayerOrigin = copyOrigin;
 	m_hasClipboard = true;
+	m_canShowPreview = true;
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void ClipboardManager::UnsubscribeEvents()
 {
 	g_engine->m_events->UnSubscribeEventCallbackFunction("rotate", Command_rotate);

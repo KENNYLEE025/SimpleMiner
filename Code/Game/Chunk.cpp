@@ -751,14 +751,14 @@ bool Chunk::SaveChunkToFile() const
 
 	for (std::pair<int const, BlockMetadata> const& entry : m_blockMetadata)
 	{
-		if (entry.first < 0 || entry.first >= BLOCKS_PER_CHUNK) return false;
-		if (entry.second.m_axis > BLOCK_AXIS_Y) return false;
-		if (entry.second.m_localNorthRotation < BLOCK_ROTATION_0 || entry.second.m_localNorthRotation > BLOCK_ROTATION_270) return false;
-		if (entry.second.m_localSouthRotation < BLOCK_ROTATION_0 || entry.second.m_localSouthRotation > BLOCK_ROTATION_270) return false;
-		if (entry.second.m_localWestRotation < BLOCK_ROTATION_0 || entry.second.m_localWestRotation > BLOCK_ROTATION_270) return false;
-		if (entry.second.m_localEastRotation < BLOCK_ROTATION_0 || entry.second.m_localEastRotation > BLOCK_ROTATION_270) return false;
-		if (entry.second.m_localTopRotation < BLOCK_ROTATION_0 || entry.second.m_localTopRotation > BLOCK_ROTATION_270) return false;
-		if (entry.second.m_localBottomRotation < BLOCK_ROTATION_0 || entry.second.m_localBottomRotation > BLOCK_ROTATION_270) return false;
+		if (entry.first < 0 || entry.first >= BLOCKS_PER_CHUNK)																	return false;
+		if (entry.second.m_axis > BLOCK_AXIS_Y)																					return false;
+		if (entry.second.m_localNorthRotation < BLOCK_ROTATION_0  || entry.second.m_localNorthRotation > BLOCK_ROTATION_270)	return false;
+		if (entry.second.m_localSouthRotation < BLOCK_ROTATION_0  || entry.second.m_localSouthRotation > BLOCK_ROTATION_270)	return false;
+		if (entry.second.m_localWestRotation < BLOCK_ROTATION_0   || entry.second.m_localWestRotation > BLOCK_ROTATION_270)		return false;
+		if (entry.second.m_localEastRotation < BLOCK_ROTATION_0   || entry.second.m_localEastRotation > BLOCK_ROTATION_270)		return false;
+		if (entry.second.m_localTopRotation < BLOCK_ROTATION_0    || entry.second.m_localTopRotation > BLOCK_ROTATION_270)		return false;
+		if (entry.second.m_localBottomRotation < BLOCK_ROTATION_0 || entry.second.m_localBottomRotation > BLOCK_ROTATION_270)	return false;
 
 		AppendChunkUInt(buffer, (uint32_t)entry.first);
 		Rgba8 const& tint = entry.second.m_tint;
@@ -1995,7 +1995,7 @@ int Chunk::GetTerrainHeightFromContinentalness(float rawDensityNoise, float rawC
 	// 3. Squashing Factor
 	float squashingFactor = 1.f;
 
-	// Continentalness Squashing
+	// Continentialness Squashing
 	if (settings.m_isContinentSquashingFactorEnabled)
 	{
 		float continentInfluence = AbsValue(rawContinentNoise);
@@ -2569,7 +2569,7 @@ BiomeType Chunk::GetSnowyOrStonyPeakBiome(TemperatureCategory temperatureCategor
 //-------------------------------------------------------------------------
 bool Chunk::TrySetColumnBiome(IntVec3 const& globalCoords, BiomeType biomeType)
 {
-	if ((int)biomeType <= (int)BiomeType::UNKNOWN)			return false;
+	if ((int)biomeType <= 0)								return false;
 	if ((int)biomeType >= (int)BiomeType::NUM_BIOME_TYPES)	return false;
 
 	IntVec2 chunkCoords = GetChunkCoords(globalCoords);

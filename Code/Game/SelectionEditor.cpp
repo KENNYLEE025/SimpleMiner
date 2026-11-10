@@ -157,7 +157,7 @@ void SelectionEditor::Render() const
 	g_engine->m_renderer->SetDepthMode(DepthMode::READ_WRITE_LESS_EQUAL);
 }
 
-//---------------------------o-----------------------------------------------------------------------------------------------------------------------
+//---------------------------o----------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::RenderPreviewChanges() const
 {
 	if (!m_hasSelection)	return;
@@ -453,7 +453,7 @@ EulerAngles SelectionEditor::GetUserSelectionCameraOrientation() const
 	return m_orientation;
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::Update_LookAtBlock()
 {
 	if (!m_owner)			return;
@@ -468,7 +468,7 @@ void SelectionEditor::Update_LookAtBlock()
 	m_blockRaycastResult = RaycastVsBlocksInLocalSpace(rayStart, rayForward, player->m_lookAtBlockRange);
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::Update_CameraMovementInputXY(float deltaSeconds)
 {
 	float movementSpeed = IsSpeedActivated() ? SPEED_FACTOR : 1.f;
@@ -495,7 +495,7 @@ void SelectionEditor::Update_CameraMovementInputXY(float deltaSeconds)
 	m_position += velocity * deltaSeconds;
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::Update_CameraMovementInputXYZ(float deltaSeconds)
 {
 	float moveForward = 0.f;
@@ -520,7 +520,7 @@ void SelectionEditor::Update_CameraMovementInputXYZ(float deltaSeconds)
 	m_position += velocity * deltaSeconds;
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::Update_CameraRotation()
 {
 	Vec2 mouseDelta = g_engine->m_input->GetCursorClientDelta();
@@ -539,7 +539,7 @@ void SelectionEditor::Update_CameraRotation()
 	}
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool SelectionEditor::IsSpeedActivated() const
 {
 	return g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT);
@@ -757,9 +757,6 @@ void SelectionEditor::AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDe
 	BlockRenderingUtils::AddBlockFaces(m_vertexes, m_indexes, blockBounds, topUVs, bottomUVs, northUVs, southUVs, westUVs, eastUVs, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, baseTint, topTint, blockState.m_hasMetadata ? &blockState.m_metadata : nullptr);
 	if (block.m_blockID == GRASS_BLOCK) BlockRenderingUtils::AddGrassSideOverlayVerts(m_grassOverlayVertexes, m_grassOverlayIndexes, blockBounds, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, grassTint, IntVec2(spriteSheetDimensionsX, spriteSheetDimensionsY), blockState.m_hasMetadata ? &blockState.m_metadata : nullptr);
 }
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::Event_OnBlockBreak()
@@ -1038,7 +1035,7 @@ BlockRaycastResult SelectionEditor::RaycastVsBlocksInLocalSpace(Vec3 const& rayS
 	return result;
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool SelectionEditor::CanRenderFaceAgainstNeighbor(BlockState const* neighborBlock) const
 {
 	if (!neighborBlock)	return true;

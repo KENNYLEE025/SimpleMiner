@@ -27,14 +27,14 @@ HistoryManager::~HistoryManager()
 	}
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void HistoryManager::SubscribeEvents()
 {
 	g_engine->m_events->SubscribeEventCallbackFunction("undo", Command_undo);
 	g_engine->m_events->SubscribeEventCallbackFunction("redo", Command_redo);
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void HistoryManager::UnsubscribeEvents()
 {
 	g_engine->m_events->UnSubscribeEventCallbackFunction("undo", Command_undo);
@@ -70,7 +70,7 @@ void HistoryManager::PushTransaction(WorldEditTransactionStack&& worldeditTransa
 	}
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool HistoryManager::ExecuteTransaction(WorldEditTransactionStack&& worldeditTransactionStack)
 {
 	if (worldeditTransactionStack.m_blockHistoryChanges.empty() && worldeditTransactionStack.m_biomeHistoryChanges.empty())
@@ -86,14 +86,14 @@ bool HistoryManager::ExecuteTransaction(WorldEditTransactionStack&& worldeditTra
 	return true;
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void HistoryManager::ClearHistory()
 {
 	m_undoHistory.clear();
 	m_redoHistory.clear();
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool HistoryManager::Undo()
 {
 	if (m_owner && m_owner->m_selectionEditor && m_owner->m_selectionEditor->HasUncommittedChanges())
@@ -125,7 +125,7 @@ bool HistoryManager::Undo()
 	return true;
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool HistoryManager::Redo()
 {
 	if (m_owner && m_owner->m_selectionEditor && m_owner->m_selectionEditor->HasUncommittedChanges())
@@ -157,25 +157,25 @@ bool HistoryManager::Redo()
 	return true;
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool HistoryManager::CanUndo() const
 {
 	return !m_undoHistory.empty();
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool HistoryManager::CanRedo() const
 {
 	return !m_redoHistory.empty();
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 size_t HistoryManager::GetUndoCount() const
 {
 	return m_undoHistory.size();
 }
 
-//-------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 size_t HistoryManager::GetRedoCount() const
 {
 	return m_redoHistory.size();
@@ -257,7 +257,6 @@ bool HistoryManager::Command_redo(EventArgs& args)
 	return true;
 }
 
-//--------------------------------------------------------------------------------------------------------------------------------------------------
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 bool HistoryManager::ApplyTransaction(WorldEditTransactionStack const& worldeditTransaction, bool canUseBeforeState)
 {

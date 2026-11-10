@@ -47,6 +47,7 @@ public:
 
 public:
 	EditorSystem* m_owner = nullptr;
+	bool			m_canShowPreview = false;
 
 private:
 	BlockSelection m_clipboard;

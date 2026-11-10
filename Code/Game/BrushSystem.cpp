@@ -1,6 +1,7 @@
 #include "Game/BrushSystem.hpp"
 
 #include "Game/EditorSystem.hpp"
+#include "Game/BlockRenderingUtils.hpp"
 
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
@@ -56,7 +57,10 @@ void BrushSystem::Update(float deltaSeconds)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void BrushSystem::Render() const
 {
-
+	if (!m_isEnabled) return;
+	if (!m_owner || !m_owner->m_game) return;
+	std::vector<BlockHistoryChange> const& changes = m_isStrokeActive ? m_strokeChanges : m_previewChanges;
+	BlockRenderingUtils::RenderBlockPreview(m_owner->m_game->m_world, changes, MAX_PREVIEW_BLOCKS);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -180,7 +184,7 @@ bool BrushSystem::SampleStroke(IntVec3 const& anchor)
 	}
 	std::vector<BlockHistoryChange> sample;
 	if (!BuildChanges(anchor, sample)) return false;
-	
+
 	// BuildChanges emits coordinates in Z/Y/X order. Merge the two ordered
 	// vectors to de-duplicate overlaps without an additional lookup container.
 	std::vector<BlockHistoryChange> mergedChanges;

@@ -81,6 +81,7 @@ void EditorSystem::Render() const
 {
 	if (m_selectionManager)		m_selectionManager->Render();
 	if (m_brushSystem)			m_brushSystem->Render();
+	if (m_clipboardManager)		m_clipboardManager->Render();
 }
 
 //-------------------------------------------------------------------------
@@ -111,6 +112,7 @@ void EditorSystem::SubscribeEvents()
 {
 
 }
+
 //-------------------------------------------------------------------------
 void EditorSystem::UnsubscribeEvents()
 {

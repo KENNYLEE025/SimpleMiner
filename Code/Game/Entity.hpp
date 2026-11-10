@@ -10,6 +10,13 @@ constexpr float ENTITY_JUMP_COOLDOWN			= 0.5f;
 constexpr float ENTITY_DEFAULT_MAX_JUMP_HEIGHT	= 1.251f;
 constexpr float	ENTITY_DEFAULT_JUMP_FORCE		= 8.4f;	// Initial Speed (0.42 * 20 ticks)
 
+enum PhysicsMode
+{
+	WALKING,
+	FLYING,
+	NOCLIP
+};
+
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 class Entity
 {
@@ -39,8 +46,9 @@ public:
 	AABB3			m_hitbox			= AABB3::ZERO_TO_ONE;
 	float			m_eyeHeight			= 0.f;
 
+	PhysicsMode		m_physicsMode		= FLYING;
+
 protected:
 	bool			m_isMidair			= false;
 	float			m_jumpCooldownTimer = 0.f;
-
 };

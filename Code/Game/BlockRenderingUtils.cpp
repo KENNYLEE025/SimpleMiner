@@ -4,12 +4,15 @@
 #include "Game/BlockRotationUtils.hpp"
 #include "Game/BlockMetadata.hpp"
 #include "Game/World.hpp"
+#include "Game/HistoryManager.hpp"
+#include "Engine/Core/Engine.hpp"
 #include "Engine/Core/VertexUtils.hpp"
 #include "Engine/Math/MathUtils.hpp"
 
 //------------------------------------------------------------------------------------------------------------------------
 namespace BlockRenderingUtils
 {
+#pragma region RenderingHelperFunctions
 	//--------------------------------------------------------------------------------------------------------------------
 	void CalculateOrientedFaceUVs(int face, BlockAxis axis, AABB2 const& northTextureUVBox, AABB2 const& eastTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, BlockFaceRotation rotation, Vec2& out_bottomLeft, Vec2& out_bottomRight, Vec2& out_topRight, Vec2& out_topLeft)
 	{
@@ -516,6 +519,7 @@ namespace BlockRenderingUtils
 			topTint = grassTint;
 		}
 	}
+#pragma endregion RenderingHelperFunctions
 
 	//--------------------------------------------------------------------------------------------------------------------
 	void AddBlockFaces(std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, AABB3 const& block, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, AABB2 const& northTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& eastTextureUVBox, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, Rgba8 const& baseTint, Rgba8 const& topTint, BlockMetadata const* blockMetadata)
@@ -831,5 +835,203 @@ namespace BlockRenderingUtils
 				vertex.m_color = topTint;
 			}
 		}
+	}
+
+	//-------------------------------------------------------------------------
+	void RenderBlockPreview(World* world, std::vector<BlockHistoryChange> const& changes, size_t maxPreviewBlocks)
+	{
+		if (!world)												return;
+		if (changes.empty())									return;
+		if (!world->m_spriteSheet)								return;
+		if (!world->m_spritesheetTexture)						return;
+		if (world->m_spriteSheet->GetSpritesPerRow() <= 0)		return;
+		if (world->m_spriteSheet->GetSpritesPerColumn() <= 0)	return;
+		
+		std::vector<VertexPCUTBN> verts;
+		std::vector<VertexPCUTBN> overlayVerts;
+		std::vector<unsigned int> indexes;
+		std::vector<unsigned int>overlayIndexes;
+
+		// Fall back to complete bounds rather than displaying a misleading subset.
+		if (changes.size() > maxPreviewBlocks)
+		{
+			IntVec3 mins = changes.front().m_globalCoords;
+			IntVec3 maxs = mins;
+			for (BlockHistoryChange const& change : changes)
+			{
+				IntVec3 const& coords = change.m_globalCoords;
+				if (coords.x < mins.x) mins.x = coords.x;
+				if (coords.y < mins.y) mins.y = coords.y;
+				if (coords.z < mins.z) mins.z = coords.z;
+				if (coords.x > maxs.x) maxs.x = coords.x;
+				if (coords.y > maxs.y) maxs.y = coords.y;
+				if (coords.z > maxs.z) maxs.z = coords.z;
+			}
+			std::vector<Vertex> boundsVerts;
+			Vec3 boundsMins = Vec3((float)mins.x, (float)mins.y, (float)mins.z);
+			Vec3 boundsMaxs = Vec3((float)maxs.x + 1.f, (float)maxs.y + 1.f, (float)maxs.z + 1.f);
+
+			Rgba8 boundsColor = GetPreviewChangeColor(changes.front());
+			for (BlockHistoryChange const& change : changes)
+			{
+				if (!(GetPreviewChangeColor(change) == boundsColor))
+				{
+					boundsColor = Rgba8::WHITE;
+					break;
+				}
+			}
+			AddVertsForAABB3D(boundsVerts, AABB3(boundsMins, boundsMaxs), boundsColor);
+			g_engine->m_renderer->BindShader(nullptr);
+			g_engine->m_renderer->SetModelConstants(Mat44(), Rgba8::WHITE);
+			g_engine->m_renderer->BindTexture(nullptr);
+			g_engine->m_renderer->SetRasterizerMode(RasterizerMode::WIREFRAME_CULL_NONE);
+			g_engine->m_renderer->DrawVertexArray((int)boundsVerts.size(), boundsVerts.data());
+			g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
+			return;
+		}
+
+		for (BlockHistoryChange const& change : changes)
+		{
+			bool isReplacedByAir = change.m_afterChange.m_blockID == AIR;
+
+			BlockState const& state = isReplacedByAir ? change.m_beforeChange : change.m_afterChange;
+			if (state.m_blockID == AIR) continue;
+
+			IntVec3 const& coords = change.m_globalCoords;
+			float minOffset = 0.002f;
+			float maxOffset = 1.002f;
+			Vec3 mins = Vec3((float)coords.x - minOffset, (float)coords.y - minOffset, (float)coords.z - minOffset);
+			Vec3 maxs = Vec3((float)coords.x + maxOffset, (float)coords.y + maxOffset, (float)coords.z + maxOffset);
+
+			int firstVertex = (int)verts.size();
+			int firstOverlayVertex = (int)overlayVerts.size();
+			AddPreviewBlock(world, state, coords, AABB3(mins, maxs), verts, indexes, overlayVerts, overlayIndexes);
+
+			Rgba8 previewColor = GetPreviewChangeColor(change);
+			for (int index = firstVertex; index < (int)verts.size(); index++)
+			{
+				verts[index].m_color = previewColor;
+			}
+			for (int index = firstOverlayVertex; index < (int)overlayVerts.size(); index++)
+			{
+				overlayVerts[index].m_color = previewColor;
+			}
+		}
+
+		// Default shader preserves appearance colors instead of decoding world light.
+		g_engine->m_renderer->BindShader(nullptr);
+		g_engine->m_renderer->SetModelConstants(Mat44(), Rgba8(255, 255, 255, 110));
+		g_engine->m_renderer->BindTexture(world->m_spritesheetTexture);
+		g_engine->m_renderer->SetBlendMode(BlendMode::ALPHA);
+		g_engine->m_renderer->SetDepthMode(DepthMode::READ_ONLY_LESS_EQUAL);
+		g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
+		DrawPreviewMesh(verts, indexes);
+		DrawPreviewMesh(overlayVerts, overlayIndexes);
+		g_engine->m_renderer->SetModelConstants(Mat44(), Rgba8::WHITE);
+		g_engine->m_renderer->BindTexture(nullptr);
+		g_engine->m_renderer->SetDepthMode(DepthMode::READ_WRITE_LESS_EQUAL);
+	}
+
+	//-------------------------------------------------------------------------
+	void AddPreviewBlock(World* world, BlockState const& blockState, IntVec3 const& sourceCoords, AABB3 const& blockBounds, std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, std::vector<VertexPCUTBN>& overlayVerts, std::vector<unsigned int>& overlayIndexes)
+	{
+		BlockDefinition const* definition = BlockDefinition::GetByID((int)blockState.m_blockID);
+		if (!definition) return;
+		BlockDefinition const& blockDefinition = *definition;
+		unsigned char blockVariant = blockState.m_variant;
+		int spriteSheetDimensionsX = world->m_spriteSheet->GetSpritesPerRow();
+		int spriteSheetDimensionsY = world->m_spriteSheet->GetSpritesPerColumn();
+		IntVec2 topSpriteCoords = blockDefinition.m_topSpriteCoords;
+		IntVec2 bottomSpriteCoords = blockDefinition.m_bottomSpriteCoords;
+		IntVec2 northSpriteCoords = blockDefinition.m_northSpriteCoords;
+		IntVec2 southSpriteCoords = blockDefinition.m_southSpriteCoords;
+		IntVec2 eastSpriteCoords = blockDefinition.m_eastSpriteCoords;
+		IntVec2 westSpriteCoords = blockDefinition.m_westSpriteCoords;
+
+		BlockVariantDefinition const* variantDefinition = blockDefinition.GetByVariant(blockVariant);
+
+		if (variantDefinition)
+		{
+			topSpriteCoords = variantDefinition->m_topSpriteCoords;
+			bottomSpriteCoords = variantDefinition->m_bottomSpriteCoords;
+			northSpriteCoords = variantDefinition->m_northSpriteCoords;
+			southSpriteCoords = variantDefinition->m_southSpriteCoords;
+			eastSpriteCoords = variantDefinition->m_eastSpriteCoords;
+			westSpriteCoords = variantDefinition->m_westSpriteCoords;
+		}
+
+		Vec2 topMins = Vec2((float)topSpriteCoords.x / (float)spriteSheetDimensionsX, (float)(topSpriteCoords.y) / (float)spriteSheetDimensionsY);
+		Vec2 topMaxs = Vec2(((float)topSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, ((float)topSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
+
+		Vec2 bottomMins = Vec2((float)bottomSpriteCoords.x / (float)spriteSheetDimensionsX, (float)(bottomSpriteCoords.y) / (float)spriteSheetDimensionsY);
+		Vec2 bottomMaxs = Vec2(((float)bottomSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, ((float)bottomSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
+
+		Vec2 westMins = Vec2((float)westSpriteCoords.x / (float)spriteSheetDimensionsX, (float)(westSpriteCoords.y) / (float)spriteSheetDimensionsY);
+		Vec2 westMaxs = Vec2(((float)westSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, ((float)westSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
+
+		Vec2 eastMins = Vec2((float)eastSpriteCoords.x / (float)spriteSheetDimensionsX, (float)(eastSpriteCoords.y) / (float)spriteSheetDimensionsY);
+		Vec2 eastMaxs = Vec2(((float)eastSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, ((float)eastSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
+
+		Vec2 northMins = Vec2((float)northSpriteCoords.x / (float)spriteSheetDimensionsX, (float)(northSpriteCoords.y) / (float)spriteSheetDimensionsY);
+		Vec2 northMaxs = Vec2(((float)northSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, ((float)northSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
+
+		Vec2 southMins = Vec2((float)southSpriteCoords.x / (float)spriteSheetDimensionsX, (float)(southSpriteCoords.y) / (float)spriteSheetDimensionsY);
+		Vec2 southMaxs = Vec2(((float)southSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, ((float)southSpriteCoords.y + 1.f) / (float)spriteSheetDimensionsY);
+
+		AABB2 topUVs = AABB2(topMins, topMaxs);
+		AABB2 bottomUVs = AABB2(bottomMins, bottomMaxs);
+		AABB2 westUVs = AABB2(westMins, westMaxs);
+		AABB2 eastUVs = AABB2(eastMins, eastMaxs);
+		AABB2 northUVs = AABB2(northMins, northMaxs);
+		AABB2 southUVs = AABB2(southMins, southMaxs);
+
+		Chunk* chunk = world->GetChunkAtCoords(Chunk::GetChunkCoords(sourceCoords));
+		TerrainColumnData const* column = chunk ? chunk->GetTerrainColumnData(sourceCoords) : nullptr;
+		BiomeType biomeType = column ? column->m_biomeType : BiomeType::PLAINS;
+		Block block;
+		block.m_blockID = blockState.m_blockID;
+		block.m_variant = blockState.m_variant;
+		Rgba8 baseTint, topTint, grassTint;
+
+		BlockMetadata const* metadata = blockState.m_hasMetadata ? &blockState.m_metadata : nullptr;
+		BlockRenderingUtils::ResolveBlockTints(*world, block, biomeType, metadata, baseTint, topTint, grassTint);
+		BlockRenderingUtils::AddBlockFaces(verts, indexes, blockBounds, topUVs, bottomUVs, northUVs, southUVs, westUVs, eastUVs, true, true, true, true, true, true, baseTint, topTint, metadata);
+		if (block.m_blockID == GRASS_BLOCK)
+		{
+			BlockRenderingUtils::AddGrassSideOverlayVerts(overlayVerts, overlayIndexes, blockBounds, true, true, true, true, grassTint, IntVec2(spriteSheetDimensionsX, spriteSheetDimensionsY), metadata);
+		}
+	}
+
+	//-------------------------------------------------------------------------
+	void DrawPreviewMesh(std::vector<VertexPCUTBN> const& verts, std::vector<unsigned int> const& indexes)
+	{
+		if (verts.empty())		return;
+		if (indexes.empty())	return;
+
+		unsigned int vertexBytes = (unsigned int)verts.size() * sizeof(VertexPCUTBN);
+		unsigned int indexBytes = (unsigned int)indexes.size() * sizeof(unsigned int);
+
+		VertexBuffer* vertexBuffer = g_engine->m_renderer->CreateVertexBuffer(vertexBytes, sizeof(VertexPCUTBN), "Block Preview");
+		IndexBuffer* indexBuffer = g_engine->m_renderer->CreateIndexBuffer(indexBytes, "Block Preview Indices");
+
+		g_engine->m_renderer->CopyCPUToGPU(verts.data(), vertexBytes, vertexBuffer);
+		g_engine->m_renderer->CopyCPUToGPU(indexes.data(), indexBytes, indexBuffer);
+		g_engine->m_renderer->DrawIndexedVertexBuffer(vertexBuffer, indexBuffer, (int)indexes.size());
+
+		delete indexBuffer;
+		delete vertexBuffer;
+	}
+
+	//-------------------------------------------------------------------------
+	Rgba8 GetPreviewChangeColor(BlockHistoryChange const& change)
+	{
+		BlockState const& before = change.m_beforeChange;
+		BlockState const& after = change.m_afterChange;
+
+		if (before.m_blockID == AIR && after.m_blockID != AIR) return Rgba8(127, 255, 255, 255);
+		if (before.m_blockID != AIR && after.m_blockID == AIR) return Rgba8::RED;
+		if (before.m_blockID != after.m_blockID) return Rgba8::MAGENTA;
+		if (!AreBlockStatesEqual(before, after)) return Rgba8::ORANGE;
+		return Rgba8::WHITE;
 	}
 }

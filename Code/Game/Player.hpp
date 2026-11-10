@@ -51,14 +51,6 @@ enum SpectatorMode
 };
 
 //-------------------------------------------------------------------------
-enum PhysicsMode
-{
-	WALKING,
-	FLYING,
-	NOCLIP
-};
-
-//-------------------------------------------------------------------------
 class Player : public Entity
 {
 public:
