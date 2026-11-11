@@ -215,6 +215,7 @@
     <ClCompile Include="Main_Windows.cpp" />
     <ClCompile Include="MushroomStamp.cpp" />
     <ClCompile Include="Player.cpp" />
+    <ClCompile Include="SchematicManager.cpp" />
     <ClCompile Include="SelectionEditor.cpp" />
     <ClCompile Include="SelectionManager.cpp" />
     <ClCompile Include="TreeStamp.cpp" />
@@ -249,6 +250,7 @@
     <ClInclude Include="InventorySystem.hpp" />
     <ClInclude Include="MushroomStamp.hpp" />
     <ClInclude Include="Player.hpp" />
+    <ClInclude Include="SchematicManager.hpp" />
     <ClInclude Include="SelectionEditor.hpp" />
     <ClInclude Include="SelectionManager.hpp" />
     <ClInclude Include="TreeStamp.hpp" />

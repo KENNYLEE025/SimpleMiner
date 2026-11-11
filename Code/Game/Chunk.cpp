@@ -15,6 +15,7 @@
 #include <cstring>
 #include "ThirdParty/Noise/RawNoise.hpp"
 #include "ThirdParty/Noise/SmoothNoise.hpp"
+#include <Engine/Core/ErrorWarningAssert.hpp>
 
 //-------------------------------------------------------------------------
 Chunk::Chunk(World* owner, IntVec2 chunkCoords)
@@ -696,7 +697,7 @@ bool Chunk::ReadChunkUInt(std::vector<uint8_t> const& buffer, int& offset, uint3
 //-------------------------------------------------------------------------
 bool Chunk::SaveChunkToFile() const
 {
-	if (!m_blocks || CHUNK_FILE_VERSION != 4 || CHUNK_FILE_HEADER_SIZE != 8) return false;
+	if (!m_blocks || CHUNK_FILE_VERSION != 5 || CHUNK_FILE_HEADER_SIZE != 8) return false;
 	if (m_blockMetadata.size() > (size_t)BLOCKS_PER_CHUNK) return false;
 
 	std::vector<uint8_t> buffer;
@@ -753,11 +754,11 @@ bool Chunk::SaveChunkToFile() const
 	{
 		if (entry.first < 0 || entry.first >= BLOCKS_PER_CHUNK)																	return false;
 		if (entry.second.m_axis > BLOCK_AXIS_Y)																					return false;
-		if (entry.second.m_localNorthRotation < BLOCK_ROTATION_0  || entry.second.m_localNorthRotation > BLOCK_ROTATION_270)	return false;
-		if (entry.second.m_localSouthRotation < BLOCK_ROTATION_0  || entry.second.m_localSouthRotation > BLOCK_ROTATION_270)	return false;
-		if (entry.second.m_localWestRotation < BLOCK_ROTATION_0   || entry.second.m_localWestRotation > BLOCK_ROTATION_270)		return false;
-		if (entry.second.m_localEastRotation < BLOCK_ROTATION_0   || entry.second.m_localEastRotation > BLOCK_ROTATION_270)		return false;
-		if (entry.second.m_localTopRotation < BLOCK_ROTATION_0    || entry.second.m_localTopRotation > BLOCK_ROTATION_270)		return false;
+		if (entry.second.m_localNorthRotation < BLOCK_ROTATION_0 || entry.second.m_localNorthRotation > BLOCK_ROTATION_270)	return false;
+		if (entry.second.m_localSouthRotation < BLOCK_ROTATION_0 || entry.second.m_localSouthRotation > BLOCK_ROTATION_270)	return false;
+		if (entry.second.m_localWestRotation < BLOCK_ROTATION_0 || entry.second.m_localWestRotation > BLOCK_ROTATION_270)		return false;
+		if (entry.second.m_localEastRotation < BLOCK_ROTATION_0 || entry.second.m_localEastRotation > BLOCK_ROTATION_270)		return false;
+		if (entry.second.m_localTopRotation < BLOCK_ROTATION_0 || entry.second.m_localTopRotation > BLOCK_ROTATION_270)		return false;
 		if (entry.second.m_localBottomRotation < BLOCK_ROTATION_0 || entry.second.m_localBottomRotation > BLOCK_ROTATION_270)	return false;
 
 		AppendChunkUInt(buffer, (uint32_t)entry.first);
@@ -767,13 +768,6 @@ bool Chunk::SaveChunkToFile() const
 		buffer.push_back(tint.b);
 		buffer.push_back(tint.a);
 		buffer.push_back(entry.second.m_hasTintOverride ? 1 : 0);
-
-		uint32_t bits = 0;
-		static_assert(sizeof(float) == sizeof(uint32_t), "Chunk files require 32-bit floats");
-		std::memcpy(&bits, &entry.second.m_temperature, sizeof(bits));
-		AppendChunkUInt(buffer, bits);
-		std::memcpy(&bits, &entry.second.m_humidity, sizeof(bits));
-		AppendChunkUInt(buffer, bits);
 
 		buffer.push_back((uint8_t)entry.second.m_localNorthRotation);
 		buffer.push_back((uint8_t)entry.second.m_localSouthRotation);
@@ -859,7 +853,7 @@ bool Chunk::LoadChunkFromFile()
 			uint32_t block = 0;
 			if (!ReadChunkUInt(buffer, byteIndex, block))		return false;
 			if (block >= BLOCKS_PER_CHUNK)						return false;
-			if (buffer.size() - (size_t)byteIndex < (size_t)(fileVersion >= 4 ? 20 : 19)) return false;
+			if (buffer.size() - (size_t)byteIndex < (size_t)(fileVersion >= 5 ? 12 : (fileVersion >= 4 ? 20 : 19))) return false;
 			if (metadata.find((int)block) != metadata.end())	return false;
 
 			BlockMetadata tintMetadata;
@@ -870,13 +864,11 @@ bool Chunk::LoadChunkFromFile()
 
 			tintMetadata.m_hasTintOverride = buffer[byteIndex++] != 0;
 
-			uint32_t bits = 0;
-
-			if (!ReadChunkUInt(buffer, byteIndex, bits)) return false;
-			std::memcpy(&tintMetadata.m_temperature, &bits, sizeof(bits));
-
-			if (!ReadChunkUInt(buffer, byteIndex, bits)) return false;
-			std::memcpy(&tintMetadata.m_humidity, &bits, sizeof(bits));
+			// Versions 3 and 4 stored two climate floats per metadata entry.
+			if (fileVersion < 5)
+			{
+				byteIndex += 8;
+			}
 
 			if (buffer[byteIndex] > BLOCK_ROTATION_270)			return false;
 			tintMetadata.m_localNorthRotation = (BlockFaceRotation)buffer[byteIndex++];
@@ -929,7 +921,21 @@ bool Chunk::LoadChunkFromFile()
 //-------------------------------------------------------------------------
 std::string Chunk::GetChunkFilePath() const
 {
-	return Stringf("Saves/Chunk(%i,%i).chunk", m_chunkCoords.x, m_chunkCoords.y);
+	IntVec2 chunkCoords = IntVec2(m_chunkCoords.x, m_chunkCoords.y);
+	std::string worldName;
+
+	WorldGenerationType worldGenerationType = m_owner->m_owner->m_worldGenerationType;
+	
+	switch (worldGenerationType)
+	{
+		case WORLD_ALPHA:		worldName = "Alpha/";		break;
+		case WORLD_DEFAULT:		worldName = "World/";		break;
+		case WORLD_SUPERFLAT:	worldName = "SuperFlat/";	break;
+		default:				worldName = "Unknown/";
+	}
+
+	std::string finalFilePath = Stringf((DEFAULT_SAVE_FILEPATH + worldName + "Chunk(%i, %i).chunk").c_str(), m_chunkCoords.x, m_chunkCoords.y);
+	return finalFilePath;
 }
 
 //-------------------------------------------------------------------------
@@ -938,7 +944,7 @@ bool Chunk::IsChunkNamingConventionValid(std::vector<uint8_t> const& buffer) con
 	if (CHUNK_FILE_HEADER_SIZE != 8 || buffer.size() < CHUNK_FILE_HEADER_SIZE) return false;
 	// Validate GuildHall file format
 	if (buffer[0] != 'G' || buffer[1] != 'C' || buffer[2] != 'H' || buffer[3] != 'K')			return false;		// GCHK for first 4
-	if (buffer[4] < 1 || buffer[4] > 4 || buffer[4] > CHUNK_FILE_VERSION)						return false;		// Chunk version compatibility
+	if (buffer[4] < 1 || buffer[4] > 5 || buffer[4] > CHUNK_FILE_VERSION)						return false;		// Chunk version compatibility
 	if (buffer[5] != CHUNK_BITS_X || buffer[6] != CHUNK_BITS_Y || buffer[7] != CHUNK_BITS_Z)	return false;		// Dimension checking
 	return true;
 }

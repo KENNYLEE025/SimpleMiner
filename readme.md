@@ -24,3 +24,13 @@ F7: Regenerate world
 F8: Restart game
 Space: Start Game
 ESC: Go to attract screen if in game, quit if in attract screen
+
+<Schematic>
+	name = ""
+	pasteOrigin = "x, y, z"
+	<Blocks>
+		BlockID = (int)
+		LocalCoords = (IntVec3)
+		Biome = BiomeType
+	</Blocks>
+</Schematic>

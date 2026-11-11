@@ -21,6 +21,8 @@
 
 class World;
 
+std::string const DEFAULT_SAVE_FILEPATH = "Saves/";
+
 //---------------------------------------------------------------------------------------------------------------------------------
 // Chunk Properties Variable Constants
 constexpr int			CHUNK_BITS_X = 4;	// Default: 4
@@ -59,7 +61,7 @@ constexpr int			BEDROCK_Z = 0;
 
 //---------------------------------------------------------------------------------------------------------------------------------
 // Chunk File Version Variables
-constexpr uint8_t		CHUNK_FILE_VERSION = 4;
+constexpr uint8_t		CHUNK_FILE_VERSION = 5;
 constexpr int			CHUNK_FILE_HEADER_SIZE = 8;
 
 //---------------------------------------------------------------------------------------------------------------------------------
@@ -325,9 +327,9 @@ public:
 	int							GetRandomCactusHeight() const;
 
 	// Mushroom Generation Helper Functions
-	void						GenerateMushroomTreesForChunk(WorldGenerationSettings const& settings);
-	void						GenerateMushroomTreesFromOriginChunk(IntVec2 const& originChunkCoords, WorldGenerationSettings const& settings);
-	void						ApplyMushroomTreeStamp(MushroomStamp const& mushroomStamp, IntVec3 const& mushroomTreeOrigin);
+	// void						GenerateMushroomTreesForChunk(WorldGenerationSettings const& settings);
+	// void						GenerateMushroomTreesFromOriginChunk(IntVec2 const& originChunkCoords, WorldGenerationSettings const& settings);
+	// void						ApplyMushroomTreeStamp(MushroomStamp const& mushroomStamp, IntVec3 const& mushroomTreeOrigin);
 
 
 	// Verts Helper Functions

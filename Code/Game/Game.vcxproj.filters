@@ -153,6 +153,9 @@
     <ClCompile Include="BlockRotationUtils.cpp">
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClCompile>
+    <ClCompile Include="SchematicManager.cpp">
+      <Filter>EditorSystem\Systems</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="App.hpp">
@@ -253,6 +256,9 @@
     </ClInclude>
     <ClInclude Include="BlockRotationUtils.hpp">
       <Filter>Gameplay\VoxelProperties</Filter>
+    </ClInclude>
+    <ClInclude Include="SchematicManager.hpp">
+      <Filter>EditorSystem\Systems</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

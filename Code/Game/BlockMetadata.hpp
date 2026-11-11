@@ -26,8 +26,6 @@ enum BlockAxis : uint8_t
 struct BlockMetadata
 {
 	Rgba8 m_tint = Rgba8::WHITE;
-	float m_temperature = 0.f;	// TODO Check if we really need this
-	float m_humidity = 0.f;		// TODO Check if we really need this
 	bool m_hasTintOverride = false;
 
 	BlockAxis m_axis = BLOCK_AXIS_Z;

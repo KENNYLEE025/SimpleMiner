@@ -13,8 +13,7 @@ struct BlockState
 	BlockMetadata m_metadata;
 };
 
-//-------------------------------------------------------------------------
-//TODO Maybe make this in BlockState.cpp
+
 inline bool AreBlockStatesEqual(BlockState const& stateA, BlockState const& stateB)
 {
 	if (stateA.m_blockID != stateB.m_blockID)								return false;
@@ -32,9 +31,6 @@ inline bool AreBlockStatesEqual(BlockState const& stateA, BlockState const& stat
 	if (metadataA.m_tint.g != metadataB.m_tint.g)							return false;
 	if (metadataA.m_tint.b != metadataB.m_tint.b)							return false;
 	if (metadataA.m_tint.a != metadataB.m_tint.a)							return false;
-
-	if (metadataA.m_temperature != metadataB.m_temperature)					return false;
-	if (metadataA.m_humidity != metadataB.m_humidity)						return false;
 
 	if (metadataA.m_axis != metadataB.m_axis) return false;
 

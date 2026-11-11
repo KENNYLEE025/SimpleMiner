@@ -535,6 +535,7 @@ bool BrushSystem::BuildChanges(IntVec3 const& anchor, std::vector<BlockHistoryCh
 	}
 
 	// Reject overflow without relying on signed integer wraparound.
+	// TODO Make this a macro for highest long long 
 	if (static_cast<long long>(anchor.x) + minX < (-2147483647LL - 1) || static_cast<long long>(anchor.x) + maxX > 2147483647LL)
 	{
 		g_engine->m_console->AddLine("ERROR: Brush X coordinates overflow", DevConsole::COLOR_ERROR);
