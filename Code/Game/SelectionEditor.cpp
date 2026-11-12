@@ -9,6 +9,7 @@
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EventSystem.hpp"
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 SelectionEditor* g_selectionEditor = nullptr;
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -50,7 +51,7 @@ SelectionEditor::~SelectionEditor()
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void SelectionEditor::SubscribeCommands()
+void SelectionEditor::SubscribeEvents()
 {
 	g_engine->m_events->SubscribeEventCallbackFunction("commitchanges", Command_commitchanges);
 	g_engine->m_events->SubscribeEventCallbackFunction("revertchanges", Command_revertchanges);
@@ -267,7 +268,6 @@ bool SelectionEditor::CommitChanges()
 				}
 
 				if (AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange)) continue;
-
 				transaction.m_blockHistoryChanges.push_back(change);
 			}
 		}

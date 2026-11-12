@@ -38,7 +38,7 @@ void Player::SubscribeFunctions()
 	g_engine->m_events->SubscribeEventCallbackFunction("teleport", Command_teleport);
 	g_engine->m_events->SubscribeEventCallbackFunction("nv", Command_nightvision);
 	g_engine->m_events->SubscribeEventCallbackFunction("nightvision", Command_nightvision);
-	g_engine->m_events->SubscribeEventCallbackFunction("gamerule", Command_nightvision);
+	g_engine->m_events->SubscribeEventCallbackFunction("gamerule", Command_gamerule);
 }
 
 //-------------------------------------------------------------------------
@@ -52,7 +52,7 @@ void Player::UnsubscribeFunctions()
 	g_engine->m_events->UnSubscribeEventCallbackFunction("teleport", Command_teleport);
 	g_engine->m_events->UnSubscribeEventCallbackFunction("nv", Command_nightvision);
 	g_engine->m_events->UnSubscribeEventCallbackFunction("nightvision", Command_nightvision);
-	g_engine->m_events->UnSubscribeEventCallbackFunction("gamerule", Command_nightvision);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("gamerule", Command_gamerule);
 }
 
 //-------------------------------------------------------------------------
@@ -609,10 +609,38 @@ void Player::OnCommand_nightvision(EventArgs& args)
 //-------------------------------------------------------------------------
 void Player::OnCommand_gamerule(EventArgs& args)
 {
+	if (!m_game)
+	{
+		g_engine->m_console->AddLine("ERROR: Game does not exist", DevConsole::COLOR_ERROR);
+		return;
+	}
+	World* world = m_game->m_world;
+	if (!world)
+	{
+		g_engine->m_console->AddLine("ERROR: World does not exist", DevConsole::COLOR_ERROR);
+		return;
+	}
+
 	if (!args.HasKey("rule"))
 	{
 		g_engine->m_console->AddLine("ERROR: Command gamerule must have rule as an argument", DevConsole::COLOR_ERROR);
 		g_engine->m_console->AddLine("Usage: gamerule rule=daylightcycle set=false", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	std::string gamerule = args.GetValue("rule", "");
+	if (gamerule == "dodaylightcycle")
+	{
+		if (!args.HasKey("set"))
+		{
+			g_engine->m_console->AddLine("ERROR: dodaylight must have set=<true/false?", DevConsole::COLOR_ERROR);
+			g_engine->m_console->AddLine("Usage: gamerule rule=daylightcycle set=false", DevConsole::COLOR_ERROR);
+			return;
+		}
+
+		world->m_canFreezeTime = !(args.GetValue("set", true));
+		
+		return;
 	}
 }
 
@@ -726,6 +754,7 @@ bool Player::Command_gamerule(EventArgs& args)
 	}
 
 	g_player->OnCommand_gamerule(args);
+	return true;
 }
 
 //-------------------------------------------------------------------------

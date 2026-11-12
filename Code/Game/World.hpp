@@ -247,6 +247,6 @@ public:
 	std::deque<BlockIterator>	m_lightingIterator;
 
 private:
-	WorldConstants		m_worldConstants;
-	ConstantBuffer*		m_worldCBO = nullptr;
+	WorldConstants				m_worldConstants;
+	ConstantBuffer*				m_worldCBO = nullptr;
 };

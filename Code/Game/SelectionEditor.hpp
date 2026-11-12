@@ -32,7 +32,7 @@ public:
 	SelectionEditor(EditorSystem* owner);
 	~SelectionEditor();
 
-	void					SubscribeCommands();
+	void					SubscribeEvents();
 	void					UnsubscribeCommands();
 
 	// Local Camera Initialization
@@ -94,7 +94,7 @@ public:
 	bool					OnCommand_commitchanges();
 	void					OnCommand_revertchanges();
 
-	BlockState const* GetBlockPropertiesAtLocalCoords(IntVec3 const& localCoords) const;
+	BlockState const*		GetBlockPropertiesAtLocalCoords(IntVec3 const& localCoords) const;
 
 public:
 	// Sender Command list

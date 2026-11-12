@@ -435,6 +435,25 @@ void ImGUISystem::Update_ImGUI_Docker_Tools()
 	{
 		m_canShowBrushSettings = false;
 	}
+	if (ImGui::Button(ICON_FA_STOPWATCH, iconSize))
+	{
+		if (!m_owner)
+		{
+			g_engine->m_console->AddLine("ERROR: Game does not exist", DevConsole::COLOR_ERROR);
+			ImGui::End();
+			return;
+		}
+
+		World* world = m_owner->m_world;
+		if (!world)
+		{
+			g_engine->m_console->AddLine("ERROR: World does not exist", DevConsole::COLOR_ERROR);
+			ImGui::End();
+			return;
+		}
+
+		world->m_canFreezeTime = !world->m_canFreezeTime;
+	}
 
 	ImGui::End();
 }

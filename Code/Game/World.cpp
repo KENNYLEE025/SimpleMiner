@@ -562,7 +562,8 @@ void World::MarkChunkBoundaryLightingDirty(Chunk* chunk)
 void World::UpdateWorldTime()
 {
 	double acceleration = g_engine->m_input->IsKeyDown('Y') ? ACCELERATED_TIME : 1.0;
-	m_worldClock.SetTimeScale(WORLD_TIME_SCALE * acceleration);
+	double timeScale = m_canFreezeTime ? 0 : WORLD_TIME_SCALE * acceleration;
+	m_worldClock.SetTimeScale(timeScale);
 
 	double worldTimeDays = m_worldClock.GetTotalSeconds();
 	double completedDays = std::floor(worldTimeDays);

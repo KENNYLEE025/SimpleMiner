@@ -9,7 +9,10 @@
 
 class EditorSystem;
 
-std::string const DEFAULT_FILE_PATH = "Data/Schematics/";
+std::string const SCHEMATIC_DEFAULT_FILE_PATH = "Data/Schematics";
+std::string const SCHEMATIC_TAG_NAME = "Schematic";
+
+constexpr int MAX_SCHEMATIC_BLOCK_COUNT = 1024 * 1024;
 
 struct SchematicBlock
 {
@@ -24,16 +27,17 @@ public:
 	SchematicManager(EditorSystem* owner);
 	~SchematicManager();
 
-	void SubscribeCommands();
-	void UnsubscribeCommands();
+	void SubscribeEvents();
+	void UnsubscribeEvents();
 
 	void Update(float deltaSeconds);
 	void Render() const;
 
 	void ListSchematics();
+	bool TryExportSchematic();
+	bool TryLoadSchematic(std::string filePath);
 
 	bool TryAddToClipboard();
-	bool TryLoadSchematic(std::string filePath);
 
 	void OnCommand_schematic(EventArgs& args);
 
@@ -49,4 +53,9 @@ public:
 private:
 	std::vector<SchematicBlock> m_blocks;
 	std::string m_fileName;
+
+	IntVec3 m_playerOffset = IntVec3::ZERO;
+
+private:
+	IntVec3 const INVALID_COORDS = IntVec3(-999, -999, -999);
 };

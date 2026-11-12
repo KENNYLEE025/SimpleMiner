@@ -13,16 +13,18 @@ EditorSystem::EditorSystem(Game* game, ImGUISystem* imGuiSystem)
 	m_selectionManager = new SelectionManager(this);
 	m_clipboardManager = new ClipboardManager(this);
 	m_historyManager = new HistoryManager(this);
+	m_schematicManager = new SchematicManager(this);
 	// Startup all Game-Related Subsystems
 
-	if (m_selectionEditor) m_selectionEditor->SubscribeCommands();
 
 	// Subscribe Events
 	SubscribeEvents();
 	if (m_brushSystem)			m_brushSystem->SubscribeEvents();
 	if (m_selectionManager)		m_selectionManager->SubscribeEvents();
+	if (m_selectionEditor)		m_selectionEditor->SubscribeEvents();
 	if (m_clipboardManager)		m_clipboardManager->SubscribeEvents();
 	if (m_historyManager)		m_historyManager->SubscribeEvents();
+	if (m_schematicManager)		m_schematicManager->SubscribeEvents();
 }
 
 //-------------------------------------------------------------------------
@@ -68,7 +70,7 @@ EditorSystem::~EditorSystem()
 void EditorSystem::Update(float deltaSeconds)
 {
 	if (m_selectionManager)		m_selectionManager->Update(deltaSeconds);
-	SynchronizeSelectionEditor();
+	Update_SynchronizeSelectionEditor();
 	if (m_selectionEditor)		m_selectionEditor->Update(deltaSeconds);
 
 	if (m_clipboardManager)		m_clipboardManager->Update(deltaSeconds);
@@ -120,7 +122,7 @@ void EditorSystem::UnsubscribeEvents()
 }
 
 //-------------------------------------------------------------------------
-void EditorSystem::SynchronizeSelectionEditor()
+void EditorSystem::Update_SynchronizeSelectionEditor()
 {
 	if (!m_selectionManager)							return;
 	if (!m_selectionEditor)								return;
