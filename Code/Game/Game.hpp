@@ -122,7 +122,7 @@ public:
 
 	Clock					m_gameClock;
 
-	bool					m_canRenderDebugChunkInfo							 = false;
+	bool					m_canRenderDebugInfo							 = false;
 
 	// Game's "Engine" related functions
 	ImGUISystem*			m_imGuiSystem = nullptr;

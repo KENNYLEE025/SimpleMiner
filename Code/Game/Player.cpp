@@ -17,6 +17,7 @@ Player::Player(Game* owner)
 	InitializeDefaultPlayerProperties();
 	InitializeInventorySystem();
 	SubscribeFunctions();
+	Entity::SetPhysicsMode(WALKING);
 	g_player = this;
 }
 
@@ -59,6 +60,9 @@ void Player::UnsubscribeFunctions()
 void Player::InitializeDefaultPlayerProperties()
 {
 	m_position = Vec3(0.f, 0.f, 128.f);
+	m_hitbox = AABB3(Vec3(-0.3f, -0.3f, -1.65f), Vec3(0.3f, 0.3f, 0.15f));
+	m_eyeHeight = 0.f;
+
 	m_orientation = EulerAngles(-45.f, 30.f, 0.f);
 
 	m_camera.SetCameraMode(eMode_Perspective);
@@ -103,6 +107,7 @@ void Player::Update(float deltaSeconds)
 
 	if (!m_game->m_isImGUIShown)
 	{
+		Entity::Update(deltaSeconds);
 		Update_GameplayMovement(deltaSeconds);
 		Update_Gameplay();
 	}
@@ -230,7 +235,8 @@ void Player::Render() const
 {
 	Render_LookAtBlock_Outline();
 	Render_BrushPreview();
-	Render_DebugHitbox();
+	
+	// Render_DebugHitbox();
 }
 
 //-------------------------------------------------------------------------
@@ -760,7 +766,37 @@ bool Player::Command_gamerule(EventArgs& args)
 //-------------------------------------------------------------------------
 void Player::ApplyPlayerCameraMovementViaInput(float deltaSeconds)
 {
-	if (m_spectatorMode == FREECAM_XYZ)
+	if (GetPhysicsMode() == WALKING)
+	{
+		float const SQRT_2 = 0.70710678f;
+		float moveForward = 0.f;
+		float moveRight = 0.f;
+
+		if (g_engine->m_input->IsKeyDown('W'))		moveForward += 1.f;
+		if (g_engine->m_input->IsKeyDown('S'))		moveForward -= 1.f;
+		if (g_engine->m_input->IsKeyDown('D'))		moveRight += 1.f;
+		if (g_engine->m_input->IsKeyDown('A'))		moveRight -= 1.f;
+
+		float movementSpeed = MOVE_SPEED;
+
+		if (moveForward != 0.f && moveRight != 0.f)
+		{
+			movementSpeed *= SQRT_2;
+		}
+
+		float yawDegrees = m_orientation.m_yawDegrees;
+
+		Vec3 forwardXY = Vec3(CosDegrees(yawDegrees), SinDegrees(yawDegrees), 0.f);
+		Vec3 rightXY = Vec3(SinDegrees(yawDegrees), -CosDegrees(yawDegrees), 0.f);
+
+		Vec3 movementVelocity = (forwardXY * moveForward + rightXY * moveRight) * movementSpeed;
+
+		m_velocity.x = movementVelocity.x;
+		m_velocity.y = movementVelocity.y;
+
+		m_wantsToJump = g_engine->m_input->IsKeyDown(KEYCODE_SPACE);
+	}
+	else if (m_spectatorMode == FREECAM_XYZ)
 	{
 		Update_PlayerCameraMovementInputXYZ(deltaSeconds);
 	}
@@ -768,6 +804,7 @@ void Player::ApplyPlayerCameraMovementViaInput(float deltaSeconds)
 	{
 		Update_PlayerCameraMovementInputXY(deltaSeconds);
 	}
+
 	Update_PlayerRotation();
 }
 
@@ -902,6 +939,22 @@ IntVec3 Player::GetPlayerLookAtCoords() const
 {
 	if (!m_blockRaycastResult.m_didImpact)		return NO_RAYCAST_RESULT;
 	return m_blockRaycastResult.m_impactBlockCoords;
+}
+
+//-------------------------------------------------------------------------
+bool Player::IsSolidAtPosition(Vec3 const& position) const
+{
+	if (!m_game)			return true;
+	if (!m_game->m_world)	return true;
+
+	IntVec3 globalCoords = Chunk::GetGlobalCoords(position);
+	BlockIterator blockIterator = m_game->m_world->GetBlockIteratorAtGlobalCoords(globalCoords);
+	Block* block = blockIterator.GetBlock();
+
+	// Prevent movement into unavailable terrain.
+	if (!block)				return true;
+
+	return block->IsSolid();
 }
 
 //-------------------------------------------------------------------------

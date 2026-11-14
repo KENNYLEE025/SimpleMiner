@@ -298,7 +298,7 @@ void Game::Update_DebugKeyboard(float deltaSeconds)
 	{
 		SetImGUIShown(!m_isImGUIShown);
 	}
-	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F2))	m_canRenderDebugChunkInfo = !m_canRenderDebugChunkInfo;
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F2))	m_canRenderDebugInfo = !m_canRenderDebugInfo;
 
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F3))
 	{
@@ -652,7 +652,7 @@ void Game::Render_PauseGameState() const
 void Game::Render_GameStateUI() const
 {
 	Render_GameInfoUI();
-	if (m_canRenderDebugChunkInfo)
+	if (m_canRenderDebugInfo)
 	{
 		RenderDebugGameInfo();
 	}

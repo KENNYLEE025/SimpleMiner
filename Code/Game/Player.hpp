@@ -96,6 +96,9 @@ public:
 	Vec3 GetForward() const;
 	IntVec3 GetPlayerLookAtCoords() const;
 
+	// Collision Helper Functions
+	bool IsSolidAtPosition(Vec3 const& position) const override;
+
 	// On Command Functions
 	void OnCommand_settint(EventArgs& args);
 	void OnCommand_setfov(EventArgs& args);

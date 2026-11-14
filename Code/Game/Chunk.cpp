@@ -89,7 +89,7 @@ void Chunk::Render() const
 		g_engine->m_renderer->DrawIndexedVertexBuffer(m_vertexBuffer, m_indexBuffer, m_indexCount);
 	}
 
-	if (m_owner->m_owner->m_canRenderDebugChunkInfo)
+	if (m_owner->m_owner->m_canRenderDebugInfo)
 	{
 		if (m_debugVertexBuffer && m_debugIndexBuffer && m_debugIndexCount > 0)
 		{
