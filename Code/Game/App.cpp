@@ -59,7 +59,7 @@ void App::AddTextToDevConsole()
 	g_engine->m_console->AddLine("Mouse x - axis: Right stick x-axis:	Yaw", commandLineColor);
 	g_engine->m_console->AddLine("Mouse y - axis: Right stick y-axis:	Pitch", commandLineColor);
 	g_engine->m_console->AddLine("LMB:            Digs a block", commandLineColor);
-	g_engine->m_console->AddLine("RMB:            Breaks a block", commandLineColor);
+	g_engine->m_console->AddLine("RMB:            Places a block", commandLineColor);
 	g_engine->m_console->AddLine("A / D:          Move left or right, relative to player orientation", commandLineColor);
 	g_engine->m_console->AddLine("W / S:          Move forward or back, relative to player orientation", commandLineColor);
 	g_engine->m_console->AddLine("Q / E:          Move down or up, relative to the world", commandLineColor);
@@ -69,6 +69,9 @@ void App::AddTextToDevConsole()
 	g_engine->m_console->AddLine("1:              Select glowstone", commandLineColor);
 	g_engine->m_console->AddLine("2:              Select cobblestone", commandLineColor);
 	g_engine->m_console->AddLine("3:              Select chiseled brick", commandLineColor);
+	g_engine->m_console->AddLine("C:              Cycle game camera mode", commandLineColor);
+	g_engine->m_console->AddLine("V:              Cycle player physics mode", commandLineColor);
+	g_engine->m_console->AddLine("Y:              Accelerate world time while held", commandLineColor);
 	g_engine->m_console->AddLine("Space:          Start Game", commandLineColor);
 	g_engine->m_console->AddLine("ESC:            Go to Attract Screen / Quit Game", commandLineColor);
 

@@ -79,8 +79,21 @@ void Entity::Update_Walking(float deltaSeconds)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Entity::Update_Flying(float deltaSeconds)
 {
-	UNUSED(deltaSeconds);
-	///m_velocity += m_flightVelocity /* ? */ * (1.f - )
+	m_velocity += m_movementVelocity * (1.f - ENTITY_FLIGHT_DRAG);
+	if (m_physicsMode == NOCLIP)
+	{
+		m_position += m_velocity * deltaSeconds;
+	}
+	else
+	{
+		Update_CollisionCheck(deltaSeconds);
+	}
+
+	m_velocity *= ENTITY_FLIGHT_DRAG;
+
+	if (AbsValue(m_velocity.x) < ENTITY_STOP_EPSILON)			m_velocity.x = 0.f;
+	else if (AbsValue(m_velocity.y) < ENTITY_STOP_EPSILON)		m_velocity.y = 0.f;
+	else if (AbsValue(m_velocity.z) < ENTITY_STOP_EPSILON)		m_velocity.z = 0.f;
 }
 
 

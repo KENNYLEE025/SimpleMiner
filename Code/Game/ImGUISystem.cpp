@@ -910,26 +910,8 @@ void ImGUISystem::Update_ImGui_RulesetBlock(RulesetBlock& rulesetBlock, char con
 	ImGui::Text("%s", blockName.c_str());
 	ImGui::Text("ID: %i:%i", (int)blockState.m_blockID, (int)blockState.m_variant);
 	ImGui::EndGroup();
-
-	if (ImGui::BeginPopup("BlockPicker"))
-	{
-		int selectedBlockID = (int)blockState.m_blockID;
-		int selectedVariant = (int)blockState.m_variant;
-
-		ImGui::InputInt("Block ID", &selectedBlockID);
-		ImGui::InputInt("Variant", &selectedVariant);
-
-		if (selectedBlockID >= 0 && selectedBlockID <= 255 && selectedVariant >= 0 && selectedVariant <= 255)
-		{
-			if (BlockDefinition::GetByID((BlockID)selectedBlockID))
-			{
-				blockState.m_blockID = (BlockID)selectedBlockID;
-				blockState.m_variant = (unsigned char)selectedVariant;
-			}
-		}
-
-		ImGui::EndPopup();
-	}
+	
+	Update_ImGui_BlockDropdown();
 
 	if (ImGui::CollapsingHeader("Advanced"))
 	{
@@ -1459,12 +1441,28 @@ void ImGUISystem::Update_ImGUI_BrushSettingsInfo()
 		if (m_brushOperation != 2)
 		{
 			ImGui::InputText("Palette", m_brushPaletteText, sizeof(m_brushPaletteText));
-			RenderRotationControls("Destination rotation", m_brushRotation);
+			
+			m_blockDropdownSettings.m_label = "Palette: Add block";
+			m_blockDropdownSettings.m_blockText = m_brushPaletteText;
+			m_blockDropdownSettings.m_bufferSize = sizeof(m_brushPaletteText);
+			m_blockDropdownSettings.m_searchFilter = &m_blockDropdownSearch[0];
+			m_blockDropdownSettings.m_canAppendToList = true;
+			Update_ImGui_BlockDropdown();
+
+			Update_ImGUI_RotationControls("Destination rotation", m_brushRotation);
 		}
 		if (m_brushOperation == 3)
 		{
 			ImGui::InputText("Replace source", m_brushSourceText, sizeof(m_brushSourceText));
-			RenderRotationControls("Source rotation filter", m_brushSourceRotation);
+			
+			m_blockDropdownSettings.m_label = "Replace source: Choose block";
+			m_blockDropdownSettings.m_blockText = m_brushSourceText;
+			m_blockDropdownSettings.m_bufferSize = sizeof(m_brushSourceText);
+			m_blockDropdownSettings.m_searchFilter = &m_blockDropdownSearch[1];
+			m_blockDropdownSettings.m_canAppendToList = false;
+			Update_ImGui_BlockDropdown();
+
+			Update_ImGUI_RotationControls("Source rotation filter", m_brushSourceRotation);
 		}
 		ImGui::TextWrapped("Use comma-separated block names, for example stone,dirt.");
 		if (ImGui::Button("Apply Settings and Enable"))
@@ -1531,7 +1529,15 @@ void ImGUISystem::Update_ImGUI_BrushSettingsInfo()
 		}
 		ImGui::Separator();
 		ImGui::InputText("Global Mask", m_brushMaskText, sizeof(m_brushMaskText));
-		RenderRotationControls("Mask rotation filter", m_brushMaskRotation);
+
+		m_blockDropdownSettings.m_label = "Global Mask: Add block";
+		m_blockDropdownSettings.m_blockText = m_brushMaskText;
+		m_blockDropdownSettings.m_bufferSize = sizeof(m_brushMaskText);
+		m_blockDropdownSettings.m_searchFilter = &m_blockDropdownSearch[2];
+		m_blockDropdownSettings.m_canAppendToList = true;
+		Update_ImGui_BlockDropdown();
+
+		Update_ImGUI_RotationControls("Mask rotation filter", m_brushMaskRotation);
 		if (ImGui::Button("Apply Mask"))
 		{
 			m_owner->m_player->CancelBrushPainting();
@@ -1629,8 +1635,16 @@ void ImGUISystem::Update_ImGUI_SelectionSettingsInfo()
 
 		ImGui::BeginDisabled(!selectionManager->HasValidSelection());
 
-		RenderRotationControls("Destination rotation", m_selectionRotation);
+		Update_ImGUI_RotationControls("Destination rotation", m_selectionRotation);
 		ImGui::InputText("Fill block", m_selectionBlockText, sizeof(m_selectionBlockText));
+		m_blockDropdownSettings.m_label = "Fill block: Choose block";
+		m_blockDropdownSettings.m_blockText = m_selectionBlockText;
+		m_blockDropdownSettings.m_bufferSize = sizeof(m_selectionBlockText);
+		m_blockDropdownSettings.m_searchFilter = &m_blockDropdownSearch[3];
+		m_blockDropdownSettings.m_canAppendToList = false;
+
+		Update_ImGui_BlockDropdown();
+		
 		if (ImGui::Button("Fill Selection"))
 		{
 			EventArgs args;
@@ -1651,8 +1665,23 @@ void ImGUISystem::Update_ImGUI_SelectionSettingsInfo()
 		}
 
 		ImGui::InputText("Replace source", m_selectionReplaceSourceText, sizeof(m_selectionReplaceSourceText));
-		RenderRotationControls("Source rotation filter", m_selectionSourceRotation);
+		m_blockDropdownSettings.m_label = "Replace source: Choose block";
+		m_blockDropdownSettings.m_blockText = m_selectionReplaceSourceText;
+		m_blockDropdownSettings.m_bufferSize = sizeof(m_selectionReplaceSourceText);
+		m_blockDropdownSettings.m_searchFilter = &m_blockDropdownSearch[4];
+		m_blockDropdownSettings.m_canAppendToList = false;
+		Update_ImGui_BlockDropdown();
+
+		Update_ImGUI_RotationControls("Source rotation filter", m_selectionSourceRotation);
+		
 		ImGui::InputText("Replace target", m_selectionReplaceTargetText, sizeof(m_selectionReplaceTargetText));
+		m_blockDropdownSettings.m_label = "Replace target: Choose block";
+		m_blockDropdownSettings.m_blockText = m_selectionReplaceTargetText;
+		m_blockDropdownSettings.m_bufferSize = sizeof(m_selectionReplaceTargetText);
+		m_blockDropdownSettings.m_searchFilter = &m_blockDropdownSearch[5];
+		m_blockDropdownSettings.m_canAppendToList = false;
+		Update_ImGui_BlockDropdown();
+
 		if (ImGui::Button("Replace Blocks"))
 		{
 			EventArgs args;
@@ -1939,8 +1968,9 @@ void ImGUISystem::Update_BrushPainting()
 	drawList->AddText(labelPosition, labelColor, label.c_str());
 	drawList->PopClipRect();
 }
+
 //-------------------------------------------------------------------------
-void ImGUISystem::RenderRotationControls(char const* label, int* settings)
+void ImGUISystem::Update_ImGUI_RotationControls(char const* label, int* settings)
 {
 	ImGui::PushID(label);
 	ImGui::TextUnformatted(label);
@@ -1948,4 +1978,165 @@ void ImGUISystem::RenderRotationControls(char const* label, int* settings)
 	ImGui::Combo("Face", &settings[1], "Unspecified\0North\0East\0South\0West\0Top\0Bottom\0");
 	if (settings[1] != 0) ImGui::InputInt("Rotate (degrees)", &settings[2], 90, 90);
 	ImGui::PopID();
+}
+
+//-----------------------------------------------------------------------------------------------
+void ImGUISystem::Update_ImGui_BlockDropdown()
+{
+	if (!m_owner)																			return;
+	if (!m_owner->m_world)																	return;
+
+	SpriteSheet* spriteSheet = m_owner->m_world->m_spriteSheet;
+	if (!spriteSheet)																		return;
+
+	BlockDropdownSettings settings = m_blockDropdownSettings;
+	m_blockDropdownSettings = BlockDropdownSettings();
+
+	if (!settings.m_label)																	return;
+	if (!settings.m_searchFilter)															return;
+	if (!settings.m_blockState && (!settings.m_blockText || settings.m_bufferSize <= 0))	return;
+
+	ImGuiContext* context = ImGui::GetCurrentContext();
+	if (!context)																			return;
+	if (!context->WithinFrameScope)															return;
+	if (context->CurrentWindowStack.Size <= 1)												return;
+	if (!context->CurrentWindow)															return;
+	if (context->CurrentWindow->SkipItems)													return;
+
+	char const* label = settings.m_label;
+	ImGuiTextFilter& searchFilter = *settings.m_searchFilter;
+
+	IntVec2 atlasDimensions = IntVec2(spriteSheet->GetSpritesPerRow(), spriteSheet->GetSpritesPerColumn());
+	ImTextureID textureID = (ImTextureID)(intptr_t)spriteSheet->GetTexture().GetShaderResourceView();
+
+	BlockID blockID = AIR;
+	unsigned char variant = 0;
+	bool hasCurrentBlockSelection = false;
+
+	if (settings.m_blockState)
+	{
+		blockID = (BlockID)settings.m_blockState->m_blockID;
+		variant = settings.m_blockState->m_variant;
+		hasCurrentBlockSelection = true;
+	}
+	else
+	{
+		hasCurrentBlockSelection = BlockDefinition::GetBlockAndVariantByName(settings.m_blockText, blockID, variant);
+		if (settings.m_canAppendToList)		hasCurrentBlockSelection = false;
+	}
+
+	bool didUserChangedBlock = false;
+	std::string blockPreview;
+	if (hasCurrentBlockSelection && BlockDefinition::GetByID(blockID) != nullptr)
+	{
+		blockPreview = GetBlockDisplayName(blockID, variant);
+	}
+	else
+	{
+		blockPreview = "Choose a block...";
+	}
+
+	ImGui::PushID(label);
+	ImGui::SetNextWindowSizeConstraints(ImVec2(280.f, 0.f), ImVec2(560.f, 420.f));
+
+	if (ImGui::BeginCombo(label, blockPreview.c_str()))
+	{
+		if (ImGui::IsWindowAppearing())
+		{
+			ImGui::SetKeyboardFocusHere();
+		}
+		searchFilter.Draw("Search", -1.f);
+		ImGui::Separator();
+
+		int matchCount = 0;
+
+		if (ImGui::BeginChild("##BlockResults", ImVec2(0.f, 280.f)))
+		{
+			for (BlockDefinition const* definition : BlockDefinition::s_definitions)
+			{
+				if (!definition)			continue;
+				ImGui::PushID((int)definition->m_blockID);
+
+				// Variant zero is already represented by the base row when defined.
+				bool hasZeroVariant = definition->GetByVariant(0) != nullptr;
+				for (int entryIndex = -1; entryIndex < (int)definition->m_variants.size(); entryIndex++)
+				{
+					if (entryIndex == -1 && hasZeroVariant) continue;
+					unsigned char entryVariant = 0;
+					std::string entryName = definition->m_name;
+					if (entryIndex >= 0)
+					{
+						BlockVariantDefinition const& entry = definition->m_variants[entryIndex];
+						entryVariant = entry.m_variant;
+						entryName = entry.m_name;
+					}
+
+					std::string displayName = Stringf("%s (%i:%i)", entryName.c_str(), (int)definition->m_blockID, (int)entryVariant);
+					std::string searchText = definition->m_name + " " + displayName;
+					if (!searchFilter.PassFilter(searchText.c_str())) continue;
+
+					matchCount++;
+					ImGui::PushID(entryIndex);
+
+					bool isCurrentBlockSelected = hasCurrentBlockSelection && blockID == definition->m_blockID && variant == entryVariant;
+					ImVec2 rowStart = ImGui::GetCursorScreenPos();
+
+					if (ImGui::Selectable("##Block", isCurrentBlockSelected, 0, ImVec2(0.f, 42.f)))
+					{
+						didUserChangedBlock = !isCurrentBlockSelected;
+						blockID = definition->m_blockID;
+						variant = entryVariant;
+					}
+
+					if (textureID && atlasDimensions.x > 0 && atlasDimensions.y > 0)
+					{
+						DrawImGuiInventoryBlock(textureID, atlasDimensions, definition->m_blockID, entryVariant, ImVec2(rowStart.x + 23.f, rowStart.y + 21.f), 17.f);
+					}
+					if (definition->m_blockID == AIR)
+					{
+						ImGui::GetWindowDrawList()->AddText(ImVec2(rowStart.x + 9.f, rowStart.y + 13.f), ImGui::GetColorU32(ImGuiCol_TextDisabled), "Air");
+					}
+					ImGui::GetWindowDrawList()->AddText(ImVec2(rowStart.x + 50.f, rowStart.y + 13.f), ImGui::GetColorU32(ImGuiCol_Text), displayName.c_str());
+					ImGui::PopID();
+				}
+				ImGui::PopID();
+			}
+
+			if (matchCount == 0)
+			{
+				ImGui::TextDisabled("No matching blocks.");
+			}
+			ImGui::EndChild();
+			ImGui::EndCombo();
+		}
+		ImGui::PopID();
+
+		if (!didUserChangedBlock) return;
+
+		if (settings.m_blockState)
+		{
+			settings.m_blockState->m_blockID = blockID;
+			settings.m_blockState->m_variant = variant;
+			return;
+		}
+
+		std::string result;
+		if (settings.m_canAppendToList && settings.m_blockText[0] != '\0')
+		{
+			result = settings.m_blockText;
+			result += ",";
+		}
+		result += GetBlockDisplayName(blockID, variant);
+		if ((int)result.size() >= settings.m_bufferSize)
+		{
+			ImGui::TextDisabled("Block text is full. Remove an entry before adding another.");
+			return;
+		}
+		result.copy(settings.m_blockText, result.size());
+		settings.m_blockText[result.size()] = '\0';
+	}
+
+	ImGui::PopID();
+
+	if (!didUserChangedBlock) return;
 }

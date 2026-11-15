@@ -400,6 +400,23 @@ void Player::Update_OnBlockPlace_Raycast()
 	Block* block = blockIterator.GetBlock();
 	if (!block || block->m_blockID != AIR) return;
 
+	AABB3 playerBounds = GetEntityPositionBounds();
+
+	Vec3 minBlockBounds = Vec3((float)m_blockRaycastResult.m_impactBlockCoords.x, (float)m_blockRaycastResult.m_impactBlockCoords.y, (float)m_blockRaycastResult.m_impactBlockCoords.z);
+	Vec3 maxBlockBounds = minBlockBounds + Vec3(1.f, 1.f, 1.f);
+
+	AABB3 placedBlockBounds = AABB3(minBlockBounds, maxBlockBounds);
+	AABB3 topBlockBounds = AABB3(minBlockBounds + Vec3(0.f, 0.f, 1.f), maxBlockBounds + Vec3(0.f, 0.f, 1.f));
+	
+	//TODO Create IntAABB3 bounds for this
+	if (Entity::GetPhysicsMode() == WALKING || Entity::GetPhysicsMode() == FLYING)
+	{
+		if (DoAABBsOverlap3D(placedBlockBounds, playerBounds) || DoAABBsOverlap3D(topBlockBounds, playerBounds))
+		{
+			return;
+		}
+	}
+
 	BlockState placedState = {};
 	placedState.m_blockID = selectedBlockID;
 	placedState.m_variant = m_inventorySystem->GetSelectedBlockVariant();

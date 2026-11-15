@@ -37,6 +37,7 @@ enum BlockLocalRotations
 struct RulesetBlock
 {
 	BlockState m_blockState;
+	ImGuiTextFilter m_blockSearch;
 
 	bool m_overrideMetadata = false;
 	bool m_overrideTint = false;
@@ -56,6 +57,17 @@ struct Ruleset
 {
 	BiomeType m_biomeTypeRuleset = BiomeType::UNKNOWN;
 	std::vector<ReplacementRuleset> m_replacementRuleset;
+};
+
+//-------------------------------------------------------------------------
+struct BlockDropdownSettings
+{
+	char const*			m_label = nullptr;
+	BlockState*			m_blockState = nullptr;
+	char*				m_blockText = nullptr;
+	int					m_bufferSize = 0;
+	ImGuiTextFilter*	m_searchFilter = nullptr;
+	bool				m_canAppendToList = false;
 };
 
 //-------------------------------------------------------------------------
@@ -119,6 +131,11 @@ private:
 	void		Update_ImGui_ReplacementRuleset(ReplacementRuleset& replacementRuleset, int ruleIndex, ImTextureID textureID, IntVec2 const& atlasDimensions);
 	void		Update_ImGui_RulesetBlock(RulesetBlock& rulesetBlock, char const* label, ImTextureID textureID, IntVec2 const& atlasDimensions);
 
+	// ImGUI Section Helper Functions
+	void		Update_ImGUI_RotationControls(char const* label, int* settings);
+	void		Update_ImGui_BlockDropdown();
+
+	
 	// Gameplay UI Update Functions
 	void		Update_GameplayUI();
 
@@ -171,7 +188,6 @@ private:
 	AABB2					m_secondaryViewport;
 	bool					m_isSecondaryViewportHovered = false;
 
-	void RenderRotationControls(char const* label, int* settings);
 	int m_brushRotation[3] = {};
 	int m_brushSourceRotation[3] = {};
 	int m_brushMaskRotation[3] = {};
@@ -205,4 +221,9 @@ private:
 
 	// Buffer from ImGUI for Search
 	char m_inventorySearchBuffer[128] = {};
+
+	// Independent searches for brush palette/source/mask and selection fill/source/target.
+	ImGuiTextFilter			m_blockDropdownSearch[6];
+	BlockDropdownSettings	m_blockDropdownSettings;
+
 };

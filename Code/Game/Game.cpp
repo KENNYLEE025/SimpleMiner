@@ -426,7 +426,7 @@ void Game::Render_GameInfoUI_ViewportWorld() const
 	std::vector<Vertex> playerPositionVerts;
 	std::vector<Vertex> playerOrientationVerts;
 
-	std::string playerPosition = "Player Position: " + Stringf("%.2f", m_player->m_position.x) + ", " + Stringf("%.2f", m_player->m_position.y) + ", " + Stringf("%.3f", m_player->m_position.z);
+	std::string playerPosition = "Player Position: " + Stringf("%.3f", m_player->m_position.x) + ", " + Stringf("%.3f", m_player->m_position.y) + ", " + Stringf("%.3f", m_player->m_position.z);
 	std::string playerOrientation = "Player Orientation: " + Stringf("%.2f", m_player->m_orientation.m_yawDegrees) + ", " + Stringf("%.2f", m_player->m_orientation.m_pitchDegrees) + ", " + Stringf("%.3f", m_player->m_orientation.m_rollDegrees);
 	float textHeight = 10.f;
 
@@ -785,8 +785,7 @@ void Game::RenderDebugGameInfo() const
 	int numChunksWithVertexBuffers = 0;
 	int numChunksWithIndexBuffers = 0;
 
-	for (std::pair<IntVec2 const, Chunk*> const& chunkPair :
-		m_world->m_activeChunks)
+	for (std::pair<IntVec2 const, Chunk*> const& chunkPair : m_world->m_activeChunks)
 	{
 		Chunk* chunk = chunkPair.second;
 		if (!chunk)			continue;
@@ -806,7 +805,6 @@ void Game::RenderDebugGameInfo() const
 	}
 
 	std::string text = Stringf("Active: %i | Verts: %i | Indices: %i | VB: %i | IB: %i", numActiveChunks, numVertexes, numIndexes, numChunksWithVertexBuffers, numChunksWithIndexBuffers);
-
 	m_bitmapFont->AddVertsForText2D(verts, text, textPosition, fontSize, Rgba8::WHITE);
 	g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
 	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
@@ -884,7 +882,7 @@ void Game::RenderLocalViewport(AABB2 const& viewport) const
 
 	SelectionEditor* selectionEditor = m_editorSystem->m_selectionEditor;
 
-	if (!selectionEditor)				return;
+	if (!selectionEditor)					return;
 	if (!selectionEditor->HasSelection())	return;
 
 	selectionEditor->SetSelectionEditorViewport(viewport);
@@ -958,7 +956,6 @@ void Game::DeleteLocalSpace()
 void Game::SetImGUIShown(bool isImGUIShown)
 {
 	if (m_isImGUIShown == isImGUIShown)	return;
-
 	m_isImGUIShown = isImGUIShown;
 
 	if (m_isImGUIShown)

@@ -9,10 +9,7 @@ ChunkGenerationJob::ChunkGenerationJob(Chunk* chunk, WorldGenerationSettings con
 
 void ChunkGenerationJob::Execute()
 {
-	if (!m_chunk)
-	{
-		return;
-	}
+	if (!m_chunk)	return;
 
 	m_chunk->m_state = ChunkState::ACTIVATING_GENERATING;
 	m_chunk->GenerateBlocks(m_settings);
