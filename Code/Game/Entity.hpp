@@ -35,9 +35,9 @@ constexpr float ENTITY_GROUND_CHECK_DISTANCE	= 0.0001f;
 
 // Drag Constants
 constexpr float ENTITY_GROUND_DRAG				= 0.546f;
-constexpr float ENTITY_AIR_DRAG					= 0.91f;
+constexpr float ENTITY_FLIGHT_DRAG				= 0.91f;
 
-
+constexpr float ENTITY_STOP_EPSILON				= 0.00001f;
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 // STRETCH GOALS:
@@ -74,7 +74,6 @@ public:
 
 	void Update_Walking(float deltaSeconds);
 	void Update_Flying(float deltaSeconds);
-	void Update_MovementAcceleration(bool isGrounded);
 	void Update_CollisionCheck(float deltaSeconds);
 
 	void SetPhysicsMode(PhysicsMode physicsMode);
@@ -101,22 +100,16 @@ public:
 	Vec3			m_position			= Vec3::ZERO;
 	EulerAngles		m_orientation;
 
+	// Movement Variables
 	Vec3			m_velocity			= Vec3::ZERO;
-
-	float m_moveForward = 0.f;
-	float m_moveRight = 0.f;
-	bool m_isSprinting = false;
-	float m_groundSlipperiness = 0.6f;
-	float m_movementSpeedMultiplier = 1.f;
-	float m_velocityCutoff = 0.06f; // 1.9+: 0.003 blocks/tick * 20. Use 0.1 for 1.8.
-	Vec3 m_flightVelocity = Vec3::ZERO;
-
 	float			m_acceleraton		= 0.f;
 	float			m_angularVelocity	= 0.f;
+	Vec3			m_movementVelocity	= Vec3::ZERO;
+	float			m_velocityCutoff	= 0.06f; // 1.9+: 0.003 blocks/tick * 20. Use 0.1 for 1.8.
+
 
 	AABB3			m_hitbox			= AABB3::ZERO_TO_ONE;
 	float			m_eyeHeight			= 0.f;
-
 
 protected:
 	float			m_jumpCooldownTimer = 0.f;

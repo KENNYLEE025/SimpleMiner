@@ -83,11 +83,6 @@ void Entity::Update_Flying(float deltaSeconds)
 	///m_velocity += m_flightVelocity /* ? */ * (1.f - )
 }
 
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-void Entity::Update_MovementAcceleration(bool isGrounded)
-{
-	UNUSED(isGrounded);
-}
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Entity::Update_CollisionCheck(float deltaSeconds)

@@ -40,6 +40,7 @@ void Player::SubscribeFunctions()
 	g_engine->m_events->SubscribeEventCallbackFunction("nv", Command_nightvision);
 	g_engine->m_events->SubscribeEventCallbackFunction("nightvision", Command_nightvision);
 	g_engine->m_events->SubscribeEventCallbackFunction("gamerule", Command_gamerule);
+	g_engine->m_events->SubscribeEventCallbackFunction("physicsmode", Command_physicsmode);
 }
 
 //-------------------------------------------------------------------------
@@ -54,6 +55,7 @@ void Player::UnsubscribeFunctions()
 	g_engine->m_events->UnSubscribeEventCallbackFunction("nv", Command_nightvision);
 	g_engine->m_events->UnSubscribeEventCallbackFunction("nightvision", Command_nightvision);
 	g_engine->m_events->UnSubscribeEventCallbackFunction("gamerule", Command_gamerule);
+	g_engine->m_events->UnSubscribeEventCallbackFunction("physicsmode", Command_physicsmode);
 }
 
 //-------------------------------------------------------------------------
@@ -90,7 +92,7 @@ void Player::InitializeInventorySystem()
 
 //-------------------------------------------------------------------------
 void Player::Update(float deltaSeconds)
-{	
+{
 	Update_BrushState(deltaSeconds);
 	if (g_engine->m_console->IsOpen())
 	{
@@ -121,9 +123,13 @@ void Player::Update(float deltaSeconds)
 void Player::Update_BrushState(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
+	if (!m_game)					return;
+	if (!m_game->m_editorSystem)	return;
 
-	BrushSystem* brush = m_game->m_editorSystem ? m_game->m_editorSystem->m_brushSystem : nullptr;
-	bool isBrushEnabled = brush && brush->IsEnabled();
+	BrushSystem* brush = m_game->m_editorSystem->m_brushSystem;
+	if (!brush)						return;
+
+	bool isBrushEnabled = brush->IsEnabled();
 	if (isBrushEnabled && m_playerMode != BRUSH_MODE)
 	{
 		m_modeBeforeBrush = m_playerMode;
@@ -146,20 +152,22 @@ void Player::Update_BrushState(float deltaSeconds)
 //-------------------------------------------------------------------------
 void Player::Update_PlayerMovement_ImGUI(float deltaSeconds)
 {
+	if (!m_game)					return;
+	if (!m_game->m_editorSystem)	return;
+	ImGUISystem* imGUISystem = m_game->m_editorSystem->m_imGuiSystem;
+	if (!imGUISystem)				return;
+
 	if (g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON))
 	{
+		//TODO: Get logic for storing physics mode when RMB is held so that when it is released, we restore it back
 		g_engine->m_input->SetCursorMode(CursorMode::FPS);
 		Update_GameplayMovement(deltaSeconds);
 		return;
 	}
-	else
+	g_engine->m_input->SetCursorMode(CursorMode::POINTER);
+	if (m_playerMode == BRUSH_MODE)
 	{
-		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
-	}
-
-	if (m_playerMode == BRUSH_MODE && m_game->m_editorSystem && m_game->m_editorSystem->m_imGuiSystem)
-	{
-		if (!m_game->m_editorSystem->m_imGuiSystem->CanUseWorldBrushViewport())
+		if (imGUISystem->CanUseWorldBrushViewport())
 		{
 			g_engine->m_input->SetCursorMode(CursorMode::POINTER);
 			return;
@@ -216,8 +224,8 @@ void Player::Update_Gameplay()
 
 	if (m_playerMode == BRUSH_MODE)
 	{
-		bool isLeftMouseButtonDown		= g_engine->m_input->IsKeyDown(KEYCODE_LEFT_MOUSE_BUTTON);
-		bool wasLeftMouseJustPressed	= g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON);
+		bool isLeftMouseButtonDown = g_engine->m_input->IsKeyDown(KEYCODE_LEFT_MOUSE_BUTTON);
+		bool wasLeftMouseJustPressed = g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON);
 		Update_BrushInteraction(m_blockRaycastResult, isLeftMouseButtonDown, wasLeftMouseJustPressed, true);
 	}
 	else if (m_playerMode == WAND_MODE)
@@ -235,7 +243,7 @@ void Player::Render() const
 {
 	Render_LookAtBlock_Outline();
 	Render_BrushPreview();
-	
+
 	// Render_DebugHitbox();
 }
 
@@ -263,6 +271,7 @@ void Player::Render_LookAtBlock_Outline() const
 //-------------------------------------------------------------------------
 void Player::Update_LookAtBlock()
 {
+	if (!m_game)			return;
 	if (!m_game->m_world)	return;
 
 	Vec3 rayStart = m_camera.GetPosition();
@@ -365,23 +374,26 @@ void Player::Update_InventoryToggle()
 void Player::Update_OnBlockBreak_Raycast()
 {
 
-	if (!m_game || !m_game->m_world) return;
-	if (!m_blockRaycastResult.m_didImpact) return;
-
+	if (!m_game)							return;
+	if (!m_game->m_world)					return;
+	if (!m_blockRaycastResult.m_didImpact)	return;
 	m_game->m_world->SetBlockAtGlobalCoords(m_blockRaycastResult.m_impactBlockCoords, AIR);
 }
 
 //-------------------------------------------------------------------------
 void Player::Update_OnBlockPlace_Raycast()
 {
-	if (!m_game || !m_game->m_world) return;
-	if (!m_inventorySystem) return;
-	if (!m_blockRaycastResult.m_didImpact) return;
-
-	BlockID selectedBlockID = m_inventorySystem->GetSelectedBlockID();
-	if (selectedBlockID == AIR) return;
+	if (!m_game)							return;
 
 	World* world = m_game->m_world;
+	if (!world)								return;
+
+	if (!m_inventorySystem)					return;
+	if (!m_blockRaycastResult.m_didImpact)	return;
+
+	BlockID selectedBlockID = m_inventorySystem->GetSelectedBlockID();
+	if (selectedBlockID == AIR)				return;
+
 	IntVec3 const& globalCoords = m_blockRaycastResult.m_previousBlockCoords;
 
 	BlockIterator blockIterator = world->GetBlockIteratorAtGlobalCoords(globalCoords);
@@ -448,7 +460,7 @@ void Player::Update_OnBlockPlace_BelowPlayer()
 void Player::Debug_UpdatePhysicsModeByInput()
 {
 	if (!g_engine->m_input->WasKeyJustPressed('V'))		return;
-	
+
 	PhysicsMode physicsMode = Entity::GetPhysicsMode();
 	if (physicsMode == NOCLIP)
 	{
@@ -498,11 +510,12 @@ void Player::AddOutlineAABB3VertsForLookAtBlock(std::vector<Vertex>& verts, AABB
 //-------------------------------------------------------------------------
 BlockRaycastResult Player::RaycastLookAtBlock(Vec3 const& rayDirection, float maxDistance) const
 {
-	if (!m_game || !m_game->m_world)	return BlockRaycastResult();
-	if (maxDistance <= 0.f)				return BlockRaycastResult();
+	if (!m_game)						return BlockRaycastResult();
 
 	World* world = m_game->m_world;
-	if (!world)		return BlockRaycastResult();
+	if (!world)							return BlockRaycastResult();
+
+	if (maxDistance <= 0.f)				return BlockRaycastResult();
 
 	Vec3 cameraPosition = m_camera.GetPosition();
 	Vec3 normalizedRayDirection = rayDirection.GetNormalized();
@@ -661,7 +674,7 @@ void Player::OnCommand_gamerule(EventArgs& args)
 		}
 
 		world->m_canFreezeTime = !(args.GetValue("set", true));
-		
+
 		return;
 	}
 }
@@ -678,7 +691,7 @@ void Player::OnCommand_physicsmode(EventArgs& args)
 		g_engine->m_console->AddLine("Usage: physicsmode mode=fly", DevConsole::COLOR_ERROR);
 		return;
 	}
-	
+
 	std::string modeValue = args.GetValue("mode", "");
 	if (modeValue.empty())
 	{
@@ -696,7 +709,7 @@ void Player::OnCommand_physicsmode(EventArgs& args)
 		return;
 	}
 	if (modeValue == "fly")
-	{ 
+	{
 		Entity::SetPhysicsMode(FLYING);
 		return;
 	}
@@ -1272,6 +1285,6 @@ void Player::Render_DebugHitbox() const
 	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::WIREFRAME_CULL_NONE);
 	g_engine->m_renderer->BindTexture(nullptr);
 	g_engine->m_renderer->DrawVertexArray((int)hitboxVerts.size(), hitboxVerts.data());
-	
+
 	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
 }
