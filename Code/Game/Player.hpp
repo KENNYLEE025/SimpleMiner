@@ -67,14 +67,14 @@ public:
 	void InitializeInventorySystem();
 
 	// Update + Helper Functions
-	void Update(float deltaSeconds);
+	void Update(float deltaSeconds) override;
 	void Update_BrushState(float deltaSeconds);
 
 	void Update_PlayerMovement_ImGUI(float deltaSeconds);
 	void Update_BrushInteraction(BlockRaycastResult const& hit, bool isKeyDown, bool wasKeyJustPressed, bool canPaint);
 
 	// Render + Helper Functions
-	void Render() const;
+	void Render() const override;
 	void Render_LookAtBlock_Outline() const;
 	void Render_BrushPreview() const;
 	void Render_DebugHitbox() const;
@@ -107,6 +107,7 @@ public:
 	void OnCommand_teleport(EventArgs& args);
 	void OnCommand_nightvision(EventArgs& args);
 	void OnCommand_gamerule(EventArgs& args);
+	void OnCommand_physicsmode(EventArgs& args);
 
 public:
 	static bool Command_settint(EventArgs& args);
@@ -116,6 +117,7 @@ public:
 	static bool Command_teleport(EventArgs& args);
 	static bool Command_nightvision(EventArgs& args);
 	static bool Command_gamerule(EventArgs& args);
+	static bool Command_physicsmode(EventArgs& args);
 
 private:
 	void ApplyPlayerCameraMovementViaInput(float deltaSeconds);
@@ -126,7 +128,6 @@ private:
 	void Update_PlayerCameraMovementInputXY(float deltaSeconds);
 	void Update_PlayerCameraMovementInputXYZ(float deltaSeconds);
 	void Update_PlayerRotation();
-
 
 	// Gameplay Updates
 	void Update_Gameplay();
@@ -143,6 +144,8 @@ private:
 	void Update_OnBlockPlace_Raycast();
 	void Update_OnBlockBreak_BelowPlayer();
 	void Update_OnBlockPlace_BelowPlayer();
+
+	void Debug_UpdatePhysicsModeByInput();
 
 	// Private Helper Functions
 	bool			IsSpeedActivated() const;

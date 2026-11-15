@@ -205,7 +205,7 @@ void Player::Update_GameplayMovement(float deltaSeconds)
 {
 	ApplyPlayerCameraMovementViaInput(deltaSeconds);
 	Update_SpectatorMode();
-
+	Debug_UpdatePhysicsModeByInput();
 	m_camera.SetPositionAndOrientation(m_position, m_orientation);
 }
 
@@ -445,6 +445,22 @@ void Player::Update_OnBlockPlace_BelowPlayer()
 }
 
 //-------------------------------------------------------------------------
+void Player::Debug_UpdatePhysicsModeByInput()
+{
+	if (!g_engine->m_input->WasKeyJustPressed('V'))		return;
+	
+	PhysicsMode physicsMode = Entity::GetPhysicsMode();
+	if (physicsMode == NOCLIP)
+	{
+		Entity::SetPhysicsMode(WALKING);
+	}
+	else
+	{
+		Entity::SetPhysicsMode((PhysicsMode)(physicsMode + 1));
+	}
+}
+
+//-------------------------------------------------------------------------
 void Player::AddOutlineAABB3VertsForLookAtBlock(std::vector<Vertex>& verts, AABB3 const& block, float const& lineThickness) const
 {
 	Vec3 minsA = Vec3(block.m_mins.x - lineThickness, block.m_mins.y - lineThickness, block.m_mins.z - lineThickness);
@@ -651,6 +667,53 @@ void Player::OnCommand_gamerule(EventArgs& args)
 }
 
 //-------------------------------------------------------------------------
+void Player::OnCommand_physicsmode(EventArgs& args)
+{
+	if (!args.HasKey("mode"))
+	{
+		g_engine->m_console->AddLine("ERROR: physicsmode must have mode=<value>", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: physicsmode mode=walk", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: physicsmode mode=noclip", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: physicsmode mode=spectator", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: physicsmode mode=fly", DevConsole::COLOR_ERROR);
+		return;
+	}
+	
+	std::string modeValue = args.GetValue("mode", "");
+	if (modeValue.empty())
+	{
+		g_engine->m_console->AddLine("ERROR: Invalid input for physics mode", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: physicsmode mode=walk", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: physicsmode mode=noclip", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: physicsmode mode=spectator", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: physicsmode mode=fly", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	if (modeValue == "walk")
+	{
+		Entity::SetPhysicsMode(WALKING);
+		return;
+	}
+	if (modeValue == "fly")
+	{ 
+		Entity::SetPhysicsMode(FLYING);
+		return;
+	}
+	if (modeValue == "noclip" || modeValue == "spectator")
+	{
+		Entity::SetPhysicsMode(NOCLIP);
+		return;
+	}
+
+	g_engine->m_console->AddLine("ERROR: Invalid args for mode", DevConsole::COLOR_ERROR);
+	g_engine->m_console->AddLine("Usage: physicsmode mode=walk", DevConsole::COLOR_ERROR);
+	g_engine->m_console->AddLine("Usage: physicsmode mode=noclip", DevConsole::COLOR_ERROR);
+	g_engine->m_console->AddLine("Usage: physicsmode mode=spectator", DevConsole::COLOR_ERROR);
+	g_engine->m_console->AddLine("Usage: physicsmode mode=fly", DevConsole::COLOR_ERROR);
+}
+
+//-------------------------------------------------------------------------
 void Player::Update_SpectatorMode()
 {
 	if (g_engine->m_input->WasKeyJustPressed('C'))
@@ -760,6 +823,18 @@ bool Player::Command_gamerule(EventArgs& args)
 	}
 
 	g_player->OnCommand_gamerule(args);
+	return true;
+}
+
+//-------------------------------------------------------------------------
+bool Player::Command_physicsmode(EventArgs& args)
+{
+	if (!g_player)
+	{
+		g_engine->m_console->AddLine("ERROR: g_player is not initialized", DevConsole::COLOR_ERROR);
+		return true;
+	}
+	g_player->OnCommand_physicsmode(args);
 	return true;
 }
 
@@ -952,7 +1027,7 @@ bool Player::IsSolidAtPosition(Vec3 const& position) const
 	Block* block = blockIterator.GetBlock();
 
 	// Prevent movement into unavailable terrain.
-	if (!block)				return true;
+	if (!block)				return false;
 
 	return block->IsSolid();
 }

@@ -20,21 +20,19 @@ Entity::~Entity()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Entity::Update(float deltaSeconds)
 { 
-	m_acceleraton = 0.f;
-
-	if (m_physicsMode != WALKING)
-	{
-		m_physicsAccumulator = 0.f;
-		return;
-	}
-
 	if (deltaSeconds <= 0.f) return;
-
 	m_physicsAccumulator += deltaSeconds;
 
 	while (m_physicsAccumulator >= ENTITY_PHYSICS_TIMESTEP_SECONDS)
 	{
-		Update_Walking(ENTITY_PHYSICS_TIMESTEP_SECONDS);
+		if (m_physicsMode == WALKING)
+		{
+			Update_Walking(ENTITY_PHYSICS_TIMESTEP_SECONDS);	// TODO: Make this constant instead of it being every 20 ticks
+		}
+		else
+		{
+			Update_Flying(ENTITY_PHYSICS_TIMESTEP_SECONDS);
+		}
 		m_physicsAccumulator -= ENTITY_PHYSICS_TIMESTEP_SECONDS;
 	}
 }
@@ -79,6 +77,19 @@ void Entity::Update_Walking(float deltaSeconds)
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+void Entity::Update_Flying(float deltaSeconds)
+{
+	UNUSED(deltaSeconds);
+	///m_velocity += m_flightVelocity /* ? */ * (1.f - )
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void Entity::Update_MovementAcceleration(bool isGrounded)
+{
+	UNUSED(isGrounded);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void Entity::Update_CollisionCheck(float deltaSeconds)
 {
 	MoveWithCollision(m_velocity * deltaSeconds);
@@ -101,6 +112,7 @@ PhysicsMode Entity::GetPhysicsMode() const
 	return m_physicsMode;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 bool Entity::IsSolidAtPosition(Vec3 const& position) const
 {
 	UNUSED(position);
@@ -150,6 +162,7 @@ std::vector<Vec3> Entity::GetHitboxNodes() const
 	return hitboxNodes;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void Entity::MoveWithCollision(Vec3 const& displacement)
 {
 	for (int currentAxisPass = 0; currentAxisPass < (int)NUM_AXIS; currentAxisPass++)
@@ -205,7 +218,6 @@ void Entity::MoveWithCollision(Vec3 const& displacement)
 			{
 				m_velocity.z = 0.f;
 				if (amount < 0.f)				m_isMidair = false;
-				
 			}
 		}
 		else if (currentAxis == X_AXIS)
@@ -221,6 +233,7 @@ void Entity::MoveWithCollision(Vec3 const& displacement)
 	}
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void Entity::CheckCollisionWithBlocksAndEntities(AxisPass currentAxis, AABB3 const& entityBounds, IntVec3 minBounds, IntVec3 maxBounds, float& out_allowedMovement, bool& out_didCollide)
 {
 	float amount = out_allowedMovement;
@@ -312,6 +325,7 @@ void Entity::CheckCollisionWithBlocksAndEntities(AxisPass currentAxis, AABB3 con
 	}
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 AABB3 Entity::GetEntityPositionBounds() const
 {
 	return AABB3(m_position + m_hitbox.m_mins, m_position + m_hitbox.m_maxs);
