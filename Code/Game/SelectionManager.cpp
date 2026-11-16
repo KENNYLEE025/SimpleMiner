@@ -1869,7 +1869,7 @@ void SelectionManager::PrintExtractedBlocksInfo()
 		g_engine->m_console->AddLine("No blocks extracted", DevConsole::COLOR_INFO_MINOR);
 	}
 
-	int const BLOCK_ID_SIZE = 256;			//TODO Find a way to make this more scalable as we may have more than 256 blockIDs
+	int const BLOCK_ID_SIZE = 255;
 	int blockIDCount[BLOCK_ID_SIZE] = { 0 };	// Set ALL to zero
 
 	for (BlockState blockProperty : m_selection.m_blockProperties)
@@ -1882,7 +1882,7 @@ void SelectionManager::PrintExtractedBlocksInfo()
 	{
 		unsigned int count = blockIDCount[blockIDIndex];
 
-		if (count == 0)	continue;
+		if (count == 0)				continue;
 
 		BlockDefinition* blockDefinition = BlockDefinition::GetByID((BlockID)blockIDIndex);
 		if (!blockDefinition)		continue;

@@ -103,66 +103,294 @@ void SchematicManager::ListSchematics()
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool SchematicManager::TryExportSchematic()
+void SchematicManager::ExportSchematic(std::string const& fileName)
 {
-	return false;
+	if (!m_owner)				return;
+	
+	ClipboardManager* clipboardManager = m_owner->m_clipboardManager;
+	if (!clipboardManager)		return;
+
+	if (!clipboardManager->HasClipboard())
+	{
+		g_engine->m_console->AddLine("ERROR: Copy a selection before saving a schematic", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	/// Valdiate file path
+	std::string filePath = GetFilePath(fileName);
+	if (filePath.empty())		return;
+
+	BlockSelection const& selection = clipboardManager->GetClipboard();
+	IntVec3 dimensions = selection.m_dimensions;
+	int blockCount = GetBlockCount(dimensions);
+	if (blockCount == 0)
+	{
+		g_engine->m_console->AddLine("ERROR: block count is zero", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	if ((int)selection.m_blockProperties.size() != blockCount)
+	{
+		g_engine->m_console->AddLine("ERROR: Clipboard block count does not match its dimensions", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	IntVec3 playerOffset = clipboardManager->GetCopyOrigin() - selection.m_sourceWorldMins;
+	if (playerOffset.x < -MAX_SCHEMATIC_BLOCK_COUNT || playerOffset.x > MAX_SCHEMATIC_BLOCK_COUNT || playerOffset.y < -MAX_SCHEMATIC_BLOCK_COUNT || playerOffset.y > MAX_SCHEMATIC_BLOCK_COUNT || playerOffset.z < -MAX_SCHEMATIC_BLOCK_COUNT || playerOffset.z > MAX_SCHEMATIC_BLOCK_COUNT)
+	{
+		g_engine->m_console->AddLine("ERROR: Clipboard player offset exceeds supported range", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	XmlDocument doc;
+	doc.InsertEndChild(doc.NewDeclaration());
+	XmlElement* root = doc.NewElement(SCHEMATIC_TAG_NAME.c_str());
+	root->SetAttribute("name", std::filesystem::path(filePath).stem().string().c_str());
+	root->SetAttribute("version", 1);
+	root->SetAttribute("size", Stringf("%i,%i,%i", dimensions.x, dimensions.y, dimensions.z).c_str());
+	root->SetAttribute("playerOffset", Stringf("%i,%i,%i", playerOffset.x, playerOffset.y, playerOffset.z).c_str());
+	doc.InsertEndChild(root);
+
+	char const* rotationNames[6] = { "localNorthRotation", "localSouthRotation", "localWestRotation", "localEastRotation", "localTopRotation", "localBottomRotation" };
+	for (int z = 0; z < dimensions.z; z++)
+	{
+		for (int y = 0; y < dimensions.y; y++)
+		{
+			for (int x = 0; x < dimensions.x; x++)
+			{
+				int index = x + dimensions.x * (y + dimensions.y * z);
+				BlockState const& state = selection.m_blockProperties[index];
+				if (!GetBlockStateError(state).empty())
+				{
+					g_engine->m_console->AddLine("ERROR: Clipboard contains an invalid block state", DevConsole::COLOR_ERROR);
+					return;
+				}
+				XmlElement* block = doc.NewElement("Block");
+				block->SetAttribute("coords", Stringf("%i,%i,%i", x, y, z).c_str());
+				block->SetAttribute("id", (int)state.m_blockID);
+				block->SetAttribute("variant", (int)state.m_variant);
+				root->InsertEndChild(block);
+				if (!state.m_hasMetadata) continue;
+
+				BlockMetadata const& metadata = state.m_metadata;
+				XmlElement* element = doc.NewElement("Metadata");
+				element->SetAttribute("tintOverride", metadata.m_hasTintOverride);
+				element->SetAttribute("tint", Stringf("%i,%i,%i,%i", metadata.m_tint.r, metadata.m_tint.g, metadata.m_tint.b, metadata.m_tint.a).c_str());
+				char const* axis = metadata.m_axis == BLOCK_AXIS_X ? "x" : (metadata.m_axis == BLOCK_AXIS_Y ? "y" : "z");
+				element->SetAttribute("axis", axis);
+				BlockFaceRotation rotations[6] = { metadata.m_localNorthRotation, metadata.m_localSouthRotation, metadata.m_localWestRotation, metadata.m_localEastRotation, metadata.m_localTopRotation, metadata.m_localBottomRotation };
+				for (int face = 0; face < 6; face++) element->SetAttribute(rotationNames[face], (int)rotations[face]);
+				block->InsertEndChild(element);
+			}
+		}
+	}
+
+	std::vector<BiomeType> const& biomes = clipboardManager->GetClipboardBiomes();
+	if (!biomes.empty())
+	{
+		if (biomes.size() != (size_t)dimensions.x * (size_t)dimensions.y)
+		{
+			g_engine->m_console->AddLine("ERROR: Invalid clipboard biome count", DevConsole::COLOR_ERROR);
+			return;
+		}
+
+		XmlElement* biomeRoot = doc.NewElement("Biomes");
+		root->InsertEndChild(biomeRoot);
+		for (int y = 0; y < dimensions.y; y++)
+		{
+			for (int x = 0; x < dimensions.x; x++)
+			{
+				BiomeType biome = biomes[x + dimensions.x * y];
+				if ((int)biome < 0 || (int)biome >= (int)BiomeType::NUM_BIOME_TYPES)
+				{
+					g_engine->m_console->AddLine("ERROR: Invalid clipboard biome", DevConsole::COLOR_ERROR);
+					return;
+				}
+
+				XmlElement* column = doc.NewElement("Column");
+				column->SetAttribute("coords", Stringf("%i,%i,0", x, y).c_str());
+				column->SetAttribute("biome", GetBiomeNameFromBiomeType(biome).c_str());
+				biomeRoot->InsertEndChild(column);
+			}
+		}
+	}
+
+	std::error_code error;
+	std::filesystem::create_directories(SCHEMATIC_DEFAULT_FILE_PATH, error);
+	if (error)
+	{
+		g_engine->m_console->AddLine("ERROR: Cannot create schematic directory: " + error.message(), DevConsole::COLOR_ERROR);
+		return;
+	}
+	std::string temporaryPath = filePath + ".tmp";
+	std::string backupPath = filePath + ".bak";
+	bool temporaryExists = std::filesystem::exists(temporaryPath, error);
+	if (error)
+	{
+		g_engine->m_console->AddLine("ERROR: Cannot inspect temporary schematic path: " + error.message(), DevConsole::COLOR_ERROR);
+		return;
+	}
+	bool backupExists = std::filesystem::exists(backupPath, error);
+	if (error)
+	{
+		g_engine->m_console->AddLine("ERROR: Cannot inspect backup schematic path: " + error.message(), DevConsole::COLOR_ERROR);
+		return;
+	}
+	if (temporaryExists || backupExists)
+	{
+		g_engine->m_console->AddLine("ERROR: A .tmp or .bak file already exists; inspect it before saving again", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	tinyxml2::XMLPrinter printer;
+	doc.Print(&printer);
+	std::vector<uint8_t> fileBuffer(printer.CStr(), printer.CStr() + printer.CStrSize() - 1);
+	int bytesWritten = FileUtils::FileWriteFromBuffer(fileBuffer, temporaryPath);
+	if (bytesWritten <= 0 || (size_t)bytesWritten != fileBuffer.size())
+	{
+		std::filesystem::remove(temporaryPath, error);
+		g_engine->m_console->AddLine("ERROR: Cannot write schematic: " + filePath, DevConsole::COLOR_ERROR);
+		return;
+	}
+	bool hasOriginal = std::filesystem::exists(filePath, error);
+	if (error)
+	{
+		std::string message = error.message();
+		std::filesystem::remove(temporaryPath, error);
+		g_engine->m_console->AddLine("ERROR: Cannot inspect existing schematic: " + message, DevConsole::COLOR_ERROR);
+		return;
+	}
+	if (hasOriginal)
+	{
+		std::filesystem::rename(filePath, backupPath, error);
+		if (error)
+		{
+			std::string message = error.message();
+			std::filesystem::remove(temporaryPath, error);
+			g_engine->m_console->AddLine("ERROR: Cannot preserve existing schematic: " + message, DevConsole::COLOR_ERROR);
+			return;
+		}
+	}
+	std::filesystem::rename(temporaryPath, filePath, error);
+	if (error)
+	{
+		std::string message = error.message();
+		if (hasOriginal)
+		{
+			std::filesystem::rename(backupPath, filePath, error);
+			if (error) g_engine->m_console->AddLine("ERROR: Restore failed; original schematic remains at " + backupPath, DevConsole::COLOR_ERROR);
+		}
+		std::filesystem::remove(temporaryPath, error);
+		g_engine->m_console->AddLine("ERROR: Cannot finish saving schematic: " + message, DevConsole::COLOR_ERROR);
+		return;
+	}
+	if (hasOriginal)
+	{
+		std::filesystem::remove(backupPath, error);
+		if (error) g_engine->m_console->AddLine("ERROR: Schematic saved, but backup could not be removed: " + backupPath, DevConsole::COLOR_ERROR);
+	}
+	m_fileName = std::filesystem::path(filePath).filename().string();
+	g_engine->m_console->AddLine("Saved schematic: " + m_fileName, DevConsole::COLOR_INFO_MAJOR);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool SchematicManager::TryAddToClipboard()
+void SchematicManager::AddToClipboard()
 {
 	if (!m_owner)
 	{
 		g_engine->m_console->AddLine("ERROR: EditorSystem is not initialized", DevConsole::COLOR_ERROR);
-		return false;
+		return;
 	}
 
 	if (!m_owner->m_game)
 	{
 		g_engine->m_console->AddLine("ERROR: Game is not initialized", DevConsole::COLOR_ERROR);
-		return false;
+		return;
 	}
 
-	if (!m_owner->m_clipboardManager)
+	ClipboardManager* clipboardManager = m_owner->m_clipboardManager;
+	if (!clipboardManager)
 	{
 		g_engine->m_console->AddLine("ERROR: SchematicManager requires ClipboardManager", DevConsole::COLOR_ERROR);
-		return false;
+		return;
+	}
+	
+	int blockCount = GetBlockCount(m_dimensions);
+	if (blockCount == 0)
+	{
+		g_engine->m_console->AddLine("ERROR: Block count is zero", DevConsole::COLOR_ERROR);
+		return;
 	}
 
-	return true;
+	if ((int)m_blocks.size() != blockCount)
+	{
+		g_engine->m_console->AddLine("ERROR: No complete schematic is loaded", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	BlockSelection selection;
+	selection.m_dimensions = m_dimensions;
+	selection.m_sourceWorldMins = IntVec3::ZERO;
+	selection.m_sourceWorldMaxs = m_dimensions - IntVec3(1, 1, 1);
+	selection.m_blockProperties.resize(blockCount);
+
+	for (SchematicBlock const& block : m_blocks)
+	{
+		IntVec3 coords = block.m_blockCoords;
+		int index = coords.x + m_dimensions.x * (coords.y + m_dimensions.y * coords.z);
+		selection.m_blockProperties[index] = block.m_block;
+	}
+	clipboardManager->SetClipboard(selection, m_playerOffset);
+
+	if (!clipboardManager->TrySetClipboardBiomes(m_biomes))		return;
+	g_engine->m_console->AddLine("Loaded schematic into clipboard: " + m_fileName, DevConsole::COLOR_INFO_MAJOR);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool SchematicManager::TryLoadSchematic(std::string filePath)
+void SchematicManager::LoadSchematic(std::string filePath)
 {
-	// Validate successful read
-	if (!FileUtils::FileExists(filePath))
+	std::string filePathWithExtension = filePath + SCHEMATIC_TAG_FILE_EXTENSION;
+
+	/// Framework Validation Check
+	if (!m_owner)
 	{
-		g_engine->m_console->AddLine("ERROR: " + filePath + " does not exist", DevConsole::COLOR_ERROR);
-		return false;
+		g_engine->m_console->AddLine("ERROR: EditorSystem is not instantiated", DevConsole::COLOR_ERROR);
+		return;
+	}
+	ClipboardManager* clipboardManager = m_owner->m_clipboardManager;
+	if (!clipboardManager)
+	{
+		g_engine->m_console->AddLine("ERROR: SchematicManager requires ClipboardManager", DevConsole::COLOR_ERROR);
+		return;
 	}
 
+	/// Validate successful read
+	if (!FileUtils::FileExists(filePathWithExtension))
+	{
+		g_engine->m_console->AddLine("ERROR: " + filePathWithExtension + " does not exist", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("You can specify the filename without the .xml extension", DevConsole::COLOR_ERROR);
+		return;
+	}
 	std::string fileContentText;
-	int numBytesRead = FileUtils::FileReadToString(fileContentText, filePath);
+	int numBytesRead = FileUtils::FileReadToString(fileContentText, filePathWithExtension);
 	if (numBytesRead <= 0)
 	{
-		g_engine->m_console->AddLine("ERROR: Cannot read schematic " + filePath, DevConsole::COLOR_ERROR);
-		return false;
+		g_engine->m_console->AddLine("ERROR: Cannot read schematic " + filePathWithExtension, DevConsole::COLOR_ERROR);
+		return;
 	}
 
-	// Validate XML file
+	/// Validate XML file
 	XmlDocument doc;
 	if (doc.Parse(fileContentText.c_str()) != tinyxml2::XML_SUCCESS)
 	{
-		g_engine->m_console->AddLine("ERROR: Invalid schematic XML file: " + filePath, DevConsole::COLOR_ERROR);
-		return false;
+		g_engine->m_console->AddLine("ERROR: Invalid schematic XML file: " + filePathWithExtension, DevConsole::COLOR_ERROR);
+		return;
 	}
-
 	XmlElement const* root = doc.RootElement();
 	if (root == nullptr || root->Name() != SCHEMATIC_TAG_NAME)
 	{
 		g_engine->m_console->AddLine("ERROR: XML requires a Schematic root element", DevConsole::COLOR_ERROR);
-		return false;
+		return;
 	}
 
 	/// Validate schematic name
@@ -170,133 +398,240 @@ bool SchematicManager::TryLoadSchematic(std::string filePath)
 	if (schematicName.empty())
 	{
 		g_engine->m_console->AddLine("ERROR: XML requires a Schematic root element", DevConsole::COLOR_ERROR);
-		return false;
+		return;
 	}
 
-	/// Validate schematic dimensions
+	/// Validate size values
+	Strings sizeValues = ParseXmlAttribute(*root, "size", Strings());
+	if (sizeValues.size() != 3)
+	{
+		g_engine->m_console->AddLine("ERROR: Schematic size require three values", DevConsole::COLOR_ERROR);
+		return;
+	}
 	IntVec3 dimensions = ParseXmlAttribute(*root, "size", IntVec3::ZERO);
 
-	int blockCount = 1;
-
-	// Check all axis volume count (XYZ)
-	for (int axis = 0; axis < 3; axis++)
+	/// Validate offset values
+	Strings offsetValues = ParseXmlAttribute(*root, "playerOffset", Strings());
+	if (offsetValues.size() != 3)
 	{
-		int axisDimension = dimensions.x;
-		if (axis == 1)		axisDimension = dimensions.y;
-		if (axis == 2)		axisDimension = dimensions.z;
-
-		if (axisDimension <= 0)
-		{
-			g_engine->m_console->AddLine("ERROR: Invalid schematic dimensions - axis dimensions cannot be less than or equal to zero", DevConsole::COLOR_ERROR);
-			return false;
-		}
-		if (axisDimension > MAX_SCHEMATIC_BLOCK_COUNT / blockCount)
-		{
-			g_engine->m_console->AddLine(Stringf("ERROR: Invalid schematic dimensions - volume exceeds %i blocks", MAX_SCHEMATIC_BLOCK_COUNT), DevConsole::COLOR_ERROR);
-			return false;
-		}
-		blockCount *= axisDimension;
+		g_engine->m_console->AddLine("ERROR: Schematic playerOffset require three values", DevConsole::COLOR_ERROR);
+		return;
+	}
+	IntVec3 playerOffset = ParseXmlAttribute(*root, "playerOffset", INVALID_COORDS);
+	if (playerOffset == INVALID_COORDS || playerOffset.x < -MAX_SCHEMATIC_BLOCK_COUNT || playerOffset.x > MAX_SCHEMATIC_BLOCK_COUNT || playerOffset.y < -MAX_SCHEMATIC_BLOCK_COUNT || playerOffset.y > MAX_SCHEMATIC_BLOCK_COUNT || playerOffset.z < -MAX_SCHEMATIC_BLOCK_COUNT || playerOffset.z > MAX_SCHEMATIC_BLOCK_COUNT)
+	{
+		g_engine->m_console->AddLine("ERROR: Invalid schematic player offset", DevConsole::COLOR_ERROR);
+		return;
 	}
 
-	IntVec3 playerOffsetValue = ParseXmlAttribute(*root, "playerOffset", INVALID_COORDS);
-	if (playerOffsetValue == INVALID_COORDS)
-	{
-		g_engine->m_console->AddLine("ERROR: Player offset is missing", DevConsole::COLOR_ERROR);
-		return false;
-	}
+	/// Validate block count
+	int blockCount = GetBlockCount(dimensions);
+	if (blockCount == 0)		return;
 
+	/// Successful Header Validation
+	std::vector<BiomeType> loadedBiomes;
 	std::vector<SchematicBlock> loadedBlocks;
 	std::vector<bool> isPositionOccupied(blockCount, false);
+	char const* rotationNames[6] = {"localNorthRotation", "localSouthRotation", "localWestRotation", "localEastRotation", "localTopRotation", "localBottomRotation"};
 
-	XmlElement const* blockElement = root->FirstChildElement("Block");
+	XmlElement const* blockElement = root->FirstChildElement();
 	while (blockElement != nullptr)
 	{
+		if (std::string(blockElement->Name()) == "Biomes")
+		{
+			if (!loadedBiomes.empty())
+			{
+				g_engine->m_console->AddLine("ERROR: Duplicate Biomes section", DevConsole::COLOR_ERROR);
+				return;
+			}
+
+			int columnCount = dimensions.x * dimensions.y;
+			loadedBiomes.resize(columnCount, BiomeType::UNKNOWN);
+			std::vector<bool> isColumnOccupied(columnCount, false);
+			int loadedColumnCount = 0;
+
+			for (XmlElement const* column = blockElement->FirstChildElement(); column; column = column->NextSiblingElement())
+			{
+				if (std::string(column->Name()) != "Column" || column->FirstChildElement())
+				{
+					g_engine->m_console->AddLine("ERROR: Invalid biome column element", DevConsole::COLOR_ERROR);
+					return;
+				}
+
+				Strings coordValues = ParseXmlAttribute(*column, "coords", Strings());
+				if (coordValues.size() != 3)
+				{
+					g_engine->m_console->AddLine("ERROR: Biome column coords require three values", DevConsole::COLOR_ERROR);
+					return;
+				}
+
+				IntVec3 coords = ParseXmlAttribute(*column, "coords", INVALID_COORDS);
+				if (coords.x < 0 || coords.y < 0 || coords.x >= dimensions.x || coords.y >= dimensions.y || coords.z != 0)
+				{
+					g_engine->m_console->AddLine("ERROR: Invalid biome column coords", DevConsole::COLOR_ERROR);
+					return;
+				}
+
+				int index = coords.x + dimensions.x * coords.y;
+				if (isColumnOccupied[index])
+				{
+					g_engine->m_console->AddLine("ERROR: Duplicate biome column coords", DevConsole::COLOR_ERROR);
+					return;
+				}
+
+				std::string biomeName = ParseXmlAttribute(*column, "biome", "");
+				if (biomeName.empty())
+				{
+					g_engine->m_console->AddLine("ERROR: Missing column biome", DevConsole::COLOR_ERROR);
+					return;
+				}
+
+				bool isColumnBiomeFound = false;
+				for (int biomeIndex = 0; biomeIndex < (int)BiomeType::NUM_BIOME_TYPES; biomeIndex++)
+				{
+					if (GetBiomeNameFromBiomeType((BiomeType)biomeIndex) != biomeName) continue;
+					loadedBiomes[index] = (BiomeType)biomeIndex;
+					isColumnBiomeFound = true;
+					break;
+				}
+
+				if (!isColumnBiomeFound)
+				{
+					g_engine->m_console->AddLine("ERROR: Unknown column biome: " + std::string(biomeName), DevConsole::COLOR_ERROR);
+					return;
+				}
+				isColumnOccupied[index] = true;
+				loadedColumnCount++;
+			}
+			if (loadedColumnCount != columnCount)
+			{
+				g_engine->m_console->AddLine("ERROR: Biomes must contain every XY column", DevConsole::COLOR_ERROR);
+				return;
+			}
+			blockElement = blockElement->NextSiblingElement();
+			continue;
+		}
+
+		if (std::string(blockElement->Name()) != "Block")
+		{
+			g_engine->m_console->AddLine("ERROR: Unsupported schematic element: " + std::string(blockElement->Name()), DevConsole::COLOR_ERROR);
+			return;
+		}
+
+		/// Validate Coord Value Framework
 		SchematicBlock schematicBlock;
+		Strings coordValues = ParseXmlAttribute(*blockElement, "coords", Strings());
+		if (coordValues.size() != 3)
+		{
+			g_engine->m_console->AddLine("ERROR: Block coords require three values", DevConsole::COLOR_ERROR);
+			return;
+		}
+
 		schematicBlock.m_blockCoords = ParseXmlAttribute(*blockElement, "coords", INVALID_COORDS);
-
-		// Coords validation check
+		
+		/// Validate Coords
 		IntVec3 coords = schematicBlock.m_blockCoords;
-		if (coords.x < 0 || coords.x >= dimensions.x)
+		if (coords.x < 0 || coords.y < 0 || coords.z < 0 || coords.x >= dimensions.x || coords.y >= dimensions.y || coords.z >= dimensions.z)
 		{
-			g_engine->m_console->AddLine("ERROR: Schematic block for x axis is outside its dimensions", DevConsole::COLOR_ERROR);
-			g_engine->m_console->AddLine(Stringf("Coords: (%i, %i, %i): ", coords.x, coords.y, coords.z), DevConsole::COLOR_ERROR);
-			g_engine->m_console->AddLine(Stringf("X Dimensions: ", dimensions.x), DevConsole::COLOR_ERROR);
-			return false;
+			g_engine->m_console->AddLine("ERROR: Block coords are outside schematic dimensions", DevConsole::COLOR_ERROR);
+			return;
 		}
-		if (coords.y < 0 || coords.y >= dimensions.y)
-		{
-			g_engine->m_console->AddLine("ERROR: Schematic block for y axis is outside its dimensions", DevConsole::COLOR_ERROR);
-			g_engine->m_console->AddLine(Stringf("Coords: (%i, %i, %i): ", coords.x, coords.y, coords.z), DevConsole::COLOR_ERROR);
-			g_engine->m_console->AddLine(Stringf("Y Dimensions: ", dimensions.y), DevConsole::COLOR_ERROR);
-			return false;
-		}
-		if (coords.z < 0 || coords.z >= dimensions.z)
-		{
-			g_engine->m_console->AddLine("ERROR: Schematic block for z axis is outside its dimensions", DevConsole::COLOR_ERROR);
-			g_engine->m_console->AddLine(Stringf("Coords: (%i, %i, %i): ", coords.x, coords.y, coords.z), DevConsole::COLOR_ERROR);
-			g_engine->m_console->AddLine(Stringf("Z Dimensions: ", dimensions.z), DevConsole::COLOR_ERROR);
-			return false;
-		}
-
+		
+		/// Validate Unique Block Coords
 		int index = coords.x + dimensions.x * (coords.y + dimensions.y * coords.z);
 		if (isPositionOccupied[index])
 		{
-			g_engine->m_console->AddLine("ERROR: Schematic file contains duplicate block coordinates", DevConsole::COLOR_ERROR);
-			g_engine->m_console->AddLine(Stringf("Duplicate coords: (%i, %i, %i", coords.x, coords.y, coords.z), DevConsole::COLOR_ERROR);
-			return false;
+			g_engine->m_console->AddLine("ERROR: Duplicate schematic block coords", DevConsole::COLOR_ERROR);
+			return;
 		}
-
-		isPositionOccupied[index] = true;
 		
+		/// Validate Block and Variant
+		isPositionOccupied[index] = true;
 		int blockID = ParseXmlAttribute(*blockElement, "id", -1);
-		int variant = ParseXmlAttribute(*blockElement, "variant", -1);
-
-		//TODO: Refactor this to remove 255 as magic number as we may need to add more later on
-		if (blockID < 0 || blockID > 255)
+		int variant = ParseXmlAttribute(*blockElement, "variant", 0);
+		if (blockID < 0 || blockID > MAX_SCHEMATIC_BLOCK_ID || variant < 0 || variant > MAX_SCHEMATIC_VARIANT)
 		{
-			g_engine->m_console->AddLine(Stringf("ERROR: Invalid block ID: %i", blockID), DevConsole::COLOR_ERROR);
-			return false;
+			g_engine->m_console->AddLine("ERROR: Block id or variant is outside its supported range", DevConsole::COLOR_ERROR);
+			return;
 		}
-		if (variant < 0 || variant > 255)
+		
+		BlockState& state = schematicBlock.m_block;
+		state.m_blockID = (BlockID)blockID;
+		state.m_variant = (unsigned char)variant;
+
+		XmlElement const* element = blockElement->FirstChildElement();
+		if (element)
 		{
-			g_engine->m_console->AddLine(Stringf("ERROR: Invalid variant: %i", variant), DevConsole::COLOR_ERROR);
-			return false;
-		}
-
-		BlockState& blockState = schematicBlock.m_block;
-		blockState.m_blockID = (BlockID)blockID;
-		blockState.m_variant = (unsigned char)variant;
-
-		XmlElement const* metadataElement = blockElement->FirstChildElement("Metadata");
-		if (metadataElement != nullptr)
-		{
-			blockState.m_hasMetadata = true;
-			BlockMetadata& metadata = blockState.m_metadata;
-
-			metadata.m_hasTintOverride = ParseXmlAttribute(*metadataElement, "tintOverride", false);
-			metadata.m_tint = ParseXmlAttribute(*metadataElement, "tint", Rgba8::WHITE);
-			
-			char axis = ParseXmlAttribute(*metadataElement, "axis", 'z');
-			switch (axis)
+			if (std::string(element->Name()) != "Metadata" || element->NextSiblingElement() || element->FirstChildElement())
 			{
-				case 'x':	metadata.m_axis = BLOCK_AXIS_X;
-				case 'y':	metadata.m_axis = BLOCK_AXIS_Y;
-				default:	metadata.m_axis = BLOCK_AXIS_Z;
+				g_engine->m_console->AddLine("ERROR: Block requires at most one Metadata element", DevConsole::COLOR_ERROR);
+				return;
 			}
-			
-			metadata.m_localEastRotation	= (BlockFaceRotation)ParseXmlAttribute(*metadataElement, "localEastRotation", 1);
-			metadata.m_localWestRotation	= (BlockFaceRotation)ParseXmlAttribute(*metadataElement, "localWestRotation", 1);
-			metadata.m_localNorthRotation	= (BlockFaceRotation)ParseXmlAttribute(*metadataElement, "localNorthRotation", 1);
-			metadata.m_localSouthRotation	= (BlockFaceRotation)ParseXmlAttribute(*metadataElement, "localSouthRotation", 1);
-			metadata.m_localTopRotation		= (BlockFaceRotation)ParseXmlAttribute(*metadataElement, "localTopRotation", 1);
-			metadata.m_localBottomRotation	= (BlockFaceRotation)ParseXmlAttribute(*metadataElement, "localBottomRotation", 1);
 
-			blockState.m_metadata = metadata;
+			state.m_hasMetadata = true;
+			BlockMetadata& metadata = state.m_metadata;
+			metadata.m_hasTintOverride = ParseXmlAttribute(*element, "tintOverride", false);
+			Strings tintValues = ParseXmlAttribute(*element, "tint", Strings());
+			if (element->Attribute("tint") && tintValues.size() != 4)
+			{
+				g_engine->m_console->AddLine("ERROR: Tint requires four RGBA values", DevConsole::COLOR_ERROR);
+				return;
+			}
+			metadata.m_tint = ParseXmlAttribute(*element, "tint", Rgba8::WHITE);
+			std::string axis = ParseXmlAttribute(*element, "axis", "z");
+			if (axis != "x" && axis != "y" && axis != "z")
+			{
+				g_engine->m_console->AddLine("ERROR: Metadata axis must be x, y, or z", DevConsole::COLOR_ERROR);
+				return;
+			}
+			if (axis == "x")
+			{
+				metadata.m_axis = BLOCK_AXIS_X;
+			}
+			else if (axis == "y")
+			{
+				metadata.m_axis = BLOCK_AXIS_Y;
+			}
+			else
+			{
+				metadata.m_axis = BLOCK_AXIS_Z;
+			}
+
+			BlockFaceRotation* rotations[6] = { &metadata.m_localNorthRotation, &metadata.m_localSouthRotation, &metadata.m_localWestRotation, &metadata.m_localEastRotation, &metadata.m_localTopRotation, &metadata.m_localBottomRotation };
+			for (int face = 0; face < 6; face++)
+			{
+				int rotation = ParseXmlAttribute(*element, rotationNames[face], (int)BLOCK_ROTATION_0);
+				if (rotation < BLOCK_ROTATION_0 || rotation > BLOCK_ROTATION_270)
+				{
+					g_engine->m_console->AddLine("ERROR: Face rotation must be an enum value from 1 to 4", DevConsole::COLOR_ERROR);
+					return;
+				}
+				*rotations[face] = (BlockFaceRotation)rotation;
+			}
+		}
+		std::string blockStateError = GetBlockStateError(state);
+		if (!blockStateError.empty())
+		{
+			g_engine->m_console->AddLine("ERROR: Schematic contains an unknown block definition: " + blockStateError, DevConsole::COLOR_ERROR);
+			return;
 		}
 		loadedBlocks.push_back(schematicBlock);
+		blockElement = blockElement->NextSiblingElement();
+	}
+	if (loadedBlocks.size() != (size_t)blockCount)
+	{
+		g_engine->m_console->AddLine("ERROR: Schematic must contain every cell, including air", DevConsole::COLOR_ERROR);
+		return;
 	}
 
-	return true;
+	m_blocks.swap(loadedBlocks);
+	m_biomes.swap(loadedBiomes);
+	m_dimensions = dimensions;
+	m_playerOffset = playerOffset;
+	m_fileName = std::filesystem::path(filePath).filename().string() + SCHEMATIC_TAG_FILE_EXTENSION;
+	AddToClipboard();
+	
+	g_engine->m_console->AddLine("Schematic " + m_fileName + " loaded. Paste the schematic with command: paste", DevConsole::COLOR_INFO_MINOR);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -311,10 +646,7 @@ void SchematicManager::OnCommand_schematic(EventArgs& args)
 	{
 		std::string fileNameArgs = args.GetValue("name", "");
 		std::string filePath = SCHEMATIC_DEFAULT_FILE_PATH + fileNameArgs;
-
-		bool isSchematicLoadingSuccessful = TryLoadSchematic(filePath);
-		if (isSchematicLoadingSuccessful)	return;
-		
+		LoadSchematic(filePath);		
 	}
 	else if (modeArgs == "save")
 	{
@@ -337,4 +669,85 @@ bool SchematicManager::Command_schematic(EventArgs& args)
 
 	g_schematicManager->OnCommand_schematic(args);
 	return true;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+int SchematicManager::GetBlockCount(IntVec3 const& dimensions) const
+{
+	int blockCount = 1;
+	int sizes[3] = { dimensions.x, dimensions.y, dimensions.z };
+	for (int axis = 0; axis < 3; axis++)
+	{
+		if (sizes[axis] <= 0 || sizes[axis] > MAX_SCHEMATIC_BLOCK_COUNT / blockCount)
+		{
+			g_engine->m_console->AddLine("ERROR: Invalid schematic dimensions or volume exceeds 1048576 blocks", DevConsole::COLOR_ERROR);
+			return 0;
+		}
+		blockCount *= sizes[axis];
+	}
+	return blockCount;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+std::string SchematicManager::GetFilePath(std::string const& fileName) const
+{
+	if (fileName.empty())
+	{
+		g_engine->m_console->AddLine("ERROR: File name cannot be empty", DevConsole::COLOR_ERROR);
+		return "";
+	}
+
+	if (fileName == "." || fileName.find("..") != std::string::npos)
+	{
+		g_engine->m_console->AddLine("ERROR: Invalid schematic filename", DevConsole::COLOR_ERROR);
+		return "";
+	}
+
+	std::string const invalidCharacters = "/\\:*?\"<>|";
+	for (unsigned char character : fileName)
+	{
+		if (character < 32 || invalidCharacters.find(character) != std::string::npos)
+		{
+			g_engine->m_console->AddLine("ERROR: Schematic filename contains invalid characters", DevConsole::COLOR_ERROR);
+			return "";
+		}
+	}
+
+	if (fileName.back() == '.' || fileName.back() == ' ')
+	{
+		g_engine->m_console->AddLine("ERROR: Schematic filename cannot end with a period or space", DevConsole::COLOR_ERROR);
+		return "";
+	}
+
+	std::filesystem::path path(fileName);
+	if (!path.has_extension())
+	{
+		path += SCHEMATIC_TAG_FILE_EXTENSION;
+	}
+
+	if (path.extension() != SCHEMATIC_TAG_FILE_EXTENSION)
+	{
+		g_engine->m_console->AddLine("ERROR: Schematic files must use " + SCHEMATIC_TAG_FILE_EXTENSION, DevConsole::COLOR_ERROR);
+		return "";
+	}
+
+	return (std::filesystem::path(SCHEMATIC_DEFAULT_FILE_PATH) / path).string();
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+std::string SchematicManager::GetBlockStateError(BlockState const& state) const
+{
+	if ((int)state.m_blockID < 0 || (int)state.m_blockID > MAX_SCHEMATIC_BLOCK_ID)									return "Block id is outside its supported range";
+	if (!BlockDefinition::GetByID(state.m_blockID))																	return "Unknown block definition";
+	if (!state.m_hasMetadata)																						return "";
+
+	BlockMetadata const& metadata = state.m_metadata;
+	if (metadata.m_axis != BLOCK_AXIS_X && metadata.m_axis != BLOCK_AXIS_Y && metadata.m_axis != BLOCK_AXIS_Z)		return "Invalid block axis";
+	
+	BlockFaceRotation rotations[6] = { metadata.m_localNorthRotation, metadata.m_localSouthRotation, metadata.m_localWestRotation, metadata.m_localEastRotation, metadata.m_localTopRotation, metadata.m_localBottomRotation };
+	for (int face = 0; face < 6; face++)
+	{
+		if (rotations[face] < BLOCK_ROTATION_0 || rotations[face] > BLOCK_ROTATION_270)								return "Invalid face rotation";
+	}
+	return "";
 }

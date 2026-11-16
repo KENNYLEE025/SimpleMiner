@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Game/BlockSelection.hpp"
+#include "Game/BiomeType.hpp"
 #include "Engine/Core/EventSystem.hpp"
 
 class EditorSystem;
@@ -24,11 +25,14 @@ public:
 	// Clipboard Helper Functions
 	bool						HasClipboard() const;
 	void						SetClipboard(BlockSelection const& blockSelectionClipboard);
-	BlockSelection const&		GetClipboard() const;
+	BlockSelection const& GetClipboard() const;
 	void						SetClipboard(BlockSelection const& selection, IntVec3 const& copyOrigin);
 	void						FlipClipboard(char flipDirection);
 
 	void						RotateClipboard(int degrees);
+	IntVec3 const& GetCopyOrigin() const;
+	std::vector<BiomeType> const& GetClipboardBiomes() const;
+	bool TrySetClipboardBiomes(std::vector<BiomeType> const& biomes);
 
 	void						OnCommand_rotate(EventArgs& args);
 	void						OnCommand_flip(EventArgs& args);
@@ -51,6 +55,7 @@ public:
 
 private:
 	BlockSelection m_clipboard;
+	std::vector<BiomeType> m_clipboardBiomes;
 	IntVec3 m_copyPlayerOrigin = IntVec3::ZERO;
 
 	bool m_hasClipboard = false;

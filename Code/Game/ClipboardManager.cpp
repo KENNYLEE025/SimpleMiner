@@ -180,6 +180,7 @@ void ClipboardManager::OnCommand_clearclipboard()
 	m_canShowPreview = false;
 	m_copyPlayerOrigin = IntVec3::ZERO;
 	m_clipboard = BlockSelection();
+	m_clipboardBiomes.clear();
 
 	g_engine->m_console->AddLine("Clipboard cleared", DevConsole::COLOR_INFO_MINOR);
 }
@@ -227,9 +228,32 @@ void ClipboardManager::OnCommand_paste(IntVec3 const& pastePlayerOrigin)
 		}
 	}
 
-	if (transaction.m_blockHistoryChanges.empty())
+	if (!m_clipboardBiomes.empty())
 	{
-		g_engine->m_console->AddLine("Paste made no block changes", DevConsole::COLOR_INFO_MINOR);
+		if (m_clipboardBiomes.size() != (size_t)dimensions.x * (size_t)dimensions.y) return;
+		for (int y = 0; y < dimensions.y; y++)
+		{
+			for (int x = 0; x < dimensions.x; x++)
+			{
+				BiomeHistoryChange change;
+				change.m_globalCoords = pasteMins + IntVec3(x, y, 0);
+				Chunk* chunk = world->GetChunkAtCoords(Chunk::GetChunkCoords(change.m_globalCoords));
+				TerrainColumnData const* column = chunk ? chunk->GetTerrainColumnData(change.m_globalCoords) : nullptr;
+				if (!column)
+				{
+					g_engine->m_console->AddLine("ERROR: Paste failed: destination biome unavailable", DevConsole::COLOR_ERROR);
+					return;
+				}
+				change.m_beforeChange = column->m_biomeType;
+				change.m_afterChange = m_clipboardBiomes[x + dimensions.x * y];
+				if (change.m_beforeChange != change.m_afterChange) transaction.m_biomeHistoryChanges.push_back(change);
+			}
+		}
+	}
+
+	if (transaction.m_blockHistoryChanges.empty() && transaction.m_biomeHistoryChanges.empty())
+	{
+		g_engine->m_console->AddLine("Paste made no block or biome changes", DevConsole::COLOR_INFO_MINOR);
 		return;
 	}
 	if (!m_owner->m_historyManager->ExecuteTransaction(std::move(transaction)))
@@ -322,6 +346,19 @@ void ClipboardManager::FlipClipboard(char flipDirection)
 	flippedClipboard.m_sourceWorldMins = newMins;
 	flippedClipboard.m_sourceWorldMaxs = newMaxs;
 
+	if (m_clipboardBiomes.size() == (size_t)dimensions.x * (size_t)dimensions.y)
+	{
+		std::vector<BiomeType> biomes = m_clipboardBiomes;
+		for (int y = 0; y < dimensions.y; y++)
+		{
+			for (int x = 0; x < dimensions.x; x++)
+			{
+				int sourceX = flipDirection == 'x' ? dimensions.x - 1 - x : x;
+				int sourceY = flipDirection == 'y' ? dimensions.y - 1 - y : y;
+				m_clipboardBiomes[x + dimensions.x * y] = biomes[sourceX + dimensions.x * sourceY];
+			}
+		}
+	}
 	m_clipboard = flippedClipboard;
 }
 
@@ -412,6 +449,34 @@ void ClipboardManager::RotateClipboard(int degrees)
 	rotatedClipboard.m_sourceWorldMins = newMins;
 	rotatedClipboard.m_sourceWorldMaxs = newMaxs;
 
+	if (m_clipboardBiomes.size() == (size_t)oldDimensions.x * (size_t)oldDimensions.y)
+	{
+		std::vector<BiomeType> biomes = m_clipboardBiomes;
+		for (int y = 0; y < oldDimensions.y; y++)
+		{
+			for (int x = 0; x < oldDimensions.x; x++)
+			{
+				int destinationX = x;
+				int destinationY = y;
+				if (rotationDegrees == 90)
+				{
+					destinationX = y;
+					destinationY = oldDimensions.x - 1 - x;
+				}
+				else if (rotationDegrees == 180)
+				{
+					destinationX = oldDimensions.x - 1 - x;
+					destinationY = oldDimensions.y - 1 - y;
+				}
+				else if (rotationDegrees == 270)
+				{
+					destinationX = oldDimensions.y - 1 - y;
+					destinationY = x;
+				}
+				m_clipboardBiomes[destinationX + newDimensions.x * destinationY] = biomes[x + oldDimensions.x * y];
+			}
+		}
+	}
 	m_clipboard = rotatedClipboard;
 }
 
@@ -596,6 +661,23 @@ void ClipboardManager::SetClipboard(BlockSelection const& selection, IntVec3 con
 	if (dimensions.x <= 0 || dimensions.y <= 0 || dimensions.z <= 0) return;
 	size_t count = (size_t)dimensions.x * (size_t)dimensions.y * (size_t)dimensions.z;
 	if (selection.m_blockProperties.size() != count) return;
+	std::vector<BiomeType> biomes;
+	if (m_owner && m_owner->m_game && m_owner->m_game->m_world)
+	{
+		World* world = m_owner->m_game->m_world;
+		for (int y = 0; y < dimensions.y; y++)
+		{
+			for (int x = 0; x < dimensions.x; x++)
+			{
+				IntVec3 coords = selection.m_sourceWorldMins + IntVec3(x, y, 0);
+				Chunk* chunk = world->GetChunkAtCoords(Chunk::GetChunkCoords(coords));
+				TerrainColumnData const* column = chunk ? chunk->GetTerrainColumnData(coords) : nullptr;
+				if (column) biomes.push_back(column->m_biomeType);
+			}
+		}
+	}
+	if (biomes.size() != (size_t)dimensions.x * (size_t)dimensions.y) biomes.clear();
+	m_clipboardBiomes.swap(biomes);
 	m_clipboard = selection;
 	m_copyPlayerOrigin = copyOrigin;
 	m_hasClipboard = true;
@@ -613,4 +695,28 @@ void ClipboardManager::UnsubscribeEvents()
 	g_engine->m_events->UnSubscribeEventCallbackFunction("copy", Command_copy);
 	g_engine->m_events->UnSubscribeEventCallbackFunction("paste", Command_paste);
 	g_engine->m_events->UnSubscribeEventCallbackFunction("clearclipboard", Command_clearclipboard);
+}
+//-------------------------------------------------------------------------
+IntVec3 const& ClipboardManager::GetCopyOrigin() const
+{
+	return m_copyPlayerOrigin;
+}
+
+//-------------------------------------------------------------------------
+std::vector<BiomeType> const& ClipboardManager::GetClipboardBiomes() const
+{
+	return m_clipboardBiomes;
+}
+
+//-------------------------------------------------------------------------
+bool ClipboardManager::TrySetClipboardBiomes(std::vector<BiomeType> const& biomes)
+{
+	if (!m_hasClipboard) return false;
+	if (!biomes.empty() && biomes.size() != (size_t)m_clipboard.m_dimensions.x * (size_t)m_clipboard.m_dimensions.y) return false;
+	for (BiomeType biome : biomes)
+	{
+		if ((int)biome < 0 || (int)biome >= (int)BiomeType::NUM_BIOME_TYPES) return false;
+	}
+	m_clipboardBiomes = biomes;
+	return true;
 }
