@@ -169,14 +169,11 @@ void Chunk::GenerateBlocksForChunk_Alpha(IntVec2 chunkCoords)
 			m_terrainColumnData[indexXY].m_terrainHeight = (int)floor(terrainHeight_Float);
 			m_terrainColumnData[indexXY].m_dirtDepth = dirtDepth;
 
-			if (m_owner->m_owner->m_isThesis)
-			{
-				TerrainColumnData& columnData = m_terrainColumnData[indexXY];
-				columnData.m_temperature = temperature;
-				columnData.m_humidity = humidity;
-				columnData.m_terrainHeight = (int)floorf(terrainHeight_Float);
-				columnData.m_dirtDepth = dirtDepth;
-			}
+			TerrainColumnData& columnData = m_terrainColumnData[indexXY];
+			columnData.m_temperature = temperature;
+			columnData.m_humidity = humidity;
+			columnData.m_terrainHeight = (int)floorf(terrainHeight_Float);
+			columnData.m_dirtDepth = dirtDepth;
 		}
 	}
 

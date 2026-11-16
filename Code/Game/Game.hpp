@@ -68,20 +68,24 @@ public:
 	void					Update();
 	void					UpdateGameStateFromKeyboard();
 
+	// Game Related State Update Functions
 	void					Update_AttractState(float deltaSeconds);
 	void					Update_WorldGenerationMenuState(float deltaSeconds);
 	void					Update_InGameState(float deltaSeconds);
 	void					Update_PauseGameState(float deltaSeconds);
 
+	// Debug Keyboard Helper Functions
 	void					Update_DebugKeyboard(float deltaSeconds);
 
 	void					Render() const;
 
+	// Game Related State Render Functions
 	void					Render_AttractState() const;
 	void					Render_WorldGenerationMenuState() const;
 	void					Render_InGameState() const;
 	void					Render_PauseGameState() const;
 
+	// Render Helper Functions
 	void					Render_GameStateUI() const;
 	void					Render_InGameState_ScreenCameraUI() const;
 	void					Render_GameInfoUI() const;
@@ -105,10 +109,6 @@ public:
 	void					SetImGUIShown(bool isShown);
 
 	BitmapFont*				GetBitmapFont() const;
-
-public:
-	/// Make sure to check what class this project is for; SD3 and MT2 go in parallel
-	bool					m_isThesis											= true;
 
 public:
 	GameStates				m_gameState											= ATTRACT;

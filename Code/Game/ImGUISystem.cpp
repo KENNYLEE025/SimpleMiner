@@ -8,6 +8,7 @@
 #include "Engine/Math/MathUtils.hpp"
 
 #include "ThirdParty/ImGui/imgui_internal.h"
+#include "ThirdParty/ImGui/ImGuiFileDialog.h"
 #include "ThirdParty/IconFontCpp/IconsFontAwesome6.h"
 
 #pragma region Static Helper Functions
@@ -108,10 +109,8 @@ ImGUISystem::~ImGUISystem()
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::InitializeFonts()
 {
-	float defaultFontSize = 40.f;
 	ImGuiIO& io = ImGui::GetIO();
-
-	m_regularFont = io.Fonts->AddFontFromFileTTF("Data/Fonts/Roboto 400.ttf", defaultFontSize);
+	m_regularFont = io.Fonts->AddFontFromFileTTF(IM_GUI_REGULAR_FONT_TTF, FONT_SIZE);
 
 	if (!m_regularFont)
 	{
@@ -121,7 +120,7 @@ void ImGUISystem::InitializeFonts()
 	ImFontConfig iconConfig;
 	iconConfig.MergeMode = true;
 	iconConfig.PixelSnapH = true;
-	iconConfig.GlyphMinAdvanceX = defaultFontSize;
+	iconConfig.GlyphMinAdvanceX = FONT_SIZE;
 
 	static ImWchar const iconRanges[] =
 	{
@@ -130,12 +129,12 @@ void ImGUISystem::InitializeFonts()
 		0
 	};
 
-	ImFont* iconFont = io.Fonts->AddFontFromFileTTF("Data/Fonts/Font Awesome 6 Free-Solid-900.otf", defaultFontSize, &iconConfig, iconRanges);
+	ImFont* iconFont = io.Fonts->AddFontFromFileTTF(ICON_FONTS, FONT_SIZE, &iconConfig, iconRanges);
 
 	GUARANTEE_OR_DIE(iconFont != nullptr, "Icon fonts not loaded");
 
-	m_boldFont = io.Fonts->AddFontFromFileTTF("Data/Fonts/Roboto Bold 700.ttf", defaultFontSize);
-	m_headingFont = io.Fonts->AddFontFromFileTTF("Data/Fonts/Roboto Bold 700.ttf", defaultFontSize);
+	m_boldFont = io.Fonts->AddFontFromFileTTF(IM_GUI_BOLD_FONT_TTF, FONT_SIZE);
+	m_headingFont = io.Fonts->AddFontFromFileTTF(IM_GUI_HEADER_FONT_TTF, FONT_SIZE);
 	io.FontDefault = m_regularFont;
 }
 
@@ -207,6 +206,21 @@ void ImGUISystem::Update_EditorUI()
 }
 
 //-------------------------------------------------------------------------
+void ImGUISystem::Update_ImGUI_WindowPopups()
+{
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::Update_ImGUI_ImportSchematicWindow()
+{
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::Update_ImGUI_SaveSchematicWindow()
+{
+}
+
+//-------------------------------------------------------------------------
 void ImGUISystem::Update_InventoryUI()
 {
 	Update_ImGUI_Hotbar();
@@ -227,25 +241,25 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 {
 	Player* player = m_owner->m_player;
 	if (!player) return;
-	if (!player->m_blockRaycastResult.m_didImpact) return;
-
+	
 	BlockRaycastResult raycastResult = player->m_blockRaycastResult;
+	if (!raycastResult.m_didImpact) return;
+
 	IntVec3 impactCoords = raycastResult.m_impactBlockCoords;
 
 	BlockInfo blockInfo = m_owner->m_world->GetBlockAtLocalCoords(impactCoords);
 	if (!blockInfo.m_isValid) return;
 
 	BlockIterator blockIterator = m_owner->m_world->GetBlockIteratorAtGlobalCoords(impactCoords);
-
 	Chunk* chunk = blockIterator.m_chunk;
 
 	TerrainColumnData const* terrainData = nullptr;
-	BlockMetadata const* metadata = nullptr;
+	BlockMetadata const* blockMetadata = nullptr;
 
 	if (chunk)
 	{
 		terrainData = chunk->GetTerrainColumnData(impactCoords);
-		metadata = chunk->GetBlockMetadata(blockIterator.m_index);
+		blockMetadata = chunk->GetBlockMetadata(blockIterator.m_index);
 	}
 
 	Camera* screenCamera = m_owner->m_screenCamera;
@@ -273,6 +287,7 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 		ImGui::Text("Emitted indoor: %i", (int)targetBlock->GetLightEmitted());
 		ImGui::Text("Sky: %s | Light dirty: %s", targetBlock->IsSky() ? "true" : "false", targetBlock->IsLightDirty() ? "true" : "false");
 	}
+	
 	BlockIterator faceIterator = m_owner->m_world->GetBlockIteratorAtGlobalCoords(raycastResult.m_previousBlockCoords);
 	Block* faceBlock = faceIterator.GetBlock();
 	if (faceBlock)
@@ -324,15 +339,15 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 	ImGui::Separator();
 
 	// Block Metadata
-	if (metadata)
+	if (blockMetadata != nullptr)
 	{
-		ImGui::Text("Tint: %i, %i, %i, %i", metadata->m_tint.r, metadata->m_tint.g, metadata->m_tint.b, metadata->m_tint.a);
-		ImGui::Text("North Rotation: %i", (int)metadata->m_localNorthRotation);
-		ImGui::Text("South Rotation: %i", (int)metadata->m_localSouthRotation);
-		ImGui::Text("West Rotation: %i", (int)metadata->m_localWestRotation);
-		ImGui::Text("East Rotation: %i", (int)metadata->m_localEastRotation);
-		ImGui::Text("Top Rotation: %i", (int)metadata->m_localTopRotation);
-		ImGui::Text("Bottom Rotation: %i", (int)metadata->m_localBottomRotation);
+		ImGui::Text("Tint: %i, %i, %i, %i", blockMetadata->m_tint.r, blockMetadata->m_tint.g, blockMetadata->m_tint.b, blockMetadata->m_tint.a);
+		ImGui::Text("North Rotation: %i", (int)blockMetadata->m_localNorthRotation);
+		ImGui::Text("South Rotation: %i", (int)blockMetadata->m_localSouthRotation);
+		ImGui::Text("West Rotation: %i", (int)blockMetadata->m_localWestRotation);
+		ImGui::Text("East Rotation: %i", (int)blockMetadata->m_localEastRotation);
+		ImGui::Text("Top Rotation: %i", (int)blockMetadata->m_localTopRotation);
+		ImGui::Text("Bottom Rotation: %i", (int)blockMetadata->m_localBottomRotation);
 	}
 	else
 	{
@@ -429,7 +444,6 @@ void ImGUISystem::Update_ImGUI_Docker_Tools()
 	{
 		m_canShowBrushSettings = false;
 		Update_ImGUI_SelectionSettingsIcon();
-
 	}
 	if (ImGui::Button(ICON_FA_STAMP, iconSize))
 	{
@@ -975,7 +989,10 @@ void ImGUISystem::Update_ImGUI_File()
 {
 	if (ImGui::BeginMenu(ICON_FA_FOLDER_OPEN " File"))
 	{
-		ImGui::MenuItem("Import Schematic");
+		if (ImGui::MenuItem("Import Schematic"))
+		{
+			ImGuiFileDialog::Instance()->OpenDialog("ImportSchematicDialogKey", "Choose Schematic", ".xml");
+		}
 		ImGui::MenuItem("Save Clipboard");
 		ImGui::MenuItem("Save Clipboard As");
 
@@ -1050,11 +1067,9 @@ void ImGUISystem::Update_ImGUI_Edit()
 
 		if (ImGui::MenuItem(ICON_FA_TRASH_CAN " Clear Clipboard", nullptr, false, hasClipboardManager))
 		{
-
 			ClipboardManager* clipboardManager = m_owner->m_editorSystem->m_clipboardManager;
 			if (clipboardManager)		clipboardManager->OnCommand_clearclipboard();
 		}
-
 
 		ImGui::EndMenu();
 	}
@@ -1252,6 +1267,76 @@ void ImGUISystem::Update_ImGUI_WorldGenerationSettings()
 	ImGui::End();
 }
 
+#pragma region UIResize
+//-----------------------------------------------------------------------------------------------
+ImGuiLayoutContext ImGUISystem::GetImGuiLayoutContext(Camera const& screenCamera)
+{
+	// Get Dimensions of ImGUI Viewport
+	ImGuiViewport const* viewport = ImGui::GetMainViewport();
+
+	// Get Dimensions of Screen Camera
+	Vec2 cameraMins = screenCamera.GetOrthoBottomLeft();
+	Vec2 cameraMaxs = screenCamera.GetOrthoTopRight();
+
+	// Set viewport context to store both screen camera and ImGui camera info
+	ImGuiLayoutContext imGuiLayoutContext;
+	imGuiLayoutContext.m_uiMins = cameraMins;
+	imGuiLayoutContext.m_uiDimensions = cameraMaxs - cameraMins;
+	imGuiLayoutContext.m_viewportPosition = viewport->WorkPos;
+	imGuiLayoutContext.m_viewportDimensions = viewport->WorkSize;
+
+	return imGuiLayoutContext;
+}
+
+//-----------------------------------------------------------------------------------------------
+ImVec2 ImGUISystem::ConvertUIPositionToImGui(Vec2 const& uiPosition, ImGuiLayoutContext const& context)
+{
+	float xMinsIn = context.m_uiMins.x;
+	float xMaxsIn = context.m_uiMins.x + context.m_uiDimensions.x;
+	float xMinsOut = context.m_viewportPosition.x;
+	float xMaxsOut = context.m_viewportPosition.x + context.m_viewportDimensions.x;
+
+	float yMinsIn = context.m_uiMins.y;
+	float yMaxsIn = context.m_uiMins.y + context.m_uiDimensions.y;
+	float yMinsOut = context.m_viewportPosition.y;
+	float yMaxsOut = context.m_viewportPosition.y + context.m_viewportDimensions.y;
+
+	float x = RangeMapClamped(uiPosition.x, xMinsIn, xMaxsIn, xMinsOut, xMaxsOut);
+	float y = RangeMapClamped(uiPosition.y, yMinsIn, yMaxsIn, yMaxsOut, yMinsOut);
+
+	return ImVec2(x, y);
+}
+
+//-----------------------------------------------------------------------------------------------
+ImVec2 ImGUISystem::ConvertUISizeToImGui(Vec2 const& uiSize, ImGuiLayoutContext const& context)
+{
+	float x = (uiSize.x / context.m_uiDimensions.x) * context.m_viewportDimensions.x;
+	float y = (uiSize.y / context.m_uiDimensions.y) * context.m_viewportDimensions.y;
+	return ImVec2(x, y);
+}
+
+//-----------------------------------------------------------------------------------------------
+void ImGUISystem::ImGui_SetNextFileDialogBounds(Vec2 const& uiPosition, Vec2 const& uiSize)
+{
+	if (!m_owner)		return;
+	Camera* screenCamera = m_owner->m_screenCamera;
+	ImGuiLayoutContext layout = GetImGuiLayoutContext(*screenCamera);
+
+	ImVec2 position = ConvertUIPositionToImGui(uiPosition, layout);
+	ImVec2 size = ConvertUISizeToImGui(uiSize, layout);
+
+	ImGui::SetNextWindowPos(position, ImGuiCond_Appearing);
+	ImGui::SetNextWindowSize(size, ImGuiCond_Appearing);
+}
+
+//-----------------------------------------------------------------------------------------------
+void ImGUISystem::ImGui_SetNextWindowBounds(Vec2 const& uiPosition, Vec2 const& uiSize, ImGuiLayoutContext const& layout)
+{
+	ImGui::SetNextWindowPos(ConvertUIPositionToImGui(uiPosition, layout), ImGuiCond_Always);
+	ImGui::SetNextWindowSize(ConvertUISizeToImGui(uiSize, layout), ImGuiCond_Always);
+}
+#pragma endregion UIResize
+
 #pragma region HelperFunctions
 //-----------------------------------------------------------------------------------------------
 bool ImGUISystem::IsClipboardManagerValid() const
@@ -1321,6 +1406,7 @@ AABB2 ImGUISystem::GetSecondaryViewport() const
 	return GetNormalizedViewport(m_secondaryViewport);
 }
 #pragma endregion HelperFunctions
+
 //-------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_BrushSettingsIcon()
 {
@@ -1737,7 +1823,6 @@ void ImGUISystem::Update_ImGUI_SelectionSettingsInfo()
 		ImGui::TextWrapped("Position fields are drafts until Apply Positions. Read Current Positions refreshes them after viewport edits. Errors appear in DevConsole.");
 	}
 	ImGui::End();
-
 }
 
 //-------------------------------------------------------------------------
@@ -2111,7 +2196,7 @@ void ImGUISystem::Update_ImGui_BlockDropdown()
 		}
 		ImGui::PopID();
 
-		if (!didUserChangedBlock) return;
+		if (!didUserChangedBlock)		return;
 
 		if (settings.m_blockState)
 		{

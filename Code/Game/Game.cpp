@@ -52,15 +52,8 @@ void Game::Shutdown()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::StartGame()
 {
-	if (m_isThesis)
-	{
-		BlockDefinition::InitializeDefinitions("Data/Definitions/BlockSpriteSheet_BlockDefinitions_Thesis_Updated.xml");
-	}
-	else
-	{
-		BlockDefinition::InitializeDefinitions("Data/Definitions/BlockSpriteSheet_BlockDefinitions.xml");
-	}
-
+	BlockDefinition::InitializeDefinitions("Data/Definitions/BlockSpriteSheet_BlockDefinitions_Thesis_Updated.xml");
+	
 	AddPlayerToScene();
 	AddWorld();
 
@@ -342,7 +335,7 @@ void Game::UpdateGameStateFromKeyboard()
 	{
 		if (g_engine->m_input->WasKeyJustPressed(' '))
 		{
-			m_gameState = m_isThesis ? TERRAIN_GENERATION_MENU : GAME;
+			m_gameState = TERRAIN_GENERATION_MENU;
 			g_engine->m_input->HandleKeyReleased(' ');
 			
 			if (m_gameState == GAME)	StartGame();
@@ -369,7 +362,7 @@ void Game::UpdateGameStateFromKeyboard()
 	{
 		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC) && !m_isImGUIShown && !m_player->m_inventorySystem->IsOpen())
 		{
-			m_gameState = m_isThesis ? PAUSED_GAME : ATTRACT;
+			m_gameState = PAUSED_GAME;
 			g_engine->m_input->HandleKeyReleased(KEYCODE_ESC);
 
 			if (m_gameState == ATTRACT)
@@ -378,7 +371,6 @@ void Game::UpdateGameStateFromKeyboard()
 			}
 		}
 	}
-
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
