@@ -35,7 +35,6 @@ void Game::Startup()
 	
 	m_bitmapFont = g_engine->m_renderer->CreateOrGetBitmapFont("Data/Fonts/SquirrelFixedFont");
 	StartupCameras();
-	InitializeGrid();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -72,47 +71,6 @@ void Game::ShutdownGame()
 
 	DeleteWorld();
 	DeletePlayerFromScene();
-}
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-void Game::InitializeGrid()
-{
-	const Rgba8 majorGridXColor = Rgba8::LIME;
-	const Rgba8 majorGridYColor = Rgba8::RED;
-	const Rgba8 minorGridColor = Rgba8::GRAY;
-
-	const int MAX_GRID_COUNT = 100;
-
-	for (int gridIndex = 0; gridIndex < MAX_GRID_COUNT; gridIndex++)
-	{
-		AddVertsForAABB3D(m_gridVerts, AABB3(-50.f, -50.01f + gridIndex, -0.005f, 50.f, -49.99f + gridIndex, 0.005f), Rgba8::GRAY);
-		AddVertsForAABB3D(m_gridVerts, AABB3(-50.01f + gridIndex, -50.0f, -0.005f, -49.99f + gridIndex, 50.f, 0.005f), Rgba8::GRAY);
-	}
-
-	for (int x = 0; x < 105; x += 5)
-	{
-		if (x == 50)
-		{
-			AddVertsForAABB3D(m_gridVerts, AABB3(-50.05f + x, -50.f, -0.05f, -49.95f + x, 50.f, 0.05f), Rgba8::LIME);
-		}
-		else
-		{
-			AddVertsForAABB3D(m_gridVerts, AABB3(-50.05f + x, -50.f, -0.05f, -49.97f + x, 50.f, 0.05f), Rgba8::GREEN);
-		}
-	}
-
-	// X axis
-	for (int y = 0; y < 105; y += 5)
-	{
-		if (y == 50)
-		{
-			AddVertsForAABB3D(m_gridVerts, AABB3(-50.f, -50.05f + y, -0.05f, 50.f, -49.95f + y, 0.05f), Rgba8::RED);
-		}
-		else
-		{
-			AddVertsForAABB3D(m_gridVerts, AABB3(-50.f, -50.05f + y, -0.05f, 50.f, -49.95f + y, 0.05f), Rgba8::DARK_RED);
-		}
-	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

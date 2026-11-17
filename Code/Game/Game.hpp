@@ -55,13 +55,12 @@ public:
 	void					StartGame();
 	void					ShutdownGame();
 
-	void					InitializeGrid();
-	void					RegenerateWorld();
 
 	void					AddPlayerToScene();
 	void					DeletePlayerFromScene();
 
 	void					AddWorld();
+	void					RegenerateWorld();
 	void					DeleteWorld();
 	void					ChangeWorldGenerationPreset();
 
