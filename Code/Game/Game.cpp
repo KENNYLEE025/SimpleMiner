@@ -32,7 +32,7 @@ Game::~Game()
 void Game::Startup()
 {
 	m_gameState = ATTRACT;
-	
+
 	m_bitmapFont = g_engine->m_renderer->CreateOrGetBitmapFont("Data/Fonts/SquirrelFixedFont");
 	StartupCameras();
 }
@@ -52,7 +52,7 @@ void Game::Shutdown()
 void Game::StartGame()
 {
 	BlockDefinition::InitializeDefinitions("Data/Definitions/BlockSpriteSheet_BlockDefinitions_Thesis_Updated.xml");
-	
+
 	AddPlayerToScene();
 	AddWorld();
 
@@ -242,7 +242,7 @@ void Game::Update_DebugKeyboard(float deltaSeconds)
 	UNUSED(deltaSeconds);
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC) && m_isImGUIShown)
 	{
-		SetImGUIShown(false);	
+		SetImGUIShown(false);
 		g_engine->m_input->HandleKeyPressed(KEYCODE_ESC);
 	}
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F1))
@@ -295,7 +295,7 @@ void Game::UpdateGameStateFromKeyboard()
 		{
 			m_gameState = TERRAIN_GENERATION_MENU;
 			g_engine->m_input->HandleKeyReleased(' ');
-			
+
 			if (m_gameState == GAME)	StartGame();
 			return;
 		}
@@ -458,13 +458,13 @@ void Game::Render_GameInfoUI_ViewportLocal() const
 {
 	if (!m_editorSystem)		return;
 	if (!m_editorSystem->m_selectionEditor)	return;
-	
+
 	std::vector<Vertex> localCameraPositionVerts;
 	std::vector<Vertex> localCameraOrientationVerts;
 
 	Vec3 localPosition = m_editorSystem->m_selectionEditor->GetUserSelectionCameraPosition();
 	EulerAngles localOrientation = m_editorSystem->m_selectionEditor->GetUserSelectionCameraOrientation();
-	
+
 	std::string localCameraPositionText = "Player Position: " + Stringf("%.2f", localPosition.x) + ", " + Stringf("%.2f", localPosition.y) + ", " + Stringf("%.3f", localPosition.z);
 	std::string localCameraOrientationText = "Player Orientation: " + Stringf("%.2f", localOrientation.m_yawDegrees) + ", " + Stringf("%.2f", localOrientation.m_pitchDegrees) + ", " + Stringf("%.3f", localOrientation.m_rollDegrees);
 	float textHeight = 10.f;
@@ -492,7 +492,7 @@ void Game::RenderGrid() const
 void Game::RenderConsole() const
 {
 	if (g_engine->m_console->GetMode() != OPEN_FULL)	return;
-	
+
 	g_engine->m_renderer->BeginCamera(*m_screenCamera);
 	AABB2 screenBounds(Vec2(0.f, 0.f), Vec2(SCREEN_SIZE_X, SCREEN_SIZE_Y));
 	g_engine->m_console->Render(screenBounds);
@@ -509,7 +509,7 @@ void Game::Render_AttractState() const
 	DepthMode prevDepth = g_engine->m_renderer->m_desiredDepthMode;
 
 	if (m_gameState != ATTRACT)		return;
-	
+
 	g_engine->m_renderer->SetBlendMode(BlendMode::ALPHA);
 	g_engine->m_renderer->m_desiredDepthMode = DepthMode::DISABLED;
 	g_engine->m_renderer->SetModelConstants(Mat44(), Rgba8::WHITE);
@@ -532,7 +532,7 @@ void Game::Render_WorldGenerationMenuState() const
 	std::vector<Vertex> verts;
 	std::string worldGenerationTypeText;
 	float fontSize = m_screenCamera->GetOrthoTopRight().y * 0.05f;
-	
+
 	Vec2 textPosition = Vec2(m_screenCamera->GetOrthoTopRight().x * 0.1f, m_screenCamera->GetOrthoTopRight().y * 0.5f);
 
 	switch (m_worldGenerationType)
@@ -559,10 +559,10 @@ void Game::Render_InGameState() const
 	if (m_isImGUIShown)
 	{
 		g_engine->m_renderer->ClearDepth();
-		
+
 		AABB2 secondaryViewport = m_imGuiSystem->GetSecondaryViewport();
 		RenderViewportBackground(secondaryViewport);
-		
+
 		g_engine->m_renderer->ClearDepth();
 		Render_SecondaryViewport();
 	}
@@ -714,7 +714,7 @@ void Game::RenderBasisLabels() const
 	transformZLabel.AppendXRotation(-90.f);
 	TransformVertexArray3D(labelZVerts, transformZLabel);
 	textVerts.insert(textVerts.end(), labelZVerts.begin(), labelZVerts.end());
-	
+
 	g_engine->m_renderer->SetModelConstants(Mat44(), Rgba8::WHITE);
 	g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
 	g_engine->m_renderer->DrawVertexArray((int)textVerts.size(), textVerts.data());
@@ -725,10 +725,10 @@ void Game::RenderBasisLabels() const
 void Game::RenderDebugGameInfo() const
 {
 	std::vector<Vertex> verts;
-	AABB2 camera		= AABB2(Vec2::ZERO, m_screenCamera->GetOrthoTopRight());
-	Vec2 textPosition	= Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 40.f);
-	float fontSize		= 10.f;
-	
+	AABB2 camera = AABB2(Vec2::ZERO, m_screenCamera->GetOrthoTopRight());
+	Vec2 textPosition = Vec2(10.f, m_screenCamera->GetOrthoTopRight().y - 40.f);
+	float fontSize = 10.f;
+
 	int numActiveChunks = (int)m_world->m_activeChunks.size();
 	int numVertexes = 0;
 	int numIndexes = 0;
@@ -739,7 +739,7 @@ void Game::RenderDebugGameInfo() const
 	{
 		Chunk* chunk = chunkPair.second;
 		if (!chunk)			continue;
-		
+
 		numVertexes += (int)chunk->m_vertexes.size();
 		numIndexes += (int)chunk->m_indexes.size();
 
@@ -764,6 +764,7 @@ void Game::RenderDebugGameInfo() const
 void Game::Render_MainViewport() const
 {
 	AABB2 mainViewport = AABB2::ZERO_TO_ONE;
+	if (m_isImGUIShown && m_imGuiSystem && m_mainViewportSpace == VIEWPORT_WORLD) mainViewport = m_imGuiSystem->GetMainViewport();
 
 	if (m_mainViewportSpace == VIEWPORT_WORLD)
 	{
@@ -796,12 +797,17 @@ void Game::Render_SecondaryViewport() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::RenderWorldViewport(AABB2 const& viewport) const
 {
-	if (!m_player)	return;
-	if (!m_world)	return;
+	if (!m_player)												return;
+	if (!m_world)												return;
 
 	Camera& camera = m_player->GetCamera();
+	ImVec2 displaySize = ImGui::GetIO().DisplaySize;
+	float viewportWidth = (viewport.m_maxs.x - viewport.m_mins.x) * displaySize.x;
+	float viewportHeight = (viewport.m_maxs.y - viewport.m_mins.y) * displaySize.y;
+	if (viewportWidth <= 0.f || viewportHeight <= 0.f)			return;
 	camera.SetViewport(viewport);
-	
+	camera.SetPerspectiveAspect(viewportWidth / viewportHeight);
+
 	g_engine->m_renderer->BeginCamera(camera);
 
 	RenderPlayer();
@@ -818,9 +824,6 @@ void Game::RenderWorldViewport(AABB2 const& viewport) const
 	}
 	RenderBasis();
 	RenderBasisLabels();
-
-	/// Debug: Render grid if needed
-	//RenderGrid();
 
 	g_engine->m_renderer->EndCamera(camera);
 }

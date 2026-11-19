@@ -10,6 +10,12 @@
 
 class EditorSystem;
 
+enum class BlockRotationOperation
+{
+	AXIS,
+	FACE
+};
+
 enum SelectionPoint
 {
 	SELECTION_POINT_BOTTOM_SOUTH_WEST = 0,
@@ -90,10 +96,14 @@ public:
 	void					OnCommand_rotateface(EventArgs& args);
 	void					OnCommand_replace(EventArgs& args);
 	void					OnCommand_set(EventArgs& args);
-	void					OnCommand_setbiome(EventArgs& args); 
+	void					OnCommand_setbiome(EventArgs& args);
+
+
+
 
 	// Rotation Helper Functions
-	void					ApplySelectionRotation(bool setAxis, BlockAxis axis, char face, int rotationDegrees);
+	void					ApplySelectionRotation(BlockRotationOperation operation, BlockAxis axis, char face, int rotationDegrees);
+	void					ApplyBlockRotation(IntVec3 const& coords, BlockRotationOperation operation, int axisIndex, int faceIndex, int degrees);
 
 	// Selection Debug Info
 	void					PrintVoxelVolumeSelection();
@@ -104,7 +114,7 @@ public:
 	// Selection Block Extraction Functions
 	void					ExtractSelection();
 	void					ExtractSelectionPoints();
-	BlockSelection const*	GetExtractedSelection() const;
+	BlockSelection const* GetExtractedSelection() const;
 	bool					HasExtractedSelection() const;
 
 	// Flipped Selection Point Helper Functions

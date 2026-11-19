@@ -106,6 +106,7 @@ public:
 	// Viewport Helper Functions
 	AABB2					GetNormalizedViewport(AABB2 const& viewport) const;
 	AABB2					GetSecondaryViewport() const;
+	AABB2					GetMainViewport() const;
 
 	bool					WantsPointerCursor() const;
 	bool					CanUseWorldBrushViewport() const;
@@ -117,9 +118,8 @@ private:
 	void					Update_ImGuiStyle();
 	void					Update_EditorUI();
 
-	void					Update_ImGUI_WindowPopups();
-
 	// Window Popup Functions - (e.g. File directory)
+	void					Update_ImGUI_WindowPopups();
 	void					Update_ImGUI_ImportSchematicWindow();
 	void					Update_ImGUI_SaveSchematicWindow();
 
@@ -135,9 +135,12 @@ private:
 	void					Update_BrushPainting();
 	bool					TryGetBrushViewport(AABB2& viewport) const;
 
-	// Seleciton Interaction Helper Functions
+	// Selection Interaction Helper Functions
 	void					Update_ImGUI_SelectionSettingsInfo();
 	void					Update_SelectionInteraction();
+
+	void					Update_ImGUI_TransformControls();
+	void					ApplyDesignerRotation(int degrees);
 
 	// Menu Bar Helper Functions
 	void					Update_MainMenuBar();
@@ -230,6 +233,15 @@ private:
 	int						m_selectionRotation[3]				= {};
 	int						m_selectionSourceRotation[3]		= {};
 
+	// Designer transformations
+	int						m_transformMode						= 0;
+	int						m_transformFace						= 0;
+	int						m_transformAxis						= 2;
+	bool					m_hasTransformBlock					= false;
+	int						m_transformBlock[3]					= {};
+	float					m_transformDragAngle				= 0.f;
+	int						m_transformQuarterTurns				= 0;
+
 	// Brush settings
 	bool					m_canShowBrushSettings				= false;
 	bool					m_canShowSelectionSettings			= false;
@@ -256,7 +268,7 @@ private:
 	char					m_brushSourceText[128]				= "dirt";
 
 	// Buffer from ImGUI for Search
-	char m_inventorySearchBuffer[128]							= {};
+	char					m_inventorySearchBuffer[128]		= {};
 
 	// Independent searches for brush palette/source/mask and selection fill/source/target.
 	ImGuiTextFilter			m_blockDropdownSearch[6];

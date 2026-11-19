@@ -193,14 +193,35 @@ void ImGUISystem::Update_EditorUI()
 	Update_ImGUI_Docker_History();
 	Update_ImGUI_Docker_SecondaryViewport();
 
+	Player* player = m_owner->m_player;
+	if (!player) return;
+	Camera& worldCamera = player->GetCamera();
+	AABB2 worldViewport = m_owner->m_mainViewportSpace == VIEWPORT_WORLD ? GetMainViewport() : GetSecondaryViewport();
+	ImVec2 displaySize = ImGui::GetIO().DisplaySize;
+	float worldWidth = (worldViewport.m_maxs.x - worldViewport.m_mins.x) * displaySize.x;
+	float worldHeight = (worldViewport.m_maxs.y - worldViewport.m_mins.y) * displaySize.y;
+	worldCamera.SetViewport(worldViewport);
+	if (worldWidth > 0.f && worldHeight > 0.f)
+	{
+		worldCamera.SetPerspectiveAspect(worldWidth / worldHeight);
+	}
+
 	Update_ImGUI_WorldGenerationSettings();
 	Update_ImGui_Rulesets();
 
 	Update_ImGUI_BrushSettingsInfo();
-	Update_BrushPainting();
 
 	Update_ImGUI_SelectionSettingsInfo();
-	Update_SelectionInteraction();
+	Update_ImGUI_TransformControls();
+	if (m_transformMode == 0)
+	{
+		Update_BrushPainting();
+		Update_SelectionInteraction();
+	}
+	else
+	{
+		player->CancelBrushPainting();
+	}
 
 	Update_WorldEditShortcuts();
 }
@@ -241,7 +262,7 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 {
 	Player* player = m_owner->m_player;
 	if (!player) return;
-	
+
 	BlockRaycastResult raycastResult = player->m_blockRaycastResult;
 	if (!raycastResult.m_didImpact) return;
 
@@ -287,7 +308,7 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 		ImGui::Text("Emitted indoor: %i", (int)targetBlock->GetLightEmitted());
 		ImGui::Text("Sky: %s | Light dirty: %s", targetBlock->IsSky() ? "true" : "false", targetBlock->IsLightDirty() ? "true" : "false");
 	}
-	
+
 	BlockIterator faceIterator = m_owner->m_world->GetBlockIteratorAtGlobalCoords(raycastResult.m_previousBlockCoords);
 	Block* faceBlock = faceIterator.GetBlock();
 	if (faceBlock)
@@ -484,8 +505,7 @@ void ImGUISystem::Update_ImGUI_Docker_History()
 		return;
 	}
 
-	DevConsole* console = g_engine->m_console;
-	std::vector<DevConsoleLine> const& consoleLines = console->GetLines();
+	std::vector<DevConsoleLine> const& consoleLines = g_engine->m_console->GetLines();
 
 	// Reserve enough room at the bottom for one input row.
 	float inputHeight = ImGui::GetFrameHeightWithSpacing();
@@ -501,7 +521,7 @@ void ImGUISystem::Update_ImGUI_Docker_History()
 		ImVec4 textColor = ConvertRgba8ToVec4(line.m_textColor);
 
 		ImGui::PushStyleColor(ImGuiCol_Text, textColor);
-		std::string formattedText = console->GetFormattedLine(line);
+		std::string formattedText = g_engine->m_console->GetFormattedLine(line);
 		ImGui::TextWrapped("%s", formattedText.c_str());
 		ImGui::PopStyleColor();
 	}
@@ -521,7 +541,7 @@ void ImGUISystem::Update_ImGUI_Docker_History()
 	{
 		if (commandBuffer[0] != '\0')
 		{
-			console->SubmitCommand(commandBuffer);
+			g_engine->m_console->SubmitCommand(commandBuffer);
 			commandBuffer[0] = '\0';
 		}
 	}
@@ -924,7 +944,7 @@ void ImGUISystem::Update_ImGui_RulesetBlock(RulesetBlock& rulesetBlock, char con
 	ImGui::Text("%s", blockName.c_str());
 	ImGui::Text("ID: %i:%i", (int)blockState.m_blockID, (int)blockState.m_variant);
 	ImGui::EndGroup();
-	
+
 	Update_ImGui_BlockDropdown();
 
 	if (ImGui::CollapsingHeader("Advanced"))
@@ -1393,9 +1413,11 @@ ImVec4 ImGUISystem::ConvertRgba8ToVec4(Rgba8 const& color)
 //-----------------------------------------------------------------------------------------------
 AABB2 ImGUISystem::GetNormalizedViewport(AABB2 const& viewport) const
 {
-	IntVec2 clientDimensions = g_engine->m_window->GetClientDimensions();
-	Vec2 mins = Vec2(viewport.m_mins.x / (float)clientDimensions.x, viewport.m_mins.y / (float)clientDimensions.y);
-	Vec2 maxs = Vec2(viewport.m_maxs.x / (float)clientDimensions.x, viewport.m_maxs.y / (float)clientDimensions.y);
+	ImVec2 displaySize = ImGui::GetIO().DisplaySize;
+	if (displaySize.x <= 0.f || displaySize.y <= 0.f) return AABB2(Vec2(0.f, 0.f), Vec2(0.f, 0.f));
+	ImVec2 clientOrigin = ImGui::GetMainViewport()->Pos;
+	Vec2 mins((viewport.m_mins.x - clientOrigin.x) / displaySize.x, (viewport.m_mins.y - clientOrigin.y) / displaySize.y);
+	Vec2 maxs((viewport.m_maxs.x - clientOrigin.x) / displaySize.x, (viewport.m_maxs.y - clientOrigin.y) / displaySize.y);
 
 	return AABB2(mins, maxs);
 }
@@ -1404,6 +1426,12 @@ AABB2 ImGUISystem::GetNormalizedViewport(AABB2 const& viewport) const
 AABB2 ImGUISystem::GetSecondaryViewport() const
 {
 	return GetNormalizedViewport(m_secondaryViewport);
+}
+
+//-----------------------------------------------------------------------------------------------
+AABB2 ImGUISystem::GetMainViewport() const
+{
+	return GetNormalizedViewport(m_mainViewport);
 }
 #pragma endregion HelperFunctions
 
@@ -1527,7 +1555,7 @@ void ImGUISystem::Update_ImGUI_BrushSettingsInfo()
 		if (m_brushOperation != 2)
 		{
 			ImGui::InputText("Palette", m_brushPaletteText, sizeof(m_brushPaletteText));
-			
+
 			m_blockDropdownSettings.m_label = "Palette: Add block";
 			m_blockDropdownSettings.m_blockText = m_brushPaletteText;
 			m_blockDropdownSettings.m_bufferSize = sizeof(m_brushPaletteText);
@@ -1540,7 +1568,7 @@ void ImGUISystem::Update_ImGUI_BrushSettingsInfo()
 		if (m_brushOperation == 3)
 		{
 			ImGui::InputText("Replace source", m_brushSourceText, sizeof(m_brushSourceText));
-			
+
 			m_blockDropdownSettings.m_label = "Replace source: Choose block";
 			m_blockDropdownSettings.m_blockText = m_brushSourceText;
 			m_blockDropdownSettings.m_bufferSize = sizeof(m_brushSourceText);
@@ -1730,7 +1758,7 @@ void ImGUISystem::Update_ImGUI_SelectionSettingsInfo()
 		m_blockDropdownSettings.m_canAppendToList = false;
 
 		Update_ImGui_BlockDropdown();
-		
+
 		if (ImGui::Button("Fill Selection"))
 		{
 			EventArgs args;
@@ -1759,7 +1787,7 @@ void ImGUISystem::Update_ImGUI_SelectionSettingsInfo()
 		Update_ImGui_BlockDropdown();
 
 		Update_ImGUI_RotationControls("Source rotation filter", m_selectionSourceRotation);
-		
+
 		ImGui::InputText("Replace target", m_selectionReplaceTargetText, sizeof(m_selectionReplaceTargetText));
 		m_blockDropdownSettings.m_label = "Replace target: Choose block";
 		m_blockDropdownSettings.m_blockText = m_selectionReplaceTargetText;
@@ -1865,23 +1893,208 @@ void ImGUISystem::Update_SelectionInteraction()
 }
 
 //-------------------------------------------------------------------------
+void ImGUISystem::Update_ImGUI_TransformControls()
+{
+	if (!m_owner)															return;
+	EditorSystem* editorSystem = m_owner->m_editorSystem;
+	if (!editorSystem)											return;
+	Player* player = m_owner->m_player;
+	if (!player)													return;
+
+	if (ImGui::Begin("Transform Properties"))
+	{
+		if (ImGui::Combo("Tool", &m_transformMode, "Selection\0Block face\0Block axis\0Clipboard\0"))
+		{
+			m_transformQuarterTurns = 0;
+		}
+		if (m_transformMode == 1 || m_transformMode == 2)
+		{
+			ImGui::TextWrapped("Click a world block to select the transform target. RMB moves the camera.");
+			if (m_hasTransformBlock)
+			{
+				ImGui::Text("Block: %i, %i, %i", m_transformBlock[0], m_transformBlock[1], m_transformBlock[2]);
+			}
+			else
+			{
+				ImGui::TextDisabled("No target block selected");
+			}
+		}
+		if (m_transformMode == 1 && ImGui::Combo("Face", &m_transformFace, "North\0East\0South\0West\0Top\0Bottom\0"))
+		{
+			m_transformQuarterTurns = 0;
+		}
+		if (m_transformMode == 2)
+		{
+			ImU32 colors[] = { IM_COL32(230, 70, 70, 255), IM_COL32(80, 210, 90, 255), IM_COL32(80, 140, 255, 255) };
+			char const* labels[] = { "X", "Y", "Z" };
+			ImGui::BeginDisabled(!m_hasTransformBlock);
+			for (int axis = 0; axis < 3; axis++)
+			{
+				if (axis != 0)
+				{
+					ImGui::SameLine();
+				}
+
+				ImGui::PushStyleColor(ImGuiCol_Text, colors[axis]);
+				if (ImGui::RadioButton(labels[axis], m_transformAxis == axis))
+				{
+					m_transformAxis = axis;
+					ApplyDesignerRotation(90);
+				}
+				ImGui::PopStyleColor();
+			}
+			ImGui::EndDisabled();
+		}
+
+		ClipboardManager* clipboard = editorSystem->m_clipboardManager;
+		bool canRotate = m_transformMode == 1 ? m_hasTransformBlock : m_transformMode == 3 && clipboard && clipboard->HasClipboard();
+		if (m_transformMode == 3)
+		{
+			ImGui::TextWrapped("Clipboard rotation: Z axis, around the copy anchor. Arrows move relative to camera facing. Page Up/Down moves vertically. Ctrl+V pastes the preview.");
+			if (clipboard && clipboard->HasClipboard())
+			{
+				ImGui::Checkbox("Show preview", &clipboard->m_canShowPreview);
+			}
+		}
+		if (m_transformMode == 1 || m_transformMode == 3)
+		{
+			ImGui::BeginDisabled(!canRotate);
+			ImVec2 start = ImGui::GetCursorScreenPos();
+			ImGui::InvisibleButton("Rotation ring", ImVec2(160.f, 160.f));
+
+			ImDrawList* drawList = ImGui::GetWindowDrawList();
+			ImVec2 center = ImVec2(start.x + 80.f, start.y + 80.f);
+			drawList->AddCircle(center, 58.f, IM_COL32(255, 180, 60, 255), 48, 3.f);
+
+			char const* labels[] = { "0", "90", "180", "270" };
+			for (int quarter = 0; quarter < 4; quarter++)
+			{
+				float angle = (float)quarter * 90.f;
+				ImVec2 point(center.x + CosDegrees(angle) * 58.f, center.y - SinDegrees(angle) * 58.f);
+				drawList->AddCircleFilled(point, 5.f, IM_COL32(255, 220, 140, 255));
+				drawList->AddText(ImVec2(point.x + 6.f, point.y), IM_COL32(255, 220, 140, 255), labels[quarter]);
+			}
+			ImVec2 mouse = ImGui::GetMousePos();
+			float pointerAngle = Atan2Degrees(center.y - mouse.y, mouse.x - center.x);
+			if (ImGui::IsItemActivated())
+			{
+				m_transformDragAngle = pointerAngle;
+			}
+
+			if (canRotate && ImGui::IsItemActive())
+			{
+				float delta = pointerAngle - m_transformDragAngle;
+				while (delta > 180.f)		delta -= 360.f;
+				while (delta < -180.f)		delta += 360.f;
+
+				if (delta >= 90.f || delta <= -90.f)
+				{
+					int degrees = delta > 0.f ? 90 : -90;
+					ApplyDesignerRotation(degrees);
+					m_transformDragAngle += (float)degrees;
+				}
+			}
+
+			float indicatorAngle = (float)m_transformQuarterTurns * 90.f;
+			ImVec2 startPosition = center;
+			ImVec2 endPosition = ImVec2(center.x + CosDegrees(indicatorAngle) * 48.f, center.y - SinDegrees(indicatorAngle) * 48.f);
+			float lineThickness = 3.f;
+			drawList->AddLine(center, endPosition, IM_COL32(255, 255, 255, 255), lineThickness);
+
+			ImGui::Text("Relative turn: %i degrees", m_transformQuarterTurns * 90);
+			if (ImGui::Button("-90 degrees"))
+			{
+				ApplyDesignerRotation(-90);
+			}
+
+			ImGui::SameLine();
+			if (ImGui::Button("+90 degrees"))
+			{
+				ApplyDesignerRotation(90);
+			}
+			ImGui::EndDisabled();
+		}
+	}
+	ImGui::End();
+	if (m_transformMode != 1 && m_transformMode != 2)		return;
+	if (!CanUseWorldEditInput())							return;
+
+	AABB2 viewport;
+	if (!TryGetBrushViewport(viewport))						return;
+	if (!ImGui::IsMouseClicked(ImGuiMouseButton_Left))		return;
+
+	ImVec2 mouse = ImGui::GetMousePos();
+	BlockRaycastResult hit = player->RaycastLookAtBlock(viewport, Vec2(mouse.x, mouse.y), SELECTION_BLOCK_RANGE);
+	if (!hit.m_didImpact)									return;
+
+	m_transformBlock[0] = hit.m_impactBlockCoords.x;
+	m_transformBlock[1] = hit.m_impactBlockCoords.y;
+	m_transformBlock[2] = hit.m_impactBlockCoords.z;
+	m_transformQuarterTurns = 0;
+	m_hasTransformBlock = true;
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::ApplyDesignerRotation(int degrees)
+{
+	if (degrees % 90 != 0)			return;
+	if (degrees % 360 == 0)			return;
+	if (!m_owner)					return;
+
+	EditorSystem* editorSystem = m_owner->m_editorSystem;
+	if (!editorSystem)				return;
+
+	if (m_transformMode == 3)
+	{
+		ClipboardManager* clipboardManager = editorSystem->m_clipboardManager;
+		if (!clipboardManager)		return;
+		if (!clipboardManager->HasClipboard()) return;
+		clipboardManager->RotateClipboard(degrees);
+	}
+	else if (m_transformMode == 1 || m_transformMode == 2)
+	{
+		SelectionManager* selectionManager = editorSystem->m_selectionManager;
+		if (!selectionManager)		return;
+		if (!m_hasTransformBlock)	return;
+
+		World* world = m_owner->m_world;
+		if (!world)					return;
+		IntVec3 blockCoords(m_transformBlock[0], m_transformBlock[1], m_transformBlock[2]);
+		BlockState beforeRotation;
+		if (!world->GetBlockState(blockCoords, beforeRotation)) return;
+
+		selectionManager->ApplyBlockRotation(blockCoords, m_transformMode == 2 ? BlockRotationOperation::AXIS : BlockRotationOperation::FACE, m_transformAxis, m_transformFace, degrees);
+
+		BlockState afterRotation;
+		if (!world->GetBlockState(blockCoords, afterRotation)) return;
+		if (AreBlockStatesEqual(beforeRotation, afterRotation)) return;
+		if (m_transformMode == 2) return;
+	}
+	else
+	{
+		return;
+	}
+	m_transformQuarterTurns = ((m_transformQuarterTurns + (degrees % 360) / 90) % 4 + 4) % 4;
+}
+
+//-------------------------------------------------------------------------
 bool ImGUISystem::CanUseWorldEditInput() const
 {
-	if (!m_owner) return false;
-	if (!m_owner->m_editorSystem) return false;
-	if (!m_owner->m_player) return false;
-	if (!m_owner->m_isImGUIShown) return false;
-	if (g_engine->m_console->IsOpen()) return false;
-	if (g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON)) return false;
+	if (!m_owner)															return false;
+	if (!m_owner->m_editorSystem)											return false;
+	if (!m_owner->m_player)													return false;
+	if (!m_owner->m_isImGUIShown)											return false;
+	if (g_engine->m_console->IsOpen())										return false;
+	if (g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON))			return false;
 
 	Player* player = m_owner->m_player;
-	if (player->m_inventorySystem && player->m_inventorySystem->IsOpen()) return false;
+	if (player->m_inventorySystem && player->m_inventorySystem->IsOpen())	return false;
 
 	ImGuiIO const& io = ImGui::GetIO();
-	if (io.WantTextInput) return false;
+	if (io.WantTextInput)													return false;
 
 	BrushSystem* brushSystem = m_owner->m_editorSystem->m_brushSystem;
-	if (brushSystem && brushSystem->IsStrokeActive()) return false;
+	if (brushSystem && brushSystem->IsStrokeActive())						return false;
 
 	AABB2 viewport;
 	return TryGetBrushViewport(viewport);
@@ -1890,24 +2103,24 @@ bool ImGUISystem::CanUseWorldEditInput() const
 //-------------------------------------------------------------------------
 bool ImGUISystem::CanUseWorldEditShortcuts() const
 {
-	if (!m_owner) return false;
-	if (!m_owner->m_editorSystem) return false;
-	if (!m_owner->m_player) return false;
-	if (!m_owner->m_isImGUIShown) return false;
-	if (g_engine->m_console->IsOpen()) return false;
-	if (g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON)) return false;
+	if (!m_owner)															return false;
+	if (!m_owner->m_editorSystem)											return false;
+	if (!m_owner->m_player)													return false;
+	if (!m_owner->m_isImGUIShown)											return false;
+	if (g_engine->m_console->IsOpen())										return false;
+	if (g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON))			return false;
 
 	Player* player = m_owner->m_player;
-	if (player->m_inventorySystem && player->m_inventorySystem->IsOpen()) return false;
+	if (player->m_inventorySystem && player->m_inventorySystem->IsOpen())	return false;
 
 	ImGuiIO const& io = ImGui::GetIO();
-	if (io.WantTextInput) return false;
-	if (io.WantCaptureKeyboard) return false;
-	if (ImGui::IsAnyItemActive()) return false;
-	if (ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) return false;
+	if (io.WantTextInput)													return false;
+	if (io.WantCaptureKeyboard)												return false;
+	if (ImGui::IsAnyItemActive())											return false;
+	if (ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId))					return false;
 
 	BrushSystem* brushSystem = m_owner->m_editorSystem->m_brushSystem;
-	if (brushSystem && brushSystem->IsStrokeActive()) return false;
+	if (brushSystem && brushSystem->IsStrokeActive())						return false;
 
 	return true;
 }
@@ -1924,12 +2137,12 @@ bool ImGUISystem::TryGetBrushViewport(AABB2& viewport) const
 	if (m_owner->m_mainViewportSpace == VIEWPORT_WORLD)
 	{
 		viewport = m_mainViewport;
-		if (ImGui::GetIO().WantCaptureMouse)		return false;
+		if (ImGui::GetIO().WantCaptureMouse)				return false;
 	}
 	else
 	{
 		viewport = m_secondaryViewport;
-		if (!m_isSecondaryViewportHovered)			return false;
+		if (!m_isSecondaryViewportHovered)					return false;
 	}
 	ImVec2 mousePosition = ImGui::GetMousePos();
 	return viewport.m_maxs.x > viewport.m_mins.x && viewport.m_maxs.y > viewport.m_mins.y && mousePosition.x >= viewport.m_mins.x && mousePosition.x < viewport.m_maxs.x && mousePosition.y >= viewport.m_mins.y && mousePosition.y < viewport.m_maxs.y;
@@ -1962,13 +2175,15 @@ bool ImGUISystem::CanUseWorldBrushViewport() const
 void ImGUISystem::Update_BrushPainting()
 {
 	if (!m_owner)					return;
-	if (!m_owner->m_world)			return;
-	if (!m_owner->m_editorSystem)	return;
+	World* world = m_owner->m_world;
+	if (!world)			return;
+	EditorSystem* editorSystem = m_owner->m_editorSystem;
+	if (!editorSystem)	return;
 
 	Player* player = m_owner->m_player;
 	if (!player)					return;
 
-	BrushSystem* brush = m_owner->m_editorSystem->m_brushSystem;
+	BrushSystem* brush = editorSystem->m_brushSystem;
 	if (!brush || !brush->IsEnabled())
 	{
 		player->CancelBrushPainting();
@@ -1977,45 +2192,22 @@ void ImGUISystem::Update_BrushPainting()
 
 	// Check whether the viewport can receive brush input.
 	AABB2 viewport;
-	bool isWorldViewportHovered		= TryGetBrushViewport(viewport);
-	bool isConsoleOpen				= g_engine->m_console->IsOpen();
-	bool isInventoryOpen			= player->m_inventorySystem && player->m_inventorySystem->IsOpen();
-	bool isMovingCamera				= g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON);
-	bool isEscapePressed			= g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC);
+	bool isWorldViewportHovered = TryGetBrushViewport(viewport);
+	bool isConsoleOpen = g_engine->m_console->IsOpen();
+	bool isInventoryOpen = player->m_inventorySystem && player->m_inventorySystem->IsOpen();
+	bool isMovingCamera = g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON);
+	bool isEscapePressed = g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC);
 
-	bool canPaint					= isWorldViewportHovered && !isConsoleOpen && !isInventoryOpen && !isMovingCamera;
-	bool isPaintHeld				= g_engine->m_input->IsKeyDown(KEYCODE_LEFT_MOUSE_BUTTON);
-	bool isPaintPressed				= g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON);
+	bool canPaint = isWorldViewportHovered && !isConsoleOpen && !isInventoryOpen && !isMovingCamera;
+	bool isPaintHeld = g_engine->m_input->IsKeyDown(KEYCODE_LEFT_MOUSE_BUTTON);
+	bool isPaintPressed = g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON);
 
 	// Convert the mouse position into a world-space ray.
 	BlockRaycastResult blockHitResult;
 	if (canPaint)
 	{
-		float viewportWidth = viewport.m_maxs.x - viewport.m_mins.x;
-		float viewportHeight = viewport.m_maxs.y - viewport.m_mins.y;
-		float viewportAspectRatio = viewportWidth / viewportHeight;
-
 		ImVec2 mousePosition = ImGui::GetMousePos();
-		float normalizedX = (mousePosition.x - viewport.m_mins.x) / viewportWidth;
-		float normalizedY = (mousePosition.y - viewport.m_mins.y) / viewportHeight;
-		float screenX = normalizedX * 2.f - 1.f;
-		float screenY = 1.f - normalizedY * 2.f;
-
-		float halfFov = player->m_fov * 0.5f;
-		float tanHalfFov = TanDegrees(halfFov);
-		float horizontalOffset = screenX * viewportAspectRatio * tanHalfFov;
-		float verticalOffset = screenY * tanHalfFov;
-
-		Mat44 orientation = player->m_orientation.GetAsMatrix_IFwd_JLeft_KUp();
-		Vec3 forward = orientation.GetIBasis3D();
-		Vec3 right = -orientation.GetJBasis3D();
-		Vec3 up = orientation.GetKBasis3D();
-
-		Vec3 rayStart = player->GetCamera().GetPosition();
-		Vec3 rayDirection = forward + right * horizontalOffset + up * verticalOffset;
-		rayDirection = rayDirection.GetNormalized();
-
-		blockHitResult = m_owner->m_world->RaycastVsBlocks(rayStart, rayDirection, PAINTER_BLOCK_RANGE);
+		blockHitResult = player->RaycastLookAtBlock(viewport, Vec2(mousePosition.x, mousePosition.y), PAINTER_BLOCK_RANGE);
 	}
 
 
