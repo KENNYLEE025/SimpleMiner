@@ -118,6 +118,7 @@ private:
 
 	// Movement Updates
 	void Update_GameplayMovement(float deltaSeconds);
+	void Update_GameplayCamera();
 	void Update_SpectatorMode();
 	void Update_PlayerCameraMovementInputXY(float deltaSeconds);
 	void Update_PlayerCameraMovementInputXYZ(float deltaSeconds);

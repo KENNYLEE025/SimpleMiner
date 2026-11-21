@@ -79,6 +79,7 @@ void ClipboardManager::Render() const
 
 				BlockHistoryChange change;
 				change.m_globalCoords = pasteMins + IntVec3(x, y, z);
+				
 				// An unavailable destination has no reliable change classification.
 				if (!world->GetBlockState(change.m_globalCoords, change.m_beforeChange))
 				{
@@ -97,8 +98,7 @@ void ClipboardManager::OnCommand_cut()
 {
 	if (!m_owner)						return;
 
-	Game* game = m_owner->m_game;
-	if (!game)							return;
+	if (!m_owner->m_game)				return;
 
 	SelectionManager* selectionManager = m_owner->m_selectionManager;
 	if (!selectionManager)				return;
@@ -106,15 +106,15 @@ void ClipboardManager::OnCommand_cut()
 	HistoryManager* historyManager = m_owner->m_historyManager;
 	if (!historyManager)				return;
 
-	Player* player = game->m_player;
+	Player* player = m_owner->m_game->m_player;
 	if (!player)						return;
 
-	World* world = game->m_world;
+	World* world = m_owner->m_game->m_world;
 	if (!world)							return;
 
 	selectionManager->ExtractSelection();
-	BlockSelection const* selection = selectionManager->GetExtractedSelection();
-	if (!selection)
+	BlockSelection const* blockSelection = selectionManager->GetExtractedSelection();
+	if (!blockSelection)
 	{
 		g_engine->m_console->AddLine("ERROR: There is no selection to cut", DevConsole::COLOR_ERROR);
 		return;
@@ -122,7 +122,7 @@ void ClipboardManager::OnCommand_cut()
 
 	WorldEditTransactionStack transaction;
 	transaction.m_commandName = "cut";
-	IntVec3 dimensions = selection->m_dimensions;
+	IntVec3 dimensions = blockSelection->m_dimensions;
 	BlockState airState;
 
 	for (int z = 0; z < dimensions.z; z++)
@@ -132,7 +132,7 @@ void ClipboardManager::OnCommand_cut()
 			for (int x = 0; x < dimensions.x; x++)
 			{
 				BlockHistoryChange change;
-				change.m_globalCoords = selection->m_sourceWorldMins + IntVec3(x, y, z);
+				change.m_globalCoords = blockSelection->m_sourceWorldMins + IntVec3(x, y, z);
 				if (!world->GetBlockState(change.m_globalCoords, change.m_beforeChange))
 				{
 					g_engine->m_console->AddLine("ERROR: Cut failed: source block unavailable", DevConsole::COLOR_ERROR);
@@ -154,7 +154,7 @@ void ClipboardManager::OnCommand_cut()
 	}
 
 	// Clipboard history is intentionally not part of this world-block undo phase.
-	SetClipboard(*selection, Chunk::GetGlobalCoords(player->m_position));
+	SetClipboard(*blockSelection, Chunk::GetGlobalCoords(player->m_position));
 	selectionManager->RequestSelectionExtraction();
 	g_engine->m_console->AddLine("Selection cut to clipboard", DevConsole::COLOR_INFO_MINOR);
 }
