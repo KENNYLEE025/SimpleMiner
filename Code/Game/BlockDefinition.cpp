@@ -114,7 +114,6 @@ BlockID BlockDefinition::ResolveBlockID(int blockID_int)
 		case STRIPPED_LOG:				return STRIPPED_LOG;
 		case DEEPSLATE:					return DEEPSLATE;
 
-
 		default:						return AIR;
 	}
 }

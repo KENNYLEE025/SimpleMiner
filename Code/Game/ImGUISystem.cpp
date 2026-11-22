@@ -166,6 +166,7 @@ void ImGUISystem::Update(float deltaSeconds)
 	if (!m_owner->m_player)		return;
 
 	Update_ImGuiStyle();
+	Update_ImGUI_WindowPopups();
 
 	if (m_owner->m_isImGUIShown)
 	{
@@ -184,7 +185,7 @@ void ImGUISystem::Update(float deltaSeconds)
 }
 
 #pragma region Update_MainFramework
-//-------------------------------------------------------------------------
+//-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_EditorUI()
 {
 	Update_MainMenuBar();
@@ -226,19 +227,82 @@ void ImGUISystem::Update_EditorUI()
 	Update_WorldEditShortcuts();
 }
 
-//-------------------------------------------------------------------------
+//-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_WindowPopups()
 {
+	Update_ImGUI_ImportSchematicWindow();
+	Update_ImGUI_SaveSchematicWindow();
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC))
+	{
+		ImGuiFileDialog::Instance()->Close();
+		m_isWindowPopupDialogEnabled = false;
+	}
 }
 
-//-------------------------------------------------------------------------
+//-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_ImportSchematicWindow()
 {
+	if (!m_owner)		return;
+
+	/// Set File Explorer UI Size and Bounds
+	ImGuiLayoutContext layoutContext = GetImGuiLayoutContext(*m_owner->m_screenCamera);
+	Vec2 cameraSize = layoutContext.m_uiDimensions;
+	Vec2 dialogPosition = Vec2(cameraSize.x * 0.25f, cameraSize.y * 0.75f);
+	Vec2 dialogSize = Vec2(cameraSize.x * 0.5f, cameraSize.y * 0.5f);
+	ImGui_SetNextFileDialogBounds(dialogPosition, dialogSize);
+
+	if (ImGuiFileDialog::Instance()->Display(IMPORT_SCHEMATIC_DIALOG_KEY))
+	{
+		if (ImGuiFileDialog::Instance()->IsOk())
+		{
+			std::string filePath = ImGuiFileDialog::Instance()->GetFilePathName();
+			
+			SchematicManager* schematicManager = m_owner->m_editorSystem->m_schematicManager;
+			if (!schematicManager)
+			{
+				g_engine->m_console->AddLine("ERROR: SchematicManager is not initialized", DevConsole::COLOR_ERROR);
+			}
+			else
+			{
+				schematicManager->LoadSchematic(filePath);
+			}
+		}
+		ImGuiFileDialog::Instance()->Close();
+		m_isWindowPopupDialogEnabled = false;
+	}
 }
 
 //-------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_SaveSchematicWindow()
 {
+	if (!m_owner)		return;
+
+	/// Set File Explorer UI Size and Bounds
+	ImGuiLayoutContext layoutContext = GetImGuiLayoutContext(*m_owner->m_screenCamera);
+	Vec2 cameraSize = layoutContext.m_uiDimensions;
+	Vec2 dialogPosition = Vec2(cameraSize.x * 0.25f, cameraSize.y * 0.75f);
+	Vec2 dialogSize = Vec2(cameraSize.x * 0.5f, cameraSize.y * 0.5f);
+	ImGui_SetNextFileDialogBounds(dialogPosition, dialogSize);
+
+	if (ImGuiFileDialog::Instance()->Display(SAVE_SCHEMATIC_DIALOG_KEY))
+	{
+		if (ImGuiFileDialog::Instance()->IsOk())
+		{
+			std::string filePath = ImGuiFileDialog::Instance()->GetFilePathName();
+
+			SchematicManager* schematicManager = m_owner->m_editorSystem->m_schematicManager;
+			if (!schematicManager)
+			{
+				g_engine->m_console->AddLine("ERROR: SchematicManager is not initialized", DevConsole::COLOR_ERROR);
+			}
+			else
+			{
+				schematicManager->ExportSchematic(filePath);
+			}
+		}
+		ImGuiFileDialog::Instance()->Close();
+		m_isWindowPopupDialogEnabled = false;
+	}
 }
 
 //-------------------------------------------------------------------------
@@ -580,16 +644,16 @@ void ImGUISystem::Update_ImGUI_Docker_SecondaryViewport()
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_WorldEditShortcuts()
 {
-	if (!CanUseWorldEditShortcuts())	return;
+	if (!CanUseWorldEditShortcuts())				return;
 
 	SelectionManager* selectionManager = m_owner->m_editorSystem->m_selectionManager;
-	if (!selectionManager)			return;
+	if (!selectionManager)							return;
 
 	ClipboardManager* clipboardManager = m_owner->m_editorSystem->m_clipboardManager;
-	if (!clipboardManager)			return;
+	if (!clipboardManager)							return;
 
 	Player* player = m_owner->m_player;
-	if (!player)					return;
+	if (!player)										return;
 
 	// Escape Input Check
 	if (g_engine->m_input->IsKeyDown(KEYCODE_LALT))	return;
@@ -1011,10 +1075,14 @@ void ImGUISystem::Update_ImGUI_File()
 	{
 		if (ImGui::MenuItem("Import Schematic"))
 		{
-			ImGuiFileDialog::Instance()->OpenDialog("ImportSchematicDialogKey", "Choose Schematic", ".xml");
+			ImGuiFileDialog::Instance()->OpenDialog(IMPORT_SCHEMATIC_DIALOG_KEY, "Choose Schematic", SCHEMATIC_TAG_FILE_EXTENSION);
+			m_isWindowPopupDialogEnabled = true;
 		}
-		ImGui::MenuItem("Save Clipboard");
-		ImGui::MenuItem("Save Clipboard As");
+		if (ImGui::MenuItem("Save Clipboard"))
+		{
+			ImGuiFileDialog::Instance()->OpenDialog(SAVE_SCHEMATIC_DIALOG_KEY, "Save Schematic", SCHEMATIC_TAG_FILE_EXTENSION);
+			m_isWindowPopupDialogEnabled = true;
+		}
 
 		ImGui::Separator();
 

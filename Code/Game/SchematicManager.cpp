@@ -359,8 +359,6 @@ void SchematicManager::AddToClipboard()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SchematicManager::LoadSchematic(std::string filePath)
 {
-	std::string filePathWithExtension = filePath + SCHEMATIC_TAG_FILE_EXTENSION;
-
 	/// Framework Validation Check
 	if (!m_owner)
 	{
@@ -375,17 +373,16 @@ void SchematicManager::LoadSchematic(std::string filePath)
 	}
 
 	/// Validate successful read
-	if (!FileUtils::FileExists(filePathWithExtension))
+	if (!FileUtils::FileExists(filePath))
 	{
-		g_engine->m_console->AddLine("ERROR: " + filePathWithExtension + " does not exist", DevConsole::COLOR_ERROR);
-		g_engine->m_console->AddLine("You can specify the filename without the .xml extension", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("ERROR: " + filePath + " does not exist", DevConsole::COLOR_ERROR);
 		return;
 	}
 	std::string fileContentText;
-	int numBytesRead = FileUtils::FileReadToString(fileContentText, filePathWithExtension);
+	int numBytesRead = FileUtils::FileReadToString(fileContentText, filePath);
 	if (numBytesRead <= 0)
 	{
-		g_engine->m_console->AddLine("ERROR: Cannot read schematic " + filePathWithExtension, DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("ERROR: Cannot read schematic " + filePath, DevConsole::COLOR_ERROR);
 		return;
 	}
 
@@ -393,7 +390,7 @@ void SchematicManager::LoadSchematic(std::string filePath)
 	XmlDocument doc;
 	if (doc.Parse(fileContentText.c_str()) != tinyxml2::XML_SUCCESS)
 	{
-		g_engine->m_console->AddLine("ERROR: Invalid schematic XML file: " + filePathWithExtension, DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("ERROR: Invalid schematic XML file: " + filePath, DevConsole::COLOR_ERROR);
 		return;
 	}
 	XmlElement const* root = doc.RootElement();
@@ -607,7 +604,7 @@ void SchematicManager::LoadSchematic(std::string filePath)
 				metadata.m_axis = BLOCK_AXIS_Z;
 			}
 
-			BlockFaceRotation* rotations[6] = { &metadata.m_localNorthRotation, &metadata.m_localSouthRotation, &metadata.m_localWestRotation, &metadata.m_localEastRotation, &metadata.m_localTopRotation, &metadata.m_localBottomRotation };
+			BlockFaceRotation rotations[6] = { metadata.m_localNorthRotation, metadata.m_localSouthRotation, metadata.m_localWestRotation, metadata.m_localEastRotation, metadata.m_localTopRotation, metadata.m_localBottomRotation };
 			for (int face = 0; face < 6; face++)
 			{
 				int rotation = ParseXmlAttribute(*element, rotationNames[face], (int)BLOCK_ROTATION_0);
@@ -616,7 +613,7 @@ void SchematicManager::LoadSchematic(std::string filePath)
 					g_engine->m_console->AddLine("ERROR: Face rotation must be an enum value from 1 to 4", DevConsole::COLOR_ERROR);
 					return;
 				}
-				*rotations[face] = (BlockFaceRotation)rotation;
+				rotations[face] = (BlockFaceRotation)rotation;
 			}
 		}
 		std::string blockStateError = GetBlockStateError(state);
@@ -638,7 +635,7 @@ void SchematicManager::LoadSchematic(std::string filePath)
 	m_biomes.swap(loadedBiomes);
 	m_dimensions = dimensions;
 	m_playerOffset = playerOffset;
-	m_fileName = std::filesystem::path(filePath).filename().string() + SCHEMATIC_TAG_FILE_EXTENSION;
+	m_fileName = std::filesystem::path(filePath).filename().string();
 	AddToClipboard();
 	
 	g_engine->m_console->AddLine("Schematic " + m_fileName + " loaded. Paste the schematic with command: paste", DevConsole::COLOR_INFO_MINOR);
@@ -714,15 +711,15 @@ std::string SchematicManager::GetFilePath(std::string const& fileName) const
 		return "";
 	}
 
-	std::string const invalidCharacters = "/\\:*?\"<>|";
-	for (unsigned char character : fileName)
-	{
-		if (character < 32 || invalidCharacters.find(character) != std::string::npos)
-		{
-			g_engine->m_console->AddLine("ERROR: Schematic filename contains invalid characters", DevConsole::COLOR_ERROR);
-			return "";
-		}
-	}
+	// std::string const invalidCharacters = "/\\:*?\"<>|";
+	// for (unsigned char character : fileName)
+	// {
+	// 	if (character < 32 || invalidCharacters.find(character) != std::string::npos)
+	// 	{
+	// 		g_engine->m_console->AddLine("ERROR: Schematic filename contains invalid characters", DevConsole::COLOR_ERROR);
+	// 		return "";
+	// 	}
+	// }
 
 	if (fileName.back() == '.' || fileName.back() == ' ')
 	{
@@ -738,7 +735,7 @@ std::string SchematicManager::GetFilePath(std::string const& fileName) const
 
 	if (path.extension() != SCHEMATIC_TAG_FILE_EXTENSION)
 	{
-		g_engine->m_console->AddLine("ERROR: Schematic files must use " + SCHEMATIC_TAG_FILE_EXTENSION, DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("ERROR: Schematic files must use .xml", DevConsole::COLOR_ERROR);
 		return "";
 	}
 

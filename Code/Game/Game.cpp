@@ -322,7 +322,9 @@ void Game::UpdateGameStateFromKeyboard()
 	}
 	else if (m_gameState == GAME)
 	{
-		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC) && !m_isImGUIShown && !m_player->m_inventorySystem->IsOpen())
+		bool isInventoryOpen = m_player->m_inventorySystem->IsOpen();
+		bool isWindowPopupDialogOpen = m_imGuiSystem->m_isWindowPopupDialogEnabled;
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC) && !m_isImGUIShown && !isInventoryOpen && !isWindowPopupDialogOpen)
 		{
 			m_gameState = PAUSED_GAME;
 			g_engine->m_input->HandleKeyReleased(KEYCODE_ESC);
@@ -934,4 +936,14 @@ void Game::SetImGUIShown(bool isImGUIShown)
 BitmapFont* Game::GetBitmapFont() const
 {
 	return m_bitmapFont;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool Game::CanPauseGameByEscape() const
+{
+	if (m_isImGUIShown)										return false;
+	if (m_player->m_inventorySystem->IsOpen())				return false;
+	if (m_imGuiSystem->m_isWindowPopupDialogEnabled)		return false;
+
+	return true;
 }

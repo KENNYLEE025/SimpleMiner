@@ -109,6 +109,8 @@ public:
 
 	BitmapFont*				GetBitmapFont() const;
 
+	bool					CanPauseGameByEscape() const;
+
 public:
 	GameStates				m_gameState											= ATTRACT;
 	Player*					m_player											= nullptr;

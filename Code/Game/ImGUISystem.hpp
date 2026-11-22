@@ -27,7 +27,10 @@ constexpr const char* IM_GUI_HEADER_FONT_TTF = "Data/Fonts/Roboto 400.ttf";
 constexpr const char* IM_GUI_BOLD_FONT_TTF = "Data/Fonts/Roboto 400.ttf";
 constexpr float FONT_SIZE = 40.f;
 
-std::string const IMPORT_DIALOG_KEY = "ImportSchematicDialogKey";
+std::string const		IMPORT_SCHEMATIC_DIALOG_KEY = "ImportSchematicDialogKey";
+std::string const		SAVE_SCHEMATIC_DIALOG_KEY = "SaveSchematicDialogKey";
+constexpr const char*	SCHEMATIC_TAG_FILE_EXTENSION = ".xml";
+
 
 //TODO: Make ImGUI resizable ----------------------------------------------
 struct ImGuiLayoutContext
@@ -211,6 +214,7 @@ public:
 public:
 	bool					m_isWorldGenerationSettingsEnabled	= false;
 	bool					m_isSetTintWindowEnabled			= false;
+	bool					m_isWindowPopupDialogEnabled		= false;
 
 public:
 	// Ruleset Variables
