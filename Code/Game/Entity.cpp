@@ -30,12 +30,12 @@ void Entity::Update(float deltaSeconds)
 		if (m_physicsMode == WALKING)
 		{
 			Update_Walking(ENTITY_PHYSICS_TIMESTEP_SECONDS);
-			m_interpolateAlongCollisionAxes = ShouldInterpolateAlongCollisionAxes();
 		}
 		else
 		{
 			Update_Flying(ENTITY_PHYSICS_TIMESTEP_SECONDS);
 		}
+		m_interpolateAlongCollisionAxes = m_physicsMode != NOCLIP && ShouldInterpolateAlongCollisionAxes();
 		m_physicsAccumulator -= ENTITY_PHYSICS_TIMESTEP_SECONDS;
 	}
 }
@@ -214,8 +214,6 @@ Vec3 Entity::GetEyePosition() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 Vec3 Entity::GetInterpolatedPosition() const
 {
-	if (m_physicsMode != WALKING) return m_position;
-
 	float fraction = GetClamped(m_physicsAccumulator / ENTITY_PHYSICS_TIMESTEP_SECONDS, 0.f, 1.f);
 	Vec3 displacement = m_position - m_previousPhysicsPosition;
 	if (!m_interpolateAlongCollisionAxes)
@@ -586,4 +584,11 @@ void Entity::CheckCollisionWithBlocksAndEntities(AxisPass currentAxis, AABB3 con
 AABB3 Entity::GetEntityPositionBounds() const
 {
 	return AABB3(m_position + m_hitbox.m_mins, m_position + m_hitbox.m_maxs);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+AABB3 Entity::GetInterpolatedBounds() const
+{
+	Vec3 position = GetInterpolatedPosition();
+	return AABB3(position + m_hitbox.m_mins, position + m_hitbox.m_maxs);
 }

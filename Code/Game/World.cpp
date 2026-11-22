@@ -351,6 +351,7 @@ BlockInfo World::GetBlockAtLocalCoords(IntVec3 const& globalCoords) const
 	BlockInfo blockInfo;
 	BlockIterator blockIterator = GetBlockIteratorAtGlobalCoords(globalCoords);
 	Block* block = blockIterator.GetBlock();
+	if (!block)		return blockInfo;
 
 	BlockDefinition* blockDefinition = BlockDefinition::GetByID(block->m_blockID);
 	if (!blockDefinition) return blockInfo;
@@ -402,7 +403,6 @@ void World::DeactivateChunk(Chunk* chunk)
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::DeactivateAllChunks()
-//--------------------------------------------------------------------------------------------------------------------------------------------------
 {
 	while (!m_activeChunks.empty())
 	{

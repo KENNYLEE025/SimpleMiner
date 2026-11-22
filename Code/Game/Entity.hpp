@@ -99,6 +99,7 @@ public:
 		float& out_allowedMovement, bool& out_didCollide, float& out_contactFace);
 
 	AABB3 GetEntityPositionBounds() const;
+	AABB3 GetInterpolatedBounds() const;
 
 
 public:
@@ -130,12 +131,14 @@ protected:
 	bool			m_wantsToJump = false;
 	bool			m_isMidair = false;
 	float			m_jumpBoostModifier = 1.f;
+
+	bool			m_interpolateAlongCollisionAxes = false;
+	PhysicsMode		m_physicsMode = FLYING;
+
 private:
 	bool ShouldInterpolateAlongCollisionAxes() const;
 	float GetEasedAxisDisplacement(float displacement, float axisDistance, float distance) const;
 	bool ClipSweepInterval(float boxMin, float boxMax, float blockMin, float displacement, float& enter, float& exit) const;
 	bool HasSneakSupport(Vec3 const& displacement) const;
 	void LimitSneakDisplacement(Vec3& displacement) const;
-	bool m_interpolateAlongCollisionAxes = false;
-	PhysicsMode		m_physicsMode = FLYING;
 };

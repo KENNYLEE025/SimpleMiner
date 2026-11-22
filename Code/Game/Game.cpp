@@ -601,13 +601,24 @@ void Game::Render_InGameState_ScreenCameraUI() const
 {
 	if (!m_player) return;
 	g_engine->m_renderer->BeginCamera(*m_screenCamera);
+
+	float fontSize = 10.f;
 	std::vector<Vertex> cameraModeVerts;
 	std::string cameraText = std::string("[C] Camera: ") + m_player->GetGameCameraModeName();
 	Vec2 cameraTextPosition = Vec2(m_screenCamera->GetOrthoTopRight().x * 0.5f, m_screenCamera->GetOrthoTopRight().y - 40.f);
-	m_bitmapFont->AddVertsForText2D(cameraModeVerts, cameraText, cameraTextPosition, 10.f);
+	m_bitmapFont->AddVertsForText2D(cameraModeVerts, cameraText, cameraTextPosition, fontSize);
+
 	g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
 	g_engine->m_renderer->DrawVertexArray((int)cameraModeVerts.size(), cameraModeVerts.data());
+
+	std::vector<Vertex> physicsModeVerts;
+	std::string physicsText = std::string("[V] Physics: ") + m_player->GetPhysicsModeName();
+	Vec2 physicsTextPosition = Vec2(m_screenCamera->GetOrthoTopRight().x * 0.75f, m_screenCamera->GetOrthoTopRight().y - 40.f);
+	m_bitmapFont->AddVertsForText2D(physicsModeVerts, physicsText, physicsTextPosition, fontSize);
+	g_engine->m_renderer->DrawVertexArray((int)physicsModeVerts.size(), physicsModeVerts.data());
+
 	g_engine->m_renderer->BindTexture(nullptr);
+	
 	if (m_player->m_inventorySystem)
 	{
 		m_player->m_inventorySystem->Render();

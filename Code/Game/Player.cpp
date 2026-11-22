@@ -1076,6 +1076,18 @@ bool Player::IsSolidAtPosition(Vec3 const& position) const
 }
 
 //-------------------------------------------------------------------------
+char const* Player::GetPhysicsModeName() const
+{
+	switch (m_physicsMode)
+	{
+		case FLYING:		return "FLYING";
+		case NOCLIP:		return "NOCLIP";
+		case WALKING:		return "WALKING";
+		default:			return "UNKNOWN";
+	}
+}
+
+//-------------------------------------------------------------------------
 void Player::CancelBrushPainting()
 {
 	if (!m_game)					return;
@@ -1306,7 +1318,7 @@ void Player::Render_BrushPreview() const
 //-------------------------------------------------------------------------
 void Player::Render_DebugHitbox() const
 {
-	AABB3 playerBox = GetEntityPositionBounds();
+	AABB3 playerBox = GetInterpolatedBounds();
 
 	std::vector<Vertex> hitboxVerts;
 	AddVertsForAABB3D(hitboxVerts, playerBox, Rgba8::CYAN);

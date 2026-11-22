@@ -86,6 +86,9 @@ public:
 	// Collision Helper Functions
 	bool IsSolidAtPosition(Vec3 const& position) const override;
 
+	// Physics Helper Functions
+	char const* GetPhysicsModeName() const;
+
 	// On Command Functions
 	void OnCommand_settint(EventArgs& args);
 	void OnCommand_setfov(EventArgs& args);
