@@ -144,6 +144,7 @@ void SchematicManager::ExportSchematic(std::string const& fileName)
 
 	XmlDocument doc;
 	doc.InsertEndChild(doc.NewDeclaration());
+
 	XmlElement* root = doc.NewElement(SCHEMATIC_TAG_NAME.c_str());
 	root->SetAttribute("name", std::filesystem::path(filePath).stem().string().c_str());
 	root->SetAttribute("version", 1);
@@ -176,10 +177,17 @@ void SchematicManager::ExportSchematic(std::string const& fileName)
 				XmlElement* element = doc.NewElement("Metadata");
 				element->SetAttribute("tintOverride", metadata.m_hasTintOverride);
 				element->SetAttribute("tint", Stringf("%i,%i,%i,%i", metadata.m_tint.r, metadata.m_tint.g, metadata.m_tint.b, metadata.m_tint.a).c_str());
+				
 				char const* axis = metadata.m_axis == BLOCK_AXIS_X ? "x" : (metadata.m_axis == BLOCK_AXIS_Y ? "y" : "z");
 				element->SetAttribute("axis", axis);
+				
 				BlockFaceRotation rotations[6] = { metadata.m_localNorthRotation, metadata.m_localSouthRotation, metadata.m_localWestRotation, metadata.m_localEastRotation, metadata.m_localTopRotation, metadata.m_localBottomRotation };
-				for (int face = 0; face < 6; face++) element->SetAttribute(rotationNames[face], (int)rotations[face]);
+				for (int face = 0; face < 6; face++)
+				{
+					const char* rotationName = rotationNames[face];
+					int rotationValue = (int)rotations[face];
+					element->SetAttribute(rotationName, rotationValue);
+				}
 				block->InsertEndChild(element);
 			}
 		}
@@ -196,6 +204,7 @@ void SchematicManager::ExportSchematic(std::string const& fileName)
 
 		XmlElement* biomeRoot = doc.NewElement("Biomes");
 		root->InsertEndChild(biomeRoot);
+
 		for (int y = 0; y < dimensions.y; y++)
 		{
 			for (int x = 0; x < dimensions.x; x++)
@@ -230,13 +239,13 @@ void SchematicManager::ExportSchematic(std::string const& fileName)
 		g_engine->m_console->AddLine("ERROR: Cannot inspect temporary schematic path: " + error.message(), DevConsole::COLOR_ERROR);
 		return;
 	}
-	bool backupExists = std::filesystem::exists(backupPath, error);
+	bool doesBackupExist = std::filesystem::exists(backupPath, error);
 	if (error)
 	{
 		g_engine->m_console->AddLine("ERROR: Cannot inspect backup schematic path: " + error.message(), DevConsole::COLOR_ERROR);
 		return;
 	}
-	if (temporaryExists || backupExists)
+	if (temporaryExists || doesBackupExist)
 	{
 		g_engine->m_console->AddLine("ERROR: A .tmp or .bak file already exists; inspect it before saving again", DevConsole::COLOR_ERROR);
 		return;
@@ -244,6 +253,7 @@ void SchematicManager::ExportSchematic(std::string const& fileName)
 
 	tinyxml2::XMLPrinter printer;
 	doc.Print(&printer);
+
 	std::vector<uint8_t> fileBuffer(printer.CStr(), printer.CStr() + printer.CStrSize() - 1);
 	int bytesWritten = FileUtils::FileWriteFromBuffer(fileBuffer, temporaryPath);
 	if (bytesWritten <= 0 || (size_t)bytesWritten != fileBuffer.size())
@@ -651,6 +661,7 @@ void SchematicManager::OnCommand_schematic(EventArgs& args)
 	else if (modeArgs == "save")
 	{
 		std::string fileNameArgs = args.GetValue("name", "");
+		ExportSchematic(fileNameArgs);
 	}
 	else
 	{

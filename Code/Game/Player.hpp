@@ -5,7 +5,7 @@
 #include "Game/BlockRaycastResult.hpp"
 #include "Game/InventorySystem.hpp"
 #include "Engine/Core/EventSystem.hpp"
-#include "Engine/Renderer/Camera.hpp"
+#include "Game/GameCamera.hpp"
 
 //-------------------------------------------------------------------------
 constexpr float MOVE_SPEED = 4.f;
@@ -35,16 +35,6 @@ enum PlayerMode
 };
 
 //-------------------------------------------------------------------------
-enum SpectatorMode
-{
-	FIRST_PERSON,
-	THIRD_PERSON,		// Over the shoulder
-	FREECAM_XYZ,
-	FREECAM_XY,
-	INDEPENDENT
-};
-
-//-------------------------------------------------------------------------
 class Player : public Entity
 {
 public:
@@ -62,6 +52,7 @@ public:
 
 	// Update + Helper Functions
 	void Update(float deltaSeconds) override;
+	void UpdateWithoutInput(float deltaSeconds);
 	void Update_BrushState(float deltaSeconds);
 
 	void Update_PlayerMovement_ImGUI(float deltaSeconds);
@@ -85,6 +76,8 @@ public:
 	// Camera Helper Functions
 	Camera& GetCamera();
 	Camera const& GetCamera() const;
+	GameCameraMode GetGameCameraMode() const;
+	char const* GetGameCameraModeName() const;
 
 	// Player Position Helper Functions
 	Vec3 GetForward() const;
@@ -114,15 +107,15 @@ public:
 	static bool Command_physicsmode(EventArgs& args);
 
 private:
-	void ApplyPlayerCameraMovementViaInput(float deltaSeconds);
+	void Update_PlayerMovementInput();
+	void Update_SpectatorCameraInput(float deltaSeconds);
+	void ClearPlayerMovementInput();
 
 	// Movement Updates
-	void Update_GameplayMovement(float deltaSeconds);
+	void Update_GameplayMovement(float deltaSeconds, bool allowInput);
 	void Update_GameplayCamera();
-	void Update_SpectatorMode();
-	void Update_PlayerCameraMovementInputXY(float deltaSeconds);
-	void Update_PlayerCameraMovementInputXYZ(float deltaSeconds);
 	void Update_PlayerRotation();
+	void Update_OrientationFromMouse(EulerAngles& orientation);
 
 	// Gameplay Updates
 	void Update_Gameplay();
@@ -155,8 +148,6 @@ public:
 
 	Rgba8						m_playerPlacementTint = Rgba8::WHITE;
 
-	// Camera						m_camera;
-	SpectatorMode				m_spectatorMode = FREECAM_XYZ;
 
 	float						m_lookAtBlockRange = NORMAL_BLOCK_RANGE;
 
@@ -170,7 +161,7 @@ public:
 	PlayerMode					m_playerMode = NORMAL_MODE;
 	bool						m_isNightVisionEnabled = false;
 
-	Camera						m_camera;
+	GameCamera					m_camera;
 
 private:
 	bool						m_isPaintingBrush = false;

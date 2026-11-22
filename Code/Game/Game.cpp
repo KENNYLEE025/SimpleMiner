@@ -183,6 +183,10 @@ void Game::Update_InGameState(float deltaSeconds)
 	{
 		m_player->Update(deltaSeconds);
 	}
+	else
+	{
+		m_player->UpdateWithoutInput(deltaSeconds);
+	}
 
 	// Normal Game Update
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_F8))
@@ -372,6 +376,7 @@ void Game::Render_GameInfoUI() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::Render_GameInfoUI_ViewportWorld() const
 {
+
 	// Player Info -- Top Left
 	std::vector<Vertex> playerPositionVerts;
 	std::vector<Vertex> playerOrientationVerts;
@@ -432,23 +437,6 @@ void Game::Render_GameInfoUI_ViewportWorld() const
 	g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
 	g_engine->m_renderer->DrawVertexArray((int)availableBlocksVerts.size(), availableBlocksVerts.data());
 
-	// Spectator verts
-	std::vector<Vertex> spectatorVerts;
-	std::string cameraText = "[C] = Camera: ";
-	std::string playerSelectedSpectatorText;
-	Vec2 cameraSpectatorTextPosition = Vec2(m_screenCamera->GetOrthoTopRight().x * 0.5f, m_screenCamera->GetOrthoTopRight().y - 40.f);
-
-	if (m_player->m_spectatorMode == FREECAM_XY)
-	{
-		playerSelectedSpectatorText = "SpectatorXY";
-	}
-	else
-	{
-		playerSelectedSpectatorText = "Spectator";
-	}
-	m_bitmapFont->AddVertsForText2D(spectatorVerts, cameraText + playerSelectedSpectatorText, cameraSpectatorTextPosition, textHeight);
-	g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
-	g_engine->m_renderer->DrawVertexArray((int)spectatorVerts.size(), spectatorVerts.data());
 
 	g_engine->m_renderer->BindTexture(nullptr);
 }
@@ -611,13 +599,20 @@ void Game::Render_GameStateUI() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::Render_InGameState_ScreenCameraUI() const
 {
-	// Reset camera (TODO: Refactor this part to be in a more relevant place for inventory system rendering
-	if (!m_player)	return;
-	if (!m_player->m_inventorySystem)	return;
+	if (!m_player) return;
 	g_engine->m_renderer->BeginCamera(*m_screenCamera);
-	m_player->m_inventorySystem->Render();
+	std::vector<Vertex> cameraModeVerts;
+	std::string cameraText = std::string("[C] Camera: ") + m_player->GetGameCameraModeName();
+	Vec2 cameraTextPosition = Vec2(m_screenCamera->GetOrthoTopRight().x * 0.5f, m_screenCamera->GetOrthoTopRight().y - 40.f);
+	m_bitmapFont->AddVertsForText2D(cameraModeVerts, cameraText, cameraTextPosition, 10.f);
+	g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
+	g_engine->m_renderer->DrawVertexArray((int)cameraModeVerts.size(), cameraModeVerts.data());
+	g_engine->m_renderer->BindTexture(nullptr);
+	if (m_player->m_inventorySystem)
+	{
+		m_player->m_inventorySystem->Render();
+	}
 	g_engine->m_renderer->EndCamera(*m_screenCamera);
-
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

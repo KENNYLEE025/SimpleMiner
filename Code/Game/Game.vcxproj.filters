@@ -156,6 +156,9 @@
     <ClCompile Include="SchematicManager.cpp">
       <Filter>EditorSystem\Systems</Filter>
     </ClCompile>
+    <ClCompile Include="GameCamera.cpp">
+      <Filter>Gameplay\EntitySystem</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="App.hpp">
@@ -259,6 +262,9 @@
     </ClInclude>
     <ClInclude Include="SchematicManager.hpp">
       <Filter>EditorSystem\Systems</Filter>
+    </ClInclude>
+    <ClInclude Include="GameCamera.hpp">
+      <Filter>Gameplay\EntitySystem</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

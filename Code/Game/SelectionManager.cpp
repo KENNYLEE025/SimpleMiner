@@ -1853,20 +1853,21 @@ void SelectionManager::ApplySelectionRotation(BlockRotationOperation operation, 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::ApplyBlockRotation(IntVec3 const& coords, BlockRotationOperation operation, int axisIndex, int faceIndex, int degrees)
 {
-	if (!m_owner)								return;
+	if (!m_owner)																				return;
+
 	Game* game = m_owner->m_game;
-	if (!game)						return;
+	if (!game)																					return;
 
 	World* world = game->m_world;
-	if (!world)									return;
+	if (!world)																					return;
 
 	if (operation != BlockRotationOperation::AXIS && operation != BlockRotationOperation::FACE) return;
 	if (operation == BlockRotationOperation::AXIS && (axisIndex < 0 || axisIndex > 2))			return;
 	if (operation == BlockRotationOperation::FACE && (faceIndex < 0 || faceIndex > 5))			return;
-	if (operation == BlockRotationOperation::FACE && degrees % 90 != 0)						return;
+	if (operation == BlockRotationOperation::FACE && degrees % 90 != 0)							return;
 
 	HistoryManager* historyManager = m_owner->m_historyManager;
-	if (!historyManager)						return;
+	if (!historyManager)																		return;
 
 	BlockHistoryChange blockHistoryChange;
 	blockHistoryChange.m_globalCoords = coords;
@@ -2038,6 +2039,18 @@ bool SelectionManager::Command_rotateaxis(EventArgs& args)
 		return true;
 	}
 
+	if (!g_selectionManager->m_owner)
+	{
+		g_engine->m_console->AddLine("ERROR: Editor System not found", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (!g_selectionManager->m_owner->m_game)
+	{
+		g_engine->m_console->AddLine("ERROR: Game not found", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
 	g_selectionManager->OnCommand_rotateaxis(args);
 	return true;
 }
@@ -2048,6 +2061,18 @@ bool SelectionManager::Command_rotateface(EventArgs& args)
 	if (!g_selectionManager)
 	{
 		g_engine->m_console->AddLine("ERROR: SelectionManager is not initialized", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (!g_selectionManager->m_owner)
+	{
+		g_engine->m_console->AddLine("ERROR: Editor System not found", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (!g_selectionManager->m_owner->m_game)
+	{
+		g_engine->m_console->AddLine("ERROR: Game not found", DevConsole::COLOR_ERROR);
 		return true;
 	}
 
@@ -2150,6 +2175,7 @@ void SelectionManager::OnCommand_move(IntVec3 const& moveOffsetCoords)
 		g_engine->m_console->AddLine("ERROR: There is no selection to move", DevConsole::COLOR_ERROR);
 		return;
 	}
+
 	if (moveOffsetCoords.x == 0 && moveOffsetCoords.y == 0 && moveOffsetCoords.z == 0) return;
 
 	IntVec3 dimensions = blockSelection->m_dimensions;

@@ -103,13 +103,14 @@ void SelectionEditor::Update(float deltaSeconds)
 
 	if (m_owner->m_game->m_mainViewportSpace == VIEWPORT_LOCAL)
 	{
-		if (player->m_spectatorMode == FREECAM_XYZ)
-		{
-			Update_CameraMovementInputXYZ(deltaSeconds);
-		}
-		else if (player->m_spectatorMode == FREECAM_XY)
+		// The local camera stays movable in every player camera mode.
+		if (player->GetGameCameraMode() == SPECTATOR_XY)
 		{
 			Update_CameraMovementInputXY(deltaSeconds);
+		}
+		else
+		{
+			Update_CameraMovementInputXYZ(deltaSeconds);
 		}
 
 		Update_CameraRotation();

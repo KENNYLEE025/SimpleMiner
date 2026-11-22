@@ -98,6 +98,7 @@ void Player::Update(float deltaSeconds)
 	if (g_engine->m_console->IsOpen())
 	{
 		CancelBrushPainting();
+		Update_GameplayMovement(deltaSeconds, false);
 		return;
 	}
 
@@ -105,18 +106,26 @@ void Player::Update(float deltaSeconds)
 	if (m_inventorySystem->IsOpen())
 	{
 		CancelBrushPainting();
+		Update_GameplayMovement(deltaSeconds, false);
 		return;
 	}
 
 	if (!m_game->m_isImGUIShown)
 	{
-		Update_GameplayMovement(deltaSeconds);
+		Update_GameplayMovement(deltaSeconds, true);
 		Update_Gameplay();
 	}
 	else
 	{
 		Update_PlayerMovement_ImGUI(deltaSeconds);
 	}
+}
+
+//-------------------------------------------------------------------------
+void Player::UpdateWithoutInput(float deltaSeconds)
+{
+	CancelBrushPainting();
+	Update_GameplayMovement(deltaSeconds, false);
 }
 
 //-------------------------------------------------------------------------
@@ -152,19 +161,16 @@ void Player::Update_BrushState(float deltaSeconds)
 //-------------------------------------------------------------------------
 void Player::Update_PlayerMovement_ImGUI(float deltaSeconds)
 {
+	bool hasCameraInput = g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON);
+	g_engine->m_input->SetCursorMode(hasCameraInput ? CursorMode::FPS : CursorMode::POINTER);
+	Update_GameplayMovement(deltaSeconds, hasCameraInput);
+	
+	if (hasCameraInput)				return;
 	if (!m_game)					return;
 	if (!m_game->m_editorSystem)	return;
-	ImGUISystem* imGUISystem = m_game->m_editorSystem->m_imGuiSystem;
-	if (!imGUISystem)				return;
 
-	if (g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON))
-	{
-		//TODO: Get logic for storing physics mode when RMB is held so that when it is released, we restore it back
-		g_engine->m_input->SetCursorMode(CursorMode::FPS);
-		Update_GameplayMovement(deltaSeconds);
-		return;
-	}
-	g_engine->m_input->SetCursorMode(CursorMode::POINTER);
+	ImGUISystem* imGUISystem = m_game->m_editorSystem->m_imGuiSystem;
+	if (!imGUISystem) return;
 	if (m_playerMode == BRUSH_MODE)
 	{
 		if (imGUISystem->CanUseWorldBrushViewport())
@@ -176,43 +182,37 @@ void Player::Update_PlayerMovement_ImGUI(float deltaSeconds)
 
 	if (m_playerMode != BRUSH_MODE && g_engine->m_input->IsKeyDown(KEYCODE_LEFT_MOUSE_BUTTON))
 	{
-		Update_PlayerRotation();
+		if (m_camera.IsSpectatorMode())
+		{
+			Update_OrientationFromMouse(m_camera.GetDetachedOrientation());
+		}
+		else
+		{
+			Update_PlayerRotation();
+		}
 		Update_GameplayCamera();
 	}
 
 	int direction = g_engine->m_input->GetMouseWheelDelta();
 	if (direction == 0)		return;
 
-	float const MOVE_STEP = 2.f;
-
-	float moveForward = 0.f;
-	float moveRight = 0.f;
-	float moveUpWorld = 0.f;
-
-	if (direction > 0)
+	float moveStep = direction > 0 ? 2.f : -2.f;
+	if (m_camera.IsSpectatorMode())
 	{
-		moveForward += 1.f;
-	}
-	else
-	{
-		moveForward -= 1.f;
+		m_camera.MoveSpectator(moveStep, 0.f);
+		Update_GameplayCamera();
+		return;
 	}
 
-	Mat44 orientation = m_orientation.GetAsMatrix_IFwd_JLeft_KUp();
-	Vec3 forward = orientation.GetIBasis3D();
-	Vec3 left = orientation.GetJBasis3D();
-	Vec3 right = -left;
-
-	Vec3 velocity = (forward * moveForward + right * moveRight);
-	velocity += Vec3(0.f, 0.f, 1.f) * moveUpWorld;
+	Vec3 movement = m_orientation.GetAsMatrix_IFwd_JLeft_KUp().GetIBasis3D() * moveStep;
 	Vec3 previousPosition = m_position;
 	if (GetPhysicsMode() == NOCLIP)
 	{
-		m_position += velocity * MOVE_STEP;
+		m_position += movement;
 	}
 	else
 	{
-		MoveWithCollision(velocity * MOVE_STEP);
+		MoveWithCollision(movement);
 	}
 	if (m_position.x != previousPosition.x || m_position.y != previousPosition.y || m_position.z != previousPosition.z)
 	{
@@ -222,15 +222,28 @@ void Player::Update_PlayerMovement_ImGUI(float deltaSeconds)
 }
 
 //-------------------------------------------------------------------------
-void Player::Update_GameplayMovement(float deltaSeconds)
+void Player::Update_GameplayMovement(float deltaSeconds, bool allowInput)
 {
-	Debug_UpdatePhysicsModeByInput();
-	ApplyPlayerCameraMovementViaInput(deltaSeconds);
-	Update_SpectatorMode();
-	if (GetPhysicsMode() == WALKING || !m_game->m_isImGUIShown)
+	ClearPlayerMovementInput();
+	if (allowInput)
 	{
-		Entity::Update(deltaSeconds);
+		Debug_UpdatePhysicsModeByInput();
+		if (g_engine->m_input->WasKeyJustPressed('C'))
+		{
+			m_camera.CycleMode(m_orientation);
+		}
+		if (m_camera.IsSpectatorMode())
+		{
+			Update_SpectatorCameraInput(deltaSeconds);
+		}
+		else
+		{
+			Update_PlayerMovementInput();
+		}
 	}
+
+	Entity::Update(deltaSeconds);
+
 	float targetEyeHeight = GetPhysicsMode() == WALKING && m_isSneaking ? 1.57f : 1.65f;
 	float eyeStep = GetClamped(deltaSeconds, 0.f, 0.1f) * 0.8f;
 	m_eyeHeight += GetClamped(targetEyeHeight - m_eyeHeight, -eyeStep, eyeStep);
@@ -240,13 +253,19 @@ void Player::Update_GameplayMovement(float deltaSeconds)
 //-------------------------------------------------------------------------
 void Player::Update_GameplayCamera()
 {
-	Vec3 eyeOffset = GetEyePosition() - m_position;
-	m_camera.SetPositionAndOrientation(GetInterpolatedPosition() + eyeOffset, m_orientation);
+	Vec3 eyePosition = GetInterpolatedPosition() + (GetEyePosition() - m_position);
+	m_camera.UpdateView(eyePosition, m_orientation);
 }
 
 //-------------------------------------------------------------------------
 void Player::Update_Gameplay()
 {
+	if (m_camera.IsSpectatorMode())
+	{
+		m_blockRaycastResult = BlockRaycastResult();
+		CancelBrushPainting();
+		return;
+	}
 	Update_LookAtBlock();
 
 	if (m_playerMode == BRUSH_MODE)
@@ -271,7 +290,10 @@ void Player::Render() const
 	Render_LookAtBlock_Outline();
 	Render_BrushPreview();
 
-	// Render_DebugHitbox();
+	if (m_camera.GetMode() != FIRST_PERSON)
+	{
+		Render_DebugHitbox();
+	}
 }
 
 //-------------------------------------------------------------------------
@@ -301,7 +323,7 @@ void Player::Update_LookAtBlock()
 	if (!m_game)			return;
 	if (!m_game->m_world)	return;
 
-	Vec3 rayStart = m_camera.GetPosition();
+	Vec3 rayStart = GetInterpolatedPosition() + (GetEyePosition() - m_position);
 	Vec3 rayForward = GetForward();
 
 	m_blockRaycastResult = m_game->m_world->RaycastVsBlocks(rayStart, rayForward, m_lookAtBlockRange);
@@ -773,12 +795,15 @@ void Player::OnCommand_physicsmode(EventArgs& args)
 }
 
 //-------------------------------------------------------------------------
-void Player::Update_SpectatorMode()
+GameCameraMode Player::GetGameCameraMode() const
 {
-	if (g_engine->m_input->WasKeyJustPressed('C'))
-	{
-		m_spectatorMode = m_spectatorMode == FREECAM_XY ? FREECAM_XYZ : FREECAM_XY;
-	}
+	return m_camera.GetMode();
+}
+
+//-------------------------------------------------------------------------
+char const* Player::GetGameCameraModeName() const
+{
+	return m_camera.GetModeName();
 }
 
 //-------------------------------------------------------------------------
@@ -898,8 +923,19 @@ bool Player::Command_physicsmode(EventArgs& args)
 }
 
 //-------------------------------------------------------------------------
-void Player::ApplyPlayerCameraMovementViaInput(float deltaSeconds)
+void Player::ClearPlayerMovementInput()
 {
+	m_walkingInput = Vec3::ZERO;
+	m_movementVelocity = Vec3::ZERO;
+	m_wantsToJump = false;
+	m_isSprinting = false;
+	m_isSneaking = false;
+}
+
+//-------------------------------------------------------------------------
+void Player::Update_PlayerMovementInput()
+{
+	Update_PlayerRotation();
 	if (GetPhysicsMode() == WALKING)
 	{
 		float const INPUT_DAMPING = 0.98f;
@@ -921,7 +957,6 @@ void Player::ApplyPlayerCameraMovementViaInput(float deltaSeconds)
 			moveRight /= inputLength;
 		}
 
-		Update_PlayerRotation();
 		float yawDegrees = m_orientation.m_yawDegrees;
 
 		Vec3 forwardXY = Vec3(CosDegrees(yawDegrees), SinDegrees(yawDegrees), 0.f);
@@ -935,118 +970,46 @@ void Player::ApplyPlayerCameraMovementViaInput(float deltaSeconds)
 		m_wantsToJump = g_engine->m_input->IsKeyDown(KEYCODE_SPACE);
 		return;
 	}
-	if (m_spectatorMode == FREECAM_XYZ)
-	{
-		Update_PlayerCameraMovementInputXYZ(deltaSeconds);
-	}
-	else
-	{
-		Update_PlayerCameraMovementInputXY(deltaSeconds);
-	}
-
-	Update_PlayerRotation();
-}
-
-//-------------------------------------------------------------------------
-void Player::Update_PlayerCameraMovementInputXY(float deltaSeconds)
-{
-	float movementSpeed = IsSpeedActivated() ? SPEED_FACTOR : 1.f;
-
-	float moveForward = 0.f;
-	float moveRight = 0.f;
-	float moveUp = 0.f;
-
-	if (g_engine->m_input->IsKeyDown('W'))				moveForward += 1.f;
-	if (g_engine->m_input->IsKeyDown('S'))				moveForward -= 1.f;
-	if (g_engine->m_input->IsKeyDown('D'))				moveRight += 1.f;
-	if (g_engine->m_input->IsKeyDown('A'))				moveRight -= 1.f;
-	if (g_engine->m_input->IsKeyDown('Q'))				moveUp += 1.f;
-	if (g_engine->m_input->IsKeyDown('E'))				moveUp -= 1.f;
-
-	float yawDegrees = m_orientation.m_yawDegrees;
-	Vec3 forwardXY = Vec3(CosDegrees(yawDegrees), SinDegrees(yawDegrees), 0.f);
-	Vec3 leftXY = Vec3(-SinDegrees(yawDegrees), CosDegrees(yawDegrees), 0.f);
-	Vec3 rightXY = -leftXY;
-
-	Vec3 velocity = (forwardXY * moveForward + rightXY * moveRight) * movementSpeed;
-	velocity += Vec3(0.f, 0.f, 1.f) * moveUp * movementSpeed;
-
-	if (GetPhysicsMode() == NOCLIP)
-	{
-		m_position += velocity * deltaSeconds;
-	}
-	else
-	{
-		MoveWithCollision(velocity * deltaSeconds);
-	}
-}
-
-//-------------------------------------------------------------------------
-void Player::Update_PlayerCameraMovementInputXYZ(float deltaSeconds)
-{
-	float moveForward = 0.f;
-	float moveRight = 0.f;
-	float moveUpWorld = 0.f;
-
-	float movementSpeed = IsSpeedActivated() ? SPEED_FACTOR : 1.f;
-	if (g_engine->m_input->IsKeyDown('W'))
-	{
-		moveForward += 1.f;
-	}
-	if (g_engine->m_input->IsKeyDown('S'))
-	{
-		moveForward -= 1.f;
-	}
-	if (g_engine->m_input->IsKeyDown('D'))
-	{
-		moveRight += 1.f;
-	}
-	if (g_engine->m_input->IsKeyDown('A'))
-	{
-		moveRight -= 1.f;
-	}
-	if (g_engine->m_input->IsKeyDown('Q'))
-	{
-		moveUpWorld += 1.f;
-	}
-	if (g_engine->m_input->IsKeyDown('E'))
-	{
-		moveUpWorld -= 1.f;
-	}
-
 	Mat44 orientation = m_orientation.GetAsMatrix_IFwd_JLeft_KUp();
-	Vec3 forward = orientation.GetIBasis3D();
-	Vec3 left = orientation.GetJBasis3D();
-	Vec3 right = -left;
+	float forward = (float)g_engine->m_input->IsKeyDown('W') - (float)g_engine->m_input->IsKeyDown('S');
+	float right = (float)g_engine->m_input->IsKeyDown('D') - (float)g_engine->m_input->IsKeyDown('A');
+	float up = (float)g_engine->m_input->IsKeyDown('Q') - (float)g_engine->m_input->IsKeyDown('E');
+	float speed = IsSpeedActivated() ? SPEED_FACTOR : 1.f;
+	m_movementVelocity = (orientation.GetIBasis3D() * forward - orientation.GetJBasis3D() * right + Vec3(0.f, 0.f, up)) * speed;
+}
 
-	Vec3 velocity = (forward * moveForward + right * moveRight) * movementSpeed;
-	velocity += Vec3(0.f, 0.f, 1.f) * (moveUpWorld * movementSpeed);
-	if (GetPhysicsMode() == NOCLIP)
-	{
-		m_position += velocity * deltaSeconds;
-	}
-	else
-	{
-		MoveWithCollision(velocity * deltaSeconds);
-	}
+//-------------------------------------------------------------------------
+void Player::Update_SpectatorCameraInput(float deltaSeconds)
+{
+	Update_OrientationFromMouse(m_camera.GetDetachedOrientation());
+	float forward = (float)g_engine->m_input->IsKeyDown('W') - (float)g_engine->m_input->IsKeyDown('S');
+	float right = (float)g_engine->m_input->IsKeyDown('D') - (float)g_engine->m_input->IsKeyDown('A');
+	float speed = IsSpeedActivated() ? SPEED_FACTOR : 1.f;
+	m_camera.MoveSpectator(forward * speed * deltaSeconds, right * speed * deltaSeconds);
 }
 
 //-------------------------------------------------------------------------
 void Player::Update_PlayerRotation()
 {
+	Update_OrientationFromMouse(m_orientation);
+}
+
+//-------------------------------------------------------------------------
+void Player::Update_OrientationFromMouse(EulerAngles& orientation)
+{
 	Vec2 mouseDelta = g_engine->m_input->GetCursorClientDelta();
-	m_orientation.m_yawDegrees -= mouseDelta.x * MOUSE_DEGREES_PER_DELTA;
-	m_orientation.m_pitchDegrees += mouseDelta.y * MOUSE_DEGREES_PER_DELTA;
+	orientation.m_yawDegrees -= mouseDelta.x * MOUSE_DEGREES_PER_DELTA;
+	orientation.m_pitchDegrees += mouseDelta.y * MOUSE_DEGREES_PER_DELTA;
 
-	m_orientation.m_pitchDegrees = GetClamped(m_orientation.m_pitchDegrees, MIN_PITCH_DEGREES, MAX_PITCH_DEGREES);
+	orientation.m_pitchDegrees = GetClamped(orientation.m_pitchDegrees, MIN_PITCH_DEGREES, MAX_PITCH_DEGREES);
 
-	while (m_orientation.m_yawDegrees >= 360.f)
+	while (orientation.m_yawDegrees >= 360.f)
 	{
-		m_orientation.m_yawDegrees -= 360.f;
+		orientation.m_yawDegrees -= 360.f;
 	}
-	while (m_orientation.m_yawDegrees <= -360.f)
+	while (orientation.m_yawDegrees <= -360.f)
 	{
-		m_orientation.m_yawDegrees += 360.f;
+		orientation.m_yawDegrees += 360.f;
 	}
 }
 
@@ -1346,7 +1309,7 @@ void Player::Render_DebugHitbox() const
 	AABB3 playerBox = GetEntityPositionBounds();
 
 	std::vector<Vertex> hitboxVerts;
-	AddVertsForAABB3D(hitboxVerts, playerBox);
+	AddVertsForAABB3D(hitboxVerts, playerBox, Rgba8::CYAN);
 	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::WIREFRAME_CULL_NONE);
 	g_engine->m_renderer->BindTexture(nullptr);
 	g_engine->m_renderer->DrawVertexArray((int)hitboxVerts.size(), hitboxVerts.data());

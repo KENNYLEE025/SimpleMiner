@@ -95,6 +95,9 @@ This XML file does not appear to have any style information associated with it. 
 	<BlockDefinition id="80" name="SnowBlock" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="5, 7" bottomSpriteCoords="5, 7" sideSpriteCoords="5, 7" northSpriteCoords="5, 7" southSpriteCoords="5, 7" eastSpriteCoords="5, 7" westSpriteCoords="5, 7"/>
 	<BlockDefinition id="81" name="Cactus" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="8, 3" bottomSpriteCoords="9, 3" sideSpriteCoords="7, 3" northSpriteCoords="7, 3" southSpriteCoords="7, 3" eastSpriteCoords="7, 3" westSpriteCoords="7, 3"/>
 	<BlockDefinition id="86" name="Pumpkin" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="5, 9" bottomSpriteCoords="5, 9" sideSpriteCoords="4, 9" northSpriteCoords="4, 9" southSpriteCoords="4, 9" eastSpriteCoords="4, 9" westSpriteCoords="4, 9"/>
+	<BlockDefinition id="87" name="Netherrack" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="14, 11" bottomSpriteCoords="14, 11" sideSpriteCoords="14, 11" northSpriteCoords="14, 11" southSpriteCoords="14, 11" eastSpriteCoords="14, 11" westSpriteCoords="14, 11"/>
+	<BlockDefinition id="88" name="SoulSand" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="6, 7" bottomSpriteCoords="6, 7" sideSpriteCoords="6, 7" northSpriteCoords="6, 7" southSpriteCoords="6, 7" eastSpriteCoords="6, 7" westSpriteCoords="6, 7"/>
+
 	<BlockDefinition id="89" name="Glowstone" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="27, 14" bottomSpriteCoords="27, 14" sideSpriteCoords="27, 14" northSpriteCoords="27, 14" southSpriteCoords="27, 14" eastSpriteCoords="27, 14" westSpriteCoords="27, 14" indoorLighting="15"/>
 	<BlockDefinition id="95" name="StainedGlass" isVisible="true" isSolid="true" isOpaque="false">
 		<Variants>
@@ -241,6 +244,8 @@ This XML file does not appear to have any style information associated with it. 
 			<Variant variant="15" name="BlackGlazedTerracotta" topSpriteCoords="0, 18" bottomSpriteCoords="0, 18" sideSpriteCoords="0, 18" northSpriteCoords="0, 18" southSpriteCoords="0, 18" eastSpriteCoords="0, 18" westSpriteCoords="0, 18"/>
 		</Variants>
 	</BlockDefinition>
+
+	
 	<BlockDefinition id="251" name="Concrete" isVisible="true" isSolid="true" isOpaque="true">
 		<Variants>
 			<Variant variant="0" name="WhiteConcrete" topSpriteCoords="10, 5" bottomSpriteCoords="10, 5" sideSpriteCoords="10, 5" northSpriteCoords="10, 5" southSpriteCoords="10, 5" eastSpriteCoords="10, 5" westSpriteCoords="10, 5"/>
@@ -281,7 +286,26 @@ This XML file does not appear to have any style information associated with it. 
 			<Variant variant="15" name="BlackConcretePowder" topSpriteCoords="29, 19" bottomSpriteCoords="29, 19" sideSpriteCoords="29, 19" northSpriteCoords="29, 19" southSpriteCoords="29, 19" eastSpriteCoords="29, 19" westSpriteCoords="29, 19"/>
 		</Variants>
 	</BlockDefinition>
-	<BlockDefinition id="253" name="StrippedLog" isVisible="true" isSolid="true" isOpaque="true">
+	
+	<!-- These block IDs need to be in a different ID: -->
+	<BlockDefinition id="220" name="TuffBlock" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="Tuff"  topSpriteCoords="23, 6" bottomSpriteCoords="23, 6" sideSpriteCoords="23, 6" northSpriteCoords="23, 6" southSpriteCoords="23, 6" eastSpriteCoords="23, 6" westSpriteCoords="23, 6"/>
+=			<Variant variant="1" name="ChiseledTuff"  topSpriteCoords="21, 17" bottomSpriteCoords="21, 17" sideSpriteCoords="18, 17" northSpriteCoords="18, 17" southSpriteCoords="18, 17" eastSpriteCoords="18, 17" westSpriteCoords="18, 17"/>
+			<Variant variant="2" name="PolishedTuff"  topSpriteCoords="1, 9" bottomSpriteCoords="1, 9" sideSpriteCoords="1, 9" northSpriteCoords="1, 9" southSpriteCoords="1, 9" eastSpriteCoords="1, 9" westSpriteCoords="1, 9"/>
+			<Variant variant="3" name="TuffBricks"  topSpriteCoords="24, 6" bottomSpriteCoords="24, 6" sideSpriteCoords="24, 6" northSpriteCoords="24, 6" southSpriteCoords="24, 6" eastSpriteCoords="24, 6" westSpriteCoords="24, 6"/>
+			<Variant variant="4" name="ChiseledTuffBricks"  topSpriteCoords="20, 17" bottomSpriteCoords="20, 17" sideSpriteCoords="19, 17" northSpriteCoords="19, 17" southSpriteCoords="19, 17" eastSpriteCoords="19, 17" westSpriteCoords="19, 17"/>
+		</Variants>
+	</BlockDefinition>
+
+	<BlockDefinition id="220" name="Blackstone" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="Blackstone"  topSpriteCoords="23, 6" bottomSpriteCoords="23, 6" sideSpriteCoords="23, 6" northSpriteCoords="23, 6" southSpriteCoords="23, 6" eastSpriteCoords="23, 6" westSpriteCoords="23, 6"/>
+
+		</Variants>
+	</BlockDefinition>
+
+		<BlockDefinition id="253" name="StrippedLog" isVisible="true" isSolid="true" isOpaque="true">
 		<Variants>
 			<Variant variant="0" name="StrippedOakLog" topSpriteCoords="3, 6" bottomSpriteCoords="3, 6" sideSpriteCoords="2, 6" northSpriteCoords="2, 6" southSpriteCoords="2, 6" eastSpriteCoords="2, 6" westSpriteCoords="2, 6"/>
 			<Variant variant="1" name="StrippedSpruceLog" topSpriteCoords="7, 6" bottomSpriteCoords="7, 6" sideSpriteCoords="6, 6" northSpriteCoords="6, 6" southSpriteCoords="6, 6" eastSpriteCoords="6, 6" westSpriteCoords="6, 6"/>

@@ -77,6 +77,8 @@ BlockID BlockDefinition::ResolveBlockID(int blockID_int)
 		case SNOW_BLOCK:				return SNOW_BLOCK;
 		case CACTUS:					return CACTUS;
 		case PUMPKIN:					return PUMPKIN;
+		case NETHERRACK:				return NETHERRACK;
+		case SOUL_SAND:					return SOUL_SAND;
 		case GLOWSTONE:					return GLOWSTONE;
 		case STAINED_GLASS:				return STAINED_GLASS;
 		case CHISELED_STONE_BRICKS:		return CHISELED_STONE_BRICKS;
@@ -105,6 +107,7 @@ BlockID BlockDefinition::ResolveBlockID(int blockID_int)
 		case RED_NETHER_BRICK:			return RED_NETHER_BRICK;
 		case BONE_BLOCK:				return BONE_BLOCK;
 		case SHULKER:					return SHULKER;
+		case TUFF:						return TUFF;
 		case GLAZED_TERRACOTTA:			return GLAZED_TERRACOTTA;
 		case CONCRETE:					return CONCRETE;
 		case CONCRETE_POWDER:			return CONCRETE_POWDER;
@@ -176,7 +179,6 @@ void BlockDefinition::InitializeDefinitions(char const* xmlFilePath)
 
 //-------------------------------------------------------------------------
 void BlockDefinition::ParseInventoryTint(XmlElement const& element, BlockInventoryTint& inventoryTint)
-
 {
 	Rgba8 defaultTint = ParseXmlAttribute(element, "inventoryTint", Rgba8::WHITE);
 
@@ -224,6 +226,7 @@ BlockDefinition* BlockDefinition::GetByID(int id)
 {
 	for (BlockDefinition* definition : s_definitions)
 	{
+		if (!definition)		continue;
 		if (definition->m_blockID == id)	return definition;
 	}
 	return nullptr;

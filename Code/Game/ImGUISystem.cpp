@@ -2175,10 +2175,12 @@ bool ImGUISystem::CanUseWorldBrushViewport() const
 void ImGUISystem::Update_BrushPainting()
 {
 	if (!m_owner)					return;
+
 	World* world = m_owner->m_world;
-	if (!world)			return;
+	if (!world)						return;
+
 	EditorSystem* editorSystem = m_owner->m_editorSystem;
-	if (!editorSystem)	return;
+	if (!editorSystem)				return;
 
 	Player* player = m_owner->m_player;
 	if (!player)					return;
@@ -2210,7 +2212,6 @@ void ImGUISystem::Update_BrushPainting()
 		blockHitResult = player->RaycastLookAtBlock(viewport, Vec2(mousePosition.x, mousePosition.y), PAINTER_BLOCK_RANGE);
 	}
 
-
 	// Update targeting and the current brush stroke.
 	player->m_blockRaycastResult = blockHitResult;
 
@@ -2221,10 +2222,10 @@ void ImGUISystem::Update_BrushPainting()
 	if (!canPaint || !blockHitResult.m_didImpact)	return;
 
 	ImVec2 mousePosition = ImGui::GetMousePos();
-	ImVec2 viewportMins(viewport.m_mins.x, viewport.m_mins.y);
-	ImVec2 viewportMaxs(viewport.m_maxs.x, viewport.m_maxs.y);
+	ImVec2 viewportMins = ImVec2(viewport.m_mins.x, viewport.m_mins.y);
+	ImVec2 viewportMaxs = ImVec2(viewport.m_maxs.x, viewport.m_maxs.y);
 	float labelOffset = 12.f;
-	ImVec2 labelPosition(mousePosition.x + labelOffset, mousePosition.y + labelOffset);
+	ImVec2 labelPosition = ImVec2(mousePosition.x + labelOffset, mousePosition.y + labelOffset);
 
 	bool isStrokeActive = brush->IsStrokeActive();
 	size_t changeCount = brush->GetPreviewChanges().size();
