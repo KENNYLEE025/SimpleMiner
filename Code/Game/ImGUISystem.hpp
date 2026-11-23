@@ -203,6 +203,8 @@ private:
 	bool					CanUseWorldEditInput() const;
 	bool					CanUseWorldEditShortcuts() const;
 
+	void					SaveLogsToFile(std::string fileName);
+
 public:
 	Game*					m_owner;
 

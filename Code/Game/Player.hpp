@@ -63,6 +63,7 @@ public:
 	void Render_LookAtBlock_Outline() const;
 	void Render_BrushPreview() const;
 	void Render_DebugHitbox() const;
+	void Render_BlockSelectionRaycast() const;
 
 	// Outline Block Functions
 	// TODO: Maybe make this a centralized function
@@ -155,6 +156,10 @@ public:
 	float						m_lookAtBlockRange = NORMAL_BLOCK_RANGE;
 
 	BlockRaycastResult			m_blockRaycastResult;
+	Vec3						m_blockRayStart = Vec3::ZERO;
+	Vec3						m_blockRayEnd = Vec3::ZERO;
+	bool						m_hasBlockSelectionRay = false;
+	bool						m_blockSelectionRayDidImpact = false;
 
 	// Default player perspective view
 	float						m_fov = 60.f;

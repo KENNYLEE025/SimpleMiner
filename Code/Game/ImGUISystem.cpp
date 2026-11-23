@@ -2194,6 +2194,12 @@ bool ImGUISystem::CanUseWorldEditShortcuts() const
 }
 
 //-------------------------------------------------------------------------
+void ImGUISystem::SaveLogsToFile(std::string fileName)
+{
+	UNUSED(fileName);
+}
+
+//-------------------------------------------------------------------------
 bool ImGUISystem::TryGetBrushViewport(AABB2& viewport) const
 {
 	if (!m_owner)											return false;

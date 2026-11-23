@@ -138,7 +138,7 @@ protected:
 private:
 	bool ShouldInterpolateAlongCollisionAxes() const;
 	float GetEasedAxisDisplacement(float displacement, float axisDistance, float distance) const;
-	bool ClipSweepInterval(float boxMin, float boxMax, float blockMin, float displacement, float& enter, float& exit) const;
+	bool CanClipSweepInterval(float boxMin, float boxMax, float blockMin, float displacement, float& enter, float& exit) const;
 	bool HasSneakSupport(Vec3 const& displacement) const;
 	void LimitSneakDisplacement(Vec3& displacement) const;
 };

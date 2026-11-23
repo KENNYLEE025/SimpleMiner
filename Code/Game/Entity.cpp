@@ -2,6 +2,7 @@
 
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
+#include "Engine/Core/VertexUtils.hpp"
 #include "Engine/Math/MathUtils.hpp"
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -43,7 +44,27 @@ void Entity::Update(float deltaSeconds)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Entity::Render() const
 {
-	if (!m_isControlled)		return;
+	AABB3 bounds = GetInterpolatedBounds();
+	Vec3 origin = bounds.m_mins - m_hitbox.m_mins;
+
+	std::vector<Vertex> verts;
+	AddVertsForAABB3D(verts, bounds, Rgba8::CYAN);
+	AddVertsForSphere3D(verts, origin, 0.06f, Rgba8::CYAN);
+
+	Renderer* renderer = g_engine->m_renderer;
+	DepthMode previousDepth = renderer->m_desiredDepthMode;
+	RasterizerMode previousRasterizer = renderer->m_desiredRasterizerMode;
+
+	renderer->m_desiredDepthMode = DepthMode::DISABLED;
+	renderer->SetRasterizerMode(RasterizerMode::WIREFRAME_CULL_NONE);
+	renderer->SetStatesIfChanged();
+	renderer->SetBindings(nullptr, nullptr);
+	renderer->SetModelConstants(Mat44(), Rgba8::WHITE);
+	renderer->DrawVertexArray((int)verts.size(), verts.data());
+
+	renderer->m_desiredDepthMode = previousDepth;
+	renderer->SetRasterizerMode(previousRasterizer);
+	renderer->SetStatesIfChanged();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -299,9 +320,9 @@ bool Entity::ShouldInterpolateAlongCollisionAxes() const
 					// Find when the moving AABB overlaps the voxel on all three axes.
 					float enter = 0.f;
 					float exit = 1.f;
-					if (ClipSweepInterval(boxMins.x, boxMaxs.x, (float)x, displacement.x, enter, exit)
-						&& ClipSweepInterval(boxMins.y, boxMaxs.y, (float)y, displacement.y, enter, exit)
-						&& ClipSweepInterval(boxMins.z, boxMaxs.z, (float)z, displacement.z, enter, exit))
+					if (CanClipSweepInterval(boxMins.x, boxMaxs.x, (float)x, displacement.x, enter, exit)
+						&& CanClipSweepInterval(boxMins.y, boxMaxs.y, (float)y, displacement.y, enter, exit)
+						&& CanClipSweepInterval(boxMins.z, boxMaxs.z, (float)z, displacement.z, enter, exit))
 					{
 						return true;
 					}
@@ -313,7 +334,7 @@ bool Entity::ShouldInterpolateAlongCollisionAxes() const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool Entity::ClipSweepInterval(float boxMin, float boxMax, float blockMin, float displacement, float& enter, float& exit) const
+bool Entity::CanClipSweepInterval(float boxMin, float boxMax, float blockMin, float displacement, float& enter, float& exit) const
 {
 	float blockMax = blockMin + 1.f;
 	if (displacement == 0.f)

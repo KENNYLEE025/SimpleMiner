@@ -94,6 +94,7 @@ void Player::InitializeInventorySystem()
 //-------------------------------------------------------------------------
 void Player::Update(float deltaSeconds)
 {
+	m_hasBlockSelectionRay = false;
 	Update_BrushState(deltaSeconds);
 	if (g_engine->m_console->IsOpen())
 	{
@@ -124,6 +125,7 @@ void Player::Update(float deltaSeconds)
 //-------------------------------------------------------------------------
 void Player::UpdateWithoutInput(float deltaSeconds)
 {
+	m_hasBlockSelectionRay = false;
 	CancelBrushPainting();
 	Update_GameplayMovement(deltaSeconds, false);
 }
@@ -260,13 +262,13 @@ void Player::Update_GameplayCamera()
 //-------------------------------------------------------------------------
 void Player::Update_Gameplay()
 {
+	Update_LookAtBlock();
 	if (m_camera.IsSpectatorMode())
 	{
 		m_blockRaycastResult = BlockRaycastResult();
 		CancelBrushPainting();
 		return;
 	}
-	Update_LookAtBlock();
 
 	if (m_playerMode == BRUSH_MODE)
 	{
@@ -289,6 +291,7 @@ void Player::Render() const
 {
 	Render_LookAtBlock_Outline();
 	Render_BrushPreview();
+	Render_BlockSelectionRaycast();
 
 	if (m_camera.GetMode() != FIRST_PERSON)
 	{
@@ -327,6 +330,10 @@ void Player::Update_LookAtBlock()
 	Vec3 rayForward = GetForward();
 
 	m_blockRaycastResult = m_game->m_world->RaycastVsBlocks(rayStart, rayForward, m_lookAtBlockRange);
+	m_hasBlockSelectionRay = m_lookAtBlockRange > 0.f;
+	m_blockSelectionRayDidImpact = m_blockRaycastResult.m_didImpact;
+	m_blockRayStart = rayStart;
+	m_blockRayEnd = m_blockSelectionRayDidImpact ? m_blockRaycastResult.m_impactPosition : rayStart + rayForward * m_lookAtBlockRange;
 }
 
 //-------------------------------------------------------------------------
@@ -1318,13 +1325,33 @@ void Player::Render_BrushPreview() const
 //-------------------------------------------------------------------------
 void Player::Render_DebugHitbox() const
 {
-	AABB3 playerBox = GetInterpolatedBounds();
+	Entity::Render();
+}
 
-	std::vector<Vertex> hitboxVerts;
-	AddVertsForAABB3D(hitboxVerts, playerBox, Rgba8::CYAN);
-	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::WIREFRAME_CULL_NONE);
-	g_engine->m_renderer->BindTexture(nullptr);
-	g_engine->m_renderer->DrawVertexArray((int)hitboxVerts.size(), hitboxVerts.data());
+//-------------------------------------------------------------------------
+void Player::Render_BlockSelectionRaycast() const
+{
+	if (!m_hasBlockSelectionRay) return;
 
-	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
+	std::vector<Vertex> verts;
+	Rgba8 color = m_blockSelectionRayDidImpact ? Rgba8::LIME : Rgba8::RED;
+	Vec3 rayDisplacement = m_blockRayEnd - m_blockRayStart;
+	if (rayDisplacement.GetLengthSquared() > 0.0001f)
+	{
+		AddVertsForArrow3D(verts, m_blockRayStart, m_blockRayEnd, 0.008f, color);
+	}
+	AddVertsForSphere3D(verts, m_blockRayEnd, 0.025f, color);
+
+	Renderer* renderer = g_engine->m_renderer;
+	DepthMode previousDepth = renderer->m_desiredDepthMode;
+	RasterizerMode previousRasterizer = renderer->m_desiredRasterizerMode;
+
+	renderer->m_desiredDepthMode = DepthMode::DISABLED;
+	renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
+	renderer->SetStatesIfChanged();
+	renderer->DrawVertexArray((int)verts.size(), verts.data());
+
+	renderer->m_desiredDepthMode = previousDepth;
+	renderer->SetRasterizerMode(previousRasterizer);
+	renderer->SetStatesIfChanged();
 }
