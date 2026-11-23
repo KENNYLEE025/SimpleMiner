@@ -818,8 +818,10 @@ void Game::RenderWorldViewport(AABB2 const& viewport) const
 
 	g_engine->m_renderer->BeginCamera(camera);
 
-	RenderPlayer();
 	m_world->Render();
+	g_engine->m_renderer->SetBindings(nullptr, nullptr);
+	g_engine->m_renderer->SetModelConstants(Mat44(), Rgba8::WHITE);
+	RenderPlayer();
 
 	if (m_editorSystem)
 	{
