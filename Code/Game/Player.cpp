@@ -974,7 +974,7 @@ void Player::Update_PlayerMovementInput()
 		m_isSneaking = g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT);
 		m_isSprinting = !m_isSneaking && moveForward > 0.f && (g_engine->m_input->IsKeyDown(KEYCODE_CONTROL) || g_engine->m_input->IsKeyDown(KEYCODE_LCONTROL) || g_engine->m_input->IsKeyDown(KEYCODE_RCONTROL));
 
-		m_wantsToJump = input->IsKeyDown(KEYCODE_SPACE);
+		m_wantsToJump = g_engine->m_input->IsKeyDown(KEYCODE_SPACE);
 		return;
 	}
 	Mat44 orientation = m_orientation.GetAsMatrix_IFwd_JLeft_KUp();
