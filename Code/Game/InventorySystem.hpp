@@ -113,6 +113,7 @@ public:
 private:
 	// Inventory Verts (27 slots for now, will expand more when scrolling feature is created)
 	std::vector<Vertex> m_inventoryVerts;
+	std::vector<Vertex> m_aetherInventoryVerts;
 	
 	
 	InventorySlot m_hotbarSlots[HOTBAR_SLOT_COUNT];

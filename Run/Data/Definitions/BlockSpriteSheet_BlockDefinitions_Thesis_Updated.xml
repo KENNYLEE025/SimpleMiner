@@ -298,7 +298,7 @@ This XML file does not appear to have any style information associated with it. 
 		</Variants>
 	</BlockDefinition>
 
-	<BlockDefinition id="220" name="Blackstone" isVisible="true" isSolid="true" isOpaque="true">
+	<BlockDefinition id="221" name="Blackstone" isVisible="true" isSolid="true" isOpaque="true">
 		<Variants>
 			<Variant variant="0" name="Blackstone"  topSpriteCoords="23, 6" bottomSpriteCoords="23, 6" sideSpriteCoords="23, 6" northSpriteCoords="23, 6" southSpriteCoords="23, 6" eastSpriteCoords="23, 6" westSpriteCoords="23, 6"/>
 

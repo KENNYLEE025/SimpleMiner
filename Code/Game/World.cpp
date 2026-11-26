@@ -34,8 +34,11 @@ World::~World()
 
 	delete m_spriteSheet;
 	m_spriteSheet = nullptr;
-
 	m_spritesheetTexture = nullptr;
+
+	delete m_aetherSpriteSheet;
+	m_aetherSpriteSheet = nullptr;
+	m_aetherSpritesheetTexture = nullptr;
 
 	m_grassColormapTexture = nullptr;
 	m_foliageColormapTexture = nullptr;
@@ -121,11 +124,19 @@ void World::Shutdown()
 	m_worldCBO = nullptr;
 }
 
+//-------------------------------------------------------------------------
+SpriteSheet const* World::GetBlockSpriteSheet(BlockID blockID) const
+{
+	if (blockID > 255) return m_aetherSpriteSheet;
+	return m_spriteSheet;
+}
+
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void World::InitializeTextures()
 {
 	// Minecraft block spritesheet
 	m_spritesheetTexture = g_engine->m_renderer->CreateOrGetTextureFromFile("Data/Images/MCSpriteSheets.png");
+	GUARANTEE_OR_DIE(m_spritesheetTexture != nullptr, "Unable to load MCSpriteSheets.png");
 	m_spriteSheet = new SpriteSheet(*m_spritesheetTexture, IntVec2(30, 20));
 
 	// Minecraft biome colormaps (GPU textures)
@@ -186,7 +197,6 @@ void World::Update(float deltaSeconds)
 		UpdateWorldTime();
 		UpdateWorldLightColor();
 	}
-	
 
 	ProcessCompletedChunkJobs();
 

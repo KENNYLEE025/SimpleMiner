@@ -2,7 +2,6 @@
 
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
-#include "Engine/Core/ErrorWarningAssert.hpp"
 #include "Engine/Math/AABB2.hpp"
 #include "Game/Block.hpp"
 #include "Game/Player.hpp"
@@ -62,8 +61,8 @@ void InventorySystem::ImportBlocksToInventory_Default()
 //-------------------------------------------------------------------------
 void InventorySystem::SelectHotbarSlot(int slotIndex)
 {
-	if (slotIndex < 0)	return;
-	if (slotIndex >= HOTBAR_SLOT_COUNT) return;
+	if (slotIndex < 0)						return;
+	if (slotIndex >= HOTBAR_SLOT_COUNT)		return;
 
 	m_selectedHotbarSlotIndex = slotIndex;
 }
@@ -73,18 +72,24 @@ void InventorySystem::SelectHotbarSlot(int slotIndex)
 void InventorySystem::Update_InventoryUI()
 {
 	m_inventoryVerts.clear();
+	m_aetherInventoryVerts.clear();
+
+	if (!m_player)						return;
+	if (!m_player->m_game)				return;
+
+	World* world = m_player->m_game->m_world;
+	if (!world)							return;
+
+	Camera* screenCamera = m_player->m_game->m_screenCamera;
+	if (!screenCamera)					return;
 
 	AABB2 selectionClickBox = AABB2(Vec2(-1.f, -1.f), Vec2(1.f, 1.f));
 	float blockScale = 25.f;
 
-	Camera* screenCamera = m_player->m_game->m_screenCamera;
 	Vec3 cameraMins = Vec3(screenCamera->GetOrthoBottomLeft().x, screenCamera->GetOrthoBottomLeft().y, 0.f);
 	Vec3 cameraMaxs = Vec3(screenCamera->GetOrthoTopRight().x, screenCamera->GetOrthoTopRight().y, 0.f);
 	Vec3 screenCenter = Vec3((cameraMaxs - cameraMins) * 0.5f);
 	Vec2 screenCenterXY = Vec2(screenCenter.x, screenCenter.y);
-
-	SpriteSheet* spritesheet = m_player->m_game->m_world->m_spriteSheet;
-	GUARANTEE_OR_DIE(spritesheet, "Spritesheet not found; make sure to import it to World.cpp");
 
 	// North Face
 	Vec3 north_tl = Vec3(-1.f, 0.5f, 0.f) * blockScale + screenCenter;
@@ -113,9 +118,6 @@ void InventorySystem::Update_InventoryUI()
 	int filteredIndex = (int)m_startingInventoryIndex;
 	int filteredInventorySize = (int)m_filteredInventorySlotIndexes.size();
 
-	float spritesPerRow = (float)spritesheet->GetSpritesPerRow();
-	float spritesPerColumn = (float)spritesheet->GetSpritesPerColumn();
-
 	float iconSize = blockScale * 2.f;
 
 	for (int y = 1; y >= -1; y--)
@@ -124,7 +126,6 @@ void InventorySystem::Update_InventoryUI()
 		{
 			if (filteredIndex >= filteredInventorySize)
 			{
-				g_engine->m_renderer->BindTexture(nullptr);
 				return;
 			}
 
@@ -133,7 +134,8 @@ void InventorySystem::Update_InventoryUI()
 			BlockID blockID = inventorySlot.m_blockID;
 
 			BlockDefinition* blockDefinition = BlockDefinition::GetByID(blockID);
-			if (!blockDefinition)
+			SpriteSheet const* spritesheet = world->GetBlockSpriteSheet(blockID);
+			if (!blockDefinition || !spritesheet)
 			{
 				filteredIndex++;
 				continue;
@@ -152,6 +154,9 @@ void InventorySystem::Update_InventoryUI()
 			Rgba8 topColor = GetInventoryFaceTint(inventoryTint->m_topTint, tbColor);
 			Rgba8 westColor = GetInventoryFaceTint(inventoryTint->m_westTint, weColor);
 			Rgba8 northColor = GetInventoryFaceTint(inventoryTint->m_northTint, nsColor);
+
+			float spritesPerRow = (float)spritesheet->GetSpritesPerRow();
+			float spritesPerColumn = (float)spritesheet->GetSpritesPerColumn();
 
 			// Sprite Coordinates
 			IntVec2 northSpriteCoords = blockDefinition->m_northSpriteCoords;
@@ -218,30 +223,30 @@ void InventorySystem::Update_InventoryUI()
 
 			inventorySlot.m_buttonBounds = AABB2(localBottomLeft, localTopRight);
 
+			std::vector<Vertex>& iconVerts = spritesheet == world->m_aetherSpriteSheet ? m_aetherInventoryVerts : m_inventoryVerts;
+
 			// West Face - Base + Overlay
-			AddVertsForQuad2D(m_inventoryVerts, bottomLeftPosition_left, bottomRightPosition_left, topRightPosition_left, topLeftPosition_left, westColor, AABB2(westUVMins, westUVMaxs));
+			AddVertsForQuad2D(iconVerts, bottomLeftPosition_left, bottomRightPosition_left, topRightPosition_left, topLeftPosition_left, westColor, AABB2(westUVMins, westUVMaxs));
 			if (hasInventorySideOverlay)
 			{
-				AddVertsForQuad2D(m_inventoryVerts, bottomLeftPosition_left, bottomRightPosition_left, topRightPosition_left, topLeftPosition_left, westOverlayColor, AABB2(overlayUVMins, overlayUVMaxs));
+				AddVertsForQuad2D(iconVerts, bottomLeftPosition_left, bottomRightPosition_left, topRightPosition_left, topLeftPosition_left, westOverlayColor, AABB2(overlayUVMins, overlayUVMaxs));
 			}
 
 			// Top Face 
-			AddVertsForQuad2D(m_inventoryVerts, bottomLeftPosition_top, bottomRightPosition_top, topRightPosition_top, topLeftPosition_top, topColor, AABB2(topUVMins, topUVMaxs));
+			AddVertsForQuad2D(iconVerts, bottomLeftPosition_top, bottomRightPosition_top, topRightPosition_top, topLeftPosition_top, topColor, AABB2(topUVMins, topUVMaxs));
 
 			// North Face - Base + Overlay
-			AddVertsForQuad2D(m_inventoryVerts, bottomLeftPosition_north, bottomRightPosition_north, topRightPosition_north, topLeftPosition_north, northColor, AABB2(northUVMins, northUVMaxs));
+			AddVertsForQuad2D(iconVerts, bottomLeftPosition_north, bottomRightPosition_north, topRightPosition_north, topLeftPosition_north, northColor, AABB2(northUVMins, northUVMaxs));
 
 			// North Face
 			if (hasInventorySideOverlay)
 			{
-				AddVertsForQuad2D(m_inventoryVerts, bottomLeftPosition_north, bottomRightPosition_north, topRightPosition_north, topLeftPosition_north, northOverlayColor, AABB2(overlayUVMins, overlayUVMaxs));
+				AddVertsForQuad2D(iconVerts, bottomLeftPosition_north, bottomRightPosition_north, topRightPosition_north, topLeftPosition_north, northOverlayColor, AABB2(overlayUVMins, overlayUVMaxs));
 			}
 
 			filteredIndex++;
 		}
 	}
-
-	g_engine->m_renderer->BindTexture(nullptr);
 }
 
 //-------------------------------------------------------------------------
@@ -718,15 +723,14 @@ void InventorySystem::Render_InventoryInfoUI() const
 //-------------------------------------------------------------------------
 void InventorySystem::Render_BlockList() const
 {
-	if (!m_player)	return;
-	if (!m_player->m_game)	return;
-	if (!m_player->m_game->m_world)	return;
+	if (!m_player)						return;
+	if (!m_player->m_game)				return;
+	
+	World* world = m_player->m_game->m_world;
+	if (!world)							return;
 
 	Camera* screenCamera = m_player->m_game->m_screenCamera;
-	if (!screenCamera)	return;
-
-	SpriteSheet* spritesheet = m_player->m_game->m_world->m_spriteSheet;
-	if (!spritesheet)	return;
+	if (!screenCamera)					return;
 
 	std::vector<Vertex> backgroundVerts;
 	AABB2 screenCameraBox(screenCamera->GetOrthoBottomLeft(), screenCamera->GetOrthoTopRight());
@@ -759,27 +763,38 @@ void InventorySystem::Render_BlockList() const
 	g_engine->m_renderer->DrawVertexArray((int)hoverVerts.size(), hoverVerts.data());
 
 	// Block Icons
-	g_engine->m_renderer->BindTexture(&spritesheet->GetTexture());
-	g_engine->m_renderer->DrawVertexArray((int)m_inventoryVerts.size(), m_inventoryVerts.data());
+	SpriteSheet const* vanillaSpriteSheet = world->m_spriteSheet;
+	if (vanillaSpriteSheet && !m_inventoryVerts.empty())
+	{
+		g_engine->m_renderer->BindTexture(&vanillaSpriteSheet->GetTexture());
+		g_engine->m_renderer->DrawVertexArray((int)m_inventoryVerts.size(), m_inventoryVerts.data());
+	}
+
+	SpriteSheet const* aetherSpriteSheet = world->m_aetherSpriteSheet;
+	if (aetherSpriteSheet && !m_aetherInventoryVerts.empty())
+	{
+		g_engine->m_renderer->BindTexture(&aetherSpriteSheet->GetTexture());
+		g_engine->m_renderer->DrawVertexArray((int)m_aetherInventoryVerts.size(), m_aetherInventoryVerts.data());
+	}
+
 	g_engine->m_renderer->BindTexture(nullptr);
 }
 
 //-------------------------------------------------------------------------
 void InventorySystem::Render_BlockInfoOnCursorHovered() const
 {
-	if (!m_player) return;
-	if (!m_player->m_game) return;
+	if (!m_player)					return;
+	if (!m_player->m_game)			return;
 	if (!m_player->m_game->m_world) return;
 
 	Camera* camera = m_player->m_game->m_screenCamera;
-	if (!camera) return;
+	if (!camera)					return;
 
 	InventorySlot const* hoveredSlot = GetHoveredInventorySlot();
-	if (!hoveredSlot) return;
+	if (!hoveredSlot)				return;
 
-	// Get Block Information
 	BlockDefinition* blockDefinition = BlockDefinition::GetByID(hoveredSlot->m_blockID);
-	if (!blockDefinition) return;
+	if (!blockDefinition)			return;
 
 	std::string blockName = blockDefinition->m_name;
 

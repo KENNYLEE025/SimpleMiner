@@ -1,8 +1,8 @@
 #pragma once
 
-#include <cstdint>
-
 struct Rgba8;
+
+#include <cstdint>
 
 //-------------------------------------------------------------------------
 constexpr uint8_t INDOOR_LIGHTING_MASK = 0x0F;
@@ -13,6 +13,8 @@ constexpr uint8_t BLOCK_BIT_MASK_IS_LIGHT_DIRTY = 0x02;
 constexpr uint8_t BLOCK_BIT_MASK_IS_FULL_OPAQUE = 0x04;
 constexpr uint8_t BLOCK_BIT_MASK_IS_SOLID = 0x08;
 constexpr uint8_t BLOCK_BIT_MASK_IS_VISIBLE = 0x10;
+
+constexpr int MAX_BLOCK_ID = 65535;
 
 //-------------------------------------------------------------------------
 enum BlockID
@@ -116,7 +118,7 @@ public:
 	~Block();
 
 	uint8_t GetLightEmitted() const;
-	void SetBlockDefinition(uint8_t definition);
+	void SetBlockDefinition(uint16_t definition);
 	void InitializeFlags();
 
 	uint8_t GetIndoorLight() const				{ return static_cast<uint8_t>(m_lighting & INDOOR_LIGHTING_MASK); }

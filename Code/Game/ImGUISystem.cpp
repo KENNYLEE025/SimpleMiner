@@ -33,9 +33,22 @@ static void AddImGuiInventoryFace(ImDrawList* drawList, ImTextureID textureID, I
 }
 
 //-----------------------------------------------------------------------------------------------
-static void DrawImGuiInventoryBlock(ImTextureID textureID, IntVec2 const& atlasDimensions, BlockID blockID, unsigned char variant, ImVec2 const& center, float halfSize)
+static void DrawImGuiInventoryBlock(World const* world, ImTextureID textureID, IntVec2 atlasDimensions, BlockID blockID, unsigned char variant, ImVec2 const& center, float halfSize)
 {
 	if (blockID == AIR || halfSize <= 0.f)						return;
+	if (blockID > 255)
+	{
+		SpriteSheet const* spriteSheet = world ? world->GetBlockSpriteSheet(blockID) : nullptr;
+		if (!spriteSheet) return;
+
+		Texture const& texture = spriteSheet->GetTexture();
+		ID3D11ShaderResourceView* shaderResourceView = texture.GetShaderResourceView();
+		if (!shaderResourceView) return;
+
+		atlasDimensions = IntVec2(spriteSheet->GetSpritesPerRow(), spriteSheet->GetSpritesPerColumn());
+		textureID = (ImTextureID)(intptr_t)shaderResourceView;
+	}
+
 	if (atlasDimensions.x <= 0 || atlasDimensions.y <= 0)		return;
 
 	BlockDefinition const* definition = BlockDefinition::GetByID(blockID);
@@ -243,6 +256,7 @@ void ImGUISystem::Update_ImGUI_WindowPopups()
 void ImGUISystem::Update_ImGUI_ImportSchematicWindow()
 {
 	if (!m_owner)		return;
+	if (!ImGuiFileDialog::Instance()->IsOpened(IMPORT_SCHEMATIC_DIALOG_KEY)) return;
 
 	/// Set File Explorer UI Size and Bounds
 	ImGuiLayoutContext layoutContext = GetImGuiLayoutContext(*m_owner->m_screenCamera);
@@ -276,6 +290,7 @@ void ImGUISystem::Update_ImGUI_ImportSchematicWindow()
 void ImGUISystem::Update_ImGUI_SaveSchematicWindow()
 {
 	if (!m_owner)		return;
+	if (!ImGuiFileDialog::Instance()->IsOpened(SAVE_SCHEMATIC_DIALOG_KEY)) return;
 
 	/// Set File Explorer UI Size and Bounds
 	ImGuiLayoutContext layoutContext = GetImGuiLayoutContext(*m_owner->m_screenCamera);
@@ -351,9 +366,18 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 	AABB2 screenBox = AABB2(screenCamera->GetOrthoBottomLeft(), screenCamera->GetOrthoTopRight());
 
 	ImGuiViewport const* viewport = ImGui::GetMainViewport();
-	ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - 12.f, viewport->WorkPos.y + 12.f), ImGuiCond_FirstUseEver, ImVec2(1.f, 0.f));
+	float margin = 12.f;
+	ImVec2 position = ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - margin, viewport->WorkPos.y + margin);
 
-	ImGui::Begin("Block Info");
+	ImGui::SetNextWindowPos(position, ImGuiCond_Always, ImVec2(1.f, 0.f));
+
+	ImGuiWindowFlags windowFlags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoDocking;
+
+	if (!ImGui::Begin("Block Info", nullptr, windowFlags))
+	{
+		ImGui::End();
+		return;
+	}
 
 	// Block Information
 	ImGui::Text("Name: %s", blockInfo.m_blockName.c_str());
@@ -770,7 +794,7 @@ void ImGUISystem::Update_ImGUI_Hotbar()
 		if (isSelected)		ImGui::PopStyleColor();
 
 		ImVec2 iconCenter = ImVec2((buttonMins.x + buttonMaxs.x) * 0.5f, (buttonMins.y + buttonMaxs.y) * 0.5f);
-		DrawImGuiInventoryBlock(textureID, atlasDimensions, slot->m_blockID, slot->m_variant, iconCenter, 24.f);
+		DrawImGuiInventoryBlock(m_owner->m_world, textureID, atlasDimensions, slot->m_blockID, slot->m_variant, iconCenter, 24.f);
 
 		std::string slotNumber = std::to_string(slotIndex + 1);
 		ImGui::GetWindowDrawList()->AddText(ImVec2(buttonMins.x + 4.f, buttonMins.y + 2.f), IM_COL32(255, 255, 255, 255), slotNumber.c_str());
@@ -995,7 +1019,7 @@ void ImGUISystem::Update_ImGui_RulesetBlock(RulesetBlock& rulesetBlock, char con
 	ImVec2 buttonMaxs = ImGui::GetItemRectMax();
 	ImVec2 iconCenter = ImVec2((buttonMins.x + buttonMaxs.x) * 0.5f, (buttonMins.y + buttonMaxs.y) * 0.5f);
 
-	DrawImGuiInventoryBlock(textureID, atlasDimensions, blockID, variant, iconCenter, 35.f);
+	DrawImGuiInventoryBlock(m_owner->m_world, textureID, atlasDimensions, blockID, variant, iconCenter, 35.f);
 
 	if (ImGui::IsItemClicked())
 	{
@@ -2442,7 +2466,7 @@ void ImGUISystem::Update_ImGui_BlockDropdown()
 
 					if (textureID && atlasDimensions.x > 0 && atlasDimensions.y > 0)
 					{
-						DrawImGuiInventoryBlock(textureID, atlasDimensions, definition->m_blockID, entryVariant, ImVec2(rowStart.x + 23.f, rowStart.y + 21.f), 17.f);
+						DrawImGuiInventoryBlock(m_owner->m_world, textureID, atlasDimensions, definition->m_blockID, entryVariant, ImVec2(rowStart.x + 23.f, rowStart.y + 21.f), 17.f);
 					}
 					if (definition->m_blockID == AIR)
 					{

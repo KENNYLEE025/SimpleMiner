@@ -1,6 +1,7 @@
 ﻿#include "Game/Game.hpp"
 
 #include "Game/Block.hpp"
+#include "Game/ModLoader.hpp"
 #include "Game/Player.hpp"
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
@@ -53,11 +54,37 @@ void Game::StartGame()
 {
 	BlockDefinition::InitializeDefinitions("Data/Definitions/BlockSpriteSheet_BlockDefinitions_Thesis_Updated.xml");
 
+	std::string saveDirectory = DEFAULT_SAVE_FILEPATH;
+	switch (m_worldGenerationType)
+	{
+		case WORLD_ALPHA:		saveDirectory += "Alpha";		break;
+		case WORLD_DEFAULT:		saveDirectory += "World";		break;
+		case WORLD_SUPERFLAT:	saveDirectory += "SuperFlat";	break;
+		default:				saveDirectory += "Unknown";	break;
+	}
+
+	ModLoader modLoader;
+	
+	Texture* aetherTexture = nullptr;
+	IntVec2 aetherSpriteGrid = IntVec2(8, 8);
+	std::string registryPath = saveDirectory + "/aether.blocks.xml";
+	modLoader.LoadModdedBlockDefinitions("Data/Mods/Aether", registryPath, "AetherSpriteSheet.png", aetherSpriteGrid, aetherTexture);
+
 	AddPlayerToScene();
 	AddWorld();
 
+	World* world = m_world;
+	if (aetherTexture)
+	{
+		world->m_aetherSpritesheetTexture = aetherTexture;
+		world->m_aetherSpriteSheet = new SpriteSheet(*aetherTexture, aetherSpriteGrid);
+		g_engine->m_console->AddLine("Aether loaded", DevConsole::COLOR_INFO_MINOR);
+		
+	}
+
 	m_imGuiSystem = new ImGUISystem(this);
 	m_editorSystem = new EditorSystem(this, m_imGuiSystem);	// Immediately starts up without needing to use Game::Startup() function
+	m_gameState = GAME;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -300,7 +327,10 @@ void Game::UpdateGameStateFromKeyboard()
 			m_gameState = TERRAIN_GENERATION_MENU;
 			g_engine->m_input->HandleKeyReleased(' ');
 
-			if (m_gameState == GAME)	StartGame();
+			if (m_gameState == GAME)
+			{
+				StartGame();
+			}
 			return;
 		}
 	}
@@ -308,7 +338,6 @@ void Game::UpdateGameStateFromKeyboard()
 	{
 		if (g_engine->m_input->WasKeyJustPressed(' '))
 		{
-			m_gameState = GAME;
 			g_engine->m_input->HandleKeyReleased(' ');
 			StartGame();
 			return;

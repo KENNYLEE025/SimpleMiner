@@ -24,7 +24,7 @@ constexpr unsigned int	GAME_SEED = 0u;
 
 constexpr int			MAX_GENERATION_JOBS_IN_FLIGHT = 8;
 constexpr int			MAX_GENERATION_JOBS_SUBMITTED_PER_FRAME = 2;
-constexpr int			MAX_COMPLETED_CHUNK_JOBS_PER_FRAME = 16;
+constexpr int			MAX_COMPLETED_CHUNK_JOBS_PER_FRAME = 4;
 constexpr int			MAX_LOAD_JOBS_IN_FLIGHT = 4;
 constexpr int			MAX_SAVE_JOBS_IN_FLIGHT = 4;
 constexpr int			MAX_CHUNK_MESH_BUILDS_PER_FRAME = 2;
@@ -95,6 +95,7 @@ public:
 
 	// Initialization Functions
 	void				InitializeTextures();
+	SpriteSheet const*	GetBlockSpriteSheet(BlockID blockID) const;
 	void				InitializeSkybox();
 
 	// Update and Render Functions
@@ -209,8 +210,13 @@ public:
 	// World Rendering
 	Texture*					m_spritesheetTexture			= nullptr;
 	SpriteSheet*				m_spriteSheet					= nullptr;
+
+	Texture*					m_aetherSpritesheetTexture		= nullptr;
+	SpriteSheet*				m_aetherSpriteSheet				= nullptr;
+
 	Texture*					m_grassColormapTexture			= nullptr;
 	Texture*					m_foliageColormapTexture		= nullptr;
+
 	Texture*					m_skyboxTexture					= nullptr;
 
 	// Active Chunk Management

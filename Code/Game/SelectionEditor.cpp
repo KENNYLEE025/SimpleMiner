@@ -756,7 +756,11 @@ void SelectionEditor::AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDe
 	Rgba8 baseTint, topTint, grassTint;
 	BlockRenderingUtils::ResolveBlockTints(*world, block, biomeType, blockState.m_hasMetadata ? &blockState.m_metadata : nullptr, baseTint, topTint, grassTint);
 	BlockRenderingUtils::AddBlockFaces(m_vertexes, m_indexes, blockBounds, topUVs, bottomUVs, northUVs, southUVs, westUVs, eastUVs, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, baseTint, topTint, blockState.m_hasMetadata ? &blockState.m_metadata : nullptr);
-	if (block.m_blockID == GRASS_BLOCK) BlockRenderingUtils::AddGrassSideOverlayVerts(m_grassOverlayVertexes, m_grassOverlayIndexes, blockBounds, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, grassTint, IntVec2(spriteSheetDimensionsX, spriteSheetDimensionsY), blockState.m_hasMetadata ? &blockState.m_metadata : nullptr);
+	
+	if (block.m_blockID == GRASS_BLOCK)
+	{
+		BlockRenderingUtils::AddGrassSideOverlayVerts(m_grassOverlayVertexes, m_grassOverlayIndexes, blockBounds, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, grassTint, IntVec2(spriteSheetDimensionsX, spriteSheetDimensionsY), blockState.m_hasMetadata ? &blockState.m_metadata : nullptr);
+	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

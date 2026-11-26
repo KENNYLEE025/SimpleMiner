@@ -33,7 +33,7 @@ uint8_t Block::GetLightEmitted() const
 }
 
 //-------------------------------------------------------------------------
-void Block::SetBlockDefinition(uint8_t definition)
+void Block::SetBlockDefinition(uint16_t definition)
 {
 	m_blockID = (BlockID)definition;
 	InitializeFlags();

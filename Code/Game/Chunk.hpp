@@ -61,7 +61,7 @@ constexpr int			BEDROCK_Z = 0;
 
 //---------------------------------------------------------------------------------------------------------------------------------
 // Chunk File Version Variables
-constexpr uint8_t		CHUNK_FILE_VERSION = 5;
+constexpr uint8_t		CHUNK_FILE_VERSION = 6;
 constexpr int			CHUNK_FILE_HEADER_SIZE = 8;
 
 //---------------------------------------------------------------------------------------------------------------------------------
@@ -441,6 +441,10 @@ public:
 	VertexBuffer* m_vertexBuffer = nullptr;
 	IndexBuffer* m_indexBuffer = nullptr;
 	int							m_indexCount = 0;
+
+	VertexBuffer* m_aetherVertexBuffer = nullptr;
+	IndexBuffer* m_aetherIndexBuffer = nullptr;
+	unsigned int m_aetherIndexCount = 0;
 
 	VertexBuffer* m_debugVertexBuffer = nullptr;
 	IndexBuffer* m_debugIndexBuffer = nullptr;

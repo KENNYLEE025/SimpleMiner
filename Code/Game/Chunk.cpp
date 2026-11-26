@@ -28,8 +28,6 @@ Chunk::Chunk(World* owner, IntVec2 chunkCoords)
 	Vec3 maxChunkBounds = Vec3((float)m_chunkPosition.x + CHUNK_SIZE_X, (float)m_chunkPosition.y + CHUNK_SIZE_Y, (float)CHUNK_SIZE_Z);
 	m_chunkBounds = AABB3(minChunkBounds, maxChunkBounds);
 
-	m_blocks = new Block[BLOCKS_PER_CHUNK];
-
 	m_isActive = false;
 	m_isDirtyChunk = true;
 	m_needsSaving = false;
@@ -69,6 +67,9 @@ Chunk::~Chunk()
 		m_grassOverlayIndexBuffer = nullptr;
 	}
 
+	delete m_aetherVertexBuffer;
+	delete m_aetherIndexBuffer;
+
 	delete[] m_blocks;
 	m_blocks = nullptr;
 }
@@ -87,6 +88,14 @@ void Chunk::Render() const
 		g_engine->m_renderer->BindShader(m_owner->m_worldShader);
 		g_engine->m_renderer->BindTexture(m_owner->m_spritesheetTexture);
 		g_engine->m_renderer->DrawIndexedVertexBuffer(m_vertexBuffer, m_indexBuffer, m_indexCount);
+	}
+
+	if (m_aetherVertexBuffer && m_aetherIndexBuffer && m_aetherIndexCount > 0)
+	{
+		Texture* texture = m_owner->m_aetherSpritesheetTexture;
+		g_engine->m_renderer->BindShader(m_owner->m_worldShader);
+		g_engine->m_renderer->BindTexture(texture);
+		g_engine->m_renderer->DrawIndexedVertexBuffer(m_aetherVertexBuffer, m_aetherIndexBuffer, m_aetherIndexCount);
 	}
 
 	if (m_owner->m_owner->m_canRenderDebugInfo)
@@ -117,6 +126,11 @@ void Chunk::GenerateBlocks(WorldGenerationSettings const& worldGenerationSetting
 //-------------------------------------------------------------------------
 void Chunk::GenerateBlocksForChunk_Alpha(IntVec2 chunkCoords)
 {
+	if (!m_blocks)
+	{
+		m_blocks = new Block[BLOCKS_PER_CHUNK];
+	}
+
 	m_chunkPosition = IntVec3(chunkCoords.x * CHUNK_SIZE_X, chunkCoords.y * CHUNK_SIZE_Y, 0);
 	int spriteSheetDimensionsX = m_owner->m_spriteSheet->GetSpritesPerRow();
 	int spriteSheetDimensionsY = m_owner->m_spriteSheet->GetSpritesPerColumn();
@@ -305,6 +319,11 @@ void Chunk::GenerateBlocksForChunk_Alpha(IntVec2 chunkCoords)
 //-------------------------------------------------------------------------
 void Chunk::GenerateBlocksForChunk_Superflat(IntVec2 chunkCoords)
 {
+	if (!m_blocks)
+	{
+		m_blocks = new Block[BLOCKS_PER_CHUNK];
+	}
+
 	m_chunkPosition = IntVec3(chunkCoords.x * CHUNK_SIZE_X, chunkCoords.y * CHUNK_SIZE_Y, 0);
 	int spriteSheetDimensionsX = m_owner->m_spriteSheet->GetSpritesPerRow();
 	int spriteSheetDimensionsY = m_owner->m_spriteSheet->GetSpritesPerColumn();
@@ -358,6 +377,11 @@ void Chunk::GenerateBlocksForChunk_Superflat(IntVec2 chunkCoords)
 //-------------------------------------------------------------------------
 void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords, WorldGenerationSettings const& settings)
 {
+	if (!m_blocks)
+	{
+		m_blocks = new Block[BLOCKS_PER_CHUNK];
+	}
+
 	m_chunkPosition = IntVec3(chunkCoords.x * CHUNK_SIZE_X, chunkCoords.y * CHUNK_SIZE_Y, 0);
 
 	int columnCount = CHUNK_SIZE_X * CHUNK_SIZE_Y;
@@ -476,6 +500,9 @@ BlockID Chunk::GetGeneratedOreValues(float oreNoise)
 //-------------------------------------------------------------------------
 void Chunk::AddVertsForBlocksPerChunk()
 {
+	Renderer* renderer = g_engine->m_renderer;
+	if (!renderer) return;
+
 	/// Reset relevant variables for verts addition
 	m_indexes.clear();
 	m_vertexes.clear();
@@ -483,11 +510,9 @@ void Chunk::AddVertsForBlocksPerChunk()
 	m_grassOverlayVertexes.clear();
 	m_grassOverlayIndexes.clear();
 
-	/// Establish spritesheet dimensions
-	int spriteSheetDimensionsX = m_owner->m_spriteSheet->GetSpritesPerRow();
-	int spriteSheetDimensionsY = m_owner->m_spriteSheet->GetSpritesPerColumn();
+	std::vector<VertexPCUTBN> aetherVertexes;
+	std::vector<unsigned int> aetherIndexes;
 
-	/// 
 	for (int blockIndex = 0; blockIndex < BLOCKS_PER_CHUNK; blockIndex++)
 	{
 		BlockIterator blockIterator(this, blockIndex);
@@ -497,6 +522,29 @@ void Chunk::AddVertsForBlocksPerChunk()
 		// Block Definition
 		BlockDefinition* blockDefinition = BlockDefinition::GetByID((int)block->m_blockID);
 		if (!blockDefinition || !blockDefinition->m_isVisible) continue;
+
+		// Neighbor Visibility
+		Block* eastBlock = blockIterator.GetEastNeighbor().GetBlock();
+		Block* westBlock = blockIterator.GetWestNeighbor().GetBlock();
+		Block* northBlock = blockIterator.GetNorthNeighbor().GetBlock();
+		Block* southBlock = blockIterator.GetSouthNeighbor().GetBlock();
+		Block* topBlock = blockIterator.GetTopNeighbor().GetBlock();
+		Block* bottomBlock = blockIterator.GetBottomNeighbor().GetBlock();
+
+		bool canAddEastSide = CanRenderFaceAgainstNeighbor(eastBlock);
+		bool canAddWestSide = CanRenderFaceAgainstNeighbor(westBlock);
+		bool canAddNorthSide = CanRenderFaceAgainstNeighbor(northBlock);
+		bool canAddSouthSide = CanRenderFaceAgainstNeighbor(southBlock);
+		bool canAddTopSide = CanRenderFaceAgainstNeighbor(topBlock);
+		bool canAddBottomSide = CanRenderFaceAgainstNeighbor(bottomBlock);
+
+		if (!canAddEastSide && !canAddWestSide && !canAddNorthSide &&
+			!canAddSouthSide && !canAddTopSide && !canAddBottomSide) continue;
+
+		SpriteSheet const* spriteSheet = m_owner->GetBlockSpriteSheet(block->m_blockID);
+		if (!spriteSheet) continue;
+		int spriteSheetDimensionsX = spriteSheet->GetSpritesPerRow();
+		int spriteSheetDimensionsY = spriteSheet->GetSpritesPerColumn();
 
 		BlockVariantDefinition const* variantDefinition = blockDefinition->GetByVariant(block->m_variant);
 
@@ -532,21 +580,6 @@ void Chunk::AddVertsForBlocksPerChunk()
 		Vec3 globalBlockMins = Vec3((float)globalCoords.x, (float)globalCoords.y, (float)globalCoords.z);
 		Vec3 globalBlockMaxs = globalBlockMins + Vec3(1.f, 1.f, 1.f);
 
-		// Neighbor Visibility
-		Block* eastBlock = blockIterator.GetEastNeighbor().GetBlock();
-		Block* westBlock = blockIterator.GetWestNeighbor().GetBlock();
-		Block* northBlock = blockIterator.GetNorthNeighbor().GetBlock();
-		Block* southBlock = blockIterator.GetSouthNeighbor().GetBlock();
-		Block* topBlock = blockIterator.GetTopNeighbor().GetBlock();
-		Block* bottomBlock = blockIterator.GetBottomNeighbor().GetBlock();
-
-		bool canAddEastSide = CanRenderFaceAgainstNeighbor(eastBlock);
-		bool canAddWestSide = CanRenderFaceAgainstNeighbor(westBlock);
-		bool canAddNorthSide = CanRenderFaceAgainstNeighbor(northBlock);
-		bool canAddSouthSide = CanRenderFaceAgainstNeighbor(southBlock);
-		bool canAddTopSide = CanRenderFaceAgainstNeighbor(topBlock);
-		bool canAddBottomSide = CanRenderFaceAgainstNeighbor(bottomBlock);
-
 		// Texture UVs
 		Vec2 topBlockTextureMins = Vec2((float)topSpriteCoords.x / (float)spriteSheetDimensionsX, (float)topSpriteCoords.y / (float)spriteSheetDimensionsY);
 		Vec2 topBlockTextureMaxs = Vec2((float)(topSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(topSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
@@ -565,9 +598,11 @@ void Chunk::AddVertsForBlocksPerChunk()
 		Vec2 westBlockTextureMins = Vec2((float)westSpriteCoords.x / (float)spriteSheetDimensionsX, (float)westSpriteCoords.y / (float)spriteSheetDimensionsY);
 		Vec2 westBlockTextureMaxs = Vec2((float)(westSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(westSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
 
-		size_t firstBlockVertex = m_vertexes.size();
-		BlockRenderingUtils::AddBlockFaces(m_vertexes, m_indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(northBlockTextureMins, northBlockTextureMaxs), AABB2(southBlockTextureMins, southBlockTextureMaxs), AABB2(westBlockTextureMins, westBlockTextureMaxs), AABB2(eastBlockTextureMins, eastBlockTextureMaxs), canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, baseTint, topTint, GetBlockMetadata(blockIndex));
-		BlockRenderingUtils::ApplyBlockLighting(m_vertexes, firstBlockVertex, blockIterator, baseTint, topTint);
+		std::vector<VertexPCUTBN>& vertexes = block->m_blockID > 255 ? aetherVertexes : m_vertexes;
+		std::vector<unsigned int>& indexes = block->m_blockID > 255 ? aetherIndexes : m_indexes;
+		size_t firstBlockVertex = vertexes.size();
+		BlockRenderingUtils::AddBlockFaces(vertexes, indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(northBlockTextureMins, northBlockTextureMaxs), AABB2(southBlockTextureMins, southBlockTextureMaxs), AABB2(westBlockTextureMins, westBlockTextureMaxs), AABB2(eastBlockTextureMins, eastBlockTextureMaxs), canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, baseTint, topTint, GetBlockMetadata(blockIndex));
+		BlockRenderingUtils::ApplyBlockLighting(vertexes, firstBlockVertex, blockIterator, baseTint, topTint);
 
 		if (block->m_blockID == GRASS_BLOCK)
 		{
@@ -596,16 +631,32 @@ void Chunk::AddVertsForBlocksPerChunk()
 
 	if (vertexBufferSize > 0)
 	{
-		m_vertexBuffer = g_engine->m_renderer->CreateVertexBuffer(vertexBufferSize, vertexStride, "Block Vertex Buffer");
-		g_engine->m_renderer->CopyCPUToGPU(m_vertexes.data(), vertexBufferSize, m_vertexBuffer);
+		m_vertexBuffer = renderer->CreateVertexBuffer(vertexBufferSize, vertexStride, "Block Vertex Buffer");
+		renderer->CopyCPUToGPU(m_vertexes.data(), vertexBufferSize, m_vertexBuffer);
 	}
 
 	unsigned int indexBufferSize = sizeof(unsigned int) * (unsigned int)m_indexes.size();
 
 	if (indexBufferSize > 0)
 	{
-		m_indexBuffer = g_engine->m_renderer->CreateIndexBuffer(indexBufferSize, "Block Index Buffer");
-		g_engine->m_renderer->CopyCPUToGPU(m_indexes.data(), indexBufferSize, m_indexBuffer);
+		m_indexBuffer = renderer->CreateIndexBuffer(indexBufferSize, "Block Index Buffer");
+		renderer->CopyCPUToGPU(m_indexes.data(), indexBufferSize, m_indexBuffer);
+	}
+
+	delete m_aetherVertexBuffer;
+	m_aetherVertexBuffer = nullptr;
+	delete m_aetherIndexBuffer;
+	m_aetherIndexBuffer = nullptr;
+	m_aetherIndexCount = (unsigned int)aetherIndexes.size();
+
+	if (m_aetherIndexCount > 0)
+	{
+		unsigned int aetherVertexBufferSize = sizeof(VertexPCUTBN) * (unsigned int)aetherVertexes.size();
+		unsigned int aetherIndexBufferSize = sizeof(unsigned int) * m_aetherIndexCount;
+		m_aetherVertexBuffer = renderer->CreateVertexBuffer(aetherVertexBufferSize, vertexStride, "Aether Block Vertex Buffer");
+		m_aetherIndexBuffer = renderer->CreateIndexBuffer(aetherIndexBufferSize, "Aether Block Index Buffer");
+		renderer->CopyCPUToGPU(aetherVertexes.data(), aetherVertexBufferSize, m_aetherVertexBuffer);
+		renderer->CopyCPUToGPU(aetherIndexes.data(), aetherIndexBufferSize, m_aetherIndexBuffer);
 	}
 
 	m_debugVertexes.clear();
@@ -632,16 +683,16 @@ void Chunk::AddVertsForBlocksPerChunk()
 
 	if (debugVertexBufferSize > 0)
 	{
-		m_debugVertexBuffer = g_engine->m_renderer->CreateVertexBuffer(debugVertexBufferSize, debugVertexStride, "Debug Chunk Vertex Buffer");
-		g_engine->m_renderer->CopyCPUToGPU(m_debugVertexes.data(), debugVertexBufferSize, m_debugVertexBuffer);
+		m_debugVertexBuffer = renderer->CreateVertexBuffer(debugVertexBufferSize, debugVertexStride, "Debug Chunk Vertex Buffer");
+		renderer->CopyCPUToGPU(m_debugVertexes.data(), debugVertexBufferSize, m_debugVertexBuffer);
 	}
 
 	unsigned int debugIndexBufferSize = sizeof(unsigned int) * (unsigned int)m_debugIndexes.size();
 
 	if (debugIndexBufferSize > 0)
 	{
-		m_debugIndexBuffer = g_engine->m_renderer->CreateIndexBuffer(debugIndexBufferSize, "Debug Chunk Index Buffer");
-		g_engine->m_renderer->CopyCPUToGPU(m_debugIndexes.data(), debugIndexBufferSize, m_debugIndexBuffer);
+		m_debugIndexBuffer = renderer->CreateIndexBuffer(debugIndexBufferSize, "Debug Chunk Index Buffer");
+		renderer->CopyCPUToGPU(m_debugIndexes.data(), debugIndexBufferSize, m_debugIndexBuffer);
 	}
 
 	if (m_grassOverlayVertexBuffer)
@@ -663,16 +714,16 @@ void Chunk::AddVertsForBlocksPerChunk()
 
 	if (overlayVertexBufferSize > 0)
 	{
-		m_grassOverlayVertexBuffer = g_engine->m_renderer->CreateVertexBuffer(overlayVertexBufferSize, overlayVertexStride, "Grass Overlay Vertex Buffer");
-		g_engine->m_renderer->CopyCPUToGPU(m_grassOverlayVertexes.data(), overlayVertexBufferSize, m_grassOverlayVertexBuffer);
+		m_grassOverlayVertexBuffer = renderer->CreateVertexBuffer(overlayVertexBufferSize, overlayVertexStride, "Grass Overlay Vertex Buffer");
+		renderer->CopyCPUToGPU(m_grassOverlayVertexes.data(), overlayVertexBufferSize, m_grassOverlayVertexBuffer);
 	}
 
 	unsigned int overlayIndexBufferSize = sizeof(unsigned int) * (unsigned int)m_grassOverlayIndexes.size();
 
 	if (overlayIndexBufferSize > 0)
 	{
-		m_grassOverlayIndexBuffer = g_engine->m_renderer->CreateIndexBuffer(overlayIndexBufferSize, "Grass Overlay Index Buffer");
-		g_engine->m_renderer->CopyCPUToGPU(m_grassOverlayIndexes.data(), overlayIndexBufferSize, m_grassOverlayIndexBuffer);
+		m_grassOverlayIndexBuffer = renderer->CreateIndexBuffer(overlayIndexBufferSize, "Grass Overlay Index Buffer");
+		renderer->CopyCPUToGPU(m_grassOverlayIndexes.data(), overlayIndexBufferSize, m_grassOverlayIndexBuffer);
 	}
 }
 
@@ -694,7 +745,7 @@ bool Chunk::ReadChunkUInt(std::vector<uint8_t> const& buffer, int& offset, uint3
 //-------------------------------------------------------------------------
 bool Chunk::SaveChunkToFile() const
 {
-	if (!m_blocks || CHUNK_FILE_VERSION != 5 || CHUNK_FILE_HEADER_SIZE != 8) return false;
+	if (!m_blocks || CHUNK_FILE_VERSION != 6 || CHUNK_FILE_HEADER_SIZE != 8) return false;
 	if (m_blockMetadata.size() > (size_t)BLOCKS_PER_CHUNK) return false;
 
 	std::vector<uint8_t> buffer;
@@ -710,13 +761,12 @@ bool Chunk::SaveChunkToFile() const
 	buffer.push_back((uint8_t)CHUNK_BITS_Y);
 	buffer.push_back((uint8_t)CHUNK_BITS_Z);
 
-	// RLE block data
+	// Version 6 RLE: little-endian 16-bit block ID, variant byte, count byte.
 	int blockIndex = 0;
 
 	while (blockIndex < BLOCKS_PER_CHUNK)
 	{
-		if ((int)m_blocks[blockIndex].m_blockID < 0 || (int)m_blocks[blockIndex].m_blockID > 255) return false;
-		uint8_t blockType = static_cast<uint8_t>(m_blocks[blockIndex].m_blockID);
+		uint16_t blockType = static_cast<uint16_t>(m_blocks[blockIndex].m_blockID);
 		uint8_t variant = m_blocks[blockIndex].m_variant;
 		uint8_t runLength = 1;
 
@@ -730,7 +780,8 @@ bool Chunk::SaveChunkToFile() const
 			runLength++;
 		}
 
-		buffer.push_back(blockType);
+		buffer.push_back(static_cast<uint8_t>(blockType & 0xFF));
+		buffer.push_back(static_cast<uint8_t>(blockType >> 8));
 		buffer.push_back(variant);
 		buffer.push_back(runLength);
 
@@ -787,13 +838,14 @@ bool Chunk::LoadChunkFromFile()
 
 	// Open and verify 8-byte file size
 	int bytesRead = FileUtils::FileReadToBuffer(buffer, GetChunkFilePath());
-	if (!m_blocks || CHUNK_FILE_HEADER_SIZE != 8) return false;
+
 	if (bytesRead < CHUNK_FILE_HEADER_SIZE || (size_t)bytesRead != buffer.size()) return false;
 	if (!IsChunkNamingConventionValid(buffer))	return false;
 
 	int rleDataSize = bytesRead - CHUNK_FILE_HEADER_SIZE;
 	uint8_t fileVersion = buffer[4];
-	int bytesPerRun = fileVersion == 1 ? 2 : 3;
+	int blockIDBytes = fileVersion >= 6 ? 2 : 1;
+	int bytesPerRun = blockIDBytes + (fileVersion == 1 ? 1 : 2);
 	if (fileVersion < 3 && (rleDataSize % bytesPerRun) != 0) return false;
 
 	int byteIndex = CHUNK_FILE_HEADER_SIZE;
@@ -802,8 +854,12 @@ bool Chunk::LoadChunkFromFile()
 
 	while (bytesRead - byteIndex >= bytesPerRun && blockIndex < BLOCKS_PER_CHUNK)
 	{
-		uint8_t blockType = buffer[byteIndex];
-		uint8_t variant = fileVersion == 1 ? 0 : buffer[byteIndex + 1];
+		uint16_t blockType = buffer[byteIndex];
+		if (blockIDBytes == 2)
+		{
+			blockType |= static_cast<uint16_t>(buffer[byteIndex + 1]) << 8;
+		}
+		uint8_t variant = fileVersion == 1 ? 0 : buffer[byteIndex + blockIDBytes];
 		uint8_t runLength = buffer[byteIndex + bytesPerRun - 1];
 
 		byteIndex += bytesPerRun;
@@ -811,9 +867,9 @@ bool Chunk::LoadChunkFromFile()
 		if (runLength == 0)								return false;
 		if (blockIndex + runLength > BLOCKS_PER_CHUNK)	return false;
 
+		BlockID blockID = BlockDefinition::ResolveBlockID(blockType);
 		for (int runIndex = 0; runIndex < runLength; runIndex++)
 		{
-			BlockID blockID = BlockDefinition::ResolveBlockID((int)blockType);
 			loadedBlocks[blockIndex].m_blockID = blockID;
 			loadedBlocks[blockIndex].m_variant = variant;
 			blockIndex++;
@@ -904,6 +960,11 @@ bool Chunk::LoadChunkFromFile()
 
 	if (byteIndex != bytesRead) return false;
 
+	if (!m_blocks)
+	{
+		m_blocks = new Block[BLOCKS_PER_CHUNK];
+	}
+
 	for (int index = 0; index < BLOCKS_PER_CHUNK; index++)
 	{
 		m_blocks[index] = loadedBlocks[index];
@@ -922,7 +983,7 @@ std::string Chunk::GetChunkFilePath() const
 	std::string worldName;
 
 	WorldGenerationType worldGenerationType = m_owner->m_owner->m_worldGenerationType;
-	
+
 	switch (worldGenerationType)
 	{
 		case WORLD_ALPHA:		worldName = "Alpha/";		break;
@@ -941,7 +1002,7 @@ bool Chunk::IsChunkNamingConventionValid(std::vector<uint8_t> const& buffer) con
 	if (CHUNK_FILE_HEADER_SIZE != 8 || buffer.size() < CHUNK_FILE_HEADER_SIZE) return false;
 	// Validate GuildHall file format
 	if (buffer[0] != 'G' || buffer[1] != 'C' || buffer[2] != 'H' || buffer[3] != 'K')			return false;		// GCHK for first 4
-	if (buffer[4] < 1 || buffer[4] > 5 || buffer[4] > CHUNK_FILE_VERSION)						return false;		// Chunk version compatibility
+	if (buffer[4] < 1 || buffer[4] > CHUNK_FILE_VERSION)						return false;		// Chunk version compatibility
 	if (buffer[5] != CHUNK_BITS_X || buffer[6] != CHUNK_BITS_Y || buffer[7] != CHUNK_BITS_Z)	return false;		// Dimension checking
 	return true;
 }
@@ -966,6 +1027,11 @@ BlockMetadata& Chunk::GetOrCreateBlockMetadata(int blockIndex)
 //-------------------------------------------------------------------------
 void Chunk::GenerateBlocksForChunk_Legacy(IntVec2 chunkCoords)
 {
+	if (!m_blocks)
+	{
+		m_blocks = new Block[BLOCKS_PER_CHUNK];
+	}
+
 	// Generate Random Z Height based on the formula: Z(x,y) = 50 + (globalX / 3) + (globalY / 3) + rand(0,1)
 	std::vector<int> terrainHeights(CHUNK_SIZE_X * CHUNK_SIZE_Y);
 	std::vector<int> dirtLayers(CHUNK_SIZE_X * CHUNK_SIZE_Y);

@@ -42,7 +42,8 @@ class BlockDefinition
 {
 public:
 	BlockDefinition() = default;
-	BlockDefinition(XmlElement const& element);
+	BlockDefinition(XmlElement const& element);						// Vanilla Block Definition
+	BlockDefinition(XmlElement const& element, BlockID blockID);	// "Modded" Block Definition
 	~BlockDefinition();
 	
 	void							ParseVariants(XmlElement const& element);
@@ -58,6 +59,9 @@ public:
 	static BlockDefinition*			GetByID(int id);
 
 	static bool						GetBlockAndVariantByName(std::string const& name, BlockID& out_blockID, unsigned char& out_variant);
+
+private:
+	void ParseDefinition(XmlElement const& element);
 
 public:
 	std::string m_name;

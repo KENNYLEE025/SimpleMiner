@@ -214,6 +214,7 @@
     <ClCompile Include="ImGUISystem.cpp" />
     <ClCompile Include="InventorySystem.cpp" />
     <ClCompile Include="Main_Windows.cpp" />
+    <ClCompile Include="ModLoader.cpp" />
     <ClCompile Include="MushroomStamp.cpp" />
     <ClCompile Include="Player.cpp" />
     <ClCompile Include="SchematicManager.cpp" />
@@ -250,6 +251,7 @@
     <ClInclude Include="HistoryManager.hpp" />
     <ClInclude Include="ImGUISystem.hpp" />
     <ClInclude Include="InventorySystem.hpp" />
+    <ClInclude Include="ModLoader.hpp" />
     <ClInclude Include="MushroomStamp.hpp" />
     <ClInclude Include="Player.hpp" />
     <ClInclude Include="SchematicManager.hpp" />

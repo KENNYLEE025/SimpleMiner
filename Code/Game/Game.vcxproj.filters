@@ -58,6 +58,9 @@
     <Filter Include="Gameplay\EntitySystem">
       <UniqueIdentifier>{3e55af36-fdab-4c5e-ae7c-eb09f48f798d}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Gameplay\ModUtils">
+      <UniqueIdentifier>{05b7e3c7-32a7-4359-a8aa-0236de600f06}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="App.cpp">
@@ -158,6 +161,9 @@
     </ClCompile>
     <ClCompile Include="GameCamera.cpp">
       <Filter>Gameplay\EntitySystem</Filter>
+    </ClCompile>
+    <ClCompile Include="ModLoader.cpp">
+      <Filter>Gameplay\ModUtils</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -266,15 +272,18 @@
     <ClInclude Include="GameCamera.hpp">
       <Filter>Gameplay\EntitySystem</Filter>
     </ClInclude>
+    <ClInclude Include="ModLoader.hpp">
+      <Filter>Gameplay\ModUtils</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\readme.md" />
     <None Include="..\..\Run\Saves\Chunk(3,0).chunk">
       <Filter>RUN_FILES\ChunkList</Filter>
     </None>
     <None Include="..\..\Run\Data\Images\MCSpriteSheets.pdn">
       <Filter>RUN_FILES\Textures</Filter>
     </None>
+    <None Include="..\..\readme.md" />
   </ItemGroup>
   <ItemGroup>
     <Image Include="..\..\Run\Data\Images\MCSpriteSheets.png">
