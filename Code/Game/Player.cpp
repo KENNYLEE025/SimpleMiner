@@ -10,6 +10,9 @@
 
 extern Player* g_player = nullptr;
 
+constexpr float PLAYER_FLIGHT_SPEED = 10.92f;
+constexpr float PLAYER_SPRINT_FLIGHT_SPEED = 21.6f;
+
 //-------------------------------------------------------------------------
 Player::Player(Game* owner)
 	: m_game(owner)
@@ -515,7 +518,7 @@ void Player::Update_OnBlockPlace_BelowPlayer()
 	BlockIterator aboveIterator = blockIterator.GetTopNeighbor();
 
 	Block* aboveBlock = aboveIterator.GetBlock();
-	if (!aboveBlock)	return;
+	if (!aboveBlock)					return;
 	if (aboveBlock->m_blockID != AIR)	return;
 
 	aboveBlock->m_blockID = m_selectedBlock->m_blockID;
@@ -601,8 +604,8 @@ BlockRaycastResult Player::RaycastLookAtBlock(AABB2 const& viewport, Vec2 const&
 {
 	float viewportWidth = viewport.m_maxs.x - viewport.m_mins.x;
 	float viewportHeight = viewport.m_maxs.y - viewport.m_mins.y;
-	if (viewportWidth <= 0.f || viewportHeight <= 0.f) return BlockRaycastResult();
-	if (m_camera.GetCameraMode() != eMode_Perspective) return BlockRaycastResult();
+	if (viewportWidth <= 0.f || viewportHeight <= 0.f)		return BlockRaycastResult();
+	if (m_camera.GetCameraMode() != eMode_Perspective)		return BlockRaycastResult();
 
 	float screenX = ((pointerPosition.x - viewport.m_mins.x) / viewportWidth) * 2.f - 1.f;
 	float screenY = 1.f - ((pointerPosition.y - viewport.m_mins.y) / viewportHeight) * 2.f;
@@ -972,17 +975,31 @@ void Player::Update_PlayerMovementInput()
 		m_walkingInput = forwardXY * moveForward + rightXY * moveRight;
 		m_sprintForward = forwardXY;
 		m_isSneaking = g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT);
-		m_isSprinting = !m_isSneaking && moveForward > 0.f && (g_engine->m_input->IsKeyDown(KEYCODE_CONTROL) || g_engine->m_input->IsKeyDown(KEYCODE_LCONTROL) || g_engine->m_input->IsKeyDown(KEYCODE_RCONTROL));
+		m_isSprinting = !m_isSneaking && moveForward > 0.f && IsSpeedActivated();
 
 		m_wantsToJump = g_engine->m_input->IsKeyDown(KEYCODE_SPACE);
 		return;
 	}
-	Mat44 orientation = m_orientation.GetAsMatrix_IFwd_JLeft_KUp();
+
 	float forward = (float)g_engine->m_input->IsKeyDown('W') - (float)g_engine->m_input->IsKeyDown('S');
 	float right = (float)g_engine->m_input->IsKeyDown('D') - (float)g_engine->m_input->IsKeyDown('A');
-	float up = (float)g_engine->m_input->IsKeyDown('Q') - (float)g_engine->m_input->IsKeyDown('E');
-	float speed = IsSpeedActivated() ? SPEED_FACTOR : 1.f;
-	m_movementVelocity = (orientation.GetIBasis3D() * forward - orientation.GetJBasis3D() * right + Vec3(0.f, 0.f, up)) * speed;
+	float moveUp = (float)g_engine->m_input->IsKeyDown(KEYCODE_SPACE) * 2.f;
+	if (g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT) || g_engine->m_input->IsKeyDown(KEYCODE_RSHIFT))
+	{
+		moveUp -= 2.f;
+	}
+	float speed = IsSpeedActivated() ? PLAYER_SPRINT_FLIGHT_SPEED : PLAYER_FLIGHT_SPEED;
+	if (forward != 0.f && right != 0.f)
+	{
+		forward *= 0.70710678f;
+		right *= 0.70710678f;
+	}
+
+	float yawDegrees = m_orientation.m_yawDegrees;
+	Vec3 forwardXY(CosDegrees(yawDegrees), SinDegrees(yawDegrees), 0.f);
+	Vec3 rightXY(SinDegrees(yawDegrees), -CosDegrees(yawDegrees), 0.f);
+	float const FLIGHT_VERTICAL_SPEED = 7.5f;
+	m_movementVelocity = (forwardXY * forward + rightXY * right) * speed + Vec3(0.f, 0.f, moveUp * FLIGHT_VERTICAL_SPEED);
 }
 
 //-------------------------------------------------------------------------
@@ -991,8 +1008,20 @@ void Player::Update_SpectatorCameraInput(float deltaSeconds)
 	Update_OrientationFromMouse(m_camera.GetDetachedOrientation());
 	float forward = (float)g_engine->m_input->IsKeyDown('W') - (float)g_engine->m_input->IsKeyDown('S');
 	float right = (float)g_engine->m_input->IsKeyDown('D') - (float)g_engine->m_input->IsKeyDown('A');
-	float speed = IsSpeedActivated() ? SPEED_FACTOR : 1.f;
-	m_camera.MoveSpectator(forward * speed * deltaSeconds, right * speed * deltaSeconds);
+	float speed = IsSpeedActivated() ? PLAYER_SPRINT_FLIGHT_SPEED : PLAYER_FLIGHT_SPEED;
+	float up = (float)g_engine->m_input->IsKeyDown(KEYCODE_SPACE);
+	if (g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT) || g_engine->m_input->IsKeyDown(KEYCODE_RSHIFT))
+	{
+		up -= 1.f;
+	}
+
+	if (forward != 0.f && right != 0.f)
+	{
+		forward *= 0.70710678f;
+		right *= 0.70710678f;
+	}
+
+	m_camera.MoveSpectator(forward * speed * deltaSeconds, right * speed * deltaSeconds, up * speed * deltaSeconds);
 }
 
 //-------------------------------------------------------------------------
@@ -1023,19 +1052,16 @@ void Player::Update_OrientationFromMouse(EulerAngles& orientation)
 //-------------------------------------------------------------------------
 bool Player::IsSpeedActivated() const
 {
-	return g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT);
+	return g_engine->m_input->IsKeyDown(KEYCODE_CONTROL) || g_engine->m_input->IsKeyDown(KEYCODE_LCONTROL) || g_engine->m_input->IsKeyDown(KEYCODE_RCONTROL);
 }
 
 //-------------------------------------------------------------------------
 BlockIterator Player::GetHighestSolidBlockBelowPlayer() const
 {
-	if (!m_game || !m_game->m_world)
-	{
-		return BlockIterator(nullptr, -1);
-	}
+	if (!m_game)				return BlockIterator(nullptr, -1);
+	if (!m_game->m_world)		return BlockIterator(nullptr, -1);
 
 	IntVec3 cameraCoords = Chunk::GetGlobalCoords(m_camera.GetPosition());
-
 	int startZ = cameraCoords.z;
 	if (startZ >= CHUNK_SIZE_Z)
 	{
@@ -1342,16 +1368,15 @@ void Player::Render_BlockSelectionRaycast() const
 	}
 	AddVertsForSphere3D(verts, m_blockRayEnd, 0.025f, color);
 
-	Renderer* renderer = g_engine->m_renderer;
-	DepthMode previousDepth = renderer->m_desiredDepthMode;
-	RasterizerMode previousRasterizer = renderer->m_desiredRasterizerMode;
+	DepthMode previousDepth = g_engine->m_renderer->m_desiredDepthMode;
+	RasterizerMode previousRasterizer = g_engine->m_renderer->m_desiredRasterizerMode;
 
-	renderer->m_desiredDepthMode = DepthMode::DISABLED;
-	renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
-	renderer->SetStatesIfChanged();
-	renderer->DrawVertexArray((int)verts.size(), verts.data());
+	g_engine->m_renderer->m_desiredDepthMode = DepthMode::DISABLED;
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
+	g_engine->m_renderer->SetStatesIfChanged();
+	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
 
-	renderer->m_desiredDepthMode = previousDepth;
-	renderer->SetRasterizerMode(previousRasterizer);
-	renderer->SetStatesIfChanged();
+	g_engine->m_renderer->m_desiredDepthMode = previousDepth;
+	g_engine->m_renderer->SetRasterizerMode(previousRasterizer);
+	g_engine->m_renderer->SetStatesIfChanged();
 }

@@ -792,12 +792,14 @@ namespace BlockRenderingUtils
 
 		int localZ = (blockIterator.m_index & CHUNK_MASK_Z) >> (CHUNK_BITS_X + CHUNK_BITS_Y);
 
-		Vec3 westLight = GetFaceLight(blockIterator.GetWestNeighbor(), 230);
-		Vec3 eastLight = GetFaceLight(blockIterator.GetEastNeighbor(), 230);
-		Vec3 southLight = GetFaceLight(blockIterator.GetSouthNeighbor(), 200);
-		Vec3 northLight = GetFaceLight(blockIterator.GetNorthNeighbor(), 200);
-		Vec3 bottomLight = GetFaceLight(blockIterator.GetBottomNeighbor(), 255);
-		Vec3 topLight = GetFaceLight(blockIterator.GetTopNeighbor(), 255, localZ == CHUNK_MAX_Z);
+		Vec3 westLight		= GetFaceLight(blockIterator.GetWestNeighbor(), 230);
+		Vec3 eastLight		= GetFaceLight(blockIterator.GetEastNeighbor(), 230);
+		Vec3 southLight		= GetFaceLight(blockIterator.GetSouthNeighbor(), 200);
+		Vec3 northLight		= GetFaceLight(blockIterator.GetNorthNeighbor(), 200);
+		Vec3 bottomLight	= GetFaceLight(blockIterator.GetBottomNeighbor(), 255);
+		
+		bool isAboveWorld = localZ == CHUNK_MAX_Z;
+		Vec3 topLight		= GetFaceLight(blockIterator.GetTopNeighbor(), 255, isAboveWorld);
 
 		for (size_t vertexIndex = firstVertex; vertexIndex < verts.size(); vertexIndex++)
 		{
@@ -860,12 +862,12 @@ namespace BlockRenderingUtils
 			for (BlockHistoryChange const& change : changes)
 			{
 				IntVec3 const& coords = change.m_globalCoords;
-				if (coords.x < mins.x) mins.x = coords.x;
-				if (coords.y < mins.y) mins.y = coords.y;
-				if (coords.z < mins.z) mins.z = coords.z;
-				if (coords.x > maxs.x) maxs.x = coords.x;
-				if (coords.y > maxs.y) maxs.y = coords.y;
-				if (coords.z > maxs.z) maxs.z = coords.z;
+				if (coords.x < mins.x)			mins.x = coords.x;
+				if (coords.y < mins.y)			mins.y = coords.y;
+				if (coords.z < mins.z)			mins.z = coords.z;
+				if (coords.x > maxs.x)			maxs.x = coords.x;
+				if (coords.y > maxs.y)			maxs.y = coords.y;
+				if (coords.z > maxs.z)			maxs.z = coords.z;
 			}
 			std::vector<Vertex> boundsVerts;
 			Vec3 boundsMins = Vec3((float)mins.x, (float)mins.y, (float)mins.z);
@@ -935,12 +937,28 @@ namespace BlockRenderingUtils
 	//-------------------------------------------------------------------------
 	void AddPreviewBlock(World* world, BlockState const& blockState, IntVec3 const& sourceCoords, AABB3 const& blockBounds, std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, std::vector<VertexPCUTBN>& overlayVerts, std::vector<unsigned int>& overlayIndexes)
 	{
+		if (!world) return;
+
+		SpriteSheet const* spriteSheet = world->m_spriteSheet;
+		if (!spriteSheet) return;
+
+		Chunk* chunk = world->GetChunkAtCoords(Chunk::GetChunkCoords(sourceCoords));
+		TerrainColumnData const* column = chunk ? chunk->GetTerrainColumnData(sourceCoords) : nullptr;
+		BiomeType biomeType = column ? column->m_biomeType : BiomeType::PLAINS;
+		AddPreviewBlock(*world, blockState, biomeType, *spriteSheet, blockBounds, verts, indexes, overlayVerts, overlayIndexes);
+	}
+
+	//-------------------------------------------------------------------------
+	void AddPreviewBlock(World const& world, BlockState const& blockState, BiomeType biomeType, SpriteSheet const& spriteSheet, AABB3 const& blockBounds, std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, std::vector<VertexPCUTBN>& overlayVerts, std::vector<unsigned int>& overlayIndexes)
+	{
+		int spriteSheetDimensionsX = spriteSheet.GetSpritesPerRow();
+		int spriteSheetDimensionsY = spriteSheet.GetSpritesPerColumn();
+		if (spriteSheetDimensionsX <= 0 || spriteSheetDimensionsY <= 0) return;
+
 		BlockDefinition const* definition = BlockDefinition::GetByID((int)blockState.m_blockID);
 		if (!definition) return;
 		BlockDefinition const& blockDefinition = *definition;
 		unsigned char blockVariant = blockState.m_variant;
-		int spriteSheetDimensionsX = world->m_spriteSheet->GetSpritesPerRow();
-		int spriteSheetDimensionsY = world->m_spriteSheet->GetSpritesPerColumn();
 		IntVec2 topSpriteCoords = blockDefinition.m_topSpriteCoords;
 		IntVec2 bottomSpriteCoords = blockDefinition.m_bottomSpriteCoords;
 		IntVec2 northSpriteCoords = blockDefinition.m_northSpriteCoords;
@@ -985,16 +1003,13 @@ namespace BlockRenderingUtils
 		AABB2 northUVs = AABB2(northMins, northMaxs);
 		AABB2 southUVs = AABB2(southMins, southMaxs);
 
-		Chunk* chunk = world->GetChunkAtCoords(Chunk::GetChunkCoords(sourceCoords));
-		TerrainColumnData const* column = chunk ? chunk->GetTerrainColumnData(sourceCoords) : nullptr;
-		BiomeType biomeType = column ? column->m_biomeType : BiomeType::PLAINS;
 		Block block;
 		block.m_blockID = blockState.m_blockID;
 		block.m_variant = blockState.m_variant;
 		Rgba8 baseTint, topTint, grassTint;
 
 		BlockMetadata const* metadata = blockState.m_hasMetadata ? &blockState.m_metadata : nullptr;
-		BlockRenderingUtils::ResolveBlockTints(*world, block, biomeType, metadata, baseTint, topTint, grassTint);
+		BlockRenderingUtils::ResolveBlockTints(world, block, biomeType, metadata, baseTint, topTint, grassTint);
 		BlockRenderingUtils::AddBlockFaces(verts, indexes, blockBounds, topUVs, bottomUVs, northUVs, southUVs, westUVs, eastUVs, true, true, true, true, true, true, baseTint, topTint, metadata);
 		if (block.m_blockID == GRASS_BLOCK)
 		{

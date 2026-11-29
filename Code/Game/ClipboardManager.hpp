@@ -1,12 +1,47 @@
 #pragma once
 
 #include "Game/BlockSelection.hpp"
+#include "Game/BlockState.hpp"
 #include "Game/BiomeType.hpp"
 #include "Engine/Core/EventSystem.hpp"
+#include "Engine/Core/Vertex.hpp"
+
+#include <map>
+#include <vector>
 
 class EditorSystem;
-
+class World;
+class SpriteSheet;
+struct BlockHistoryChange;
 struct IntVec3;
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+struct ClipboardBiomeRule
+{
+	BlockState m_fromBlock;
+	BlockState m_toBlock;
+};
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+struct ClipboardPreviewMesh
+{
+	SpriteSheet const* m_spriteSheet = nullptr;
+	std::vector<VertexPCUTBN> m_vertices;
+	std::vector<unsigned int> m_indices;
+	std::vector<VertexPCUTBN> m_overlayVertices;
+	std::vector<unsigned int> m_overlayIndices;
+};
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+struct ClipboardPreviewData
+{
+	std::vector<BiomeType> m_pasteBiomes;
+	std::vector<BlockHistoryChange> m_changes;
+	std::vector<BlockHistoryChange> m_unchangedPreviews;
+	std::vector<ClipboardPreviewMesh> m_meshes;
+	size_t m_detailedBlockCount = 0;
+};
+
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 class ClipboardManager
@@ -31,16 +66,21 @@ public:
 
 	void							RotateClipboard(int degrees);
 	void							MoveClipboard(IntVec3 const& moveOffset);
+	IntVec3							GetClipboardOffset() const;
 	IntVec3 const&					GetCopyOrigin() const;
 	std::vector<BiomeType> const&	GetClipboardBiomes() const;
 	bool							TrySetClipboardBiomes(std::vector<BiomeType> const& biomes);
+
+	void							SetBiomeRules(std::map<BiomeType, std::vector<ClipboardBiomeRule>> const& rules);
 
 	void							OnCommand_rotate(EventArgs& args);
 	void							OnCommand_flip(EventArgs& args);
 	void							OnCommand_cut();
 	void							OnCommand_copy();
 	void							OnCommand_clearclipboard();
+	void							OnCommand_paste(EventArgs& args);
 	void							OnCommand_paste(IntVec3 const& pastePlayerOrigin);
+	void							OnCommand_paste(IntVec3 const& pastePlayerOrigin, bool overrideBiome);
 
 public:
 	static bool						Command_rotate(EventArgs& args);
@@ -51,13 +91,24 @@ public:
 	static bool						Command_paste(EventArgs& args);
 
 public:
-	EditorSystem* m_owner = nullptr;
-	bool			m_canShowPreview = false;
+	EditorSystem*					m_owner = nullptr;
+	bool							m_canShowPreview = false;
+	bool							m_overridePasteBiome = false;
 
 private:
-	BlockSelection m_clipboard;
-	std::vector<BiomeType> m_clipboardBiomes;
-	IntVec3 m_copyPlayerOrigin = IntVec3::ZERO;
+	BiomeType						GetPasteBiome(int columnIndex, BiomeType destinationBiome, bool overrideBiome) const;
+	void							RenderClipboardPreview(World& world, IntVec3 const& pasteMins) const;
+	void							BuildClipboardPreviewBiomes(World& world, IntVec3 const& pasteMins, ClipboardPreviewData& out_preview) const;
+	void							BuildClipboardPreviewBlocks(World& world, IntVec3 const& pasteMins, ClipboardPreviewData& out_preview) const;
+	void							AddClipboardPreviewBlock(World& world, IntVec3 const& coords, BlockState const& state, BiomeType biome, ClipboardPreviewData& out_preview) const;
+	void							AddClipboardPreviewMesh(World& world, BlockHistoryChange const& change, BiomeType biome, SpriteSheet const& sheet, ClipboardPreviewData& out_preview) const;
+	void							DrawClipboardPreview(World& world, ClipboardPreviewData const& preview) const;
+	void							ApplyBiomeRule(BiomeType biome, BlockState& state) const;
 
-	bool m_hasClipboard = false;
+private:
+	bool													m_hasClipboard = false;
+	std::map<BiomeType, std::vector<ClipboardBiomeRule>>	m_biomeRules;
+	BlockSelection											m_clipboard;
+	std::vector<BiomeType>									m_clipboardBiomes;
+	IntVec3													m_copyPlayerOrigin = IntVec3::ZERO;
 };

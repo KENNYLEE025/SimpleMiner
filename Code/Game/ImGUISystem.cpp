@@ -586,13 +586,6 @@ void ImGUISystem::Update_ImGUI_Docker_History()
 {
 	ImGui::Begin("History");
 
-	if (!g_engine || !g_engine->m_console)
-	{
-		ImGui::TextDisabled("DevConsole unavailable");
-		ImGui::End();
-		return;
-	}
-
 	std::vector<DevConsoleLine> const& consoleLines = g_engine->m_console->GetLines();
 
 	// Reserve enough room at the bottom for one input row.
@@ -670,10 +663,13 @@ void ImGUISystem::Update_WorldEditShortcuts()
 {
 	if (!CanUseWorldEditShortcuts())				return;
 
-	SelectionManager* selectionManager = m_owner->m_editorSystem->m_selectionManager;
+	EditorSystem* editorSystem = m_owner->m_editorSystem;
+	if (!editorSystem) return;
+
+	SelectionManager* selectionManager = editorSystem->m_selectionManager;
 	if (!selectionManager)							return;
 
-	ClipboardManager* clipboardManager = m_owner->m_editorSystem->m_clipboardManager;
+	ClipboardManager* clipboardManager = editorSystem->m_clipboardManager;
 	if (!clipboardManager)							return;
 
 	Player* player = m_owner->m_player;
@@ -721,6 +717,29 @@ void ImGUISystem::Update_WorldEditShortcuts()
 			g_engine->m_console->SubmitCommand("redo");
 		}
 		return;
+	}
+
+	if (m_transformMode == 3 && clipboardManager->HasClipboard() && clipboardManager->m_canShowPreview)
+	{
+		int moveForward = (int)ImGui::IsKeyPressed(ImGuiKey_UpArrow, true) - (int)ImGui::IsKeyPressed(ImGuiKey_DownArrow, true);
+		int moveRight = (int)ImGui::IsKeyPressed(ImGuiKey_RightArrow, true) - (int)ImGui::IsKeyPressed(ImGuiKey_LeftArrow, true);
+		int moveUp = (int)ImGui::IsKeyPressed(ImGuiKey_PageUp, true) - (int)ImGui::IsKeyPressed(ImGuiKey_PageDown, true);
+		if (moveForward != 0 || moveRight != 0 || moveUp != 0)
+		{
+			Vec3 forward = player->GetForward();
+			if (AbsValue(forward.x) >= AbsValue(forward.y))
+			{
+				int direction = forward.x >= 0.f ? 1 : -1;
+				IntVec3 moveOffset(moveForward * direction, -moveRight * direction, moveUp);
+				clipboardManager->MoveClipboard(moveOffset);
+				return;
+			}
+
+			int direction = forward.y >= 0.f ? 1 : -1;
+			IntVec3 moveOffset(moveRight * direction, moveForward * direction, moveUp);
+			clipboardManager->MoveClipboard(moveOffset);
+			return;
+		}
 	}
 
 	if (!IsSelectionToolActive())	return;
@@ -906,14 +925,9 @@ void ImGUISystem::Update_ImGui_Rulesets()
 		return;
 	}
 
-	if (ImGui::BeginCombo("##RulesetActions", "Revert"))
+	if (ImGui::Button("Clear Paste Rules"))
 	{
-		if (ImGui::Selectable("Reset Ruleset Changes"))
-		{
-			// TODO: Restore the last saved ruleset configuration.
-		}
-
-		ImGui::EndCombo();
+		m_rulesets.clear();
 	}
 	ImGui::SeparatorText("Biome Types");
 
@@ -958,8 +972,8 @@ void ImGUISystem::Update_ImGui_Rulesets()
 		Ruleset& ruleset = m_rulesets[rulesetIndex];
 		ImGui::PushID(rulesetIndex);
 
-		const char* biomeName_constChar = GetBiomeNameFromBiomeType(ruleset.m_biomeTypeRuleset).c_str();
-		if (ImGui::CollapsingHeader(biomeName_constChar, ImGuiTreeNodeFlags_DefaultOpen))
+		std::string biomeName = GetBiomeNameFromBiomeType(ruleset.m_biomeTypeRuleset);
+		if (ImGui::CollapsingHeader(biomeName.c_str(), ImGuiTreeNodeFlags_DefaultOpen))
 		{
 			for (int ruleIndex = 0; ruleIndex < (int)ruleset.m_replacementRuleset.size(); ruleIndex++)
 			{
@@ -976,7 +990,42 @@ void ImGUISystem::Update_ImGui_Rulesets()
 		ImGui::PopID();
 	}
 
+	ApplyClipboardBiomeRules();
 	ImGui::End();
+}
+
+//-----------------------------------------------------------------------------------------------
+void ImGUISystem::ApplyClipboardBiomeRules()
+{
+	if (!m_owner) return;
+
+	EditorSystem* editorSystem = m_owner->m_editorSystem;
+	if (!editorSystem) return;
+
+	ClipboardManager* clipboardManager = editorSystem->m_clipboardManager;
+	if (!clipboardManager) return;
+
+	std::map<BiomeType, std::vector<ClipboardBiomeRule>> biomeRules;
+	for (Ruleset const& ruleset : m_rulesets)
+	{
+		for (ReplacementRuleset const& replacement : ruleset.m_replacementRuleset)
+		{
+			BlockState const& from = replacement.m_fromBlock.m_blockState;
+			BlockState const& to = replacement.m_toBlock.m_blockState;
+			if (from.m_blockID == AIR || to.m_blockID == AIR) continue;
+
+			BlockDefinition const* target = BlockDefinition::GetByID(to.m_blockID);
+			if (!target || !target->m_isVisible) continue;
+			if (to.m_variant != 0 && !target->GetByVariant(to.m_variant)) continue;
+
+			ClipboardBiomeRule rule;
+			rule.m_fromBlock = from;
+			rule.m_toBlock = to;
+			biomeRules[ruleset.m_biomeTypeRuleset].push_back(rule);
+		}
+	}
+
+	clipboardManager->SetBiomeRules(biomeRules);
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -1011,47 +1060,44 @@ void ImGUISystem::Update_ImGui_RulesetBlock(RulesetBlock& rulesetBlock, char con
 	BlockID blockID = (BlockID)blockState.m_blockID;
 	unsigned char variant = blockState.m_variant;
 
-	std::string blockName = GetBlockDisplayName(blockID, variant);
-
-	ImGui::Button("##RulesetBlockIcon", ImVec2(100.f, 100.f));
-
-	ImVec2 buttonMins = ImGui::GetItemRectMin();
-	ImVec2 buttonMaxs = ImGui::GetItemRectMax();
-	ImVec2 iconCenter = ImVec2((buttonMins.x + buttonMaxs.x) * 0.5f, (buttonMins.y + buttonMaxs.y) * 0.5f);
-
+	ImGui::Dummy(ImVec2(100.f, 100.f));
+	ImVec2 iconMins = ImGui::GetItemRectMin();
+	ImVec2 iconMaxs = ImGui::GetItemRectMax();
+	ImVec2 iconCenter = ImVec2((iconMins.x + iconMaxs.x) * 0.5f, (iconMins.y + iconMaxs.y) * 0.5f);
 	DrawImGuiInventoryBlock(m_owner->m_world, textureID, atlasDimensions, blockID, variant, iconCenter, 35.f);
 
-	if (ImGui::IsItemClicked())
-	{
-		ImGui::OpenPopup("BlockPicker");
-	}
-
-	ImGui::SameLine();
-
-	ImGui::BeginGroup();
-	ImGui::Text("%s", blockName.c_str());
-	ImGui::Text("ID: %i:%i", (int)blockState.m_blockID, (int)blockState.m_variant);
-	ImGui::EndGroup();
-
+	m_blockDropdownSettings.m_label = "Block";
+	m_blockDropdownSettings.m_blockState = &blockState;
+	m_blockDropdownSettings.m_searchFilter = &rulesetBlock.m_blockSearch;
 	Update_ImGui_BlockDropdown();
 
 	if (ImGui::CollapsingHeader("Advanced"))
 	{
-		ImGui::Checkbox("Metadata Override", &rulesetBlock.m_overrideMetadata);
+		BlockMetadata& metadata = blockState.m_metadata;
+		bool isSource = label[0] == 'F';
+		ImGui::Checkbox(isSource ? "Match Metadata" : "Override Metadata", &blockState.m_hasMetadata);
 
-		if (rulesetBlock.m_overrideMetadata)
+		if (blockState.m_hasMetadata)
 		{
-			ImGui::Checkbox("Override Tint", &rulesetBlock.m_overrideTint);
-			if (rulesetBlock.m_overrideTint)
+			ImGui::Checkbox(isSource ? "Match Tint" : "Override Tint", &metadata.m_hasTintOverride);
+			if (metadata.m_hasTintOverride)
 			{
-				float tintColor[4] = { 0.f, 0.f, 0.f, 0.f };
-				ImGui::ColorEdit4("Tint Color", tintColor);
+				float tintColor[4] = { metadata.m_tint.r / 255.f, metadata.m_tint.g / 255.f, metadata.m_tint.b / 255.f, metadata.m_tint.a / 255.f };
+				if (ImGui::ColorEdit4("Tint Color", tintColor))
+				{
+					metadata.m_tint = Rgba8((unsigned char)(tintColor[0] * 255.f + 0.5f), (unsigned char)(tintColor[1] * 255.f + 0.5f),
+						(unsigned char)(tintColor[2] * 255.f + 0.5f), (unsigned char)(tintColor[3] * 255.f + 0.5f));
+				}
 			}
 
 			ImGui::SeparatorText("Local Rotation");
 
 			char const* faceNames[NUM_BLOCK_FACES] = { "North", "East", "South", "West", "Top", "Bottom" };
 			char const* rotationNames[] = { "0", "90", "180", "270" };
+			BlockFaceRotation* rotations[NUM_BLOCK_FACES] = {
+				&metadata.m_localNorthRotation, &metadata.m_localEastRotation, &metadata.m_localSouthRotation,
+				&metadata.m_localWestRotation, &metadata.m_localTopRotation, &metadata.m_localBottomRotation
+			};
 
 			for (int faceIndex = 0; faceIndex < NUM_BLOCK_FACES; faceIndex++)
 			{
@@ -1062,12 +1108,12 @@ void ImGUISystem::Update_ImGui_RulesetBlock(RulesetBlock& rulesetBlock, char con
 
 				ImGui::SetNextItemWidth(160.f);
 
-				int rotationIndex = rulesetBlock.m_localRotations[faceIndex] / 90;
+				int rotationIndex = (int)*rotations[faceIndex] - (int)BLOCK_ROTATION_0;
 				if (rotationIndex < 0 || rotationIndex > 3) rotationIndex = 0;
 
 				if (ImGui::Combo("##LocalRotation", &rotationIndex, rotationNames, 4))
 				{
-					rulesetBlock.m_localRotations[faceIndex] = rotationIndex * 90;
+					*rotations[faceIndex] = (BlockFaceRotation)((int)BLOCK_ROTATION_0 + rotationIndex);
 				}
 
 				ImGui::PopID();
@@ -2042,10 +2088,19 @@ void ImGUISystem::Update_ImGUI_TransformControls()
 		bool canRotate = m_transformMode == 1 ? m_hasTransformBlock : m_transformMode == 3 && clipboard && clipboard->HasClipboard();
 		if (m_transformMode == 3)
 		{
-			ImGui::TextWrapped("Clipboard rotation: Z axis, around the copy anchor. Arrows move relative to camera facing. Page Up/Down moves vertically. Ctrl+V pastes the preview.");
+			ImGui::TextWrapped("Arrow keys move relative to player facing. Page Up / Down moves vertically. Ctrl+V pastes the preview.");
 			if (clipboard && clipboard->HasClipboard())
 			{
 				ImGui::Checkbox("Show preview", &clipboard->m_canShowPreview);
+				ImGui::Checkbox("Override destination biomes", &clipboard->m_overridePasteBiome);
+
+				IntVec3 offset = clipboard->GetClipboardOffset();
+				int offsetValues[3] = { offset.x, offset.y, offset.z };
+				if (ImGui::InputInt3("Paste offset X / Y / Z", offsetValues))
+				{
+					IntVec3 newOffset(offsetValues[0], offsetValues[1], offsetValues[2]);
+					clipboard->MoveClipboard(newOffset - offset);
+				}
 			}
 		}
 		if (m_transformMode == 1 || m_transformMode == 3)
@@ -2482,9 +2537,9 @@ void ImGUISystem::Update_ImGui_BlockDropdown()
 			{
 				ImGui::TextDisabled("No matching blocks.");
 			}
-			ImGui::EndChild();
-			ImGui::EndCombo();
 		}
+		ImGui::EndChild();
+		ImGui::EndCombo();
 		ImGui::PopID();
 
 		if (!didUserChangedBlock)		return;

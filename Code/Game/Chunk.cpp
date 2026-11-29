@@ -500,9 +500,6 @@ BlockID Chunk::GetGeneratedOreValues(float oreNoise)
 //-------------------------------------------------------------------------
 void Chunk::AddVertsForBlocksPerChunk()
 {
-	Renderer* renderer = g_engine->m_renderer;
-	if (!renderer) return;
-
 	/// Reset relevant variables for verts addition
 	m_indexes.clear();
 	m_vertexes.clear();
@@ -631,16 +628,16 @@ void Chunk::AddVertsForBlocksPerChunk()
 
 	if (vertexBufferSize > 0)
 	{
-		m_vertexBuffer = renderer->CreateVertexBuffer(vertexBufferSize, vertexStride, "Block Vertex Buffer");
-		renderer->CopyCPUToGPU(m_vertexes.data(), vertexBufferSize, m_vertexBuffer);
+		m_vertexBuffer = g_engine->m_renderer->CreateVertexBuffer(vertexBufferSize, vertexStride, "Block Vertex Buffer");
+		g_engine->m_renderer->CopyCPUToGPU(m_vertexes.data(), vertexBufferSize, m_vertexBuffer);
 	}
 
 	unsigned int indexBufferSize = sizeof(unsigned int) * (unsigned int)m_indexes.size();
 
 	if (indexBufferSize > 0)
 	{
-		m_indexBuffer = renderer->CreateIndexBuffer(indexBufferSize, "Block Index Buffer");
-		renderer->CopyCPUToGPU(m_indexes.data(), indexBufferSize, m_indexBuffer);
+		m_indexBuffer = g_engine->m_renderer->CreateIndexBuffer(indexBufferSize, "Block Index Buffer");
+		g_engine->m_renderer->CopyCPUToGPU(m_indexes.data(), indexBufferSize, m_indexBuffer);
 	}
 
 	delete m_aetherVertexBuffer;
@@ -653,10 +650,10 @@ void Chunk::AddVertsForBlocksPerChunk()
 	{
 		unsigned int aetherVertexBufferSize = sizeof(VertexPCUTBN) * (unsigned int)aetherVertexes.size();
 		unsigned int aetherIndexBufferSize = sizeof(unsigned int) * m_aetherIndexCount;
-		m_aetherVertexBuffer = renderer->CreateVertexBuffer(aetherVertexBufferSize, vertexStride, "Aether Block Vertex Buffer");
-		m_aetherIndexBuffer = renderer->CreateIndexBuffer(aetherIndexBufferSize, "Aether Block Index Buffer");
-		renderer->CopyCPUToGPU(aetherVertexes.data(), aetherVertexBufferSize, m_aetherVertexBuffer);
-		renderer->CopyCPUToGPU(aetherIndexes.data(), aetherIndexBufferSize, m_aetherIndexBuffer);
+		m_aetherVertexBuffer = g_engine->m_renderer->CreateVertexBuffer(aetherVertexBufferSize, vertexStride, "Aether Block Vertex Buffer");
+		m_aetherIndexBuffer = g_engine->m_renderer->CreateIndexBuffer(aetherIndexBufferSize, "Aether Block Index Buffer");
+		g_engine->m_renderer->CopyCPUToGPU(aetherVertexes.data(), aetherVertexBufferSize, m_aetherVertexBuffer);
+		g_engine->m_renderer->CopyCPUToGPU(aetherIndexes.data(), aetherIndexBufferSize, m_aetherIndexBuffer);
 	}
 
 	m_debugVertexes.clear();
@@ -683,16 +680,16 @@ void Chunk::AddVertsForBlocksPerChunk()
 
 	if (debugVertexBufferSize > 0)
 	{
-		m_debugVertexBuffer = renderer->CreateVertexBuffer(debugVertexBufferSize, debugVertexStride, "Debug Chunk Vertex Buffer");
-		renderer->CopyCPUToGPU(m_debugVertexes.data(), debugVertexBufferSize, m_debugVertexBuffer);
+		m_debugVertexBuffer = g_engine->m_renderer->CreateVertexBuffer(debugVertexBufferSize, debugVertexStride, "Debug Chunk Vertex Buffer");
+		g_engine->m_renderer->CopyCPUToGPU(m_debugVertexes.data(), debugVertexBufferSize, m_debugVertexBuffer);
 	}
 
 	unsigned int debugIndexBufferSize = sizeof(unsigned int) * (unsigned int)m_debugIndexes.size();
 
 	if (debugIndexBufferSize > 0)
 	{
-		m_debugIndexBuffer = renderer->CreateIndexBuffer(debugIndexBufferSize, "Debug Chunk Index Buffer");
-		renderer->CopyCPUToGPU(m_debugIndexes.data(), debugIndexBufferSize, m_debugIndexBuffer);
+		m_debugIndexBuffer = g_engine->m_renderer->CreateIndexBuffer(debugIndexBufferSize, "Debug Chunk Index Buffer");
+		g_engine->m_renderer->CopyCPUToGPU(m_debugIndexes.data(), debugIndexBufferSize, m_debugIndexBuffer);
 	}
 
 	if (m_grassOverlayVertexBuffer)
@@ -714,16 +711,16 @@ void Chunk::AddVertsForBlocksPerChunk()
 
 	if (overlayVertexBufferSize > 0)
 	{
-		m_grassOverlayVertexBuffer = renderer->CreateVertexBuffer(overlayVertexBufferSize, overlayVertexStride, "Grass Overlay Vertex Buffer");
-		renderer->CopyCPUToGPU(m_grassOverlayVertexes.data(), overlayVertexBufferSize, m_grassOverlayVertexBuffer);
+		m_grassOverlayVertexBuffer = g_engine->m_renderer->CreateVertexBuffer(overlayVertexBufferSize, overlayVertexStride, "Grass Overlay Vertex Buffer");
+		g_engine->m_renderer->CopyCPUToGPU(m_grassOverlayVertexes.data(), overlayVertexBufferSize, m_grassOverlayVertexBuffer);
 	}
 
 	unsigned int overlayIndexBufferSize = sizeof(unsigned int) * (unsigned int)m_grassOverlayIndexes.size();
 
 	if (overlayIndexBufferSize > 0)
 	{
-		m_grassOverlayIndexBuffer = renderer->CreateIndexBuffer(overlayIndexBufferSize, "Grass Overlay Index Buffer");
-		renderer->CopyCPUToGPU(m_grassOverlayIndexes.data(), overlayIndexBufferSize, m_grassOverlayIndexBuffer);
+		m_grassOverlayIndexBuffer = g_engine->m_renderer->CreateIndexBuffer(overlayIndexBufferSize, "Grass Overlay Index Buffer");
+		g_engine->m_renderer->CopyCPUToGPU(m_grassOverlayIndexes.data(), overlayIndexBufferSize, m_grassOverlayIndexBuffer);
 	}
 }
 

@@ -62,11 +62,6 @@ struct RulesetBlock
 {
 	BlockState m_blockState;
 	ImGuiTextFilter m_blockSearch;
-
-	bool m_overrideMetadata = false;
-	bool m_overrideTint = false;
-
-	int m_localRotations[NUM_BLOCK_FACES] = {};
 };
 
 //-------------------------------------------------------------------------
@@ -161,6 +156,7 @@ private:
 
 	// Gameplay UI Update Functions
 	void					Update_ImGui_Rulesets();
+	void					ApplyClipboardBiomeRules();
 	void					Update_ImGui_ReplacementRuleset(ReplacementRuleset& replacementRuleset, int ruleIndex, ImTextureID textureID, IntVec2 const& atlasDimensions);
 	void					Update_ImGui_RulesetBlock(RulesetBlock& rulesetBlock, char const* label, ImTextureID textureID, IntVec2 const& atlasDimensions);
 
@@ -240,7 +236,7 @@ private:
 	int						m_selectionSourceRotation[3]		= {};
 
 	// Designer transformations
-	int						m_transformMode						= 0;
+	int						m_transformMode						= 0;					// TODO: REFACTOR THIS TO BE MORE MEANINGFUL THAN JUST A NUMBER
 	int						m_transformFace						= 0;
 	int						m_transformAxis						= 2;
 	bool					m_hasTransformBlock					= false;

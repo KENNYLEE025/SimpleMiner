@@ -65,46 +65,173 @@ void ClipboardManager::Render() const
 	if (m_clipboard.m_blockProperties.size() != expectedCount)			return;
 
 	IntVec3 pasteOrigin = Chunk::GetGlobalCoords(player->m_position);
-	IntVec3 pasteMins = pasteOrigin + (m_clipboard.m_sourceWorldMins - m_copyPlayerOrigin);
-	std::vector<BlockHistoryChange> changes;
+	IntVec3 pasteMins = pasteOrigin + GetClipboardOffset();
+	RenderClipboardPreview(*world, pasteMins);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void ClipboardManager::RenderClipboardPreview(World& world, IntVec3 const& pasteMins) const
+{
+	IntVec3 dimensions = m_clipboard.m_dimensions;
+	size_t columnCount = (size_t)dimensions.x * (size_t)dimensions.y;
+	size_t copiedBiomeCount = m_overridePasteBiome ? m_clipboardBiomes.size() : 0;
+	if (copiedBiomeCount != 0 && copiedBiomeCount != columnCount) return;
+
+	ClipboardPreviewData preview;
+	BuildClipboardPreviewBiomes(world, pasteMins, preview);
+	BuildClipboardPreviewBlocks(world, pasteMins, preview);
+	DrawClipboardPreview(world, preview);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void ClipboardManager::BuildClipboardPreviewBiomes(World& world, IntVec3 const& pasteMins, ClipboardPreviewData& out_preview) const
+{
+	if (m_biomeRules.empty() && (!m_overridePasteBiome || m_clipboardBiomes.empty()))		return;
+	IntVec3 dimensions = m_clipboard.m_dimensions;
+	out_preview.m_pasteBiomes.resize((size_t)dimensions.x * dimensions.y, BiomeType::UNKNOWN);
+	for (int y = 0; y < dimensions.y; y++)
+	{
+		for (int x = 0; x < dimensions.x; x++)
+		{
+			IntVec3 coords = pasteMins + IntVec3(x, y, 0);
+			Chunk* chunk = world.GetChunkAtCoords(Chunk::GetChunkCoords(coords));
+			if (!chunk)			continue;
+
+			TerrainColumnData const* column = chunk->GetTerrainColumnData(coords);
+			if (!column)		continue;
+
+			int index = x + dimensions.x * y;
+			out_preview.m_pasteBiomes[index] = GetPasteBiome(index, column->m_biomeType, m_overridePasteBiome);
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void ClipboardManager::BuildClipboardPreviewBlocks(World& world, IntVec3 const& pasteMins, ClipboardPreviewData& out_preview) const
+{
+	IntVec3 dimensions = m_clipboard.m_dimensions;
 	for (int z = 0; z < dimensions.z; z++)
 	{
 		for (int y = 0; y < dimensions.y; y++)
 		{
 			for (int x = 0; x < dimensions.x; x++)
 			{
-				int index = x + dimensions.x * (y + dimensions.y * z);
-				BlockState const& state = m_clipboard.m_blockProperties[index];
-				if (state.m_blockID == AIR)								continue;
+				int columnIndex = x + dimensions.x * y;
+				BlockState const& state = m_clipboard.m_blockProperties[columnIndex + dimensions.x * dimensions.y * z];
+				if (state.m_blockID == AIR)			continue;
 
-				BlockHistoryChange change;
-				change.m_globalCoords = pasteMins + IntVec3(x, y, z);
-				
-				// An unavailable destination has no reliable change classification.
-				if (!world->GetBlockState(change.m_globalCoords, change.m_beforeChange))
+				BiomeType biome = BiomeType::UNKNOWN;
+				if (!out_preview.m_pasteBiomes.empty())
 				{
-					change.m_beforeChange = state;
+					biome = out_preview.m_pasteBiomes[columnIndex];
 				}
-				change.m_afterChange = state;
-				changes.push_back(change);
+
+				AddClipboardPreviewBlock(world, pasteMins + IntVec3(x, y, z), state, biome, out_preview);
 			}
 		}
 	}
-	BlockRenderingUtils::RenderBlockPreview(world, changes, MAX_PREVIEW_BLOCKS);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void ClipboardManager::AddClipboardPreviewBlock(World& world, IntVec3 const& coords, BlockState const& state, BiomeType biome, ClipboardPreviewData& out_preview) const
+{
+	BlockHistoryChange change;
+	change.m_globalCoords = coords;
+	change.m_afterChange = state;
+	if (!world.GetBlockState(coords, change.m_beforeChange))
+	{
+		change.m_beforeChange = state;
+		biome = BiomeType::UNKNOWN;
+	}
+	if (biome != BiomeType::UNKNOWN)
+	{
+		ApplyBiomeRule(biome, change.m_afterChange);
+	}
+	out_preview.m_changes.push_back(change);
+
+	SpriteSheet const* sheet = nullptr;
+	if (biome != BiomeType::UNKNOWN)
+	{
+		if (!AreBlockStatesEqual(state, change.m_afterChange))
+		{
+			sheet = world.GetBlockSpriteSheet(change.m_afterChange.m_blockID);
+		}
+		else if (m_overridePasteBiome && !m_clipboardBiomes.empty())
+		{
+			sheet = world.GetBlockSpriteSheet(state.m_blockID);
+		}
+	}
+	if (sheet && sheet->GetSpritesPerRow() > 0 && sheet->GetSpritesPerColumn() > 0)
+	{
+		if (out_preview.m_detailedBlockCount >= MAX_PREVIEW_BLOCKS) return;
+		AddClipboardPreviewMesh(world, change, biome, *sheet, out_preview);
+		out_preview.m_detailedBlockCount++;
+		return;
+	}
+	if (out_preview.m_changes.size() <= MAX_PREVIEW_BLOCKS)
+	{
+		out_preview.m_unchangedPreviews.push_back(change);
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void ClipboardManager::AddClipboardPreviewMesh(World& world, BlockHistoryChange const& change, BiomeType biome, SpriteSheet const& sheet, ClipboardPreviewData& preview) const
+{
+	size_t meshIndex = 0;
+	while (meshIndex < preview.m_meshes.size())
+	{
+		if (preview.m_meshes[meshIndex].m_spriteSheet == &sheet) break;
+		meshIndex++;
+	}
+
+	if (meshIndex == preview.m_meshes.size()) preview.m_meshes.emplace_back();
+	ClipboardPreviewMesh& mesh = preview.m_meshes[meshIndex];
+	mesh.m_spriteSheet = &sheet;
+	IntVec3 const& coords = change.m_globalCoords;
+	Vec3 mins = Vec3((float)coords.x - 0.002f, (float)coords.y - 0.002f, (float)coords.z - 0.002f);
+	Vec3 maxs = Vec3((float)coords.x + 1.002f, (float)coords.y + 1.002f, (float)coords.z + 1.002f);
+	AABB3 bounds = AABB3(mins, maxs);
+	BlockRenderingUtils::AddPreviewBlock(world, change.m_afterChange, biome, sheet, bounds, mesh.m_vertices, mesh.m_indices, mesh.m_overlayVertices, mesh.m_overlayIndices);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void ClipboardManager::DrawClipboardPreview(World& world, ClipboardPreviewData const& out_preview) const
+{
+	if (out_preview.m_changes.size() > MAX_PREVIEW_BLOCKS)
+	{
+		BlockRenderingUtils::RenderBlockPreview(&world, out_preview.m_changes, MAX_PREVIEW_BLOCKS);
+	}
+	else
+	{
+		BlockRenderingUtils::RenderBlockPreview(&world, out_preview.m_unchangedPreviews, MAX_PREVIEW_BLOCKS);
+	}
+	if (out_preview.m_meshes.empty())		return;
+
+	g_engine->m_renderer->BindShader(nullptr);
+	g_engine->m_renderer->SetModelConstants(Mat44(), Rgba8(255, 255, 255, 110));
+	g_engine->m_renderer->SetBlendMode(BlendMode::ALPHA);
+	g_engine->m_renderer->SetDepthMode(DepthMode::READ_ONLY_LESS_EQUAL);
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
+
+	for (ClipboardPreviewMesh const& mesh : out_preview.m_meshes)
+	{
+		g_engine->m_renderer->BindTexture(&mesh.m_spriteSheet->GetTexture());
+		BlockRenderingUtils::DrawPreviewMesh(mesh.m_vertices, mesh.m_indices);
+		BlockRenderingUtils::DrawPreviewMesh(mesh.m_overlayVertices, mesh.m_overlayIndices);
+	}
+
+	g_engine->m_renderer->SetModelConstants(Mat44(), Rgba8::WHITE);
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->SetDepthMode(DepthMode::READ_WRITE_LESS_EQUAL);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void ClipboardManager::OnCommand_cut()
 {
 	if (!m_owner)						return;
-
 	if (!m_owner->m_game)				return;
-
-	SelectionManager* selectionManager = m_owner->m_selectionManager;
-	if (!selectionManager)				return;
-
-	HistoryManager* historyManager = m_owner->m_historyManager;
-	if (!historyManager)				return;
+	if (!m_owner->m_selectionManager)	return;
+	if (!m_owner->m_historyManager)		return;
 
 	Player* player = m_owner->m_game->m_player;
 	if (!player)						return;
@@ -112,9 +239,9 @@ void ClipboardManager::OnCommand_cut()
 	World* world = m_owner->m_game->m_world;
 	if (!world)							return;
 
-	selectionManager->ExtractSelection();
-	BlockSelection const* blockSelection = selectionManager->GetExtractedSelection();
-	if (!blockSelection)
+	m_owner->m_selectionManager->ExtractSelection();
+	BlockSelection const* selection = m_owner->m_selectionManager->GetExtractedSelection();
+	if (!selection)
 	{
 		g_engine->m_console->AddLine("ERROR: There is no selection to cut", DevConsole::COLOR_ERROR);
 		return;
@@ -122,7 +249,7 @@ void ClipboardManager::OnCommand_cut()
 
 	WorldEditTransactionStack transaction;
 	transaction.m_commandName = "cut";
-	IntVec3 dimensions = blockSelection->m_dimensions;
+	IntVec3 dimensions = selection->m_dimensions;
 	BlockState airState;
 
 	for (int z = 0; z < dimensions.z; z++)
@@ -132,7 +259,7 @@ void ClipboardManager::OnCommand_cut()
 			for (int x = 0; x < dimensions.x; x++)
 			{
 				BlockHistoryChange change;
-				change.m_globalCoords = blockSelection->m_sourceWorldMins + IntVec3(x, y, z);
+				change.m_globalCoords = selection->m_sourceWorldMins + IntVec3(x, y, z);
 				if (!world->GetBlockState(change.m_globalCoords, change.m_beforeChange))
 				{
 					g_engine->m_console->AddLine("ERROR: Cut failed: source block unavailable", DevConsole::COLOR_ERROR);
@@ -147,15 +274,15 @@ void ClipboardManager::OnCommand_cut()
 		}
 	}
 
-	if (!transaction.m_blockHistoryChanges.empty() && !historyManager->ExecuteTransaction(std::move(transaction)))
+	if (!transaction.m_blockHistoryChanges.empty() && !m_owner->m_historyManager->ExecuteTransaction(std::move(transaction)))
 	{
 		g_engine->m_console->AddLine("ERROR: Cut transaction failed", DevConsole::COLOR_ERROR);
 		return;
 	}
 
 	// Clipboard history is intentionally not part of this world-block undo phase.
-	SetClipboard(*blockSelection, Chunk::GetGlobalCoords(player->m_position));
-	selectionManager->RequestSelectionExtraction();
+	SetClipboard(*selection, Chunk::GetGlobalCoords(player->m_position));
+	m_owner->m_selectionManager->RequestSelectionExtraction();
 	g_engine->m_console->AddLine("Selection cut to clipboard", DevConsole::COLOR_INFO_MINOR);
 }
 
@@ -165,9 +292,7 @@ void ClipboardManager::OnCommand_copy()
 	// Copy Selection
 	if (!m_owner)						return;
 	if (!m_owner->m_game)				return;
-
-	SelectionManager* selectionManager = m_owner->m_selectionManager;
-	if (!selectionManager)				return;
+	if (!m_owner->m_selectionManager)	return;
 
 	Player* player = m_owner->m_game->m_player;
 	if (!player)
@@ -176,8 +301,8 @@ void ClipboardManager::OnCommand_copy()
 		return;
 	}
 
-	selectionManager->ExtractSelection();
-	BlockSelection const* blockSelection = selectionManager->GetExtractedSelection();
+	m_owner->m_selectionManager->ExtractSelection();
+	BlockSelection const* blockSelection = m_owner->m_selectionManager->GetExtractedSelection();
 	if (!blockSelection)
 	{
 		g_engine->m_console->AddLine("ERROR: There is no selection to copy", DevConsole::COLOR_ERROR);
@@ -202,27 +327,123 @@ void ClipboardManager::OnCommand_clearclipboard()
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+void ClipboardManager::SetBiomeRules(std::map<BiomeType, std::vector<ClipboardBiomeRule>> const& rules)
+{
+	m_biomeRules = rules;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+BiomeType ClipboardManager::GetPasteBiome(int columnIndex, BiomeType destinationBiome, bool overrideBiome) const
+{
+	return overrideBiome && !m_clipboardBiomes.empty() ? m_clipboardBiomes[columnIndex] : destinationBiome;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void ClipboardManager::ApplyBiomeRule(BiomeType biome, BlockState& state) const
+{
+	std::map<BiomeType, std::vector<ClipboardBiomeRule>>::const_iterator biomeRules = m_biomeRules.find(biome);
+	if (biomeRules == m_biomeRules.end()) return;
+
+	BlockMetadata defaultMetadata;
+	BlockMetadata const& source = state.m_hasMetadata ? state.m_metadata : defaultMetadata;
+	for (ClipboardBiomeRule const& rule : biomeRules->second)
+	{
+		BlockState const& from = rule.m_fromBlock;
+		if (state.m_blockID != from.m_blockID || state.m_variant != from.m_variant) continue;
+		if (from.m_hasMetadata)
+		{
+			BlockMetadata const& filter = from.m_metadata;
+			if (filter.m_hasTintOverride && (!source.m_hasTintOverride || !(source.m_tint == filter.m_tint))) continue;
+			if (source.m_localNorthRotation != filter.m_localNorthRotation) continue;
+			if (source.m_localEastRotation != filter.m_localEastRotation) continue;
+			if (source.m_localSouthRotation != filter.m_localSouthRotation) continue;
+			if (source.m_localWestRotation != filter.m_localWestRotation) continue;
+			if (source.m_localTopRotation != filter.m_localTopRotation) continue;
+			if (source.m_localBottomRotation != filter.m_localBottomRotation) continue;
+		}
+
+		BlockState const& to = rule.m_toBlock;
+		state.m_blockID = to.m_blockID;
+		state.m_variant = to.m_variant;
+		if (!to.m_hasMetadata) return;
+
+		BlockMetadata metadata = source;
+		BlockMetadata const& overrides = to.m_metadata;
+		metadata.m_localNorthRotation = overrides.m_localNorthRotation;
+		metadata.m_localEastRotation = overrides.m_localEastRotation;
+		metadata.m_localSouthRotation = overrides.m_localSouthRotation;
+		metadata.m_localWestRotation = overrides.m_localWestRotation;
+		metadata.m_localTopRotation = overrides.m_localTopRotation;
+		metadata.m_localBottomRotation = overrides.m_localBottomRotation;
+		if (overrides.m_hasTintOverride)
+		{
+			metadata.m_hasTintOverride = true;
+			metadata.m_tint = overrides.m_tint;
+		}
+		state.m_hasMetadata = true;
+		state.m_metadata = metadata;
+		return;
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 void ClipboardManager::OnCommand_paste(IntVec3 const& pastePlayerOrigin)
 {
+	OnCommand_paste(pastePlayerOrigin, m_overridePasteBiome);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void ClipboardManager::OnCommand_paste(IntVec3 const& pastePlayerOrigin, bool overrideBiome)
+{
 	if (!m_hasClipboard)			return;
-	if (!m_owner)					return;
+	EditorSystem* editorSystem = m_owner;
+	if (!editorSystem) return;
 
-	if (!m_owner->m_game)			return;
+	Game* game = editorSystem->m_game;
+	HistoryManager* historyManager = editorSystem->m_historyManager;
+	SelectionManager* selectionManager = editorSystem->m_selectionManager;
+	if (!game) return;
+	if (!historyManager) return;
 
-	HistoryManager* historyManager = m_owner->m_historyManager;
-	if (!historyManager)			return;
-
-	World* world = m_owner->m_game->m_world;
-	if (!world)						return;
+	World* world = game->m_world;
+	if (!world) return;
 
 	IntVec3 dimensions = m_clipboard.m_dimensions;
 	size_t expectedCount = (size_t)dimensions.x * (size_t)dimensions.y * (size_t)dimensions.z;
 	if (dimensions.x <= 0 || dimensions.y <= 0 || dimensions.z <= 0)	return;
 	if (m_clipboard.m_blockProperties.size() != expectedCount)			return;
 
-	IntVec3 pasteMins = pastePlayerOrigin + (m_clipboard.m_sourceWorldMins - m_copyPlayerOrigin);
+	IntVec3 pasteMins = pastePlayerOrigin + GetClipboardOffset();
 	WorldEditTransactionStack transaction;
 	transaction.m_commandName = "paste";
+
+	std::vector<BiomeType> pasteBiomes;
+	size_t copiedBiomeCount = overrideBiome ? m_clipboardBiomes.size() : 0;
+	if (copiedBiomeCount != 0 || !m_biomeRules.empty())
+	{
+		size_t columnCount = (size_t)dimensions.x * (size_t)dimensions.y;
+		if (copiedBiomeCount != 0 && copiedBiomeCount != columnCount) return;
+		if (!m_biomeRules.empty()) pasteBiomes.reserve(columnCount);
+		for (int y = 0; y < dimensions.y; y++)
+		{
+			for (int x = 0; x < dimensions.x; x++)
+			{
+				BiomeHistoryChange change;
+				change.m_globalCoords = pasteMins + IntVec3(x, y, 0);
+				Chunk* chunk = world->GetChunkAtCoords(Chunk::GetChunkCoords(change.m_globalCoords));
+				TerrainColumnData const* column = chunk ? chunk->GetTerrainColumnData(change.m_globalCoords) : nullptr;
+				if (!column)
+				{
+					g_engine->m_console->AddLine("ERROR: Paste failed: destination biome unavailable", DevConsole::COLOR_ERROR);
+					return;
+				}
+				change.m_beforeChange = column->m_biomeType;
+				change.m_afterChange = GetPasteBiome(x + dimensions.x * y, change.m_beforeChange, overrideBiome);
+				if (!m_biomeRules.empty()) pasteBiomes.push_back(change.m_afterChange);
+				if (change.m_beforeChange != change.m_afterChange) transaction.m_biomeHistoryChanges.push_back(change);
+			}
+		}
+	}
 
 	for (int z = 0; z < dimensions.z; z++)
 	{
@@ -239,33 +460,14 @@ void ClipboardManager::OnCommand_paste(IntVec3 const& pastePlayerOrigin)
 					return;
 				}
 				change.m_afterChange = m_clipboard.m_blockProperties[index];
+				if (!pasteBiomes.empty())
+				{
+					ApplyBiomeRule(pasteBiomes[x + dimensions.x * y], change.m_afterChange);
+				}
 				if (!AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange))
 				{
 					transaction.m_blockHistoryChanges.push_back(change);
 				}
-			}
-		}
-	}
-
-	if (!m_clipboardBiomes.empty())
-	{
-		if (m_clipboardBiomes.size() != (size_t)dimensions.x * (size_t)dimensions.y) return;
-		for (int y = 0; y < dimensions.y; y++)
-		{
-			for (int x = 0; x < dimensions.x; x++)
-			{
-				BiomeHistoryChange change;
-				change.m_globalCoords = pasteMins + IntVec3(x, y, 0);
-				Chunk* chunk = world->GetChunkAtCoords(Chunk::GetChunkCoords(change.m_globalCoords));
-				TerrainColumnData const* column = chunk ? chunk->GetTerrainColumnData(change.m_globalCoords) : nullptr;
-				if (!column)
-				{
-					g_engine->m_console->AddLine("ERROR: Paste failed: destination biome unavailable", DevConsole::COLOR_ERROR);
-					return;
-				}
-				change.m_beforeChange = column->m_biomeType;
-				change.m_afterChange = m_clipboardBiomes[x + dimensions.x * y];
-				if (change.m_beforeChange != change.m_afterChange) transaction.m_biomeHistoryChanges.push_back(change);
 			}
 		}
 	}
@@ -280,7 +482,6 @@ void ClipboardManager::OnCommand_paste(IntVec3 const& pastePlayerOrigin)
 		g_engine->m_console->AddLine("ERROR: Paste transaction failed", DevConsole::COLOR_ERROR);
 		return;
 	}
-	SelectionManager* selectionManager = m_owner->m_selectionManager;
 	if (selectionManager) selectionManager->RequestSelectionExtraction();
 	g_engine->m_console->AddLine(Stringf("Selection pasted at x=%i, y=%i, z=%i", pastePlayerOrigin.x, pastePlayerOrigin.y, pastePlayerOrigin.z), DevConsole::COLOR_INFO_MINOR);
 }
@@ -524,13 +725,14 @@ void ClipboardManager::SetClipboard(BlockSelection const& blockSelectionClipboar
 bool ClipboardManager::Command_cut(EventArgs& args)
 {
 	UNUSED(args);
-	if (!g_clipboardManager)
+	ClipboardManager* clipboardManager = g_clipboardManager;
+	if (!clipboardManager)
 	{
 		g_engine->m_console->AddLine("ERROR: g_clipboardManager does not exist", DevConsole::COLOR_ERROR);
 		return true;
 	}
 
-	g_clipboardManager->OnCommand_cut();
+	clipboardManager->OnCommand_cut();
 	return true;
 }
 
@@ -538,13 +740,14 @@ bool ClipboardManager::Command_cut(EventArgs& args)
 bool ClipboardManager::Command_copy(EventArgs& args)
 {
 	UNUSED(args);
-	if (!g_clipboardManager)
+	ClipboardManager* clipboardManager = g_clipboardManager;
+	if (!clipboardManager)
 	{
 		g_engine->m_console->AddLine("ERROR: g_clipboardManager does not exist", DevConsole::COLOR_ERROR);
 		return true;
 	}
 
-	g_clipboardManager->OnCommand_copy();
+	clipboardManager->OnCommand_copy();
 	return true;
 }
 
@@ -552,47 +755,57 @@ bool ClipboardManager::Command_copy(EventArgs& args)
 bool ClipboardManager::Command_clearclipboard(EventArgs& args)
 {
 	UNUSED(args);
-	if (!g_clipboardManager)
+	ClipboardManager* clipboardManager = g_clipboardManager;
+	if (!clipboardManager)
 	{
 		g_engine->m_console->AddLine("ERROR: g_clipboardManager does not exist", DevConsole::COLOR_ERROR);
 		return true;
 	}
-	g_clipboardManager->OnCommand_clearclipboard();
+	clipboardManager->OnCommand_clearclipboard();
 	return true;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 bool ClipboardManager::Command_paste(EventArgs& args)
 {
-	UNUSED(args);
-	if (!g_clipboardManager)
+	ClipboardManager* clipboardManager = g_clipboardManager;
+	if (!clipboardManager)
 	{
 		g_engine->m_console->AddLine("ERROR: g_clipboardManager does not exist", DevConsole::COLOR_ERROR);
 		return true;
 	}
-	if (!g_clipboardManager->m_owner)
+	clipboardManager->OnCommand_paste(args);
+	return true;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void ClipboardManager::OnCommand_paste(EventArgs& args)
+{
+	EditorSystem* editorSystem = m_owner;
+	if (!editorSystem)
 	{
 		g_engine->m_console->AddLine("ERROR: Editor System does not exist", DevConsole::COLOR_ERROR);
-		return true;
-	}
-	if (!g_clipboardManager->m_owner->m_game)
-	{
-		g_engine->m_console->AddLine("ERROR: Game does not exist", DevConsole::COLOR_ERROR);
-		return true;
+		return;
 	}
 
-	Player* player = g_clipboardManager->m_owner->m_game->m_player;
+	Game* game = editorSystem->m_game;
+	if (!game)
+	{
+		g_engine->m_console->AddLine("ERROR: Game does not exist", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	Player* player = game->m_player;
 	if (!player)
 	{
 		g_engine->m_console->AddLine("ERROR: Player does not exist", DevConsole::COLOR_ERROR);
-		return true;
+		return;
 	}
 
 	IntVec3 pastePlayerPosition;
 	if (!args.HasKey("x") && !args.HasKey("y") && !args.HasKey("z"))
 	{
 		pastePlayerPosition = Chunk::GetGlobalCoords(player->m_position);
-
 	}
 	else if (args.HasKey("x") && args.HasKey("y") && args.HasKey("z"))
 	{
@@ -605,13 +818,24 @@ bool ClipboardManager::Command_paste(EventArgs& args)
 	else
 	{
 		g_engine->m_console->AddLine("ERROR: Either xyz values must be set as parameters or omitted", DevConsole::COLOR_ERROR);
-		g_engine->m_console->AddLine("Usage: paste", DevConsole::COLOR_ERROR);
-		g_engine->m_console->AddLine("Usage: paste x=12 y=10 z=5", DevConsole::COLOR_ERROR);
-		return true;
+		g_engine->m_console->AddLine("Usage: paste [biomeoverride=true/false]", DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine("Usage: paste x=12 y=10 z=5 [biomeoverride=true/false]", DevConsole::COLOR_ERROR);
+		return;
 	}
 
-	g_clipboardManager->OnCommand_paste(pastePlayerPosition);
-	return true;
+	bool overrideBiome = m_overridePasteBiome;
+	if (args.HasKey("biomeoverride"))
+	{
+		std::string value = args.GetValue("biomeoverride", std::string());
+		if (value != "true" && value != "false")
+		{
+			g_engine->m_console->AddLine("ERROR: biomeoverride must be true or false", DevConsole::COLOR_ERROR);
+			return;
+		}
+		overrideBiome = value == "true";
+	}
+
+	OnCommand_paste(pastePlayerPosition, overrideBiome);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -659,13 +883,14 @@ void ClipboardManager::OnCommand_rotate(EventArgs& args)
 bool ClipboardManager::Command_flip(EventArgs& args)
 {
 	UNUSED(args);
-	if (!g_clipboardManager)
+	ClipboardManager* clipboardManager = g_clipboardManager;
+	if (!clipboardManager)
 	{
 		g_engine->m_console->AddLine("ERROR: g_clipboardManager is not instantiated", DevConsole::COLOR_ERROR);
 		return true;
 	}
 
-	g_clipboardManager->OnCommand_flip(args);
+	clipboardManager->OnCommand_flip(args);
 	return true;
 }
 
@@ -673,13 +898,14 @@ bool ClipboardManager::Command_flip(EventArgs& args)
 bool ClipboardManager::Command_rotate(EventArgs& args)
 {
 	UNUSED(args);
-	if (!g_clipboardManager)
+	ClipboardManager* clipboardManager = g_clipboardManager;
+	if (!clipboardManager)
 	{
 		g_engine->m_console->AddLine("ERROR: g_clipboardManager is not instantiated", DevConsole::COLOR_ERROR);
 		return true;
 	}
 
-	g_clipboardManager->OnCommand_rotate(args);
+	clipboardManager->OnCommand_rotate(args);
 	return true;
 }
 
@@ -687,7 +913,7 @@ bool ClipboardManager::Command_rotate(EventArgs& args)
 void ClipboardManager::SetClipboard(BlockSelection const& selection, IntVec3 const& copyOrigin)
 {
 	IntVec3 dimensions = selection.m_dimensions;
-	if (dimensions.x <= 0 || dimensions.y <= 0 || dimensions.z <= 0)						return;
+	if (dimensions.x <= 0 || dimensions.y <= 0 || dimensions.z <= 0) return;
 	size_t count = (size_t)dimensions.x * (size_t)dimensions.y * (size_t)dimensions.z;
 	if (selection.m_blockProperties.size() != count) return;
 	std::vector<BiomeType> biomes;
@@ -725,6 +951,12 @@ void ClipboardManager::UnsubscribeEvents()
 	g_engine->m_events->UnSubscribeEventCallbackFunction("paste", Command_paste);
 	g_engine->m_events->UnSubscribeEventCallbackFunction("clearclipboard", Command_clearclipboard);
 }
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+IntVec3 ClipboardManager::GetClipboardOffset() const
+{
+	return m_clipboard.m_sourceWorldMins - m_copyPlayerOrigin;
+}
+
 //-------------------------------------------------------------------------
 IntVec3 const& ClipboardManager::GetCopyOrigin() const
 {
@@ -740,11 +972,11 @@ std::vector<BiomeType> const& ClipboardManager::GetClipboardBiomes() const
 //-------------------------------------------------------------------------
 bool ClipboardManager::TrySetClipboardBiomes(std::vector<BiomeType> const& biomes)
 {
-	if (!m_hasClipboard)																								return false;
-	if (!biomes.empty() && biomes.size() != (size_t)m_clipboard.m_dimensions.x * (size_t)m_clipboard.m_dimensions.y)	return false;
+	if (!m_hasClipboard) return false;
+	if (!biomes.empty() && biomes.size() != (size_t)m_clipboard.m_dimensions.x * (size_t)m_clipboard.m_dimensions.y) return false;
 	for (BiomeType biome : biomes)
 	{
-		if ((int)biome < 0 || (int)biome >= (int)BiomeType::NUM_BIOME_TYPES)											return false;
+		if ((int)biome < 0 || (int)biome >= (int)BiomeType::NUM_BIOME_TYPES) return false;
 	}
 	m_clipboardBiomes = biomes;
 	return true;

@@ -13,27 +13,28 @@
 class Block;
 class BlockIterator;
 class World;
+class SpriteSheet;
 
 struct BlockMetadata;
 struct BlockHistoryChange;
 struct BlockState;
 struct IntVec3;
 
+enum BlockRenderFace
+{
+	BLOCK_RENDER_FACE_NORTH,
+	BLOCK_RENDER_FACE_EAST,
+	BLOCK_RENDER_FACE_SOUTH,
+	BLOCK_RENDER_FACE_WEST,
+	BLOCK_RENDER_FACE_TOP,
+	BLOCK_RENDER_FACE_BOTTOM,
+
+	NUM_BLOCK_RENDER_FACES
+};
+
 // Shared block appearance and CPU mesh functions.
 namespace BlockRenderingUtils
 {
-	enum BlockRenderFace
-	{
-		BLOCK_RENDER_FACE_NORTH,
-		BLOCK_RENDER_FACE_EAST,
-		BLOCK_RENDER_FACE_SOUTH,
-		BLOCK_RENDER_FACE_WEST,
-		BLOCK_RENDER_FACE_TOP,
-		BLOCK_RENDER_FACE_BOTTOM,
-
-		NUM_BLOCK_RENDER_FACES
-	};
-
 	void CalculateOrientedFaceUVs(int face, BlockAxis axis, AABB2 const& northTextureUVBox, AABB2 const& eastTextureUVBox, AABB2 const& southTextureUVBox, AABB2 const& westTextureUVBox, AABB2 const& topTextureUVBox, AABB2 const& bottomTextureUVBox, BlockFaceRotation rotation, Vec2& out_bottomLeft, Vec2& out_bottomRight, Vec2& out_topRight, Vec2& out_topLeft);
 
 	// Lighting Colormap Helper Functions
@@ -58,6 +59,7 @@ namespace BlockRenderingUtils
 	// Shared textured preview rendering
 	void		RenderBlockPreview(World* world, std::vector<BlockHistoryChange> const& changes, size_t maxPreviewBlocks);
 	void		AddPreviewBlock(World* world, BlockState const& blockState, IntVec3 const& sourceCoords, AABB3 const& blockBounds, std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, std::vector<VertexPCUTBN>& overlayVerts, std::vector<unsigned int>& overlayIndexes);
+	void AddPreviewBlock(World const& world, BlockState const& blockState, BiomeType biomeType, SpriteSheet const& spriteSheet, AABB3 const& blockBounds, std::vector<VertexPCUTBN>& verts, std::vector<unsigned int>& indexes, std::vector<VertexPCUTBN>& overlayVerts, std::vector<unsigned int>& overlayIndexes);
 	void		DrawPreviewMesh(std::vector<VertexPCUTBN> const& verts, std::vector<unsigned int> const& indexes);
 	Rgba8		GetPreviewChangeColor(BlockHistoryChange const& change);
 }

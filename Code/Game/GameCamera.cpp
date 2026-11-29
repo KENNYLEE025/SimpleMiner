@@ -32,7 +32,7 @@ void GameCamera::UpdateView(Vec3 const& eyePosition, EulerAngles const& entityOr
 }
 
 //-------------------------------------------------------------------------
-void GameCamera::MoveSpectator(float forwardDistance, float rightDistance)
+void GameCamera::MoveSpectator(float forwardDistance, float rightDistance, float upDistance)
 {
 	if (!IsSpectatorMode()) return;
 
@@ -44,7 +44,7 @@ void GameCamera::MoveSpectator(float forwardDistance, float rightDistance)
 	}
 
 	Mat44 basis = orientation.GetAsMatrix_IFwd_JLeft_KUp();
-	m_detachedPosition += basis.GetIBasis3D() * forwardDistance - basis.GetJBasis3D() * rightDistance;
+	m_detachedPosition += basis.GetIBasis3D() * forwardDistance - basis.GetJBasis3D() * rightDistance + Vec3(0.f, 0.f, upDistance);
 }
 
 //-------------------------------------------------------------------------
@@ -64,12 +64,12 @@ char const* GameCamera::GetModeName() const
 {
 	switch (m_cameraMode)
 	{
-	case FIRST_PERSON:		return "FIRST PERSON";
-	case OVER_SHOULDER:		return "OVER SHOULDER";
-	case SPECTATOR:			return "SPECTATOR";
-	case SPECTATOR_XY:		return "SPECTATOR XY";
-	case INDEPENDENT:		return "INDEPENDENT";
-	default:				return "UNKNOWN";
+		case FIRST_PERSON:		return "FIRST PERSON";
+		case OVER_SHOULDER:		return "OVER SHOULDER";
+		case SPECTATOR:			return "SPECTATOR";
+		case SPECTATOR_XY:		return "SPECTATOR XY";
+		case INDEPENDENT:		return "INDEPENDENT";
+		default:				return "UNKNOWN";
 	}
 }
 
