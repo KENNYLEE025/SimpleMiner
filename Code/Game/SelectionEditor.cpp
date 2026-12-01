@@ -484,12 +484,12 @@ void SelectionEditor::Update_CameraMovementInputXY(float deltaSeconds)
 	float moveRight = 0.f;
 	float moveUp = 0.f;
 
-	if (g_engine->m_input->IsKeyDown('W'))				moveForward += 1.f;
-	if (g_engine->m_input->IsKeyDown('S'))				moveForward -= 1.f;
-	if (g_engine->m_input->IsKeyDown('D'))				moveRight += 1.f;
-	if (g_engine->m_input->IsKeyDown('A'))				moveRight -= 1.f;
-	if (g_engine->m_input->IsKeyDown('Q'))				moveUp += 1.f;
-	if (g_engine->m_input->IsKeyDown('E'))				moveUp -= 1.f;
+	if (g_engine->m_input->IsKeyDown('W'))							moveForward += 1.f;
+	if (g_engine->m_input->IsKeyDown('S'))							moveForward -= 1.f;
+	if (g_engine->m_input->IsKeyDown('D'))							moveRight += 1.f;
+	if (g_engine->m_input->IsKeyDown('A'))							moveRight -= 1.f;
+	if (g_engine->m_input->IsKeyDown(KEYCODE_SPACE))				moveUp += 1.f;
+	if (g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT))				moveUp -= 1.f;
 
 	float yawDegrees = m_orientation.m_yawDegrees;
 	Vec3 forwardXY = Vec3(CosDegrees(yawDegrees), SinDegrees(yawDegrees), 0.f);
@@ -514,8 +514,8 @@ void SelectionEditor::Update_CameraMovementInputXYZ(float deltaSeconds)
 	if (g_engine->m_input->IsKeyDown('S'))	moveForward -= 1.f;
 	if (g_engine->m_input->IsKeyDown('D'))	moveRight += 1.f;
 	if (g_engine->m_input->IsKeyDown('A'))	moveRight -= 1.f;
-	if (g_engine->m_input->IsKeyDown('Q'))	moveUpWorld += 1.f;
-	if (g_engine->m_input->IsKeyDown('E'))	moveUpWorld -= 1.f;
+	if (g_engine->m_input->IsKeyDown(KEYCODE_SPACE))	moveUpWorld += 1.f;
+	if (g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT))	moveUpWorld -= 1.f;
 
 	Mat44 orientation = m_orientation.GetAsMatrix_IFwd_JLeft_KUp();
 	Vec3 forward = orientation.GetIBasis3D();

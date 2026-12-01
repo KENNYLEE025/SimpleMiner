@@ -408,7 +408,7 @@ void Player::Update_InventoryToggle()
 	ImGuiIO& io = ImGui::GetIO();
 	if (io.WantTextInput)	return;
 
-	if (g_engine->m_input->WasKeyJustPressed('I'))		//TODO CHANGE TO E INSTEAD OF I
+	if (g_engine->m_input->WasKeyJustPressed('E'))
 	{
 		m_inventorySystem->ToggleOpen();
 	}
