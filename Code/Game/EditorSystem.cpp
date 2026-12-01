@@ -93,17 +93,15 @@ std::vector<Block> EditorSystem::GetAllBlocksFromString(std::string const& rawBl
 	Strings splitStrings = SplitStringOnDelimiter(rawBlocksText, ',');
 	for (std::string const& stringName : splitStrings)
 	{
-		BlockID blockID = AIR;
-		unsigned char blockVariant = 0;
-
-		if (!BlockDefinition::GetBlockAndVariantByName(stringName, blockID, blockVariant))
+		BlockState state = BlockDefinition::GetBlockAndVariantByName(stringName);
+		if (state.m_blockID == INVALID_BLOCK_ID)
 		{
 			g_engine->m_console->AddLine(Stringf("ERROR: Could not find block '%s'", stringName.c_str()), DevConsole::COLOR_ERROR);
 			blocksList.clear();
 			return blocksList;
 		}
 
-		Block block = Block(blockID, blockVariant);
+		Block block = Block(state.m_blockID, state.m_variant);
 		blocksList.push_back(block);
 	}
 	return blocksList;

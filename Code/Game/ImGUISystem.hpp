@@ -3,6 +3,7 @@
 #include "Game/BiomeType.hpp"
 #include "Game/Block.hpp"
 #include "Game/BlockState.hpp"
+#include "Game/BlockRaycastResult.hpp"
 #include "Engine/Core/Rgba8.hpp"
 #include "Engine/Math/AABB2.hpp"
 #include "Engine/Math/IntVec2.hpp"
@@ -15,6 +16,7 @@
 
 class Game;
 
+struct InventorySlot;
 struct IntVec3;
 struct Vec3;
 
@@ -110,6 +112,8 @@ public:
 	bool					CanUseWorldBrushViewport() const;
 	bool					IsSelectionToolActive() const;
 
+	bool					TryGetBrushViewport(AABB2& viewport) const;
+
 private:
 	void					InitializeFonts();
 
@@ -131,7 +135,6 @@ private:
 	// Brush Helper Functions
 	void					Update_ImGUI_BrushSettingsInfo();
 	void					Update_BrushPainting();
-	bool					TryGetBrushViewport(AABB2& viewport) const;
 
 	// Selection Interaction Helper Functions
 	void					Update_ImGUI_SelectionSettingsInfo();
@@ -152,7 +155,10 @@ private:
 	void					Update_InventoryUI();
 	void					Update_ImGUI_Hotbar();
 	void					Update_ImGui_Inventory();
-	void					Update_ImGui_InventorySearch();
+	void					Update_HotbarSlots(float size);
+	float GetInventorySlotSize() const;
+	bool DrawInventorySlot(InventorySlot const& slot, float size);
+	void DrawInventoryIcon(InventorySlot const& slot, ImVec2 center, float size);
 
 	// Gameplay UI Update Functions
 	void					Update_ImGui_Rulesets();
@@ -173,6 +179,9 @@ private:
 
 	// ImGUI Widget Functions
 	void					Update_ImGui_BlockInfoWidget();
+	void Update_BlockProperties(BlockRaycastResult const& raycastResult);
+	BlockRaycastResult m_inspectedBlock;
+	bool m_inspectToolActive = false;
 
 	// Docker Functions
 	void					Update_ImGUI_Docker();

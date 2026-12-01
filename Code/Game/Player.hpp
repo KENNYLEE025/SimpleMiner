@@ -116,7 +116,7 @@ private:
 	void ClearPlayerMovementInput();
 
 	// Movement Updates
-	void Update_GameplayMovement(float deltaSeconds, bool allowInput);
+	void Update_GameplayMovement(float deltaSeconds, bool canAllowInput);
 	void Update_GameplayCamera();
 	void Update_PlayerRotation();
 	void Update_OrientationFromMouse(EulerAngles& orientation);
@@ -146,6 +146,7 @@ private:
 public:
 	Game* m_game;
 
+	bool m_isEditorCameraDrag = false;
 	InventorySystem*			m_inventorySystem = nullptr;
 	std::vector<Block*>			m_availableBlocks;
 	Block*						m_selectedBlock = nullptr;

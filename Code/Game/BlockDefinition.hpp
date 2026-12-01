@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Game/Block.hpp"
+#include "Game/BlockState.hpp"
 
 #include "Engine/Core/XmlUtils.hpp"
 #include "Engine/Renderer/Texture.hpp"
@@ -58,7 +58,7 @@ public:
 	static BlockDefinition*			GetByName(std::string const& name);
 	static BlockDefinition*			GetByID(int id);
 
-	static bool						GetBlockAndVariantByName(std::string const& name, BlockID& out_blockID, unsigned char& out_variant);
+	static BlockState				GetBlockAndVariantByName(std::string const& name);
 
 private:
 	void ParseDefinition(XmlElement const& element);

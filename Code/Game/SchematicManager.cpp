@@ -300,6 +300,7 @@ void SchematicManager::ExportSchematic(std::string const& fileName)
 		if (error) g_engine->m_console->AddLine("ERROR: Schematic saved, but backup could not be removed: " + backupPath, DevConsole::COLOR_ERROR);
 	}
 	m_fileName = std::filesystem::path(filePath).filename().string();
+	if (m_owner && m_owner->m_historyManager) m_owner->m_historyManager->RecordAction("Save schematic " + m_fileName);
 	g_engine->m_console->AddLine("Saved schematic: " + m_fileName, DevConsole::COLOR_INFO_MAJOR);
 }
 
@@ -353,6 +354,7 @@ void SchematicManager::AddToClipboard()
 	clipboardManager->SetClipboard(selection, m_playerOffset);
 
 	if (!clipboardManager->TrySetClipboardBiomes(m_biomes))		return;
+	if (m_owner && m_owner->m_historyManager) m_owner->m_historyManager->RecordAction("Load schematic into clipboard " + m_fileName);
 	g_engine->m_console->AddLine("Loaded schematic into clipboard: " + m_fileName, DevConsole::COLOR_INFO_MAJOR);
 }
 

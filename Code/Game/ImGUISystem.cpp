@@ -15,7 +15,6 @@
 //-----------------------------------------------------------------------------------------------
 static ImU32 GetImGuiInventoryColor(Rgba8 const& tint, int shade)
 {
-	// Matches InventorySystem::GetInventoryFaceTint().
 	return IM_COL32((int)tint.r * shade / 255, (int)tint.g * shade / 255, (int)tint.b * shade / 255, tint.a);
 }
 
@@ -25,17 +24,18 @@ static void AddImGuiInventoryFace(ImDrawList* drawList, ImTextureID textureID, I
 	// Positions are passed in the same BL, BR, TR, TL order as AddVertsForQuad2D.
 	// Convert the inventory's bottom-left UV convention to ImGui's top-left UVs.
 
-	float u0 = (float)spriteCoords.x / (float)atlasDimensions.x;
-	float u1 = (float)(spriteCoords.x + 1) / (float)atlasDimensions.x;
+	float uBottom = (float)spriteCoords.x / (float)atlasDimensions.x;
+	float uTop = (float)(spriteCoords.x + 1) / (float)atlasDimensions.x;
 	float vBottom = 1.f - (float)spriteCoords.y / (float)atlasDimensions.y;
 	float vTop = 1.f - (float)(spriteCoords.y + 1) / (float)atlasDimensions.y;
-	drawList->AddImageQuad(textureID, bottomLeft, bottomRight, topRight, topLeft, ImVec2(u0, vBottom), ImVec2(u1, vBottom), ImVec2(u1, vTop), ImVec2(u0, vTop), color);
+	drawList->AddImageQuad(textureID, bottomLeft, bottomRight, topRight, topLeft, ImVec2(uBottom, vBottom), ImVec2(uTop, vBottom), ImVec2(uTop, vTop), ImVec2(uBottom, vTop), color);
 }
 
 //-----------------------------------------------------------------------------------------------
 static void DrawImGuiInventoryBlock(World const* world, ImTextureID textureID, IntVec2 atlasDimensions, BlockID blockID, unsigned char variant, ImVec2 const& center, float halfSize)
 {
 	if (blockID == AIR || halfSize <= 0.f)						return;
+
 	if (blockID > 255)
 	{
 		SpriteSheet const* spriteSheet = world ? world->GetBlockSpriteSheet(blockID) : nullptr;
@@ -69,7 +69,7 @@ static void DrawImGuiInventoryBlock(World const* world, ImTextureID textureID, I
 		tint = &variantDefinition->m_inventoryTint;
 	}
 
-	// Same geometry as Update_InventoryUI(), with screen Y inverted.
+	// ImGui screen coordinates increase downward.
 	ImVec2 top = ImVec2(center.x, center.y - halfSize);
 	ImVec2 leftTop = ImVec2(center.x - halfSize, center.y - halfSize * 0.5f);
 	ImVec2 rightTop = ImVec2(center.x + halfSize, center.y - halfSize * 0.5f);
@@ -80,7 +80,7 @@ static void DrawImGuiInventoryBlock(World const* world, ImTextureID textureID, I
 
 	ImDrawList* drawList = ImGui::GetWindowDrawList();
 
-	// Your inventory maps the west texture to the right-hand face.
+	// The west texture is visible on the right-hand face.
 	ImU32 westTint = GetImGuiInventoryColor(tint->m_westTint, 230);
 	AddImGuiInventoryFace(drawList, textureID, bottom, rightBottom, rightTop, middle, westCoords, atlasDimensions, westTint);
 
@@ -181,16 +181,16 @@ void ImGUISystem::Update(float deltaSeconds)
 	Update_ImGuiStyle();
 	Update_ImGUI_WindowPopups();
 
-	if (m_owner->m_isImGUIShown)
-	{
-		Update_EditorUI();
-		return;
-	}
-
 	InventorySystem* inventorySystem = m_owner->m_player->m_inventorySystem;
 	if (inventorySystem && inventorySystem->IsOpen())
 	{
 		Update_InventoryUI();
+		return;
+	}
+
+	if (m_owner->m_isImGUIShown)
+	{
+		Update_EditorUI();
 		return;
 	}
 
@@ -209,6 +209,7 @@ void ImGUISystem::Update_EditorUI()
 
 	Player* player = m_owner->m_player;
 	if (!player) return;
+
 	Camera& worldCamera = player->GetCamera();
 	AABB2 worldViewport = m_owner->m_mainViewportSpace == VIEWPORT_WORLD ? GetMainViewport() : GetSecondaryViewport();
 	ImVec2 displaySize = ImGui::GetIO().DisplaySize;
@@ -227,7 +228,16 @@ void ImGUISystem::Update_EditorUI()
 
 	Update_ImGUI_SelectionSettingsInfo();
 	Update_ImGUI_TransformControls();
-	if (m_transformMode == 0)
+	if (m_inspectToolActive && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && CanUseWorldEditInput())
+	{
+		AABB2 viewport;
+		if (TryGetBrushViewport(viewport))
+		{
+			ImVec2 mouse = ImGui::GetMousePos();
+			m_inspectedBlock = player->RaycastLookAtBlock(viewport, Vec2(mouse.x, mouse.y), SELECTION_BLOCK_RANGE);
+		}
+	}
+	if (m_transformMode == 0 && !m_inspectToolActive)
 	{
 		Update_BrushPainting();
 		Update_SelectionInteraction();
@@ -323,9 +333,7 @@ void ImGUISystem::Update_ImGUI_SaveSchematicWindow()
 //-------------------------------------------------------------------------
 void ImGUISystem::Update_InventoryUI()
 {
-	Update_ImGUI_Hotbar();
 	Update_ImGui_Inventory();
-	Update_ImGui_InventorySearch();
 }
 
 //-------------------------------------------------------------------------
@@ -345,6 +353,28 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 	BlockRaycastResult raycastResult = player->m_blockRaycastResult;
 	if (!raycastResult.m_didImpact) return;
 
+	ImGuiViewport const* viewport = ImGui::GetMainViewport();
+	float margin = 12.f;
+	ImVec2 position = ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - margin, viewport->WorkPos.y + margin);
+
+	ImGui::SetNextWindowPos(position, ImGuiCond_Always, ImVec2(1.f, 0.f));
+
+	ImGuiWindowFlags windowFlags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoDocking;
+
+	if (!ImGui::Begin("Block Info", nullptr, windowFlags))
+	{
+		ImGui::End();
+		return;
+	}
+
+	Update_BlockProperties(raycastResult);
+	ImGui::End();
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::Update_BlockProperties(BlockRaycastResult const& raycastResult)
+{
+	if (!m_owner->m_world || !raycastResult.m_didImpact) return;
 	IntVec3 impactCoords = raycastResult.m_impactBlockCoords;
 
 	BlockInfo blockInfo = m_owner->m_world->GetBlockAtLocalCoords(impactCoords);
@@ -360,23 +390,6 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 	{
 		terrainData = chunk->GetTerrainColumnData(impactCoords);
 		blockMetadata = chunk->GetBlockMetadata(blockIterator.m_index);
-	}
-
-	Camera* screenCamera = m_owner->m_screenCamera;
-	AABB2 screenBox = AABB2(screenCamera->GetOrthoBottomLeft(), screenCamera->GetOrthoTopRight());
-
-	ImGuiViewport const* viewport = ImGui::GetMainViewport();
-	float margin = 12.f;
-	ImVec2 position = ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - margin, viewport->WorkPos.y + margin);
-
-	ImGui::SetNextWindowPos(position, ImGuiCond_Always, ImVec2(1.f, 0.f));
-
-	ImGuiWindowFlags windowFlags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoDocking;
-
-	if (!ImGui::Begin("Block Info", nullptr, windowFlags))
-	{
-		ImGui::End();
-		return;
 	}
 
 	// Block Information
@@ -463,7 +476,6 @@ void ImGUISystem::Update_ImGui_BlockInfoWidget()
 		ImGui::TextDisabled("No metadata override");
 	}
 
-	ImGui::End();
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -527,7 +539,7 @@ void ImGUISystem::Update_ImGUI_Docker()
 
 	// 3. Submit windows
 	ImGui::Begin("Properties");
-	ImGui::Text("Properties");
+	Update_BlockProperties(m_inspectedBlock);
 	ImGui::End();
 
 	Update_ImGUI_Docker_Tools();
@@ -544,20 +556,28 @@ void ImGUISystem::Update_ImGUI_Docker_Tools()
 	if (ImGui::Button(ICON_FA_HAND_POINTER, iconSize))
 	{
 		ToggleImGUIIconSettingsOff();
+		m_inspectToolActive = true;
+		m_transformMode = 0;
+		m_owner->m_player->CancelBrushPainting();
 	}
+	ImGui::SetItemTooltip("Inspect block (left-click in the world)");
 	if (ImGui::Button(ICON_FA_PAINTBRUSH, iconSize))
 	{
 		Update_ImGUI_BrushSettingsIcon();
 	}
+	ImGui::SetItemTooltip("Brush settings");
 	if (ImGui::Button(ICON_FA_CUBE, iconSize))
 	{
 		m_canShowBrushSettings = false;
 		Update_ImGUI_SelectionSettingsIcon();
 	}
+	ImGui::SetItemTooltip("Selection settings");
 	if (ImGui::Button(ICON_FA_STAMP, iconSize))
 	{
+		m_inspectToolActive = false;
 		m_canShowBrushSettings = false;
 	}
+	ImGui::SetItemTooltip("Stamp");
 	if (ImGui::Button(ICON_FA_STOPWATCH, iconSize))
 	{
 		if (!m_owner)
@@ -578,6 +598,8 @@ void ImGUISystem::Update_ImGUI_Docker_Tools()
 		world->m_canFreezeTime = !world->m_canFreezeTime;
 	}
 
+	ImGui::SetItemTooltip("Freeze or resume world time");
+
 	ImGui::End();
 }
 
@@ -585,6 +607,17 @@ void ImGUISystem::Update_ImGUI_Docker_Tools()
 void ImGUISystem::Update_ImGUI_Docker_History()
 {
 	ImGui::Begin("History");
+	HistoryManager* history = m_owner->m_editorSystem->m_historyManager;
+	if (history && ImGui::CollapsingHeader("Edit history", ImGuiTreeNodeFlags_DefaultOpen))
+	{
+		std::deque<std::string> const& actions = history->GetActions();
+		ImGui::BeginChild("Edits", ImVec2(0.f, ImGui::GetTextLineHeightWithSpacing() * 5.f));
+		for (size_t index = actions.size(); index > 0; index--)
+		{
+			ImGui::TextUnformatted(actions[index - 1].c_str());
+		}
+		ImGui::EndChild();
+	}
 
 	std::vector<DevConsoleLine> const& consoleLines = g_engine->m_console->GetLines();
 
@@ -759,142 +792,148 @@ void ImGUISystem::Update_WorldEditShortcuts()
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_Hotbar()
 {
-	Player* player = m_owner->m_player;
-	if (!player)		return;
-
-	InventorySystem* inventory = player->m_inventorySystem;
-	if (!inventory)		return;
-
-	ImGui::SetNextWindowPos(ImVec2(900.f, 1450.f));
-
-	SpriteSheet* spriteSheet = m_owner->m_world->m_spriteSheet;
-	if (!spriteSheet)	return;
-
-	IntVec2 atlasDimensions = IntVec2(spriteSheet->GetSpritesPerRow(), spriteSheet->GetSpritesPerColumn());
-
-	Texture const& atlasTexture = spriteSheet->GetTexture();
-	ID3D11ShaderResourceView* shaderResourceView = atlasTexture.GetShaderResourceView();
-	if (!shaderResourceView)	return;
-
-	// NOTE: This packages DX11 shader resource view pointer into the texture identifier ImGui uses.
-	//		 The intermediate intptr_t cast accommodates ImGui versions where ImTextureID is an integer rather than a pointer.
-	ImTextureID textureID = (ImTextureID)(intptr_t)shaderResourceView;
-
-	ImGui::Begin("Hotbar");
-	int selectedSlotIndex = inventory->GetSelectedHotbarSlotIndex();
-
-	for (int slotIndex = 0; slotIndex < InventorySystem::HOTBAR_SLOT_COUNT; slotIndex++)
+	ImGuiViewport const* viewport = ImGui::GetMainViewport();
+	ImGuiStyle const& style = ImGui::GetStyle();
+	float slotSize = GetInventorySlotSize();
+	float width = INVENTORY_COLUMNS * slotSize + (INVENTORY_COLUMNS - 1) * style.ItemSpacing.x + 2.f * style.WindowPadding.x;
+	ImVec2 anchor(viewport->WorkPos.x + viewport->WorkSize.x * 0.5f, viewport->WorkPos.y + viewport->WorkSize.y * 0.98f);
+	ImGui::SetNextWindowPos(anchor, ImGuiCond_Always, ImVec2(0.5f, 1.f));
+	ImGui::SetNextWindowSize(ImVec2(width, 0.f));
+	if (ImGui::Begin("Hotbar", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings))
 	{
-		InventorySlot const* slot = inventory->GetHotbarSlot(slotIndex);
-		if (!slot) continue;
-
-		if (slotIndex > 0)
-		{
-			ImGui::SameLine();
-		}
-
-		ImGui::PushID(slotIndex);
-
-		bool isSelected = slotIndex == selectedSlotIndex;
-		if (isSelected)
-		{
-			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.25f, 0.55f, 0.90f, 1.f));
-		}
-
-		if (ImGui::Button("##HotbarSlot", ImVec2(70.f, 70.f)))
-		{
-			inventory->SelectHotbarSlot(slotIndex);
-		}
-
-		ImVec2 buttonMins = ImGui::GetItemRectMin();
-		ImVec2 buttonMaxs = ImGui::GetItemRectMax();
-		bool isHovered = ImGui::IsItemHovered();
-
-		if (isSelected)		ImGui::PopStyleColor();
-
-		ImVec2 iconCenter = ImVec2((buttonMins.x + buttonMaxs.x) * 0.5f, (buttonMins.y + buttonMaxs.y) * 0.5f);
-		DrawImGuiInventoryBlock(m_owner->m_world, textureID, atlasDimensions, slot->m_blockID, slot->m_variant, iconCenter, 24.f);
-
-		std::string slotNumber = std::to_string(slotIndex + 1);
-		ImGui::GetWindowDrawList()->AddText(ImVec2(buttonMins.x + 4.f, buttonMins.y + 2.f), IM_COL32(255, 255, 255, 255), slotNumber.c_str());
-
-		if (isHovered)
-		{
-			ImGui::BeginTooltip();
-
-			if (slot->m_blockID == AIR)
-			{
-				ImGui::TextUnformatted("Empty");
-			}
-			else
-			{
-				std::string name = GetBlockDisplayName(slot->m_blockID, slot->m_variant);
-				ImGui::TextUnformatted(name.c_str());
-				ImGui::Text("ID %d:%d", (int)slot->m_blockID, (int)slot->m_variant);
-				ImGui::Text("Count: %d", slot->m_stackCount);
-			}
-
-			ImGui::EndTooltip();
-		}
-
-		ImGui::PopID();
+		Update_HotbarSlots(slotSize);
 	}
-
 	ImGui::End();
 }
 
-//-----------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------
+float ImGUISystem::GetInventorySlotSize() const
+{
+	ImVec2 size = ImGui::GetMainViewport()->WorkSize;
+	ImGuiStyle const& style = ImGui::GetStyle();
+	float usableWidth = size.x * 0.9f - 2.f * style.WindowPadding.x - style.ScrollbarSize;
+	float width = (usableWidth - (INVENTORY_COLUMNS - 1) * style.ItemSpacing.x) / INVENTORY_COLUMNS;
+	return ImMax(1.f, ImMin(70.f, ImMin(width, size.y * 0.065f)));
+}
+
+//-------------------------------------------------------------------------
+bool ImGUISystem::DrawInventorySlot(InventorySlot const& slot, float size)
+{
+	bool clicked = ImGui::Button("##Slot", ImVec2(size, size));
+	ImVec2 center = ImGui::GetItemRectMin();
+	center.x += size * 0.5f;
+	center.y += size * 0.5f;
+	DrawInventoryIcon(slot, center, size);
+	return clicked;
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::DrawInventoryIcon(InventorySlot const& slot, ImVec2 center, float size)
+{
+	World* world = m_owner->m_world;
+	if (!world || slot.m_blockID == AIR) return;
+	SpriteSheet const* sheet = world->GetBlockSpriteSheet(slot.m_blockID);
+	if (!sheet) return;
+	ImTextureID texture = (ImTextureID)(intptr_t)sheet->GetTexture().GetShaderResourceView();
+	if (!texture) return;
+	IntVec2 dimensions(sheet->GetSpritesPerRow(), sheet->GetSpritesPerColumn());
+	DrawImGuiInventoryBlock(world, texture, dimensions, slot.m_blockID, slot.m_variant, center, size * 0.36f);
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::Update_HotbarSlots(float size)
+{
+	InventorySystem* inventory = m_owner->m_player->m_inventorySystem;
+	if (!inventory) return;
+	ImGui::PushID("Hotbar");
+	for (int index = 0; index < InventorySystem::HOTBAR_SLOT_COUNT; index++)
+	{
+		if (index > 0) ImGui::SameLine();
+		ImGui::PushID(index);
+		InventorySlot* slot = inventory->GetHotbarSlot(index);
+		bool selected = inventory->GetSelectedHotbarSlotIndex() == index;
+		if (selected) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.25f, 0.55f, 0.90f, 1.f));
+		if (DrawInventorySlot(*slot, size))
+		{
+			if (inventory->IsOpen()) inventory->ExchangeSlot(*slot);
+			inventory->SelectHotbarSlot(index);
+		}
+		if (selected) ImGui::PopStyleColor();
+		ImGui::GetWindowDrawList()->AddText(ImGui::GetItemRectMin(), IM_COL32_WHITE, std::to_string(index + 1).c_str());
+		if (ImGui::IsItemHovered() && slot->m_blockID != AIR && inventory->m_cursorSlot.m_blockID == AIR)
+		{
+			ImGui::SetTooltip("%s", GetBlockDisplayName(slot->m_blockID, slot->m_variant).c_str());
+		}
+		ImGui::PopID();
+	}
+	ImGui::PopID();
+}
+
+//-------------------------------------------------------------------------
 void ImGUISystem::Update_ImGui_Inventory()
 {
-	Player* player = m_owner->m_player;
-	if (!player)	return;
-
-	InventorySystem* inventory = player->m_inventorySystem;
-	if (!inventory)	return;
-
-	ImGui::SetNextWindowPos(ImVec2(1850.f, 100.f));		// TODO: Refactor
-	ImGui::Begin("Inventory");
-
-	std::vector<InventorySlot> const& slots = inventory->GetInventorySlots();
-
-	int columnCount = 8;
-
-	for (int inventoryIndex = 0; inventoryIndex < (int)slots.size(); inventoryIndex++)
+	InventorySystem* inventory = m_owner->m_player->m_inventorySystem;
+	ImGuiViewport const* viewport = ImGui::GetMainViewport();
+	ImGuiStyle const& style = ImGui::GetStyle();
+	float size = GetInventorySlotSize();
+	float width = INVENTORY_COLUMNS * size + (INVENTORY_COLUMNS - 1) * style.ItemSpacing.x + 2.f * style.WindowPadding.x + style.ScrollbarSize;
+	ImGui::SetNextWindowPos(viewport->GetWorkCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+	ImGui::SetNextWindowSize(ImVec2(width, viewport->WorkSize.y * 0.88f));
+	if (ImGui::Begin("Inventory", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings))
 	{
-		InventorySlot const& slot = slots[inventoryIndex];
-
-		ImGui::PushID(inventoryIndex);
-
-		std::string blockName = GetBlockDisplayName(slot.m_blockID, slot.m_variant);
-		std::string blockText = blockName + "\nID " + std::to_string(slot.m_blockID) + ":" + std::to_string(slot.m_variant);
-
-		ImGui::Button(blockText.c_str(), ImVec2(70.f, 70.f));
-		ImGui::PopID();
-
-		if ((inventoryIndex + 1) % columnCount != 0)
+		ImGui::SetNextItemWidth(-1.f);
+		bool searchChanged = ImGui::InputTextWithHint("##Search", "Search blocks...", m_inventorySearchBuffer, sizeof(m_inventorySearchBuffer));
+		if (searchChanged)
 		{
-			ImGui::SameLine();
+			inventory->SetSearchText(m_inventorySearchBuffer);
 		}
-	}
+		float reserved = (size + style.ItemSpacing.y) * (INVENTORY_ROWS + 1) + ImGui::GetTextLineHeightWithSpacing() * 2.f;
+		float catalogHeight = ImMax(size, ImGui::GetContentRegionAvail().y - reserved);
+		if (ImGui::BeginChild("Catalog", ImVec2(0.f, catalogHeight)))
+		{
+			if (searchChanged) ImGui::SetScrollY(0.f);
+			for (int index = 0; index < (int)inventory->m_filteredInventorySlotIndexes.size(); index++)
+			{
+				if (index % INVENTORY_COLUMNS != 0) ImGui::SameLine();
+				int catalogIndex = inventory->m_filteredInventorySlotIndexes[index];
+				InventorySlot const& slot = inventory->m_inventorySlots[catalogIndex];
+				ImGui::PushID(catalogIndex);
+				if (DrawInventorySlot(slot, size)) inventory->m_cursorSlot = slot;
+				if (ImGui::IsItemHovered())
+				{
+					inventory->AssignHoveredSlot(slot);
+					if (inventory->m_cursorSlot.m_blockID == AIR) ImGui::SetTooltip("%s", GetBlockDisplayName(slot.m_blockID, slot.m_variant).c_str());
+				}
+				ImGui::PopID();
+			}
+		}
+		ImGui::EndChild();
 
-	ImGui::End();
-}
-
-//-----------------------------------------------------------------------------------------------
-void ImGUISystem::Update_ImGui_InventorySearch()
-{
-	if (!m_owner)			return;
-	if (!m_owner->m_player)	return;
-
-	InventorySystem* inventorySystem = m_owner->m_player->m_inventorySystem;
-	if (!inventorySystem)	return;
-
-	ImGui::SetNextWindowPos(ImVec2(1100.f, 500.f));
-	ImGui::Begin("InventorySearch");
-	ImGui::SetNextItemWidth(400.f);
-	if (ImGui::InputTextWithHint("##InventorySearch", "Search blocks...", m_inventorySearchBuffer, sizeof(m_inventorySearchBuffer)))
-	{
-		inventorySystem->SetSearchText(m_inventorySearchBuffer);
+		ImGui::TextUnformatted("Player inventory");
+		for (int index = 0; index < INVENTORY_VISIBLE_SLOT_COUNT; index++)
+		{
+			if (index % INVENTORY_COLUMNS != 0) ImGui::SameLine();
+			InventorySlot& slot = inventory->m_storageSlots[index];
+			ImGui::PushID(index);
+			if (DrawInventorySlot(slot, size)) inventory->ExchangeSlot(slot);
+			if (ImGui::IsItemHovered() && slot.m_blockID != AIR)
+			{
+				inventory->AssignHoveredSlot(slot);
+				if (inventory->m_cursorSlot.m_blockID == AIR) ImGui::SetTooltip("%s", GetBlockDisplayName(slot.m_blockID, slot.m_variant).c_str());
+			}
+			ImGui::PopID();
+		}
+		ImGui::TextUnformatted("Hotbar");
+		Update_HotbarSlots(size);
+		if (inventory->m_cursorSlot.m_blockID != AIR && ImGui::BeginTooltip())
+		{
+			ImVec2 center = ImGui::GetCursorScreenPos();
+			center.x += size * 0.5f;
+			center.y += size * 0.5f;
+			ImGui::Dummy(ImVec2(size, size));
+			DrawInventoryIcon(inventory->m_cursorSlot, center, size);
+			ImGui::EndTooltip();
+		}
 	}
 	ImGui::End();
 }
@@ -1211,8 +1250,9 @@ void ImGUISystem::Update_ImGUI_Edit()
 
 		ImGui::Separator();
 
-		ImGui::MenuItem(ICON_FA_ARROW_ROTATE_LEFT " Undo");
-		ImGui::MenuItem(ICON_FA_ARROW_ROTATE_RIGHT " Redo");
+		HistoryManager* history = m_owner->m_editorSystem->m_historyManager;
+		if (ImGui::MenuItem(ICON_FA_ARROW_ROTATE_LEFT " Undo", "Ctrl+Z", false, history && history->CanUndo())) history->Undo();
+		if (ImGui::MenuItem(ICON_FA_ARROW_ROTATE_RIGHT " Redo", "Ctrl+Y", false, history && history->CanRedo())) history->Redo();
 
 		ImGui::Separator();
 
@@ -1652,6 +1692,7 @@ void ImGUISystem::Update_ImGUI_SelectionSettingsIcon()
 //-------------------------------------------------------------------------
 void ImGUISystem::ToggleImGUIIconSettingsOff()
 {
+	m_inspectToolActive = false;
 	m_canShowBrushSettings = false;
 	m_canShowSelectionSettings = false;
 }
@@ -2043,6 +2084,7 @@ void ImGUISystem::Update_ImGUI_TransformControls()
 	{
 		if (ImGui::Combo("Tool", &m_transformMode, "Selection\0Block face\0Block axis\0Clipboard\0"))
 		{
+			m_inspectToolActive = false;
 			m_transformQuarterTurns = 0;
 		}
 		if (m_transformMode == 1 || m_transformMode == 2)
@@ -2264,7 +2306,7 @@ bool ImGUISystem::CanUseWorldEditShortcuts() const
 	if (io.WantTextInput)													return false;
 	if (io.WantCaptureKeyboard)												return false;
 	if (ImGui::IsAnyItemActive())											return false;
-	if (ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId))					return false;
+	if (ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))					return false;
 
 	BrushSystem* brushSystem = m_owner->m_editorSystem->m_brushSystem;
 	if (brushSystem && brushSystem->IsStrokeActive())						return false;
@@ -2285,7 +2327,7 @@ bool ImGUISystem::TryGetBrushViewport(AABB2& viewport) const
 	if (!m_owner->m_isImGUIShown)							return false;
 	if (ImGui::IsAnyItemActive())							return false;
 	if (ImGui::IsAnyItemHovered())							return false;
-	if (ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) return false;
+	if (ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) return false;
 
 	if (m_owner->m_mainViewportSpace == VIEWPORT_WORLD)
 	{
@@ -2452,7 +2494,10 @@ void ImGUISystem::Update_ImGui_BlockDropdown()
 	}
 	else
 	{
-		hasCurrentBlockSelection = BlockDefinition::GetBlockAndVariantByName(settings.m_blockText, blockID, variant);
+		BlockState state = BlockDefinition::GetBlockAndVariantByName(settings.m_blockText);
+		blockID = state.m_blockID;
+		variant = state.m_variant;
+		hasCurrentBlockSelection = blockID != INVALID_BLOCK_ID;
 		if (settings.m_canAppendToList)		hasCurrentBlockSelection = false;
 	}
 

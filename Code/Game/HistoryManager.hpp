@@ -53,6 +53,9 @@ public:
 	bool ExecuteTransaction(WorldEditTransactionStack&& worldeditTransactionStack);
 	
 	void ClearHistory();
+	void RecordAction(std::string const& action);
+	std::deque<std::string> const& GetActions() const;
+	void EditBlock(IntVec3 const& coords, BlockState const& state, char const* action);
 
 	// Execute
 	bool Undo();
@@ -82,5 +85,6 @@ private:
 	std::deque<WorldEditTransactionStack> m_undoHistory;
 	std::deque<WorldEditTransactionStack> m_redoHistory;
 
+	std::deque<std::string> m_actions;
 	size_t m_maxHistoryCount = 50;
 };

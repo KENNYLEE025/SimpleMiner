@@ -202,8 +202,9 @@ BlockVariantDefinition const* BlockDefinition::GetByVariant(unsigned char varian
 }
 
 //-------------------------------------------------------------------------
-bool BlockDefinition::GetBlockAndVariantByName(std::string const& name, BlockID& out_blockID, unsigned char& out_variant)
+BlockState BlockDefinition::GetBlockAndVariantByName(std::string const& name)
 {
+	BlockState state;
 	std::string targetName = ToLower(name);
 
 	for (BlockDefinition* blockDefinition : s_definitions)
@@ -214,9 +215,9 @@ bool BlockDefinition::GetBlockAndVariantByName(std::string const& name, BlockID&
 
 		if (blockName == targetName)
 		{
-			out_blockID = (BlockID)blockDefinition->m_blockID;
-			out_variant = 0;
-			return true;
+			state.m_blockID = blockDefinition->m_blockID;
+			state.m_variant = 0;
+			return state;
 		}
 
 		for (BlockVariantDefinition const& variantDefinition : blockDefinition->m_variants)
@@ -225,12 +226,13 @@ bool BlockDefinition::GetBlockAndVariantByName(std::string const& name, BlockID&
 
 			if (variantName == targetName)
 			{
-				out_blockID = (BlockID)blockDefinition->m_blockID;
-				out_variant = variantDefinition.m_variant;
-				return true;
+				state.m_blockID = blockDefinition->m_blockID;
+				state.m_variant = variantDefinition.m_variant;
+				return state;
 			}
 		}
 	}
 
-	return false;
+	state.m_blockID = INVALID_BLOCK_ID;
+	return state;
 }

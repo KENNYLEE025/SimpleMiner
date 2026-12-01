@@ -128,6 +128,7 @@ void Player::Update(float deltaSeconds)
 //-------------------------------------------------------------------------
 void Player::UpdateWithoutInput(float deltaSeconds)
 {
+	m_isEditorCameraDrag = false;
 	m_hasBlockSelectionRay = false;
 	CancelBrushPainting();
 	Update_GameplayMovement(deltaSeconds, false);
@@ -166,71 +167,60 @@ void Player::Update_BrushState(float deltaSeconds)
 //-------------------------------------------------------------------------
 void Player::Update_PlayerMovement_ImGUI(float deltaSeconds)
 {
-	bool hasCameraInput = g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON);
-	g_engine->m_input->SetCursorMode(hasCameraInput ? CursorMode::FPS : CursorMode::POINTER);
-	Update_GameplayMovement(deltaSeconds, hasCameraInput);
-	
-	if (hasCameraInput)				return;
-	if (!m_game)					return;
-	if (!m_game->m_editorSystem)	return;
-
-	ImGUISystem* imGUISystem = m_game->m_editorSystem->m_imGuiSystem;
-	if (!imGUISystem) return;
-	if (m_playerMode == BRUSH_MODE)
+	InputSystem* input = g_engine->m_input;
+	if (input->WasKeyJustPressed(KEYCODE_RIGHT_MOUSE_BUTTON))
 	{
-		if (imGUISystem->CanUseWorldBrushViewport())
-		{
-			g_engine->m_input->SetCursorMode(CursorMode::POINTER);
-			return;
-		}
+		AABB2 viewport;
+		m_isEditorCameraDrag = m_game->m_imGuiSystem->TryGetBrushViewport(viewport);
 	}
-
-	if (m_playerMode != BRUSH_MODE && g_engine->m_input->IsKeyDown(KEYCODE_LEFT_MOUSE_BUTTON))
+	if (!input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON) || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) m_isEditorCameraDrag = false;
+	if (m_isEditorCameraDrag)
 	{
-		if (m_camera.IsSpectatorMode())
-		{
-			Update_OrientationFromMouse(m_camera.GetDetachedOrientation());
-		}
-		else
-		{
-			Update_PlayerRotation();
-		}
-		Update_GameplayCamera();
-	}
-
-	int direction = g_engine->m_input->GetMouseWheelDelta();
-	if (direction == 0)		return;
-
-	float moveStep = direction > 0 ? 2.f : -2.f;
-	if (m_camera.IsSpectatorMode())
-	{
-		m_camera.MoveSpectator(moveStep, 0.f);
-		Update_GameplayCamera();
+		input->SetCursorMode(CursorMode::FPS);
+		Update_GameplayMovement(deltaSeconds, true);
 		return;
 	}
 
-	Vec3 movement = m_orientation.GetAsMatrix_IFwd_JLeft_KUp().GetIBasis3D() * moveStep;
-	Vec3 previousPosition = m_position;
-	if (GetPhysicsMode() == NOCLIP)
-	{
-		m_position += movement;
-	}
-	else
-	{
-		MoveWithCollision(movement);
-	}
-	if (m_position.x != previousPosition.x || m_position.y != previousPosition.y || m_position.z != previousPosition.z)
-	{
-		ResetPositionInterpolation();
-	}
-	Update_GameplayCamera();
+	input->SetCursorMode(CursorMode::POINTER);
+	Update_GameplayMovement(deltaSeconds, false);
 }
 
 //-------------------------------------------------------------------------
-void Player::Update_GameplayMovement(float deltaSeconds, bool allowInput)
+void Player::Update_GameplayMovement(float deltaSeconds, bool canAllowInput)
 {
 	ClearPlayerMovementInput();
-	if (allowInput)
+	if (m_game->m_isImGUIShown)
+	{
+		m_camera.EnterEditorSpectator(m_orientation);
+		if (canAllowInput) Update_SpectatorCameraInput(deltaSeconds);
+
+		Update_GameplayCamera();
+		m_position = m_camera.GetPosition() - Vec3(0.f, 0.f, m_eyeHeight);
+		m_orientation = m_camera.GetDetachedOrientation();
+		m_velocity = Vec3::ZERO;
+		m_isMidair = true;
+		ResetPositionInterpolation();
+		return;
+	}
+
+	if (m_camera.GetModeBeforeEditor() != NUM_GAME_CAMERA_MODES)
+	{
+		m_camera.RestoreGameplayMode();
+		m_orientation = m_camera.GetDetachedOrientation();
+		Vec3 eyePosition = m_camera.GetPosition();
+		if (m_camera.GetMode() == OVER_SHOULDER)
+		{
+			Vec3 forward = m_orientation.GetAsMatrix_IFwd_JLeft_KUp().GetIBasis3D();
+			eyePosition += forward * OVER_SHOULDER_DISTANCE;
+		}
+		m_position = eyePosition - Vec3(0.f, 0.f, m_eyeHeight);
+		m_velocity = Vec3::ZERO;
+		m_isMidair = true;
+		ResetPositionInterpolation();
+		canAllowInput = false;
+	}
+
+	if (canAllowInput)
 	{
 		Debug_UpdatePhysicsModeByInput();
 		if (g_engine->m_input->WasKeyJustPressed('C'))
@@ -296,7 +286,7 @@ void Player::Render() const
 	Render_BrushPreview();
 	Render_BlockSelectionRaycast();
 
-	if (m_camera.GetMode() != FIRST_PERSON)
+	if (!m_game->m_isImGUIShown && m_camera.GetMode() != FIRST_PERSON)
 	{
 		Render_DebugHitbox();
 	}
@@ -426,6 +416,7 @@ void Player::Update_InventoryToggle()
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC) && m_inventorySystem->IsOpen())
 	{
 		m_inventorySystem->Close();
+		g_engine->m_input->HandleKeyReleased(KEYCODE_ESC);
 	}
 }
 
@@ -436,7 +427,7 @@ void Player::Update_OnBlockBreak_Raycast()
 	if (!m_game)							return;
 	if (!m_game->m_world)					return;
 	if (!m_blockRaycastResult.m_didImpact)	return;
-	m_game->m_world->SetBlockAtGlobalCoords(m_blockRaycastResult.m_impactBlockCoords, AIR);
+	m_game->m_editorSystem->m_historyManager->EditBlock(m_blockRaycastResult.m_impactBlockCoords, BlockState(), "break");
 }
 
 //-------------------------------------------------------------------------
@@ -483,7 +474,7 @@ void Player::Update_OnBlockPlace_Raycast()
 	placedState.m_metadata.m_tint = m_playerPlacementTint;
 	placedState.m_metadata.m_hasTintOverride = placedState.m_hasMetadata;
 
-	world->SetBlockState(globalCoords, placedState);
+	m_game->m_editorSystem->m_historyManager->EditBlock(globalCoords, placedState, "place");
 }
 
 //-------------------------------------------------------------------------
@@ -494,15 +485,8 @@ void Player::Update_OnBlockBreak_BelowPlayer()
 	Block* block = blockIterator.GetBlock();
 	if (!block)	return;
 
-	block->m_blockID = AIR;
-	block->m_variant = 0;
-
-	Chunk* chunk = blockIterator.m_chunk;
-	if (chunk)
-	{
-		chunk->m_isDirtyChunk = true;
-		chunk->m_needsSaving = true;
-	}
+	IntVec3 coords = Chunk::GetGlobalCoords(blockIterator.m_chunk->m_chunkCoords, blockIterator.m_index);
+	m_game->m_editorSystem->m_historyManager->EditBlock(coords, BlockState(), "break");
 }
 
 //-------------------------------------------------------------------------
@@ -521,15 +505,11 @@ void Player::Update_OnBlockPlace_BelowPlayer()
 	if (!aboveBlock)					return;
 	if (aboveBlock->m_blockID != AIR)	return;
 
-	aboveBlock->m_blockID = m_selectedBlock->m_blockID;
-	aboveBlock->m_variant = m_selectedBlock->m_variant;
-
-	Chunk* chunk = aboveIterator.m_chunk;
-	if (chunk)
-	{
-		chunk->m_isDirtyChunk = true;
-		chunk->m_needsSaving = true;
-	}
+	IntVec3 coords = Chunk::GetGlobalCoords(aboveIterator.m_chunk->m_chunkCoords, aboveIterator.m_index);
+	BlockState state;
+	state.m_blockID = m_selectedBlock->m_blockID;
+	state.m_variant = m_selectedBlock->m_variant;
+	m_game->m_editorSystem->m_historyManager->EditBlock(coords, state, "place");
 }
 
 //-------------------------------------------------------------------------

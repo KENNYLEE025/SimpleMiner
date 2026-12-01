@@ -167,6 +167,10 @@ void SelectionManager::RenderPositionTwo() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::SetSelectionPositionOne(IntVec3 const& pos1)
 {
+	if ((!m_hasPositionOne || m_positionOne != pos1) && m_owner && m_owner->m_historyManager)
+	{
+		m_owner->m_historyManager->RecordAction(Stringf("Position 1 (%i, %i, %i)", pos1.x, pos1.y, pos1.z));
+	}
 	m_positionOne = pos1;
 	m_hasPositionOne = true;
 
@@ -183,6 +187,10 @@ void SelectionManager::SetSelectionPositionOne(IntVec3 const& pos1)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::SetSelectionPositionTwo(IntVec3 const& pos2)
 {
+	if ((!m_hasPositionTwo || m_positionTwo != pos2) && m_owner && m_owner->m_historyManager)
+	{
+		m_owner->m_historyManager->RecordAction(Stringf("Position 2 (%i, %i, %i)", pos2.x, pos2.y, pos2.z));
+	}
 	m_positionTwo = pos2;
 	m_hasPositionTwo = true;
 
@@ -199,6 +207,7 @@ void SelectionManager::SetSelectionPositionTwo(IntVec3 const& pos2)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionManager::ClearSelection()
 {
+	if ((m_hasPositionOne || m_hasPositionTwo) && m_owner && m_owner->m_historyManager) m_owner->m_historyManager->RecordAction("Clear selection");
 	m_selectionRevision++;
 
 	// Clear Positions and Status Check for Positions
@@ -996,22 +1005,19 @@ void SelectionManager::OnCommand_replace(EventArgs& args)
 		return;
 	}
 	bool hasSource = true;
-	BlockID fromBlockID = AIR;
-	unsigned char fromVariant = 0;
-	BlockID toBlockID = AIR;
-	unsigned char toVariant = 0;
+	BlockState sourceState;
 	if (hasSource)
 	{
 		std::string sourceName = args.GetValue("from", "");
-		bool isFromBlockFound = BlockDefinition::GetBlockAndVariantByName(sourceName, fromBlockID, fromVariant);
-		if (!isFromBlockFound)
+		sourceState = BlockDefinition::GetBlockAndVariantByName(sourceName);
+		if (sourceState.m_blockID == INVALID_BLOCK_ID)
 		{
 			g_engine->m_console->AddLine(Stringf("ERROR: Could not find block '%s'", sourceName.c_str()), DevConsole::COLOR_ERROR);
 			return;
 		}
 	}
-	bool isToBlockFound = BlockDefinition::GetBlockAndVariantByName(newBlockName, toBlockID, toVariant);
-	if (!isToBlockFound)
+	BlockState targetState = BlockDefinition::GetBlockAndVariantByName(newBlockName);
+	if (targetState.m_blockID == INVALID_BLOCK_ID)
 	{
 		g_engine->m_console->AddLine(Stringf("ERROR: Could not find block '%s'", newBlockName.c_str()), DevConsole::COLOR_ERROR);
 		return;
@@ -1044,7 +1050,7 @@ void SelectionManager::OnCommand_replace(EventArgs& args)
 			g_engine->m_console->AddLine("ERROR: axis must be x, y, or z", DevConsole::COLOR_ERROR);
 			return;
 		}
-		if (toBlockID == AIR || toBlockID == GRASS_BLOCK)
+		if (targetState.m_blockID == AIR || targetState.m_blockID == GRASS_BLOCK)
 		{
 			g_engine->m_console->AddLine("ERROR: Axis arguments are not supported for air or grass blocks", DevConsole::COLOR_ERROR);
 			return;
@@ -1063,7 +1069,7 @@ void SelectionManager::OnCommand_replace(EventArgs& args)
 			g_engine->m_console->AddLine("ERROR: Specify both face= and rotate=", DevConsole::COLOR_ERROR);
 			return;
 		}
-		if (toBlockID == AIR)
+		if (targetState.m_blockID == AIR)
 		{
 			g_engine->m_console->AddLine("ERROR: Face rotation is not supported for air", DevConsole::COLOR_ERROR);
 			return;
@@ -1139,7 +1145,7 @@ void SelectionManager::OnCommand_replace(EventArgs& args)
 			g_engine->m_console->AddLine("ERROR: sourceaxis must be x, y, or z", DevConsole::COLOR_ERROR);
 			return;
 		}
-		if (fromBlockID == AIR || fromBlockID == GRASS_BLOCK)
+		if (sourceState.m_blockID == AIR || sourceState.m_blockID == GRASS_BLOCK)
 		{
 			g_engine->m_console->AddLine("ERROR: Axis arguments are not supported for air or grass blocks", DevConsole::COLOR_ERROR);
 			return;
@@ -1157,7 +1163,7 @@ void SelectionManager::OnCommand_replace(EventArgs& args)
 			g_engine->m_console->AddLine("ERROR: Specify both sourceface= and sourcerotate=", DevConsole::COLOR_ERROR);
 			return;
 		}
-		if (fromBlockID == AIR)
+		if (sourceState.m_blockID == AIR)
 		{
 			g_engine->m_console->AddLine("ERROR: Face rotation is not supported for air", DevConsole::COLOR_ERROR);
 			return;
@@ -1219,8 +1225,8 @@ void SelectionManager::OnCommand_replace(EventArgs& args)
 	transaction.m_commandName = "replace";
 
 	BlockState newBlockState;
-	newBlockState.m_blockID = toBlockID;
-	newBlockState.m_variant = toVariant;
+	newBlockState.m_blockID = targetState.m_blockID;
+	newBlockState.m_variant = targetState.m_variant;
 	if (hasAxis)
 	{
 		newBlockState.m_hasMetadata = true;
@@ -1257,8 +1263,8 @@ void SelectionManager::OnCommand_replace(EventArgs& args)
 
 				if (hasSource)
 				{
-					if (change.m_beforeChange.m_blockID != fromBlockID) continue;
-					if (change.m_beforeChange.m_variant != fromVariant) continue;
+					if (change.m_beforeChange.m_blockID != sourceState.m_blockID) continue;
+					if (change.m_beforeChange.m_variant != sourceState.m_variant) continue;
 					BlockMetadata sourceMetadata = change.m_beforeChange.m_hasMetadata ? change.m_beforeChange.m_metadata : BlockMetadata();
 					if (hasSourceAxis && sourceMetadata.m_axis != sourceAxis) continue;
 					if (hasSourceFaceRotation)
@@ -1347,22 +1353,19 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 		return;
 	}
 	bool hasSource = args.HasKey("from");
-	BlockID fromBlockID = AIR;
-	unsigned char fromVariant = 0;
-	BlockID toBlockID = AIR;
-	unsigned char toVariant = 0;
+	BlockState sourceState;
 	if (hasSource)
 	{
 		std::string sourceName = args.GetValue("from", "");
-		bool isFromBlockFound = BlockDefinition::GetBlockAndVariantByName(sourceName, fromBlockID, fromVariant);
-		if (!isFromBlockFound)
+		sourceState = BlockDefinition::GetBlockAndVariantByName(sourceName);
+		if (sourceState.m_blockID == INVALID_BLOCK_ID)
 		{
 			g_engine->m_console->AddLine(Stringf("ERROR: Could not find block '%s'", sourceName.c_str()), DevConsole::COLOR_ERROR);
 			return;
 		}
 	}
-	bool isToBlockFound = BlockDefinition::GetBlockAndVariantByName(newBlockName, toBlockID, toVariant);
-	if (!isToBlockFound)
+	BlockState targetState = BlockDefinition::GetBlockAndVariantByName(newBlockName);
+	if (targetState.m_blockID == INVALID_BLOCK_ID)
 	{
 		g_engine->m_console->AddLine(Stringf("ERROR: Could not find block '%s'", newBlockName.c_str()), DevConsole::COLOR_ERROR);
 		return;
@@ -1395,7 +1398,7 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 			g_engine->m_console->AddLine("ERROR: axis must be x, y, or z", DevConsole::COLOR_ERROR);
 			return;
 		}
-		if (toBlockID == AIR || toBlockID == GRASS_BLOCK)
+		if (targetState.m_blockID == AIR || targetState.m_blockID == GRASS_BLOCK)
 		{
 			g_engine->m_console->AddLine("ERROR: Axis arguments are not supported for air or grass blocks", DevConsole::COLOR_ERROR);
 			return;
@@ -1413,7 +1416,7 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 			g_engine->m_console->AddLine("ERROR: Specify both face= and rotate=", DevConsole::COLOR_ERROR);
 			return;
 		}
-		if (toBlockID == AIR)
+		if (targetState.m_blockID == AIR)
 		{
 			g_engine->m_console->AddLine("ERROR: Face rotation is not supported for air", DevConsole::COLOR_ERROR);
 			return;
@@ -1487,7 +1490,7 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 			g_engine->m_console->AddLine("ERROR: sourceaxis must be x, y, or z", DevConsole::COLOR_ERROR);
 			return;
 		}
-		if (fromBlockID == AIR || fromBlockID == GRASS_BLOCK)
+		if (sourceState.m_blockID == AIR || sourceState.m_blockID == GRASS_BLOCK)
 		{
 			g_engine->m_console->AddLine("ERROR: Axis arguments are not supported for air or grass blocks", DevConsole::COLOR_ERROR);
 			return;
@@ -1505,7 +1508,7 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 			g_engine->m_console->AddLine("ERROR: Specify both sourceface= and sourcerotate=", DevConsole::COLOR_ERROR);
 			return;
 		}
-		if (fromBlockID == AIR)
+		if (sourceState.m_blockID == AIR)
 		{
 			g_engine->m_console->AddLine("ERROR: Face rotation is not supported for air", DevConsole::COLOR_ERROR);
 			return;
@@ -1565,8 +1568,8 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 	transaction.m_commandName = "set";
 
 	BlockState newBlockState;
-	newBlockState.m_blockID = toBlockID;
-	newBlockState.m_variant = toVariant;
+	newBlockState.m_blockID = targetState.m_blockID;
+	newBlockState.m_variant = targetState.m_variant;
 	if (hasAxis)
 	{
 		newBlockState.m_hasMetadata = true;
@@ -1603,8 +1606,8 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 
 				if (hasSource)
 				{
-					if (change.m_beforeChange.m_blockID != fromBlockID) continue;
-					if (change.m_beforeChange.m_variant != fromVariant) continue;
+					if (change.m_beforeChange.m_blockID != sourceState.m_blockID) continue;
+					if (change.m_beforeChange.m_variant != sourceState.m_variant) continue;
 					BlockMetadata sourceMetadata = change.m_beforeChange.m_hasMetadata ? change.m_beforeChange.m_metadata : BlockMetadata();
 					if (hasSourceAxis && sourceMetadata.m_axis != sourceAxis) continue;
 					if (hasSourceFaceRotation)

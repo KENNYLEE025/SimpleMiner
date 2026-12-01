@@ -311,6 +311,7 @@ void ClipboardManager::OnCommand_copy()
 
 	SetClipboard(*blockSelection, Chunk::GetGlobalCoords(player->m_position));
 
+	if (m_owner && m_owner->m_historyManager) m_owner->m_historyManager->RecordAction("Copy selection");
 	g_engine->m_console->AddLine("Selection copied to clipboard", DevConsole::COLOR_INFO_MINOR);
 }
 
@@ -323,6 +324,7 @@ void ClipboardManager::OnCommand_clearclipboard()
 	m_clipboard = BlockSelection();
 	m_clipboardBiomes.clear();
 
+	if (m_owner && m_owner->m_historyManager) m_owner->m_historyManager->RecordAction("Clear clipboard");
 	g_engine->m_console->AddLine("Clipboard cleared", DevConsole::COLOR_INFO_MINOR);
 }
 
@@ -581,6 +583,7 @@ void ClipboardManager::FlipClipboard(char flipDirection)
 		}
 	}
 	m_clipboard = flippedClipboard;
+	if (m_owner && m_owner->m_historyManager) m_owner->m_historyManager->RecordAction(Stringf("Flip clipboard on %c", flipDirection));
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -699,6 +702,7 @@ void ClipboardManager::RotateClipboard(int degrees)
 		}
 	}
 	m_clipboard = rotatedClipboard;
+	if (m_owner && m_owner->m_historyManager) m_owner->m_historyManager->RecordAction(Stringf("Rotate clipboard %i degrees", degrees));
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -708,6 +712,7 @@ void ClipboardManager::MoveClipboard(IntVec3 const& moveOffset)
 	if (moveOffset == IntVec3::ZERO)	return;
 	m_clipboard.m_sourceWorldMins = m_clipboard.m_sourceWorldMins + moveOffset;
 	m_clipboard.m_sourceWorldMaxs = m_clipboard.m_sourceWorldMaxs + moveOffset;
+	if (m_owner && m_owner->m_historyManager) m_owner->m_historyManager->RecordAction(Stringf("Move clipboard by (%i, %i, %i)", moveOffset.x, moveOffset.y, moveOffset.z));
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

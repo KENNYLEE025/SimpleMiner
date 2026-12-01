@@ -79,6 +79,7 @@ bool BrushSystem::TryConfigureBrushSettings(BrushSettings const& settings)
 		m_owner->m_game->m_player->CancelBrushPainting();
 	}
 	m_settings = settings;
+	if (m_owner && m_owner->m_historyManager) m_owner->m_historyManager->RecordAction("Configure brush");
 	ClearBrushPreview();
 	return true;
 }
@@ -92,6 +93,10 @@ BrushSettings const& BrushSystem::GetSettings() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void BrushSystem::SetEnabled(bool enabled)
 {
+	if (enabled != m_isEnabled && m_owner && m_owner->m_historyManager)
+	{
+		m_owner->m_historyManager->RecordAction(enabled ? "Enable brush" : "Disable brush");
+	}
 	m_isEnabled = enabled;
 
 	if (!enabled)
@@ -352,6 +357,7 @@ void BrushSystem::OnCommand_globalmask(EventArgs& args)
 		return;
 	}
 	m_settings.m_maskedBlocks = settings.m_maskedBlocks;
+	if (m_owner && m_owner->m_historyManager) m_owner->m_historyManager->RecordAction("Change brush mask");
 	ClearBrushPreview();
 }
 
@@ -423,8 +429,8 @@ bool BrushSystem::ParseBlocks(std::string const& text, std::vector<BlockState>& 
 			return false;
 		}
 		name = name.substr(first, name.find_last_not_of(" \t\r\n") - first + 1);
-		BlockState state;
-		if (!BlockDefinition::GetBlockAndVariantByName(name, state.m_blockID, state.m_variant))
+		BlockState state = BlockDefinition::GetBlockAndVariantByName(name);
+		if (state.m_blockID == INVALID_BLOCK_ID)
 		{
 			g_engine->m_console->AddLine("ERROR: Unknown block: " + name, DevConsole::COLOR_ERROR);
 			return false;

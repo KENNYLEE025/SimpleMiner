@@ -178,6 +178,7 @@ void Game::Update_InGameState(float deltaSeconds)
 {
 	if (!m_player)		return;
 
+	bool hadOpenPopup = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
 	// ImGui
 	if (m_imGuiSystem)
 	{
@@ -200,7 +201,7 @@ void Game::Update_InGameState(float deltaSeconds)
 	{
 		ImGuiIO const& io = ImGui::GetIO();
 
-		if (io.WantTextInput)
+		if (io.WantTextInput || hadOpenPopup || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))
 		{
 			canProcessPlayerInput = false;
 		}
@@ -303,6 +304,8 @@ void Game::RegenerateWorld()
 	// Preserve the current generation settings and seed.
 	WorldGenerationSettings generationSettings = m_world->m_generationSettings;
 	unsigned int worldSeed = m_world->m_seed;
+
+	if (m_editorSystem && m_editorSystem->m_historyManager) m_editorSystem->m_historyManager->ClearHistory();
 
 	// Destroy the old world and finish its outstanding jobs.
 	DeleteWorld();
@@ -650,10 +653,6 @@ void Game::Render_InGameState_ScreenCameraUI() const
 
 	g_engine->m_renderer->BindTexture(nullptr);
 	
-	if (m_player->m_inventorySystem)
-	{
-		m_player->m_inventorySystem->Render();
-	}
 	g_engine->m_renderer->EndCamera(*m_screenCamera);
 }
 
@@ -952,6 +951,7 @@ void Game::SetImGUIShown(bool isImGUIShown)
 
 	if (m_isImGUIShown)
 	{
+		if (m_player) m_player->UpdateWithoutInput(0.f);
 		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
 	}
 	else

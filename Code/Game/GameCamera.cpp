@@ -1,6 +1,30 @@
 #include "Game/GameCamera.hpp"
 
 //-------------------------------------------------------------------------
+void GameCamera::EnterEditorSpectator(EulerAngles const& entityOrientation)
+{
+	if (m_modeBeforeEditor != NUM_GAME_CAMERA_MODES) return;
+
+	m_modeBeforeEditor = m_cameraMode;
+
+	m_detachedPosition = GetPosition();
+	if (m_cameraMode == FIRST_PERSON || m_cameraMode == OVER_SHOULDER)
+	{
+		m_detachedOrientation = entityOrientation;
+	}
+	m_cameraMode = SPECTATOR;
+}
+
+//-------------------------------------------------------------------------
+void GameCamera::RestoreGameplayMode()
+{
+	if (m_modeBeforeEditor == NUM_GAME_CAMERA_MODES) return;
+
+	m_cameraMode = m_modeBeforeEditor;
+	m_modeBeforeEditor = NUM_GAME_CAMERA_MODES;
+}
+
+//-------------------------------------------------------------------------
 void GameCamera::CycleMode(EulerAngles const& entityOrientation)
 {
 	if (m_cameraMode == OVER_SHOULDER)
@@ -26,7 +50,7 @@ void GameCamera::UpdateView(Vec3 const& eyePosition, EulerAngles const& entityOr
 	if (m_cameraMode == OVER_SHOULDER)
 	{
 		Vec3 forward = entityOrientation.GetAsMatrix_IFwd_JLeft_KUp().GetIBasis3D();
-		cameraPosition = cameraPosition - forward * 4.f;
+		cameraPosition = cameraPosition - forward * OVER_SHOULDER_DISTANCE;
 	}
 	SetPositionAndOrientation(cameraPosition, entityOrientation);
 }
@@ -60,16 +84,22 @@ GameCameraMode GameCamera::GetMode() const
 }
 
 //-------------------------------------------------------------------------
+GameCameraMode GameCamera::GetModeBeforeEditor() const
+{
+	return m_modeBeforeEditor;
+}
+
+//-------------------------------------------------------------------------
 char const* GameCamera::GetModeName() const
 {
 	switch (m_cameraMode)
 	{
-		case FIRST_PERSON:		return "FIRST PERSON";
-		case OVER_SHOULDER:		return "OVER SHOULDER";
-		case SPECTATOR:			return "SPECTATOR";
-		case SPECTATOR_XY:		return "SPECTATOR XY";
-		case INDEPENDENT:		return "INDEPENDENT";
-		default:				return "UNKNOWN";
+	case FIRST_PERSON:		return "FIRST PERSON";
+	case OVER_SHOULDER:		return "OVER SHOULDER";
+	case SPECTATOR:			return "SPECTATOR";
+	case SPECTATOR_XY:		return "SPECTATOR XY";
+	case INDEPENDENT:		return "INDEPENDENT";
+	default:				return "UNKNOWN";
 	}
 }
 

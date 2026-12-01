@@ -17,9 +17,10 @@ constexpr uint8_t BLOCK_BIT_MASK_IS_VISIBLE = 0x10;
 constexpr int MAX_BLOCK_ID = 65535;
 
 //-------------------------------------------------------------------------
-enum BlockID
+enum BlockID : int
 {
 	// Minecraft legacy block IDs
+	INVALID_BLOCK_ID = -1,
 	AIR = 0,
 	STONE = 1,
 	GRASS_BLOCK = 2,

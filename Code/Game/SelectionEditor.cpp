@@ -101,7 +101,13 @@ void SelectionEditor::Update(float deltaSeconds)
 	Player* player = m_owner->m_game->m_player;
 	if (!player)	return;
 
-	if (m_owner->m_game->m_mainViewportSpace == VIEWPORT_LOCAL)
+	bool canUseLocalInput = !g_engine->m_console->IsOpen() && !player->m_inventorySystem->IsOpen();
+	if (m_owner->m_game->m_isImGUIShown)
+	{
+		ImGuiIO const& io = ImGui::GetIO();
+		canUseLocalInput = canUseLocalInput && !io.WantCaptureMouse && !io.WantCaptureKeyboard && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
+	}
+	if (canUseLocalInput && m_owner->m_game->m_mainViewportSpace == VIEWPORT_LOCAL)
 	{
 		// The local camera stays movable in every player camera mode.
 		if (player->GetGameCameraMode() == SPECTATOR_XY)

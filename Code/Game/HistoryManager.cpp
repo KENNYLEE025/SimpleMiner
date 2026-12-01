@@ -45,6 +45,19 @@ void HistoryManager::UnsubscribeEvents()
 void HistoryManager::Update(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
+	if (!m_owner || !m_owner->m_game || m_owner->m_game->m_isImGUIShown) return;
+	Player* player = m_owner->m_game->m_player;
+	if (!player || player->m_inventorySystem->IsOpen() || g_engine->m_console->IsOpen()) return;
+	if (ImGui::GetIO().WantTextInput || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) return;
+	if (m_owner->m_brushSystem && m_owner->m_brushSystem->IsStrokeActive()) return;
+	InputSystem* input = g_engine->m_input;
+	if (!input->IsKeyDown(KEYCODE_CONTROL) && !input->IsKeyDown(KEYCODE_LCONTROL) && !input->IsKeyDown(KEYCODE_RCONTROL)) return;
+	if (input->WasKeyJustPressed('Y')) Redo();
+	else if (input->WasKeyJustPressed('Z'))
+	{
+		if (input->IsKeyDown(KEYCODE_LSHIFT) || input->IsKeyDown(KEYCODE_RSHIFT)) Redo();
+		else Undo();
+	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -61,6 +74,8 @@ void HistoryManager::PushTransaction(WorldEditTransactionStack&& worldeditTransa
 		return;
 	}
 
+	RecordAction(Stringf("%s (%zu blocks, %zu columns)", worldeditTransactionStack.m_commandName.c_str(),
+		worldeditTransactionStack.m_blockHistoryChanges.size(), worldeditTransactionStack.m_biomeHistoryChanges.size()));
 	m_redoHistory.clear();
 	m_undoHistory.push_back(std::move(worldeditTransactionStack));
 
@@ -89,6 +104,7 @@ bool HistoryManager::ExecuteTransaction(WorldEditTransactionStack&& worldeditTra
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void HistoryManager::ClearHistory()
 {
+	m_actions.clear();
 	m_undoHistory.clear();
 	m_redoHistory.clear();
 }
@@ -114,6 +130,7 @@ bool HistoryManager::Undo()
 		return false;
 	}
 
+	RecordAction("Undo " + transaction.m_commandName);
 	m_redoHistory.push_back(std::move(m_undoHistory.back()));
 	m_undoHistory.pop_back();
 
@@ -146,6 +163,7 @@ bool HistoryManager::Redo()
 		return false;
 	}
 
+	RecordAction("Redo " + transaction.m_commandName);
 	m_undoHistory.push_back(std::move(m_redoHistory.back()));
 	m_redoHistory.pop_back();
 
@@ -400,4 +418,31 @@ bool HistoryManager::ApplyTransaction(WorldEditTransactionStack const& worldedit
 
 	g_engine->m_console->AddLine("ERROR: Failed to apply WorldEdit history transaction", DevConsole::COLOR_ERROR);
 	return false;
+}
+//-------------------------------------------------------------------------
+void HistoryManager::RecordAction(std::string const& action)
+{
+	m_actions.push_back(action);
+	if (m_actions.size() > m_maxHistoryCount) m_actions.pop_front();
+}
+
+//-------------------------------------------------------------------------
+std::deque<std::string> const& HistoryManager::GetActions() const
+{
+	return m_actions;
+}
+
+//-------------------------------------------------------------------------
+void HistoryManager::EditBlock(IntVec3 const& coords, BlockState const& state, char const* action)
+{
+	if (!m_owner || !m_owner->m_game || !m_owner->m_game->m_world) return;
+	BlockHistoryChange change;
+	change.m_globalCoords = coords;
+	if (!m_owner->m_game->m_world->GetBlockState(coords, change.m_beforeChange)) return;
+	if (AreBlockStatesEqual(change.m_beforeChange, state)) return;
+	change.m_afterChange = state;
+	WorldEditTransactionStack transaction;
+	transaction.m_commandName = action;
+	transaction.m_blockHistoryChanges.push_back(change);
+	ExecuteTransaction(std::move(transaction));
 }
