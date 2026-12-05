@@ -146,13 +146,12 @@ private:
 public:
 	Game* m_game;
 
-	bool m_isEditorCameraDrag = false;
+	bool						m_isEditorCameraDrag = false;
 	InventorySystem*			m_inventorySystem = nullptr;
 	std::vector<Block*>			m_availableBlocks;
 	Block*						m_selectedBlock = nullptr;
 
 	Rgba8						m_playerPlacementTint = Rgba8::WHITE;
-
 
 	float						m_lookAtBlockRange = NORMAL_BLOCK_RANGE;
 

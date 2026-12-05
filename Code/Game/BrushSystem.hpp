@@ -1,6 +1,7 @@
 #pragma once
 
-#include "Game/BlockState.hpp"
+#include "Game/BlockPattern.hpp"
+#include "Game/BlockRotationUtils.hpp"
 #include "Engine/Core/EventSystem.hpp"
 #include "Game/HistoryManager.hpp"
 
@@ -45,7 +46,10 @@ struct BrushSettings
 	int						m_sizeZ				= 0;			// Size of face Z
 	bool					m_isHollow			= false;
 
-	std::vector<BlockState>	m_brushPalette;
+	RotationSettings m_destinationRotation;
+	RotationSettings m_sourceRotation;
+	RotationSettings m_maskRotation;
+	BlockPattern m_pattern;
 	std::vector<BlockState>	m_maskedBlocks;
 	BlockState				m_replaceSource;
 };
@@ -71,23 +75,23 @@ public:
 	void									Update(float deltaSeconds);
 	void									Render() const;
 
-	// Configuration and Error Helepr Functions
-	bool									TryConfigureBrushSettings(BrushSettings const& settings);
+	// Configuration and Error Helper Functions
+	void									ConfigureBrushSettings(BrushSettings const& settings, bool isBrushEnabledAfterConfiguration = false);
 	BrushSettings const& GetSettings() const;
-	void									SetEnabled(bool enabled);
+	void									SetBrushEnabled(bool enabled);
 	bool									IsEnabled() const;
 	bool									IsStrokeActive() const;
 
 	// Preview Helper Functions
-	bool									BuildPreview(IntVec3 const& anchor);
-	bool									ApplyPreview();
+	void									BuildPreview(IntVec3 const& anchor);
+	void									ApplyPreview();
 	void									ClearBrushPreview();
 	std::vector<BlockHistoryChange> const&	GetPreviewChanges() const;
 
 	// Stroke (Brush Action) Helper Functions
-	bool									BeginStroke();
-	bool									SampleStroke(IntVec3 const& anchor);
-	bool									CommitStroke();
+	void									BeginStroke();
+	void									SampleStroke(IntVec3 const& anchor, bool canCancelStrokeOnFailure = false);
+	void									CommitStroke();
 	void									CancelBrushStroke();
 	std::vector<BlockHistoryChange> const&	GetStrokeChanges() const;
 
@@ -99,14 +103,15 @@ public:
 	void									OnCommand_globalmask(EventArgs& args);
 
 private:
-	bool									ValidateBrushSettings(BrushSettings const& settings);
-	bool									ParseBlocks(std::string const& text, std::vector<BlockState>& blocks);
+	bool									IsBrushSettingsValid(BrushSettings const& settings) const;
+	void									ParseBlocks(std::string const& blockText, std::vector<BlockState>& blocks);
 	void									ConfigureBrushCommand(EventArgs& args, BrushType shape);
-	bool									BuildChanges(IntVec3 const& anchor, std::vector<BlockHistoryChange>& changes);
-	bool									CanExecuteChanges(std::vector<BlockHistoryChange> const& changes);
-	World* GetWorld() const;
-	bool									ContainsOffset(int x, int y, int z) const;
-	size_t									GetPaletteIndex(IntVec3 const& coords) const;
+	void									BuildChanges(IntVec3 const& anchor, std::vector<BlockHistoryChange>& out_blockHistoryChanges, bool cancelStrokeOnFailure);
+	void									ExecuteChanges(std::vector<BlockHistoryChange>& out_pendingChanges);
+
+	bool									DoesCoordsContainOffset(int x, int y, int z) const;
+	bool									DoesStrokeCoordinatePrecedeSample(IntVec3 const& strokeCoords, IntVec3 const& sampleCoords) const;
+	size_t									GetPaletteIndex(IntVec3 const& coords, unsigned int worldSeed) const;
 
 	bool									IsGlobalMaskMatchingBlock(BlockState const& state, BlockState const& filter);
 	std::string								GetBlocksArgument(EventArgs& args);

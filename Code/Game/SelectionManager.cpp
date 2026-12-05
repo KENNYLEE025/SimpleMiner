@@ -1,4 +1,5 @@
 #include "Game/SelectionManager.hpp"
+#include "Game/BlockPattern.hpp"
 #include "Game/EditorSystem.hpp"
 #include "Game/BlockRotationUtils.hpp"
 #include "Game/BlockState.hpp"
@@ -1016,10 +1017,17 @@ void SelectionManager::OnCommand_replace(EventArgs& args)
 			return;
 		}
 	}
-	BlockState targetState = BlockDefinition::GetBlockAndVariantByName(newBlockName);
-	if (targetState.m_blockID == INVALID_BLOCK_ID)
+	RotationSettings destinationRotation;
+	destinationRotation.Read(args, "");
+	RotationSettings sourceRotation;
+	sourceRotation.Read(args, "source");
+	BlockPattern pattern;
+	std::string noiseType = args.GetValue("noise", "");
+	std::string scaleText = args.GetValue("scale", "");
+	pattern.ParsePattern(newBlockName, noiseType, scaleText);
+	if (pattern.m_blocks.empty())
 	{
-		g_engine->m_console->AddLine(Stringf("ERROR: Could not find block '%s'", newBlockName.c_str()), DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine(Stringf("ERROR: Invalid block pattern '%s'. Use noise=perlin with optional scale=1 to 1048576.", newBlockName.c_str()), DevConsole::COLOR_ERROR);
 		return;
 	}
 	if (!hasSource && (args.HasKey("sourceaxis") || args.HasKey("sourceface") || args.HasKey("sourcerotate")))
@@ -1050,10 +1058,13 @@ void SelectionManager::OnCommand_replace(EventArgs& args)
 			g_engine->m_console->AddLine("ERROR: axis must be x, y, or z", DevConsole::COLOR_ERROR);
 			return;
 		}
-		if (targetState.m_blockID == AIR || targetState.m_blockID == GRASS_BLOCK)
+		for (BlockState const& targetState : pattern.m_blocks)
 		{
-			g_engine->m_console->AddLine("ERROR: Axis arguments are not supported for air or grass blocks", DevConsole::COLOR_ERROR);
-			return;
+			if (targetState.m_blockID == AIR || targetState.m_blockID == GRASS_BLOCK)
+			{
+				g_engine->m_console->AddLine("ERROR: Axis arguments are not supported for air or grass blocks", DevConsole::COLOR_ERROR);
+				return;
+			}
 		}
 	}
 
@@ -1069,10 +1080,13 @@ void SelectionManager::OnCommand_replace(EventArgs& args)
 			g_engine->m_console->AddLine("ERROR: Specify both face= and rotate=", DevConsole::COLOR_ERROR);
 			return;
 		}
-		if (targetState.m_blockID == AIR)
+		for (BlockState const& targetState : pattern.m_blocks)
 		{
-			g_engine->m_console->AddLine("ERROR: Face rotation is not supported for air", DevConsole::COLOR_ERROR);
-			return;
+			if (targetState.m_blockID == AIR)
+			{
+				g_engine->m_console->AddLine("ERROR: Face rotation is not supported for air", DevConsole::COLOR_ERROR);
+				return;
+			}
 		}
 		std::string faceText = ToLower(args.GetValue("face", ""));
 		if (faceText == "north") face = 'n';
@@ -1225,8 +1239,6 @@ void SelectionManager::OnCommand_replace(EventArgs& args)
 	transaction.m_commandName = "replace";
 
 	BlockState newBlockState;
-	newBlockState.m_blockID = targetState.m_blockID;
-	newBlockState.m_variant = targetState.m_variant;
 	if (hasAxis)
 	{
 		newBlockState.m_hasMetadata = true;
@@ -1280,7 +1292,12 @@ void SelectionManager::OnCommand_replace(EventArgs& args)
 					}
 				}
 
+				if (hasSource && !sourceRotation.Matches(change.m_beforeChange)) continue;
+				BlockState const& target = pattern.m_blocks[pattern.GetIndex(worldCoords, world->m_seed)];
 				change.m_afterChange = newBlockState;
+				change.m_afterChange.m_blockID = target.m_blockID;
+				change.m_afterChange.m_variant = target.m_variant;
+				if (target.m_blockID != AIR) destinationRotation.ApplyRotationSettings(change.m_afterChange);
 				if (AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange)) continue;
 
 				transaction.m_blockHistoryChanges.push_back(change);
@@ -1364,10 +1381,17 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 			return;
 		}
 	}
-	BlockState targetState = BlockDefinition::GetBlockAndVariantByName(newBlockName);
-	if (targetState.m_blockID == INVALID_BLOCK_ID)
+	RotationSettings destinationRotation;
+	destinationRotation.Read(args, "");
+	RotationSettings sourceRotation;
+	sourceRotation.Read(args, "source");
+	BlockPattern pattern;
+	std::string noiseType = args.GetValue("noise", "");
+	std::string scaleText = args.GetValue("scale", "");
+	pattern.ParsePattern(newBlockName, noiseType, scaleText);
+	if (pattern.m_blocks.empty())
 	{
-		g_engine->m_console->AddLine(Stringf("ERROR: Could not find block '%s'", newBlockName.c_str()), DevConsole::COLOR_ERROR);
+		g_engine->m_console->AddLine(Stringf("ERROR: Invalid block pattern '%s'. Use noise=perlin with optional scale=1 to 1048576.", newBlockName.c_str()), DevConsole::COLOR_ERROR);
 		return;
 	}
 	if (!hasSource && (args.HasKey("sourceaxis") || args.HasKey("sourceface") || args.HasKey("sourcerotate")))
@@ -1398,10 +1422,13 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 			g_engine->m_console->AddLine("ERROR: axis must be x, y, or z", DevConsole::COLOR_ERROR);
 			return;
 		}
-		if (targetState.m_blockID == AIR || targetState.m_blockID == GRASS_BLOCK)
+		for (BlockState const& targetState : pattern.m_blocks)
 		{
-			g_engine->m_console->AddLine("ERROR: Axis arguments are not supported for air or grass blocks", DevConsole::COLOR_ERROR);
-			return;
+			if (targetState.m_blockID == AIR || targetState.m_blockID == GRASS_BLOCK)
+			{
+				g_engine->m_console->AddLine("ERROR: Axis arguments are not supported for air or grass blocks", DevConsole::COLOR_ERROR);
+				return;
+			}
 		}
 	}
 
@@ -1416,10 +1443,13 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 			g_engine->m_console->AddLine("ERROR: Specify both face= and rotate=", DevConsole::COLOR_ERROR);
 			return;
 		}
-		if (targetState.m_blockID == AIR)
+		for (BlockState const& targetState : pattern.m_blocks)
 		{
-			g_engine->m_console->AddLine("ERROR: Face rotation is not supported for air", DevConsole::COLOR_ERROR);
-			return;
+			if (targetState.m_blockID == AIR)
+			{
+				g_engine->m_console->AddLine("ERROR: Face rotation is not supported for air", DevConsole::COLOR_ERROR);
+				return;
+			}
 		}
 		std::string faceText = ToLower(args.GetValue("face", ""));
 		if (faceText == "north") face = 'n';
@@ -1568,8 +1598,6 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 	transaction.m_commandName = "set";
 
 	BlockState newBlockState;
-	newBlockState.m_blockID = targetState.m_blockID;
-	newBlockState.m_variant = targetState.m_variant;
 	if (hasAxis)
 	{
 		newBlockState.m_hasMetadata = true;
@@ -1627,7 +1655,12 @@ void SelectionManager::OnCommand_set(EventArgs& args)
 					}
 				}
 
+				if (hasSource && !sourceRotation.Matches(change.m_beforeChange)) continue;
+				BlockState const& target = pattern.m_blocks[pattern.GetIndex(worldCoords, world->m_seed)];
 				change.m_afterChange = newBlockState;
+				change.m_afterChange.m_blockID = target.m_blockID;
+				change.m_afterChange.m_variant = target.m_variant;
+				if (target.m_blockID != AIR) destinationRotation.ApplyRotationSettings(change.m_afterChange);
 				if (AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange))					continue;
 				transaction.m_blockHistoryChanges.push_back(change);
 			}

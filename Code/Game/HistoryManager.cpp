@@ -20,11 +20,6 @@ HistoryManager::HistoryManager(EditorSystem* owner)
 HistoryManager::~HistoryManager()
 {
 	UnsubscribeEvents();
-
-	if (g_historyManager == this)
-	{
-		g_historyManager = nullptr;
-	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -45,18 +40,36 @@ void HistoryManager::UnsubscribeEvents()
 void HistoryManager::Update(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
-	if (!m_owner || !m_owner->m_game || m_owner->m_game->m_isImGUIShown) return;
+	if (!m_owner)																		return;
+	if (!m_owner->m_game)																return; 
+	if (m_owner->m_game->m_isImGUIShown)												return;
+
 	Player* player = m_owner->m_game->m_player;
-	if (!player || player->m_inventorySystem->IsOpen() || g_engine->m_console->IsOpen()) return;
-	if (ImGui::GetIO().WantTextInput || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) return;
-	if (m_owner->m_brushSystem && m_owner->m_brushSystem->IsStrokeActive()) return;
-	InputSystem* input = g_engine->m_input;
-	if (!input->IsKeyDown(KEYCODE_CONTROL) && !input->IsKeyDown(KEYCODE_LCONTROL) && !input->IsKeyDown(KEYCODE_RCONTROL)) return;
-	if (input->WasKeyJustPressed('Y')) Redo();
-	else if (input->WasKeyJustPressed('Z'))
+	if (!player)																		return;
+	if (player->m_inventorySystem->IsOpen())											return; 
+
+	if (g_engine->m_console->IsOpen())													return;
+
+	if (ImGui::GetIO().WantTextInput)													return; 
+	if (ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))							return;
+
+	if (m_owner->m_brushSystem && m_owner->m_brushSystem->IsStrokeActive())				return;
+
+	if (!g_engine->m_input->IsKeyDown(KEYCODE_CONTROL) && !g_engine->m_input->IsKeyDown(KEYCODE_LCONTROL) && !g_engine->m_input->IsKeyDown(KEYCODE_RCONTROL)) return;
+	if (g_engine->m_input->WasKeyJustPressed('Y'))
 	{
-		if (input->IsKeyDown(KEYCODE_LSHIFT) || input->IsKeyDown(KEYCODE_RSHIFT)) Redo();
-		else Undo();
+		Redo();
+	}
+	else if (g_engine->m_input->WasKeyJustPressed('Z'))
+	{
+		if (g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT) || g_engine->m_input->IsKeyDown(KEYCODE_RSHIFT))
+		{
+			Redo();
+		}
+		else
+		{
+			Undo();
+		}
 	}
 }
 
@@ -69,13 +82,13 @@ void HistoryManager::Render() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void HistoryManager::PushTransaction(WorldEditTransactionStack&& worldeditTransactionStack)
 {
-	if (worldeditTransactionStack.m_blockHistoryChanges.empty() && worldeditTransactionStack.m_biomeHistoryChanges.empty())
-	{
-		return;
-	}
+	if (worldeditTransactionStack.m_blockHistoryChanges.empty() && worldeditTransactionStack.m_biomeHistoryChanges.empty())		return;
+	
+	std::string commandName			= worldeditTransactionStack.m_commandName;
+	size_t blockHistoryChangesSize	= worldeditTransactionStack.m_blockHistoryChanges.size();
+	size_t biomeHistoryChangesSize	= worldeditTransactionStack.m_biomeHistoryChanges.size();
+	RecordAction(Stringf("%s (%zu blocks, %zu columns)", commandName.c_str(), blockHistoryChangesSize, biomeHistoryChangesSize));
 
-	RecordAction(Stringf("%s (%zu blocks, %zu columns)", worldeditTransactionStack.m_commandName.c_str(),
-		worldeditTransactionStack.m_blockHistoryChanges.size(), worldeditTransactionStack.m_biomeHistoryChanges.size()));
 	m_redoHistory.clear();
 	m_undoHistory.push_back(std::move(worldeditTransactionStack));
 

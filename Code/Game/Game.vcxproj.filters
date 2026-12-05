@@ -132,6 +132,9 @@
     <ClCompile Include="BlockDefinition.cpp">
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClCompile>
+    <ClCompile Include="BlockPattern.cpp">
+      <Filter>Gameplay\VoxelProperties</Filter>
+    </ClCompile>
     <ClCompile Include="BlockSelection.hpp">
       <Filter>EditorSystem\Structs</Filter>
     </ClCompile>
@@ -186,6 +189,9 @@
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClInclude>
     <ClInclude Include="BlockDefinition.hpp">
+      <Filter>Gameplay\VoxelProperties</Filter>
+    </ClInclude>
+    <ClInclude Include="BlockPattern.hpp">
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClInclude>
     <ClInclude Include="Chunk.hpp">

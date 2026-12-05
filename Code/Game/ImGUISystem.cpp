@@ -11,6 +11,9 @@
 #include "ThirdParty/ImGui/ImGuiFileDialog.h"
 #include "ThirdParty/IconFontCpp/IconsFontAwesome6.h"
 
+#include <filesystem>
+#include <fstream>
+
 #pragma region Static Helper Functions
 //-----------------------------------------------------------------------------------------------
 static ImU32 GetImGuiInventoryColor(Rgba8 const& tint, int shade)
@@ -178,12 +181,21 @@ void ImGUISystem::Update(float deltaSeconds)
 	if (!m_owner)				return;
 	if (!m_owner->m_player)		return;
 
+	m_isSecondaryViewportVisible = false;
+	m_isSecondaryViewportHovered = false;
 	Update_ImGuiStyle();
-	Update_ImGUI_WindowPopups();
 
 	InventorySystem* inventorySystem = m_owner->m_player->m_inventorySystem;
 	if (inventorySystem && inventorySystem->IsOpen())
 	{
+		EditorSystem* editor = m_owner->m_editorSystem;
+		if (editor && editor->m_clipboardManager) editor->m_clipboardManager->m_hasStampTarget = false;
+		if (m_owner->m_isImGUIShown)
+		{
+			Update_MainMenuBar();
+			Update_ImGUI_Docker();
+		}
+		Update_ImGUI_WindowPopups();
 		Update_InventoryUI();
 		return;
 	}
@@ -204,7 +216,9 @@ void ImGUISystem::Update_EditorUI()
 	Update_MainMenuBar();
 	Update_ImGUI_Docker();
 
+	Update_ImGUI_WindowPopups();
 	Update_ImGUI_Docker_History();
+	Update_ImGUI_Docker_Clipboard();
 	Update_ImGUI_Docker_SecondaryViewport();
 
 	Player* player = m_owner->m_player;
@@ -228,6 +242,7 @@ void ImGUISystem::Update_EditorUI()
 
 	Update_ImGUI_SelectionSettingsInfo();
 	Update_ImGUI_TransformControls();
+	Update_StampTool();
 	if (m_inspectToolActive && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && CanUseWorldEditInput())
 	{
 		AABB2 viewport;
@@ -253,6 +268,7 @@ void ImGUISystem::Update_EditorUI()
 //-----------------------------------------------------------------------------------------------
 void ImGUISystem::Update_ImGUI_WindowPopups()
 {
+	if (!m_isWindowPopupDialogEnabled) return;
 	Update_ImGUI_ImportSchematicWindow();
 	Update_ImGUI_SaveSchematicWindow();
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC))
@@ -273,7 +289,7 @@ void ImGUISystem::Update_ImGUI_ImportSchematicWindow()
 	Vec2 cameraSize = layoutContext.m_uiDimensions;
 	Vec2 dialogPosition = Vec2(cameraSize.x * 0.25f, cameraSize.y * 0.75f);
 	Vec2 dialogSize = Vec2(cameraSize.x * 0.5f, cameraSize.y * 0.5f);
-	ImGui_SetNextFileDialogBounds(dialogPosition, dialogSize);
+	if (!m_owner->m_isImGUIShown) ImGui_SetNextFileDialogBounds(dialogPosition, dialogSize);
 
 	if (ImGuiFileDialog::Instance()->Display(IMPORT_SCHEMATIC_DIALOG_KEY))
 	{
@@ -307,7 +323,7 @@ void ImGUISystem::Update_ImGUI_SaveSchematicWindow()
 	Vec2 cameraSize = layoutContext.m_uiDimensions;
 	Vec2 dialogPosition = Vec2(cameraSize.x * 0.25f, cameraSize.y * 0.75f);
 	Vec2 dialogSize = Vec2(cameraSize.x * 0.5f, cameraSize.y * 0.5f);
-	ImGui_SetNextFileDialogBounds(dialogPosition, dialogSize);
+	if (!m_owner->m_isImGUIShown) ImGui_SetNextFileDialogBounds(dialogPosition, dialogSize);
 
 	if (ImGuiFileDialog::Instance()->Display(SAVE_SCHEMATIC_DIALOG_KEY))
 	{
@@ -322,7 +338,10 @@ void ImGUISystem::Update_ImGUI_SaveSchematicWindow()
 			}
 			else
 			{
-				schematicManager->ExportSchematic(filePath);
+				std::error_code error;
+				std::filesystem::path destination = std::filesystem::absolute(filePath, error);
+				if (error) g_engine->m_console->AddLine("ERROR: Cannot resolve schematic path", DevConsole::COLOR_ERROR);
+				else schematicManager->ExportSchematic(destination.string());
 			}
 		}
 		ImGuiFileDialog::Instance()->Close();
@@ -464,12 +483,12 @@ void ImGUISystem::Update_BlockProperties(BlockRaycastResult const& raycastResult
 	if (blockMetadata != nullptr)
 	{
 		ImGui::Text("Tint: %i, %i, %i, %i", blockMetadata->m_tint.r, blockMetadata->m_tint.g, blockMetadata->m_tint.b, blockMetadata->m_tint.a);
-		ImGui::Text("North Rotation: %i", (int)blockMetadata->m_localNorthRotation);
-		ImGui::Text("South Rotation: %i", (int)blockMetadata->m_localSouthRotation);
-		ImGui::Text("West Rotation: %i", (int)blockMetadata->m_localWestRotation);
-		ImGui::Text("East Rotation: %i", (int)blockMetadata->m_localEastRotation);
-		ImGui::Text("Top Rotation: %i", (int)blockMetadata->m_localTopRotation);
-		ImGui::Text("Bottom Rotation: %i", (int)blockMetadata->m_localBottomRotation);
+		ImGui::Text("North rotation: %i degrees", 90 * BlockRotationUtils::GetQuarterTurns(blockMetadata->m_localNorthRotation));
+		ImGui::Text("South rotation: %i degrees", 90 * BlockRotationUtils::GetQuarterTurns(blockMetadata->m_localSouthRotation));
+		ImGui::Text("West rotation: %i degrees", 90 * BlockRotationUtils::GetQuarterTurns(blockMetadata->m_localWestRotation));
+		ImGui::Text("East rotation: %i degrees", 90 * BlockRotationUtils::GetQuarterTurns(blockMetadata->m_localEastRotation));
+		ImGui::Text("Top rotation: %i degrees", 90 * BlockRotationUtils::GetQuarterTurns(blockMetadata->m_localTopRotation));
+		ImGui::Text("Bottom rotation: %i degrees", 90 * BlockRotationUtils::GetQuarterTurns(blockMetadata->m_localBottomRotation));
 	}
 	else
 	{
@@ -522,6 +541,16 @@ void ImGUISystem::Update_ImGUI_Docker()
 		ImGui::DockBuilderDockWindow("Selection Editor###SecondaryViewport", dockIDBottomLeft);
 		ImGui::DockBuilderDockWindow("Tools", dockIDTopRight);
 		ImGui::DockBuilderDockWindow("History", dockIDBottomRight);
+		ImGui::DockBuilderDockWindow("Clipboard", dockIDBottomLeft);
+		ImGui::DockBuilderDockWindow("Stamp", dockIDTopRight);
+		ImGui::DockBuilderDockWindow("Brush Settings", dockIDTopRight);
+		ImGui::DockBuilderDockWindow("Selection Settings", dockIDTopRight);
+		ImGui::DockBuilderDockWindow("Rulesets", dockIDTopLeft);
+		ImGui::DockBuilderDockWindow("Transform Properties", dockIDTopLeft);
+		ImGui::DockBuilderDockWindow("World Generation Settings", dockIDTopLeft);
+		ImGui::DockBuilderDockWindow("Save Schematic##SaveSchematicDialogKey", dockIDBottomLeft);
+		ImGui::DockBuilderDockWindow(("Choose Schematic##" + IMPORT_SCHEMATIC_DIALOG_KEY).c_str(), dockIDBottomLeft);
+		ImGui::DockBuilderDockWindow("Inventory", dockIDTopLeft);
 
 		// Finish docker
 		ImGui::DockBuilderFinish(dockspaceID);
@@ -574,8 +603,11 @@ void ImGUISystem::Update_ImGUI_Docker_Tools()
 	ImGui::SetItemTooltip("Selection settings");
 	if (ImGui::Button(ICON_FA_STAMP, iconSize))
 	{
-		m_inspectToolActive = false;
-		m_canShowBrushSettings = false;
+		ToggleImGUIIconSettingsOff();
+		m_transformMode = 4;
+		m_owner->m_player->CancelBrushPainting();
+		BrushSystem* brush = m_owner->m_editorSystem->m_brushSystem;
+		if (brush) brush->SetBrushEnabled(false);
 	}
 	ImGui::SetItemTooltip("Stamp");
 	if (ImGui::Button(ICON_FA_STOPWATCH, iconSize))
@@ -679,7 +711,12 @@ void ImGUISystem::Update_ImGUI_Docker_SecondaryViewport()
 
 	ImGuiWindowFlags flags = ImGuiWindowFlags_NoBackground;
 
-	ImGui::Begin(windowName, nullptr, flags);
+	m_isSecondaryViewportVisible = ImGui::Begin(windowName, nullptr, flags);
+	if (!m_isSecondaryViewportVisible)
+	{
+		ImGui::End();
+		return;
+	}
 
 	ImVec2 contentMins = ImGui::GetCursorScreenPos();
 	ImVec2 contentSize = ImGui::GetContentRegionAvail();
@@ -754,9 +791,9 @@ void ImGUISystem::Update_WorldEditShortcuts()
 
 	if (m_transformMode == 3 && clipboardManager->HasClipboard() && clipboardManager->m_canShowPreview)
 	{
-		int moveForward = (int)ImGui::IsKeyPressed(ImGuiKey_UpArrow, true) - (int)ImGui::IsKeyPressed(ImGuiKey_DownArrow, true);
-		int moveRight = (int)ImGui::IsKeyPressed(ImGuiKey_RightArrow, true) - (int)ImGui::IsKeyPressed(ImGuiKey_LeftArrow, true);
-		int moveUp = (int)ImGui::IsKeyPressed(ImGuiKey_PageUp, true) - (int)ImGui::IsKeyPressed(ImGuiKey_PageDown, true);
+		int moveForward = (int)g_engine->m_input->WasKeyJustPressed(KEYCODE_UPARROW) - (int)g_engine->m_input->WasKeyJustPressed(KEYCODE_DOWNARROW);
+		int moveRight = (int)g_engine->m_input->WasKeyJustPressed(KEYCODE_RIGHTARROW) - (int)g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFTARROW);
+		int moveUp = (int)g_engine->m_input->WasKeyJustPressed(KEYCODE_PAGE_UP) - (int)g_engine->m_input->WasKeyJustPressed(KEYCODE_PAGE_DOWN);
 		if (moveForward != 0 || moveRight != 0 || moveUp != 0)
 		{
 			Vec3 forward = player->GetForward();
@@ -817,14 +854,12 @@ float ImGUISystem::GetInventorySlotSize() const
 }
 
 //-------------------------------------------------------------------------
-bool ImGUISystem::DrawInventorySlot(InventorySlot const& slot, float size)
+void ImGUISystem::DrawInventorySlot(InventorySlot const& slot, float size)
 {
-	bool clicked = ImGui::Button("##Slot", ImVec2(size, size));
 	ImVec2 center = ImGui::GetItemRectMin();
 	center.x += size * 0.5f;
 	center.y += size * 0.5f;
 	DrawInventoryIcon(slot, center, size);
-	return clicked;
 }
 
 //-------------------------------------------------------------------------
@@ -853,7 +888,9 @@ void ImGUISystem::Update_HotbarSlots(float size)
 		InventorySlot* slot = inventory->GetHotbarSlot(index);
 		bool selected = inventory->GetSelectedHotbarSlotIndex() == index;
 		if (selected) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.25f, 0.55f, 0.90f, 1.f));
-		if (DrawInventorySlot(*slot, size))
+		bool isSlotPressed = ImGui::Button("##Slot", ImVec2(size, size));
+		DrawInventorySlot(*slot, size);
+		if (isSlotPressed)
 		{
 			if (inventory->IsOpen()) inventory->ExchangeSlot(*slot);
 			inventory->SelectHotbarSlot(index);
@@ -873,69 +910,143 @@ void ImGUISystem::Update_HotbarSlots(float size)
 void ImGUISystem::Update_ImGui_Inventory()
 {
 	InventorySystem* inventory = m_owner->m_player->m_inventorySystem;
-	ImGuiViewport const* viewport = ImGui::GetMainViewport();
-	ImGuiStyle const& style = ImGui::GetStyle();
-	float size = GetInventorySlotSize();
-	float width = INVENTORY_COLUMNS * size + (INVENTORY_COLUMNS - 1) * style.ItemSpacing.x + 2.f * style.WindowPadding.x + style.ScrollbarSize;
-	ImGui::SetNextWindowPos(viewport->GetWorkCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-	ImGui::SetNextWindowSize(ImVec2(width, viewport->WorkSize.y * 0.88f));
-	if (ImGui::Begin("Inventory", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings))
-	{
-		ImGui::SetNextItemWidth(-1.f);
-		bool searchChanged = ImGui::InputTextWithHint("##Search", "Search blocks...", m_inventorySearchBuffer, sizeof(m_inventorySearchBuffer));
-		if (searchChanged)
-		{
-			inventory->SetSearchText(m_inventorySearchBuffer);
-		}
-		float reserved = (size + style.ItemSpacing.y) * (INVENTORY_ROWS + 1) + ImGui::GetTextLineHeightWithSpacing() * 2.f;
-		float catalogHeight = ImMax(size, ImGui::GetContentRegionAvail().y - reserved);
-		if (ImGui::BeginChild("Catalog", ImVec2(0.f, catalogHeight)))
-		{
-			if (searchChanged) ImGui::SetScrollY(0.f);
-			for (int index = 0; index < (int)inventory->m_filteredInventorySlotIndexes.size(); index++)
-			{
-				if (index % INVENTORY_COLUMNS != 0) ImGui::SameLine();
-				int catalogIndex = inventory->m_filteredInventorySlotIndexes[index];
-				InventorySlot const& slot = inventory->m_inventorySlots[catalogIndex];
-				ImGui::PushID(catalogIndex);
-				if (DrawInventorySlot(slot, size)) inventory->m_cursorSlot = slot;
-				if (ImGui::IsItemHovered())
-				{
-					inventory->AssignHoveredSlot(slot);
-					if (inventory->m_cursorSlot.m_blockID == AIR) ImGui::SetTooltip("%s", GetBlockDisplayName(slot.m_blockID, slot.m_variant).c_str());
-				}
-				ImGui::PopID();
-			}
-		}
-		ImGui::EndChild();
+	if (!inventory) return;
 
-		ImGui::TextUnformatted("Player inventory");
-		for (int index = 0; index < INVENTORY_VISIBLE_SLOT_COUNT; index++)
-		{
-			if (index % INVENTORY_COLUMNS != 0) ImGui::SameLine();
-			InventorySlot& slot = inventory->m_storageSlots[index];
-			ImGui::PushID(index);
-			if (DrawInventorySlot(slot, size)) inventory->ExchangeSlot(slot);
-			if (ImGui::IsItemHovered() && slot.m_blockID != AIR)
-			{
-				inventory->AssignHoveredSlot(slot);
-				if (inventory->m_cursorSlot.m_blockID == AIR) ImGui::SetTooltip("%s", GetBlockDisplayName(slot.m_blockID, slot.m_variant).c_str());
-			}
-			ImGui::PopID();
-		}
-		ImGui::TextUnformatted("Hotbar");
-		Update_HotbarSlots(size);
-		if (inventory->m_cursorSlot.m_blockID != AIR && ImGui::BeginTooltip())
-		{
-			ImVec2 center = ImGui::GetCursorScreenPos();
-			center.x += size * 0.5f;
-			center.y += size * 0.5f;
-			ImGui::Dummy(ImVec2(size, size));
-			DrawInventoryIcon(inventory->m_cursorSlot, center, size);
-			ImGui::EndTooltip();
-		}
+	ImGuiStyle const& style = ImGui::GetStyle();
+	bool isEditorOpen = m_owner->m_isImGUIShown;
+
+	float slotSize = GetInventorySlotSize();
+	float columnSpacing = (INVENTORY_COLUMNS - 1) * style.ItemSpacing.x;
+	char const* windowName = "Inventory";
+	ImGuiWindowFlags windowFlags = ImGuiWindowFlags_None;
+
+	if (!isEditorOpen)
+	{
+		ImGuiViewport const* viewport = ImGui::GetMainViewport();
+		float gridWidth = INVENTORY_COLUMNS * slotSize + columnSpacing;
+		float windowWidth = gridWidth + 2.f * style.WindowPadding.x + style.ScrollbarSize;
+		float windowHeight = viewport->WorkSize.y * 0.88f;
+		ImGui::SetNextWindowPos(viewport->GetWorkCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+		ImGui::SetNextWindowSize(ImVec2(windowWidth, windowHeight));
+
+		windowName = "Inventory###GameplayInventory";
+		windowFlags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings;
 	}
+
+	if (!ImGui::Begin(windowName, nullptr, windowFlags))
+	{
+		ImGui::End();
+		return;
+	}
+
+	if (isEditorOpen)
+	{
+		float availableGridWidth = ImGui::GetContentRegionAvail().x - columnSpacing;
+		float availableSlotSize = availableGridWidth / INVENTORY_COLUMNS;
+		slotSize = ImMax(1.f, ImMin(slotSize, availableSlotSize));
+	}
+
+	Update_ImGui_InventoryCatalog(inventory, slotSize);
+	Update_ImGui_PlayerInventorySlots(inventory, slotSize);
+	ImGui::TextUnformatted("Hotbar");
+	Update_HotbarSlots(slotSize);
+	Update_ImGui_InventoryCursorSlot(inventory->m_cursorSlot, slotSize);
+
 	ImGui::End();
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::Update_ImGui_InventoryCatalog(InventorySystem* inventory, float slotSize)
+{
+	ImGui::SetNextItemWidth(-1.f);
+	bool isSearchChanged = ImGui::InputTextWithHint("##Search", "Search blocks...", m_inventorySearchBuffer, sizeof(m_inventorySearchBuffer));
+	if (isSearchChanged)
+	{
+		inventory->SetSearchText(m_inventorySearchBuffer);
+	}
+
+	ImGuiStyle const& style = ImGui::GetStyle();
+	float slotRowHeight = slotSize + style.ItemSpacing.y;
+	float playerInventoryAndHotbarHeight = slotRowHeight * (INVENTORY_ROWS + 1);
+	float sectionHeadingHeight = ImGui::GetTextLineHeightWithSpacing() * 2.f;
+	float reservedHeight = playerInventoryAndHotbarHeight + sectionHeadingHeight;
+	float catalogHeight = ImMax(slotSize, ImGui::GetContentRegionAvail().y - reservedHeight);
+
+	if (!ImGui::BeginChild("Catalog", ImVec2(0.f, catalogHeight)))
+	{
+		ImGui::EndChild();
+		return;
+	}
+	if (isSearchChanged) ImGui::SetScrollY(0.f);
+
+	int filteredSlotCount = (int)inventory->m_filteredInventorySlotIndexes.size();
+	for (int visibleIndex = 0; visibleIndex < filteredSlotCount; visibleIndex++)
+	{
+		if (visibleIndex % INVENTORY_COLUMNS != 0) ImGui::SameLine();
+
+		int catalogIndex = inventory->m_filteredInventorySlotIndexes[visibleIndex];
+		InventorySlot const& catalogSlot = inventory->m_inventorySlots[catalogIndex];
+		ImGui::PushID(catalogIndex);
+		bool isSlotPressed = ImGui::Button("##Slot", ImVec2(slotSize, slotSize));
+		DrawInventorySlot(catalogSlot, slotSize);
+		if (isSlotPressed)
+		{
+			inventory->m_cursorSlot = catalogSlot;
+		}
+		if (ImGui::IsItemHovered())
+		{
+			inventory->AssignHoveredSlot(catalogSlot);
+			if (inventory->m_cursorSlot.m_blockID == AIR)
+			{
+				ImGui::SetTooltip("%s", GetBlockDisplayName(catalogSlot.m_blockID, catalogSlot.m_variant).c_str());
+			}
+		}
+		ImGui::PopID();
+	}
+	ImGui::EndChild();
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::Update_ImGui_PlayerInventorySlots(InventorySystem* inventory, float slotSize)
+{
+	ImGui::TextUnformatted("Player inventory");
+	for (int slotIndex = 0; slotIndex < INVENTORY_VISIBLE_SLOT_COUNT; slotIndex++)
+	{
+		if (slotIndex % INVENTORY_COLUMNS != 0) ImGui::SameLine();
+
+		InventorySlot& storageSlot = inventory->m_storageSlots[slotIndex];
+		ImGui::PushID(slotIndex);
+		bool isSlotPressed = ImGui::Button("##Slot", ImVec2(slotSize, slotSize));
+		DrawInventorySlot(storageSlot, slotSize);
+		if (isSlotPressed)
+		{
+			inventory->ExchangeSlot(storageSlot);
+		}
+		if (ImGui::IsItemHovered() && storageSlot.m_blockID != AIR)
+		{
+			inventory->AssignHoveredSlot(storageSlot);
+			if (inventory->m_cursorSlot.m_blockID == AIR)
+			{
+				ImGui::SetTooltip("%s", GetBlockDisplayName(storageSlot.m_blockID, storageSlot.m_variant).c_str());
+			}
+		}
+		ImGui::PopID();
+	}
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::Update_ImGui_InventoryCursorSlot(InventorySlot const& cursorSlot, float slotSize)
+{
+	if (cursorSlot.m_blockID == AIR) return;
+	if (!ImGui::BeginTooltip()) return;
+
+	ImVec2 iconCenter = ImGui::GetCursorScreenPos();
+	iconCenter.x += slotSize * 0.5f;
+	iconCenter.y += slotSize * 0.5f;
+
+	ImGui::Dummy(ImVec2(slotSize, slotSize));
+	DrawInventoryIcon(cursorSlot, iconCenter, slotSize);
+	ImGui::EndTooltip();
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -964,11 +1075,12 @@ void ImGUISystem::Update_ImGui_Rulesets()
 		return;
 	}
 
+	if (ImGui::Button("Export rulesets")) ExportRulesets();
 	if (ImGui::Button("Clear Paste Rules"))
 	{
 		m_rulesets.clear();
 	}
-	ImGui::SeparatorText("Biome Types");
+	ImGui::SeparatorText("Source biome");
 
 	ImGui::SetNextItemWidth(350.f);
 
@@ -1006,6 +1118,16 @@ void ImGUISystem::Update_ImGui_Rulesets()
 
 	ImGui::Separator();
 
+	if (ImGui::BeginCombo("Copy rules to biome", "Choose destination"))
+	{
+		for (int index = (int)BiomeType::UNKNOWN + 1; index < (int)BiomeType::NUM_BIOME_TYPES; index++)
+		{
+			BiomeType destination = (BiomeType)index;
+			if (destination == m_selectedRulesetBiome) continue;
+			if (ImGui::Selectable(GetBiomeNameFromBiomeType(destination).c_str())) CopyBiomeRules(destination);
+		}
+		ImGui::EndCombo();
+	}
 	for (int rulesetIndex = 0; rulesetIndex < (int)m_rulesets.size(); rulesetIndex++)
 	{
 		Ruleset& ruleset = m_rulesets[rulesetIndex];
@@ -1143,9 +1265,9 @@ void ImGUISystem::Update_ImGui_RulesetBlock(RulesetBlock& rulesetBlock, char con
 				ImGui::PushID(faceIndex);
 
 				ImGui::Text("%s", faceNames[faceIndex]);
-				ImGui::SameLine(170.f);
+				ImGui::SameLine();
 
-				ImGui::SetNextItemWidth(160.f);
+				ImGui::SetNextItemWidth(-1.f);
 
 				int rotationIndex = (int)*rotations[faceIndex] - (int)BLOCK_ROTATION_0;
 				if (rotationIndex < 0 || rotationIndex > 3) rotationIndex = 0;
@@ -1172,6 +1294,13 @@ void ImGUISystem::Update_MainMenuBar()
 	Update_ImGUI_Edit();
 	Update_ImGUI_Tools();
 	Update_ImGUI_Window();
+	if (ImGui::BeginMenu("Accessibility"))
+	{
+		ImGuiStyle& style = ImGui::GetStyle();
+		ImGui::SliderFloat("Font scale", &style.FontScaleMain, 0.75f, 2.5f, "%.2fx");
+		if (ImGui::MenuItem("Reset font size")) style.FontScaleMain = 1.f;
+		ImGui::EndMenu();
+	}
 	Update_ImGUI_Help();
 
 	ImGui::EndMainMenuBar();
@@ -1187,15 +1316,14 @@ void ImGUISystem::Update_ImGUI_File()
 			ImGuiFileDialog::Instance()->OpenDialog(IMPORT_SCHEMATIC_DIALOG_KEY, "Choose Schematic", SCHEMATIC_TAG_FILE_EXTENSION);
 			m_isWindowPopupDialogEnabled = true;
 		}
-		if (ImGui::MenuItem("Save Clipboard"))
+		if (ImGui::MenuItem("Save Clipboard", nullptr, false, m_owner->m_editorSystem->m_clipboardManager->HasClipboard()))
 		{
-			ImGuiFileDialog::Instance()->OpenDialog(SAVE_SCHEMATIC_DIALOG_KEY, "Save Schematic", SCHEMATIC_TAG_FILE_EXTENSION);
-			m_isWindowPopupDialogEnabled = true;
+			OpenSaveSchematicDialog();
 		}
 
 		ImGui::Separator();
 
-		ImGui::MenuItem("Save Logs");
+		if (ImGui::MenuItem("Export command history")) ExportCommandHistory();
 		if (ImGui::MenuItem(ICON_FA_ERASER " Clear Logs"))
 		{
 			g_engine->m_events->FireEvent("clear");
@@ -1556,10 +1684,14 @@ bool ImGUISystem::IsSelectionToolActive() const
 bool ImGUISystem::WantsPointerCursor() const
 {
 	if (!m_owner)					return false;
-	if (m_owner->m_isImGUIShown)	return true;
-	if (!m_owner->m_player)			return false;
-
-	InventorySystem* inventorySystem = m_owner->m_player->m_inventorySystem;
+	Player* player = m_owner->m_player;
+	if (!player) return false;
+	InventorySystem* inventorySystem = player->m_inventorySystem;
+	if (m_owner->m_isImGUIShown)
+	{
+		if (!player->m_isEditorCameraDrag || g_engine->m_console->IsOpen()) return true;
+		if (ImGui::GetIO().WantTextInput || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) return true;
+	}
 	if (inventorySystem && inventorySystem->IsOpen())	return true;
 
 	return false;
@@ -1633,13 +1765,23 @@ void ImGUISystem::Update_ImGUI_BrushSettingsIcon()
 	m_cubeBrushSize[1] = settings.m_sizeY > 0 ? settings.m_sizeY : 5;
 	m_cubeBrushSize[2] = settings.m_sizeZ > 0 ? settings.m_sizeZ : 5;
 	m_isBrushHollow = settings.m_isHollow;
+	m_brushRotation = settings.m_destinationRotation;
+	m_brushSourceRotation = settings.m_sourceRotation;
+	m_brushMaskRotation = settings.m_maskRotation;
+	m_brushNoiseSettings = ImGuiNoiseSettings();
+	if (settings.m_pattern.m_perlinScale > 0.f)
+	{
+		m_brushNoiseSettings.m_noiseType = 1;
+		m_brushNoiseSettings.m_scale = settings.m_pattern.m_perlinScale;
+	}
 
 	std::string palette;
-	for (BlockState const& state : settings.m_brushPalette)
+	for (BlockState const& state : settings.m_pattern.m_blocks)
 	{
 		if (!palette.empty()) palette += ",";
 		palette += GetBlockDisplayName(state.m_blockID, state.m_variant);
 	}
+	if (!settings.m_pattern.m_paletteText.empty()) palette = settings.m_pattern.m_paletteText;
 	if (palette.empty()) palette = "stone";
 	std::string mask;
 	for (BlockState const& state : settings.m_maskedBlocks)
@@ -1671,7 +1813,7 @@ void ImGUISystem::Update_ImGUI_SelectionSettingsIcon()
 	BrushSystem* brush = m_owner->m_editorSystem->m_brushSystem;
 	if (brush)
 	{
-		brush->SetEnabled(false);
+		brush->SetBrushEnabled(false);
 	}
 
 	ToggleImGUIIconSettingsOff();
@@ -1692,6 +1834,7 @@ void ImGUISystem::Update_ImGUI_SelectionSettingsIcon()
 //-------------------------------------------------------------------------
 void ImGUISystem::ToggleImGUIIconSettingsOff()
 {
+	m_transformMode = 0;
 	m_inspectToolActive = false;
 	m_canShowBrushSettings = false;
 	m_canShowSelectionSettings = false;
@@ -1713,7 +1856,7 @@ void ImGUISystem::Update_ImGUI_BrushSettingsInfo()
 		ImGui::TextUnformatted(brush->IsEnabled() ? "Brush enabled" : "Brush disabled");
 
 		BrushSettings const& brushSettings = brush->GetSettings();
-		ImGui::Text("Applied palette entries: %i", static_cast<int>(brushSettings.m_brushPalette.size()));
+		ImGui::Text("Applied palette entries: %i", static_cast<int>(brushSettings.m_pattern.m_blocks.size()));
 		ImGui::TextUnformatted("Edit draft settings:");
 		ImGui::Combo("Shape", &m_brushShape, "Sphere\0Cylinder\0Cube\0");
 		ImGui::Combo("Operation", &m_brushOperation, "Paint\0Add to air\0Remove\0Replace\0");
@@ -1734,6 +1877,7 @@ void ImGUISystem::Update_ImGUI_BrushSettingsInfo()
 		if (m_brushOperation != 2)
 		{
 			ImGui::InputText("Palette", m_brushPaletteText, sizeof(m_brushPaletteText));
+			Update_ImGUI_NoiseSettings(m_brushNoiseSettings);
 
 			m_blockDropdownSettings.m_label = "Palette: Add block";
 			m_blockDropdownSettings.m_blockText = m_brushPaletteText;
@@ -1757,7 +1901,7 @@ void ImGUISystem::Update_ImGUI_BrushSettingsInfo()
 
 			Update_ImGUI_RotationControls("Source rotation filter", m_brushSourceRotation);
 		}
-		ImGui::TextWrapped("Use comma-separated block names, for example stone,dirt.");
+		ImGui::TextWrapped("Use a comma-separated palette like 70%stone,dirt. Unweighted blocks share the remainder.");
 		if (ImGui::Button("Apply Settings and Enable"))
 		{
 			m_owner->m_player->CancelBrushPainting();
@@ -1774,31 +1918,12 @@ void ImGUISystem::Update_ImGUI_BrushSettingsInfo()
 			args.SetValue("source", m_brushSourceText);
 			if (m_brushOperation != 2)
 			{
-				if (m_brushRotation[0] != 0)
-				{
-					char const* axes[] = { "", "x", "y", "z" };
-					args.SetValue("axis", axes[m_brushRotation[0]]);
-				}
-				if (m_brushRotation[1] != 0)
-				{
-					char const* faces[] = { "", "north", "east", "south", "west", "top", "bottom" };
-					args.SetValue("face", faces[m_brushRotation[1]]);
-					args.SetValue("rotate", Stringf("%i", m_brushRotation[2]));
-				}
+				m_brushRotation.Write(args, "");
+				SetNoiseArguments(args, m_brushNoiseSettings);
 			}
 			if (m_brushOperation == 3)
 			{
-				if (m_brushSourceRotation[0] != 0)
-				{
-					char const* axes[] = { "", "x", "y", "z" };
-					args.SetValue("sourceaxis", axes[m_brushSourceRotation[0]]);
-				}
-				if (m_brushSourceRotation[1] != 0)
-				{
-					char const* faces[] = { "", "north", "east", "south", "west", "top", "bottom" };
-					args.SetValue("sourceface", faces[m_brushSourceRotation[1]]);
-					args.SetValue("sourcerotate", Stringf("%i", m_brushSourceRotation[2]));
-				}
+				m_brushSourceRotation.Write(args, "source");
 			}
 
 			if (m_brushShape == 0)
@@ -1818,7 +1943,7 @@ void ImGUISystem::Update_ImGUI_BrushSettingsInfo()
 		if (ImGui::Button("Disable Brush"))
 		{
 			m_owner->m_player->CancelBrushPainting();
-			brush->SetEnabled(false);
+			brush->SetBrushEnabled(false);
 		}
 		ImGui::Separator();
 		ImGui::InputText("Global Mask", m_brushMaskText, sizeof(m_brushMaskText));
@@ -1839,17 +1964,7 @@ void ImGUISystem::Update_ImGUI_BrushSettingsInfo()
 			if (m_brushMaskText[0] != '\0')
 			{
 				args.SetValue("blocks", m_brushMaskText);
-				if (m_brushMaskRotation[0] != 0)
-				{
-					char const* axes[] = { "", "x", "y", "z" };
-					args.SetValue("axis", axes[m_brushMaskRotation[0]]);
-				}
-				if (m_brushMaskRotation[1] != 0)
-				{
-					char const* faces[] = { "", "north", "east", "south", "west", "top", "bottom" };
-					args.SetValue("face", faces[m_brushMaskRotation[1]]);
-					args.SetValue("rotate", Stringf("%i", m_brushMaskRotation[2]));
-				}
+				m_brushMaskRotation.Write(args, "");
 
 			}
 			brush->OnCommand_globalmask(args);
@@ -1929,6 +2044,8 @@ void ImGUISystem::Update_ImGUI_SelectionSettingsInfo()
 		ImGui::BeginDisabled(!selectionManager->HasValidSelection());
 
 		Update_ImGUI_RotationControls("Destination rotation", m_selectionRotation);
+		Update_ImGUI_NoiseSettings(m_selectionNoiseSettings);
+		ImGui::TextWrapped("Use comma-separated blocks and optional percentages, like 70%stone,dirt.");
 		ImGui::InputText("Fill block", m_selectionBlockText, sizeof(m_selectionBlockText));
 		m_blockDropdownSettings.m_label = "Fill block: Choose block";
 		m_blockDropdownSettings.m_blockText = m_selectionBlockText;
@@ -1942,17 +2059,8 @@ void ImGUISystem::Update_ImGUI_SelectionSettingsInfo()
 		{
 			EventArgs args;
 			args.SetValue("block", m_selectionBlockText);
-			if (m_selectionRotation[0] != 0)
-			{
-				char const* axes[] = { "", "x", "y", "z" };
-				args.SetValue("axis", axes[m_selectionRotation[0]]);
-			}
-			if (m_selectionRotation[1] != 0)
-			{
-				char const* faces[] = { "", "north", "east", "south", "west", "top", "bottom" };
-				args.SetValue("face", faces[m_selectionRotation[1]]);
-				args.SetValue("rotate", Stringf("%i", m_selectionRotation[2]));
-			}
+			SetNoiseArguments(args, m_selectionNoiseSettings);
+			m_selectionRotation.Write(args, "");
 
 			selectionManager->OnCommand_set(args);
 		}
@@ -1980,28 +2088,9 @@ void ImGUISystem::Update_ImGUI_SelectionSettingsInfo()
 			EventArgs args;
 			args.SetValue("from", m_selectionReplaceSourceText);
 			args.SetValue("to", m_selectionReplaceTargetText);
-			if (m_selectionRotation[0] != 0)
-			{
-				char const* axes[] = { "", "x", "y", "z" };
-				args.SetValue("axis", axes[m_selectionRotation[0]]);
-			}
-			if (m_selectionRotation[1] != 0)
-			{
-				char const* faces[] = { "", "north", "east", "south", "west", "top", "bottom" };
-				args.SetValue("face", faces[m_selectionRotation[1]]);
-				args.SetValue("rotate", Stringf("%i", m_selectionRotation[2]));
-			}
-			if (m_selectionSourceRotation[0] != 0)
-			{
-				char const* axes[] = { "", "x", "y", "z" };
-				args.SetValue("sourceaxis", axes[m_selectionSourceRotation[0]]);
-			}
-			if (m_selectionSourceRotation[1] != 0)
-			{
-				char const* faces[] = { "", "north", "east", "south", "west", "top", "bottom" };
-				args.SetValue("sourceface", faces[m_selectionSourceRotation[1]]);
-				args.SetValue("sourcerotate", Stringf("%i", m_selectionSourceRotation[2]));
-			}
+			SetNoiseArguments(args, m_selectionNoiseSettings);
+			m_selectionRotation.Write(args, "");
+			m_selectionSourceRotation.Write(args, "source");
 
 			selectionManager->OnCommand_replace(args);
 		}
@@ -2082,10 +2171,16 @@ void ImGUISystem::Update_ImGUI_TransformControls()
 
 	if (ImGui::Begin("Transform Properties"))
 	{
-		if (ImGui::Combo("Tool", &m_transformMode, "Selection\0Block face\0Block axis\0Clipboard\0"))
+		if (ImGui::Combo("Tool", &m_transformMode, "Selection\0Block face\0Block axis\0Clipboard\0Stamp\0"))
 		{
 			m_inspectToolActive = false;
 			m_transformQuarterTurns = 0;
+			if (m_transformMode == 4)
+			{
+				player->CancelBrushPainting();
+				BrushSystem* brush = editorSystem->m_brushSystem;
+				if (brush) brush->SetBrushEnabled(false);
+			}
 		}
 		if (m_transformMode == 1 || m_transformMode == 2)
 		{
@@ -2315,12 +2410,6 @@ bool ImGUISystem::CanUseWorldEditShortcuts() const
 }
 
 //-------------------------------------------------------------------------
-void ImGUISystem::SaveLogsToFile(std::string fileName)
-{
-	UNUSED(fileName);
-}
-
-//-------------------------------------------------------------------------
 bool ImGUISystem::TryGetBrushViewport(AABB2& viewport) const
 {
 	if (!m_owner)											return false;
@@ -2443,13 +2532,35 @@ void ImGUISystem::Update_BrushPainting()
 }
 
 //-------------------------------------------------------------------------
-void ImGUISystem::Update_ImGUI_RotationControls(char const* label, int* settings)
+void ImGUISystem::Update_ImGUI_NoiseSettings(ImGuiNoiseSettings& settings)
+{
+	ImGui::Combo("Noise", &settings.m_noiseType, "None\0Perlin\0");
+	if (settings.m_noiseType == 0) return;
+
+	ImGui::InputFloat("Noise Scale", &settings.m_scale, 0.f, 0.f, "%.9g");
+	ImGui::SetItemTooltip("Larger values produce broader patches.");
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::SetNoiseArguments(EventArgs& args, ImGuiNoiseSettings const& settings) const
+{
+	if (settings.m_noiseType == 0) return;
+
+	args.SetValue("noise", "perlin");
+	args.SetValue("scale", Stringf("%.9g", settings.m_scale));
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::Update_ImGUI_RotationControls(char const* label, RotationSettings& settings)
 {
 	ImGui::PushID(label);
 	ImGui::TextUnformatted(label);
-	ImGui::Combo("Axis", &settings[0], "Unspecified\0X\0Y\0Z\0");
-	ImGui::Combo("Face", &settings[1], "Unspecified\0North\0East\0South\0West\0Top\0Bottom\0");
-	if (settings[1] != 0) ImGui::InputInt("Rotate (degrees)", &settings[2], 90, 90);
+	ImGui::Combo("Axis", &settings.m_axis, "Unspecified\0X\0Y\0Z\0");
+	char const* faces[] = { "North", "East", "South", "West", "Top", "Bottom" };
+	for (int face = 0; face < 6; face++)
+	{
+		ImGui::Combo(faces[face], &settings.m_faces[face], "Unspecified\0" "0\0" "90\0" "180\0" "270\0");
+	}
 	ImGui::PopID();
 }
 
@@ -2585,34 +2696,266 @@ void ImGUISystem::Update_ImGui_BlockDropdown()
 		}
 		ImGui::EndChild();
 		ImGui::EndCombo();
-		ImGui::PopID();
+	}
+	ImGui::PopID();
+	if (!didUserChangedBlock) return;
 
-		if (!didUserChangedBlock)		return;
-
-		if (settings.m_blockState)
-		{
-			settings.m_blockState->m_blockID = blockID;
-			settings.m_blockState->m_variant = variant;
-			return;
-		}
-
-		std::string result;
-		if (settings.m_canAppendToList && settings.m_blockText[0] != '\0')
-		{
-			result = settings.m_blockText;
-			result += ",";
-		}
-		result += GetBlockDisplayName(blockID, variant);
-		if ((int)result.size() >= settings.m_bufferSize)
-		{
-			ImGui::TextDisabled("Block text is full. Remove an entry before adding another.");
-			return;
-		}
-		result.copy(settings.m_blockText, result.size());
-		settings.m_blockText[result.size()] = '\0';
+	if (settings.m_blockState)
+	{
+		settings.m_blockState->m_blockID = blockID;
+		settings.m_blockState->m_variant = variant;
+		return;
 	}
 
-	ImGui::PopID();
+	std::string result;
+	if (settings.m_canAppendToList && settings.m_blockText[0] != '\0')
+	{
+		result = settings.m_blockText;
+		result += ",";
+	}
+	result += GetBlockDisplayName(blockID, variant);
+	if ((int)result.size() >= settings.m_bufferSize)
+	{
+		ImGui::TextDisabled("Block text is full. Remove an entry before adding another.");
+		return;
+	}
+	result.copy(settings.m_blockText, result.size());
+	settings.m_blockText[result.size()] = '\0';
+}
 
-	if (!didUserChangedBlock) return;
+//-------------------------------------------------------------------------
+void ImGUISystem::Update_ImGUI_Docker_Clipboard()
+{
+	EditorSystem* editor = m_owner->m_editorSystem;
+	World* world = m_owner->m_world;
+	if (!editor || !world) return;
+	ClipboardManager* clipboard = editor->m_clipboardManager;
+	if (!clipboard) return;
+
+	if (ImGui::Begin("Clipboard"))
+	{
+		if (ImGui::Button("Copy selection")) clipboard->OnCommand_copy();
+		ImGui::BeginDisabled(!clipboard->HasClipboard());
+		if (ImGui::Button("Save schematic"))
+		{
+			OpenSaveSchematicDialog();
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Remove")) clipboard->RemoveActiveEntry();
+		ImGui::EndDisabled();
+
+		for (int index = 0; index < clipboard->GetEntryCount(); index++)
+		{
+			ImGui::PushID(index);
+			float width = ImMax(1.f, ImGui::GetContentRegionAvail().x);
+			float height = index == clipboard->GetActiveEntry() ? 145.f : 80.f;
+			ImVec2 origin = ImGui::GetCursorScreenPos();
+			if (ImGui::Selectable("##Entry", index == clipboard->GetActiveEntry(), 0, ImVec2(width, height + ImGui::GetTextLineHeight()))) clipboard->SelectEntry(index);
+			if (ImGui::IsItemVisible())
+			{
+				ClipboardImage const& image = clipboard->GetEntryImage(index);
+				DrawClipboardImage(image, origin, width, height);
+				std::string label = Stringf("Selection %i", index + 1);
+				ImGui::GetWindowDrawList()->AddText(ImVec2(origin.x, origin.y + height), ImGui::GetColorU32(ImGuiCol_Text), label.c_str());
+			}
+			ImGui::PopID();
+		}
+	}
+	ImGui::End();
+}
+
+//-------------------------------------------------------------------------
+static std::string GetEditorExportPath(std::string const& folder, std::string const& prefix, char const* extension)
+{
+	std::error_code error;
+	std::filesystem::create_directories(folder, error);
+	if (error) return "";
+	std::string stamp = g_engine->m_console->GetCurrentTimestamp();
+	for (char& character : stamp)
+	{
+		if (character == ':' || character == ' ') character = '-';
+	}
+	std::string base = folder + "/" + prefix + "-" + stamp;
+	std::string path = base + extension;
+	int suffix = 1;
+	while (std::filesystem::exists(path, error) && !error)
+	{
+		path = base + "-" + std::to_string(suffix++) + extension;
+	}
+	if (error) return "";
+	return path;
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::ExportCommandHistory()
+{
+	std::string path = GetEditorExportPath("Data/Logs", "Commands", ".txt");
+	std::ofstream output(path);
+	for (std::string const& command : g_engine->m_console->GetCommandHistory()) output << command << '\n';
+	output.close();
+	if (!output)
+	{
+		g_engine->m_console->AddLine("ERROR: Could not export command history", DevConsole::COLOR_ERROR);
+		return;
+	}
+	g_engine->m_console->AddLine("Exported command history to " + path, DevConsole::COLOR_INFO_MINOR);
+}
+
+//-------------------------------------------------------------------------
+static void WriteRulesetBlock(XmlDocument& document, XmlElement& parent, char const* tag, BlockState const& state)
+{
+	XmlElement* block = document.NewElement(tag);
+	parent.InsertEndChild(block);
+	block->SetAttribute("id", (int)state.m_blockID);
+	block->SetAttribute("variant", (int)state.m_variant);
+	if (!state.m_hasMetadata) return;
+	BlockMetadata metadata = state.m_metadata;
+	block->SetAttribute("axis", (int)metadata.m_axis);
+	block->SetAttribute("tintOverride", metadata.m_hasTintOverride);
+	block->SetAttribute("tint", Stringf("%i,%i,%i,%i", metadata.m_tint.r, metadata.m_tint.g, metadata.m_tint.b, metadata.m_tint.a).c_str());
+	char const* faces[] = { "north", "east", "south", "west", "top", "bottom" };
+	for (char const* face : faces)
+	{
+		BlockFaceRotation rotation = *BlockRotationUtils::GetFaceRotation(metadata, face[0]);
+		block->SetAttribute(face, BlockRotationUtils::GetQuarterTurns(rotation) * 90);
+	}
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::ExportRulesets()
+{
+	std::string path = GetEditorExportPath("Data/Rulesets", "Rulesets", ".xml");
+	XmlDocument document;
+	XmlElement* root = document.NewElement("Rulesets");
+	document.InsertEndChild(root);
+	root->SetAttribute("version", 1);
+	for (Ruleset const& ruleset : m_rulesets)
+	{
+		XmlElement* group = document.NewElement("Ruleset");
+		root->InsertEndChild(group);
+		group->SetAttribute("biome", GetBiomeNameFromBiomeType(ruleset.m_biomeTypeRuleset).c_str());
+		for (ReplacementRuleset const& rule : ruleset.m_replacementRuleset)
+		{
+			XmlElement* entry = document.NewElement("Replace");
+			group->InsertEndChild(entry);
+			WriteRulesetBlock(document, *entry, "From", rule.m_fromBlock.m_blockState);
+			WriteRulesetBlock(document, *entry, "To", rule.m_toBlock.m_blockState);
+		}
+	}
+	if (path.empty() || document.SaveFile(path.c_str()) != tinyxml2::XML_SUCCESS)
+	{
+		g_engine->m_console->AddLine("ERROR: Could not export rulesets", DevConsole::COLOR_ERROR);
+		return;
+	}
+	g_engine->m_console->AddLine("Exported rulesets to " + path, DevConsole::COLOR_INFO_MINOR);
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::CopyBiomeRules(BiomeType destination)
+{
+	Ruleset copy;
+	copy.m_biomeTypeRuleset = destination;
+	for (Ruleset const& ruleset : m_rulesets)
+	{
+		if (ruleset.m_biomeTypeRuleset != m_selectedRulesetBiome) continue;
+		for (ReplacementRuleset const& source : ruleset.m_replacementRuleset)
+		{
+			copy.m_replacementRuleset.emplace_back();
+			ReplacementRuleset& replacement = copy.m_replacementRuleset.back();
+			replacement.m_fromBlock.m_blockState = source.m_fromBlock.m_blockState;
+			replacement.m_toBlock.m_blockState = source.m_toBlock.m_blockState;
+		}
+	}
+	if (copy.m_replacementRuleset.empty()) return;
+	m_rulesets.push_back(std::move(copy));
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::Update_StampTool()
+{
+	EditorSystem* editor = m_owner->m_editorSystem;
+	if (!editor) return;
+	ClipboardManager* clipboard = editor->m_clipboardManager;
+	if (!clipboard) return;
+	clipboard->m_stampToolActive = m_transformMode == 4;
+	clipboard->m_hasStampTarget = false;
+	if (!clipboard->m_stampToolActive) return;
+	if (ImGui::Begin("Stamp"))
+	{
+		char const* presets[] = { "Oak", "Balloon oak", "Swamp oak", "Spruce", "Matchstick spruce", "Lollipop spruce", "Large spruce", "Birch", "Jungle", "Jungle bush", "Large jungle", "Acacia", "Dark oak", "Cactus", "Red mushroom", "Brown mushroom" };
+		ImGui::Combo("Preset", &m_stampPreset, presets, IM_ARRAYSIZE(presets));
+		if (ImGui::Button("Generate stamp")) clipboard->GenerateStamp(m_stampPreset);
+		ImGui::TextWrapped("Click a world face to stamp the active clipboard entry. Empty cells preserve the destination.");
+	}
+	ImGui::End();
+	if (!clipboard->HasClipboard() || !CanUseWorldEditInput()) return;
+	AABB2 viewport;
+	if (!TryGetBrushViewport(viewport)) return;
+	ImVec2 mouse = ImGui::GetMousePos();
+	Player* player = m_owner->m_player;
+	BlockRaycastResult hit = player->RaycastLookAtBlock(viewport, Vec2(mouse.x, mouse.y), SELECTION_BLOCK_RANGE);
+	if (!hit.m_didImpact) return;
+	IntVec3 size = clipboard->GetClipboard().m_dimensions;
+	IntVec3 mins = hit.m_previousBlockCoords - IntVec3(size.x / 2, size.y / 2, 0);
+	if (hit.m_impactNormal.x > 0.f) mins.x = hit.m_previousBlockCoords.x;
+	if (hit.m_impactNormal.x < 0.f) mins.x = hit.m_previousBlockCoords.x - size.x + 1;
+	if (hit.m_impactNormal.y > 0.f) mins.y = hit.m_previousBlockCoords.y;
+	if (hit.m_impactNormal.y < 0.f) mins.y = hit.m_previousBlockCoords.y - size.y + 1;
+	if (hit.m_impactNormal.z < 0.f) mins.z -= size.z - 1;
+	clipboard->m_stampOrigin = mins - clipboard->GetClipboardOffset();
+	clipboard->m_hasStampTarget = true;
+	if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) clipboard->OnCommand_paste(clipboard->m_stampOrigin, false, true);
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::DrawClipboardImage(ClipboardImage const& image, ImVec2 const& origin, float width, float height) const
+{
+	World* world = m_owner->m_world;
+	SpriteSheet const* sheet = world->m_spriteSheet;
+	if (!sheet) return;
+	IntVec2 atlas(sheet->GetSpritesPerRow(), sheet->GetSpritesPerColumn());
+	ImTextureID texture = (ImTextureID)(intptr_t)sheet->GetTexture().GetShaderResourceView();
+	IntVec3 size = image.m_clipboardSize;
+	float horizontal = (float)(size.x + size.y);
+	float vertical = horizontal * 0.5f + size.z;
+	float halfSize = ImMin(width / horizontal, height / vertical);
+	ImVec2 center(origin.x + (width - horizontal * halfSize) * 0.5f + size.y * halfSize, origin.y + size.z * halfSize);
+	for (int z = 0; z < size.z; z++)
+	{
+		for (int y = 0; y < size.y; y++)
+		{
+			for (int x = 0; x < size.x; x++)
+			{
+				int index = x + size.x * (y + size.y * z);
+				BlockState const& block = image.m_blocks[index];
+				if (block.m_blockID == AIR) continue;
+				bool hasAllFaceNeighbors = x + 1 < size.x && y + 1 < size.y && z + 1 < size.z;
+				bool isBlockHidden = hasAllFaceNeighbors
+					&& image.m_blocks[index + 1].m_blockID != AIR
+					&& image.m_blocks[index + size.x].m_blockID != AIR
+					&& image.m_blocks[index + size.x * size.y].m_blockID != AIR;
+				if (isBlockHidden) continue;
+				ImVec2 pos(center.x + (x - y) * halfSize, center.y + ((x + y) * 0.5f - z) * halfSize);
+				DrawImGuiInventoryBlock(world, texture, atlas, block.m_blockID, block.m_variant, pos, halfSize);
+			}
+		}
+	}
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::CloseEditorDialog()
+{
+	if (!m_isWindowPopupDialogEnabled) return;
+	ImGuiFileDialog::Instance()->Close();
+	m_isWindowPopupDialogEnabled = false;
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::OpenSaveSchematicDialog()
+{
+	IGFD::FileDialogConfig config;
+	config.path = SCHEMATIC_DEFAULT_FILE_PATH;
+	config.flags = ImGuiFileDialogFlags_ConfirmOverwrite;
+	ImGuiFileDialog::Instance()->OpenDialog(SAVE_SCHEMATIC_DIALOG_KEY, "Save Schematic", SCHEMATIC_TAG_FILE_EXTENSION, config);
+	m_isWindowPopupDialogEnabled = true;
 }

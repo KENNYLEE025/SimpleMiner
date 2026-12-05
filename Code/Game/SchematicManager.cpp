@@ -353,8 +353,10 @@ void SchematicManager::AddToClipboard()
 	}
 	clipboardManager->SetClipboard(selection, m_playerOffset);
 
-	if (!clipboardManager->TrySetClipboardBiomes(m_biomes))		return;
-	if (m_owner && m_owner->m_historyManager) m_owner->m_historyManager->RecordAction("Load schematic into clipboard " + m_fileName);
+	clipboardManager->SetClipboardBiomes(m_biomes);
+
+	HistoryManager* historyManager = m_owner->m_historyManager;
+	if (historyManager) historyManager->RecordAction("Load schematic into clipboard " + m_fileName);
 	g_engine->m_console->AddLine("Loaded schematic into clipboard: " + m_fileName, DevConsole::COLOR_INFO_MAJOR);
 }
 
@@ -606,7 +608,7 @@ void SchematicManager::LoadSchematic(std::string filePath)
 				metadata.m_axis = BLOCK_AXIS_Z;
 			}
 
-			BlockFaceRotation rotations[6] = { metadata.m_localNorthRotation, metadata.m_localSouthRotation, metadata.m_localWestRotation, metadata.m_localEastRotation, metadata.m_localTopRotation, metadata.m_localBottomRotation };
+			BlockFaceRotation* rotations[6] = { &metadata.m_localNorthRotation, &metadata.m_localSouthRotation, &metadata.m_localWestRotation, &metadata.m_localEastRotation, &metadata.m_localTopRotation, &metadata.m_localBottomRotation };
 			for (int face = 0; face < 6; face++)
 			{
 				int rotation = ParseXmlAttribute(*element, rotationNames[face], (int)BLOCK_ROTATION_0);
@@ -615,7 +617,7 @@ void SchematicManager::LoadSchematic(std::string filePath)
 					g_engine->m_console->AddLine("ERROR: Face rotation must be an enum value from 1 to 4", DevConsole::COLOR_ERROR);
 					return;
 				}
-				rotations[face] = (BlockFaceRotation)rotation;
+				*rotations[face] = (BlockFaceRotation)rotation;
 			}
 		}
 		std::string blockStateError = GetBlockStateError(state);

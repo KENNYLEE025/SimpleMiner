@@ -60,7 +60,7 @@ void Game::StartGame()
 		case WORLD_ALPHA:		saveDirectory += "Alpha";		break;
 		case WORLD_DEFAULT:		saveDirectory += "World";		break;
 		case WORLD_SUPERFLAT:	saveDirectory += "SuperFlat";	break;
-		default:				saveDirectory += "Unknown";	break;
+		default:				saveDirectory += "Unknown";		break;
 	}
 
 	ModLoader modLoader;
@@ -79,7 +79,6 @@ void Game::StartGame()
 		world->m_aetherSpritesheetTexture = aetherTexture;
 		world->m_aetherSpriteSheet = new SpriteSheet(*aetherTexture, aetherSpriteGrid);
 		g_engine->m_console->AddLine("Aether loaded", DevConsole::COLOR_INFO_MINOR);
-		
 	}
 
 	m_imGuiSystem = new ImGUISystem(this);
@@ -578,7 +577,7 @@ void Game::Render_InGameState() const
 {
 	Render_MainViewport();
 
-	if (m_isImGUIShown)
+	if (m_isImGUIShown && m_imGuiSystem->m_isSecondaryViewportVisible)
 	{
 		g_engine->m_renderer->ClearDepth();
 
@@ -956,6 +955,7 @@ void Game::SetImGUIShown(bool isImGUIShown)
 	}
 	else
 	{
+		m_imGuiSystem->CloseEditorDialog();
 		// Release ImGui keyboard focus.
 		ImGui::SetWindowFocus(nullptr);
 

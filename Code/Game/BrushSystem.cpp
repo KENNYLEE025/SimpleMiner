@@ -1,12 +1,15 @@
 #include "Game/BrushSystem.hpp"
 
-#include "Game/EditorSystem.hpp"
 #include "Game/BlockRenderingUtils.hpp"
+#include "Game/EditorSystem.hpp"
 
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
 
 #include <string>
+
+#define MAX_BRUSH_COORDINATE 2147483647LL
+#define MIN_BRUSH_COORDINATE (-MAX_BRUSH_COORDINATE - 1LL)
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 extern BrushSystem* g_brushSystem = nullptr;
@@ -57,31 +60,51 @@ void BrushSystem::Update(float deltaSeconds)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void BrushSystem::Render() const
 {
-	if (!m_isEnabled) return;
-	if (!m_owner || !m_owner->m_game) return;
-	std::vector<BlockHistoryChange> const& changes = m_isStrokeActive ? m_strokeChanges : m_previewChanges;
-	BlockRenderingUtils::RenderBlockPreview(m_owner->m_game->m_world, changes, MAX_PREVIEW_BLOCKS);
+	if (!m_isEnabled)					return;
+	if (!m_owner)						return;
+	if (!m_owner->m_game)				return;
+
+	World* world = m_owner->m_game->m_world;
+	if (!world)							return;
+
+	std::vector<BlockHistoryChange> const& blockHistoryChanges = m_isStrokeActive ? m_strokeChanges : m_previewChanges;
+	BlockRenderingUtils::RenderBlockPreview(world, blockHistoryChanges, MAX_PREVIEW_BLOCKS);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool BrushSystem::TryConfigureBrushSettings(BrushSettings const& settings)
+void BrushSystem::ConfigureBrushSettings(BrushSettings const& settings, bool isBrushEnabledAfterConfiguration)
 {
+	if (!m_owner)							return;
+	if (!m_owner->m_game)					return;
+	
 	if (m_isStrokeActive)
 	{
-		g_engine->m_console->AddLine("ERROR: Commit or cancel the active stroke before changing settings", DevConsole::COLOR_ERROR);
-		return false;
+		g_engine->m_console->AddLine("ERROR: Commit or cancel the active stroke before changing brush settings", DevConsole::COLOR_ERROR);
+		return;
 	}
 
-	if (!ValidateBrushSettings(settings))	return false;
+	if (!IsBrushSettingsValid(settings))	return;
 
-	if (m_owner && m_owner->m_game && m_owner->m_game->m_player)
-	{
-		m_owner->m_game->m_player->CancelBrushPainting();
-	}
+	Player* player = m_owner->m_game->m_player;
+	if (!player)							return;
+	
+	player->CancelBrushPainting();
 	m_settings = settings;
-	if (m_owner && m_owner->m_historyManager) m_owner->m_historyManager->RecordAction("Configure brush");
+
+	/// Optional: Record history
+	HistoryManager* historyManager = m_owner->m_historyManager;	
+	if (historyManager)
+	{
+		historyManager->RecordAction("Configure brush");
+	}
+	
 	ClearBrushPreview();
-	return true;
+
+	if (isBrushEnabledAfterConfiguration)
+	{
+		SetBrushEnabled(true);
+		g_engine->m_console->AddLine("Brush configured and enabled", DevConsole::COLOR_INFO_MINOR);
+	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -91,19 +114,22 @@ BrushSettings const& BrushSystem::GetSettings() const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void BrushSystem::SetEnabled(bool enabled)
+void BrushSystem::SetBrushEnabled(bool isEnabled)
 {
-	if (enabled != m_isEnabled && m_owner && m_owner->m_historyManager)
-	{
-		m_owner->m_historyManager->RecordAction(enabled ? "Enable brush" : "Disable brush");
-	}
-	m_isEnabled = enabled;
+	if (!m_owner)		return;
+	
+	bool isEnabledStateChanging = isEnabled != m_isEnabled;
+	m_isEnabled = isEnabled;
 
-	if (!enabled)
+	HistoryManager* historyManager = m_owner->m_historyManager;
+	if (isEnabledStateChanging && historyManager)
 	{
-		ClearBrushPreview();
-		CancelBrushStroke();
+		historyManager->RecordAction(isEnabled ? "Enable brush" : "Disable brush");
 	}
+	if (isEnabled) return;
+
+	ClearBrushPreview();
+	CancelBrushStroke();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -119,32 +145,31 @@ bool BrushSystem::IsStrokeActive() const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool BrushSystem::BuildPreview(IntVec3 const& anchor)
+void BrushSystem::BuildPreview(IntVec3 const& anchor)
 {
 	if (m_isStrokeActive)
 	{
 		g_engine->m_console->AddLine("ERROR: Use SampleStroke while a stroke is active", DevConsole::COLOR_ERROR);
-		return false;
+		return;
 	}
-	return BuildChanges(anchor, m_previewChanges);
+
+	BuildChanges(anchor, m_previewChanges, false);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool BrushSystem::ApplyPreview()
+void BrushSystem::ApplyPreview()
 {
 	if (!m_isEnabled)
 	{
 		g_engine->m_console->AddLine("ERROR: Brush is disabled", DevConsole::COLOR_ERROR);
-		return false;
+		return;
 	}
 	if (m_isStrokeActive)
 	{
 		g_engine->m_console->AddLine("ERROR: Commit or cancel the active stroke first", DevConsole::COLOR_ERROR);
-		return false;
+		return;
 	}
-	if (!CanExecuteChanges(m_previewChanges)) return false;
-	ClearBrushPreview();
-	return true;
+	ExecuteChanges(m_previewChanges);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -160,107 +185,125 @@ std::vector<BlockHistoryChange> const& BrushSystem::GetPreviewChanges() const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool BrushSystem::BeginStroke()
+void BrushSystem::BeginStroke()
 {
 	if (m_isStrokeActive)
 	{
 		g_engine->m_console->AddLine("ERROR: A stroke is already active", DevConsole::COLOR_ERROR);
-		return false;
+		return;
 	}
 	if (!m_isEnabled)
 	{
 		g_engine->m_console->AddLine("ERROR: Brush is disabled", DevConsole::COLOR_ERROR);
-		return false;
+		return;
 	}
-	if (!ValidateBrushSettings(m_settings)) return false;
+
+	if (!IsBrushSettingsValid(m_settings)) return;
+
 	ClearBrushPreview();
 	m_strokeChanges.clear();
 	m_isStrokeActive = true;
-	return true;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool BrushSystem::SampleStroke(IntVec3 const& anchor)
+void BrushSystem::SampleStroke(IntVec3 const& anchor, bool canCancelStrokeOnFailure)
 {
 	if (!m_isStrokeActive)
 	{
 		g_engine->m_console->AddLine("ERROR: Begin a stroke before sampling", DevConsole::COLOR_ERROR);
-		return false;
+		return;
 	}
-	std::vector<BlockHistoryChange> sample;
-	if (!BuildChanges(anchor, sample)) return false;
 
-	// BuildChanges emits coordinates in Z/Y/X order. Merge the two ordered
-	// vectors to de-duplicate overlaps without an additional lookup container.
+	std::vector<BlockHistoryChange> sampleChanges;
+	BuildChanges(anchor, sampleChanges, canCancelStrokeOnFailure);
+	if (sampleChanges.empty())			return;
+
+	// Both lists are sorted by Z, then Y, then X. Keep one change per coordinate.
 	std::vector<BlockHistoryChange> mergedChanges;
 	size_t strokeIndex = 0;
 	size_t sampleIndex = 0;
-	while (strokeIndex < m_strokeChanges.size() || sampleIndex < sample.size())
+	while (strokeIndex < m_strokeChanges.size() || sampleIndex < sampleChanges.size())
 	{
-		if (sampleIndex == sample.size())
+		if (sampleIndex == sampleChanges.size())
 		{
-			mergedChanges.push_back(m_strokeChanges[strokeIndex++]);
+			mergedChanges.push_back(m_strokeChanges[strokeIndex]);
+			strokeIndex++;
 		}
 		else if (strokeIndex == m_strokeChanges.size())
 		{
-			mergedChanges.push_back(sample[sampleIndex++]);
+			mergedChanges.push_back(sampleChanges[sampleIndex]);
+			sampleIndex++;
 		}
 		else
 		{
-			BlockHistoryChange const& previous = m_strokeChanges[strokeIndex];
-			BlockHistoryChange const& current = sample[sampleIndex];
-			IntVec3 const& a = previous.m_globalCoords;
-			IntVec3 const& b = current.m_globalCoords;
-			bool sameCoords = a.x == b.x && a.y == b.y && a.z == b.z;
-			bool previousFirst = a.z < b.z || (a.z == b.z && (a.y < b.y || (a.y == b.y && a.x < b.x)));
-			if (sameCoords)
+			BlockHistoryChange const& strokeChange = m_strokeChanges[strokeIndex];
+			BlockHistoryChange const& sampleChange = sampleChanges[sampleIndex];
+			IntVec3 const& strokeCoords = strokeChange.m_globalCoords;
+			IntVec3 const& sampleCoords = sampleChange.m_globalCoords;
+
+			if (strokeCoords == sampleCoords)
 			{
-				if (!AreBlockStatesEqual(previous.m_beforeChange, current.m_beforeChange))
+				if (!AreBlockStatesEqual(strokeChange.m_beforeChange, sampleChange.m_beforeChange))
 				{
 					g_engine->m_console->AddLine("ERROR: World changed during this stroke; cancel and retry", DevConsole::COLOR_ERROR);
-					return false;
+					if (canCancelStrokeOnFailure)
+					{
+						CancelBrushStroke();
+					}
+					return;
 				}
-				mergedChanges.push_back(previous);
+				mergedChanges.push_back(strokeChange);
 				strokeIndex++;
 				sampleIndex++;
 			}
-			else if (previousFirst)
+			else if (DoesStrokeCoordinatePrecedeSample(strokeCoords, sampleCoords))
 			{
-				mergedChanges.push_back(previous);
+				mergedChanges.push_back(strokeChange);
 				strokeIndex++;
 			}
 			else
 			{
-				mergedChanges.push_back(current);
+				mergedChanges.push_back(sampleChange);
 				sampleIndex++;
 			}
 		}
 		if (mergedChanges.size() > MAX_STROKE_CHANGES)
 		{
 			g_engine->m_console->AddLine("ERROR: Stroke exceeds 1000000 changes; commit it before continuing", DevConsole::COLOR_ERROR);
-			return false;
+			if (canCancelStrokeOnFailure)
+			{
+				CancelBrushStroke();
+			}
+			return;
 		}
 	}
 	m_strokeChanges.swap(mergedChanges);
-	return true;
+}
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool BrushSystem::DoesStrokeCoordinatePrecedeSample(IntVec3 const& strokeCoords, IntVec3 const& sampleCoords) const
+{
+	if (strokeCoords.z != sampleCoords.z)		return strokeCoords.z < sampleCoords.z;
+	if (strokeCoords.y != sampleCoords.y)		return strokeCoords.y < sampleCoords.y;
+	return strokeCoords.x < sampleCoords.x;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool BrushSystem::CommitStroke()
+void BrushSystem::CommitStroke()
 {
 	if (!m_isStrokeActive)
 	{
 		g_engine->m_console->AddLine("ERROR: No stroke is active", DevConsole::COLOR_ERROR);
-		return false;
+		return;
+	}
+
+	if (!m_strokeChanges.empty())
+	{
+		ExecuteChanges(m_strokeChanges);
 	}
 	if (m_strokeChanges.empty())
 	{
 		CancelBrushStroke();
-		return true;
 	}
-	if (!CanExecuteChanges(m_strokeChanges)) return false;
-	CancelBrushStroke();
-	return true;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -282,15 +325,15 @@ void BrushSystem::OnCommand_brush(EventArgs& args)
 	std::string action = args.GetValue("action", "toggle");
 	if (action == "toggle")
 	{
-		SetEnabled(!m_isEnabled);
+		SetBrushEnabled(!m_isEnabled);
 	}
 	else if (action == "enable")
 	{
-		SetEnabled(true);
+		SetBrushEnabled(true);
 	}
 	else if (action == "disable")
 	{
-		SetEnabled(false);
+		SetBrushEnabled(false);
 	}
 	else if (action == "cancel")
 	{
@@ -317,8 +360,14 @@ void BrushSystem::OnCommand_brush(EventArgs& args)
 			return;
 		}
 		IntVec3 anchor(args.GetValue("x", 0), args.GetValue("y", 0), args.GetValue("z", 0));
-		if (action == "preview") BuildPreview(anchor);
-		else SampleStroke(anchor);
+		if (action == "preview")
+		{
+			BuildPreview(anchor);
+		}
+		else
+		{
+			SampleStroke(anchor);
+		}
 	}
 	else
 	{
@@ -348,44 +397,64 @@ void BrushSystem::OnCommand_cube(EventArgs& args)
 void BrushSystem::OnCommand_globalmask(EventArgs& args)
 {
 	BrushSettings settings = m_settings;
-	if (!args.HasKey("block") && !args.HasKey("blocks"))						settings.m_maskedBlocks.clear();
-	else if (!ParseBlocks(GetBlocksArgument(args), settings.m_maskedBlocks))	return;
+	std::string blocksText = GetBlocksArgument(args);
+	if (!args.HasKey("block") && !args.HasKey("blocks"))
+	{
+		settings.m_maskedBlocks.clear();
+	}
+	else
+	{
+		ParseBlocks(blocksText, settings.m_maskedBlocks);
+		if (settings.m_maskedBlocks.empty())		return;
+	}
+	settings.m_maskRotation.Read(args, "");
+
 	// Masks may be set before the initial palette/shape configuration.
 	if (m_isStrokeActive)
 	{
 		g_engine->m_console->AddLine("ERROR: Commit or cancel the active stroke before changing masks", DevConsole::COLOR_ERROR);
 		return;
 	}
+	m_settings.m_maskRotation = settings.m_maskRotation;
 	m_settings.m_maskedBlocks = settings.m_maskedBlocks;
-	if (m_owner && m_owner->m_historyManager) m_owner->m_historyManager->RecordAction("Change brush mask");
+
+	if (m_owner && m_owner->m_historyManager)
+	{
+		m_owner->m_historyManager->RecordAction("Change brush mask");
+	}
 	ClearBrushPreview();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool BrushSystem::ValidateBrushSettings(BrushSettings const& settings)
+bool BrushSystem::IsBrushSettingsValid(BrushSettings const& settings) const
 {
-	/// Brush Mode Validation Check
-	if (settings.m_brushShape != SPHERE && settings.m_brushShape != CYLINDER && settings.m_brushShape != CUBE)
+	/// Brush shape check
+	bool isSupportedShape = settings.m_brushShape == SPHERE || settings.m_brushShape == CYLINDER || settings.m_brushShape == CUBE;
+	if (!isSupportedShape)
 	{
 		g_engine->m_console->AddLine("ERROR: Select sphere, cylinder, or cube", DevConsole::COLOR_ERROR);
 		return false;
 	}
-	if (settings.m_brushOperation != BrushOperation::PAINT && settings.m_brushOperation != BrushOperation::ADD && settings.m_brushOperation != BrushOperation::REMOVE && settings.m_brushOperation != BrushOperation::REPLACE)
+
+	/// Brush operation check
+	bool isSupportedOperation = settings.m_brushOperation == BrushOperation::PAINT || settings.m_brushOperation == BrushOperation::ADD || settings.m_brushOperation == BrushOperation::REMOVE || settings.m_brushOperation == BrushOperation::REPLACE;
+	if (!isSupportedOperation)
 	{
 		g_engine->m_console->AddLine("ERROR: Invalid brush operation", DevConsole::COLOR_ERROR);
 		return false;
 	}
-	if (settings.m_brushOperation != BrushOperation::REMOVE && settings.m_brushPalette.empty())
+	
+	/// Brush removal check (must have blocks)
+	if (settings.m_brushOperation != BrushOperation::REMOVE && settings.m_pattern.m_blocks.empty())
 	{
 		g_engine->m_console->AddLine("ERROR: Brush palette cannot be empty", DevConsole::COLOR_ERROR);
 		return false;
 	}
 
-
-	// Limit dimensions before multiplication or squared-distance calculations.
-	long long x = settings.m_sizeX;
-	long long y = settings.m_sizeY;
-	long long z = settings.m_sizeZ;
+	/// Limit dimensions before multiplication or squared-distance calculations.
+	long long brushWidth = settings.m_sizeX;
+	long long brushDepth = settings.m_sizeY;
+	long long brushHeight = settings.m_sizeZ;
 
 	if (settings.m_brushShape != CUBE)
 	{
@@ -394,15 +463,25 @@ bool BrushSystem::ValidateBrushSettings(BrushSettings const& settings)
 			g_engine->m_console->AddLine("ERROR: Radius must be between 1 and 64", DevConsole::COLOR_ERROR);
 			return false;
 		}
-		x = y = 2LL * settings.m_radius + 1;	// 2LL is long long int for 2
-		z = settings.m_brushShape == SPHERE ? x : settings.m_height;
+		long long brushDiameter = 2LL * settings.m_radius + 1;
+		brushWidth = brushDiameter;
+		brushDepth = brushDiameter;
+		brushHeight = settings.m_brushShape == SPHERE ? brushDiameter : settings.m_height;
 	}
-	if (x <= 0 || y <= 0 || z <= 0 || x > MAX_BRUSH_SIZE || y > MAX_BRUSH_SIZE || z > MAX_BRUSH_SIZE)
+
+	// Brush dimension check
+	bool isBrushWidthValid = brushWidth > 0 && brushWidth <= MAX_BRUSH_SIZE;
+	bool isBrushDepthValid = brushDepth > 0 && brushDepth <= MAX_BRUSH_SIZE;
+	bool isBrushHeightValid = brushHeight > 0 && brushHeight <= MAX_BRUSH_SIZE;
+	if (!isBrushWidthValid || !isBrushDepthValid || !isBrushHeightValid)
 	{
 		g_engine->m_console->AddLine("ERROR: Brush dimensions must be between 1 and 256", DevConsole::COLOR_ERROR);
 		return false;
 	}
-	if (x * y * z > static_cast<long long>(MAX_BRUSH_CANDIDATES))
+
+	// Brush volume check
+	long long boundingVolume = brushWidth * brushDepth * brushHeight;
+	if (boundingVolume > static_cast<long long>(MAX_BRUSH_CANDIDATES))
 	{
 		g_engine->m_console->AddLine("ERROR: Brush bounding volume exceeds 1000000 blocks", DevConsole::COLOR_ERROR);
 		return false;
@@ -411,40 +490,46 @@ bool BrushSystem::ValidateBrushSettings(BrushSettings const& settings)
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool BrushSystem::ParseBlocks(std::string const& text, std::vector<BlockState>& blocks)
+void BrushSystem::ParseBlocks(std::string const& blockText, std::vector<BlockState>& blocks)
 {
+	blocks.clear();
 	std::vector<BlockState> parsedBlocks;
-	if (text.empty())
+	if (blockText.empty())
 	{
 		g_engine->m_console->AddLine("ERROR: Specify at least one block name", DevConsole::COLOR_ERROR);
-		return false;
+		return;
 	}
-	Strings names = SplitStringOnDelimiter(text, ',');
-	for (std::string name : names)
+
+	Strings blockNames = SplitStringOnDelimiter(blockText, ',');
+	for (std::string blockName : blockNames)
 	{
-		size_t first = name.find_first_not_of(" \t\r\n");
-		if (first == std::string::npos)
+		// Find first character that is not space, tab, return character, or new line
+		size_t firstNonWhitespace = blockName.find_first_not_of(" \t\r\n");
+		if (firstNonWhitespace == std::string::npos)
 		{
 			g_engine->m_console->AddLine("ERROR: Empty block name in list", DevConsole::COLOR_ERROR);
-			return false;
+			return;
 		}
-		name = name.substr(first, name.find_last_not_of(" \t\r\n") - first + 1);
-		BlockState state = BlockDefinition::GetBlockAndVariantByName(name);
-		if (state.m_blockID == INVALID_BLOCK_ID)
+
+		size_t lastNonWhitespace = blockName.find_last_not_of(" \t\r\n");
+		blockName = blockName.substr(firstNonWhitespace, lastNonWhitespace - firstNonWhitespace + 1);
+		BlockState blockState = BlockDefinition::GetBlockAndVariantByName(blockName);
+		if (blockState.m_blockID == INVALID_BLOCK_ID)
 		{
-			g_engine->m_console->AddLine("ERROR: Unknown block: " + name, DevConsole::COLOR_ERROR);
-			return false;
+			g_engine->m_console->AddLine("ERROR: Unknown block: " + blockName, DevConsole::COLOR_ERROR);
+			return;
 		}
-		parsedBlocks.push_back(state);
+		parsedBlocks.push_back(blockState);
 	}
-	blocks = parsedBlocks;
-	return true;
+	blocks.swap(parsedBlocks);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void BrushSystem::ConfigureBrushCommand(EventArgs& args, BrushType shape)
 {
 	BrushSettings settings = m_settings;
+	settings.m_destinationRotation.Read(args, "");
+	settings.m_sourceRotation.Read(args, "source");
 	settings.m_brushShape = shape;
 	settings.m_isHollow = args.GetValue("hollow", false);
 	if (shape == CUBE)
@@ -456,8 +541,12 @@ void BrushSystem::ConfigureBrushCommand(EventArgs& args, BrushType shape)
 	else
 	{
 		settings.m_radius = args.GetValue("radius", 0);
-		if (shape == CYLINDER) settings.m_height = args.GetValue("height", 0);
+		if (shape == CYLINDER)
+		{
+			settings.m_height = args.GetValue("height", 0);
+		}
 	}
+
 	std::string operation = args.GetValue("operation", "paint");
 	if (operation == "paint")
 	{
@@ -481,55 +570,93 @@ void BrushSystem::ConfigureBrushCommand(EventArgs& args, BrushType shape)
 		return;
 	}
 
-	std::string blocksArgumentText = GetBlocksArgument(args);
-
-	if (settings.m_brushOperation != BrushOperation::REMOVE)
+	if (settings.m_brushOperation == BrushOperation::REMOVE)
 	{
-		if (!ParseBlocks(blocksArgumentText, settings.m_brushPalette))	return;
+		if (args.HasKey("noise") || args.HasKey("scale"))
+		{
+			g_engine->m_console->AddLine("ERROR: Noise and scale require a destination palette. Remove brushes only place air.", DevConsole::COLOR_ERROR);
+			return;
+		}
+	}
+	else
+	{
+		std::string blocksArgumentText = GetBlocksArgument(args);
+		std::string noiseType = args.GetValue("noise", "");
+		std::string scaleText = args.GetValue("scale", "");
+		settings.m_pattern.ParsePattern(blocksArgumentText, noiseType, scaleText);
+		if (settings.m_pattern.m_blocks.empty())
+		{
+			g_engine->m_console->AddLine("ERROR: Invalid brush pattern. Use noise=perlin with optional scale=1 to 1048576.", DevConsole::COLOR_ERROR);
+			return;
+		}
 	}
 	if (settings.m_brushOperation == BrushOperation::REPLACE)
 	{
-		std::vector<BlockState> source;
-		std::string blocksText = args.GetValue("source", "");
-		if (!ParseBlocks(blocksText, source)) return;
-		if (source.size() != 1)
+		std::vector<BlockState> sourceBlocks;
+		std::string sourceBlockText = args.GetValue("source", "");
+		ParseBlocks(sourceBlockText, sourceBlocks);
+		if (sourceBlocks.empty())				return;
+		if (sourceBlocks.size() != 1)
 		{
 			g_engine->m_console->AddLine("ERROR: Replace requires exactly one source block", DevConsole::COLOR_ERROR);
 			return;
 		}
-		settings.m_replaceSource = source.front();
+		settings.m_replaceSource = sourceBlocks.front();
 	}
 
-	if (TryConfigureBrushSettings(settings))
-	{
-		SetEnabled(true);
-		g_engine->m_console->AddLine("Brush configured and enabled", DevConsole::COLOR_INFO_MINOR);
-	}
+	ConfigureBrushSettings(settings, true);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool BrushSystem::BuildChanges(IntVec3 const& anchor, std::vector<BlockHistoryChange>& changes)
+void BrushSystem::BuildChanges(IntVec3 const& anchor, std::vector<BlockHistoryChange>& out_blockHistoryChanges, bool cancelStrokeOnFailure)
 {
-	changes.clear();
-	if (!m_isEnabled)
+	out_blockHistoryChanges.clear();
+
+	if (!m_owner)
 	{
-		g_engine->m_console->AddLine("ERROR: Brush is disabled", DevConsole::COLOR_ERROR);
-		return false;
+		g_engine->m_console->AddLine("ERROR: Brush editor is unavailable", DevConsole::COLOR_ERROR);
+		if (cancelStrokeOnFailure) CancelBrushStroke();
+		return;
 	}
-	if (!ValidateBrushSettings(m_settings)) return false;
-	World* world = GetWorld();
+	if (!m_owner->m_game)
+	{
+		g_engine->m_console->AddLine("ERROR: Brush game is unavailable", DevConsole::COLOR_ERROR);
+		if (cancelStrokeOnFailure) CancelBrushStroke();
+		return;
+	}
+
+	World* world = m_owner->m_game->m_world;
 	if (!world)
 	{
 		g_engine->m_console->AddLine("ERROR: World is unavailable", DevConsole::COLOR_ERROR);
-		return false;
+		if (cancelStrokeOnFailure) CancelBrushStroke();
+		return;
+	}
+
+	if (!m_isEnabled)
+	{
+		g_engine->m_console->AddLine("ERROR: Brush is disabled", DevConsole::COLOR_ERROR);
+		if (cancelStrokeOnFailure) CancelBrushStroke();
+		return;
+	}
+
+	if (!IsBrushSettingsValid(m_settings))
+	{
+		if (cancelStrokeOnFailure) CancelBrushStroke();
+		return;
 	}
 
 	int minX = -m_settings.m_radius;
 	int minY = minX;
-	int minZ = m_settings.m_brushShape == SPHERE ? minX : -(m_settings.m_height / 2);
 	int maxX = m_settings.m_radius;
 	int maxY = maxX;
-	int maxZ = m_settings.m_brushShape == SPHERE ? maxX : minZ + m_settings.m_height - 1;
+	int minZ = minX;
+	int maxZ = maxX;
+	if (m_settings.m_brushShape == CYLINDER)
+	{
+		minZ = -(m_settings.m_height / 2);
+		maxZ = minZ + m_settings.m_height - 1;
+	}
 	if (m_settings.m_brushShape == CUBE)
 	{
 		minX = -(m_settings.m_sizeX / 2);
@@ -541,21 +668,23 @@ bool BrushSystem::BuildChanges(IntVec3 const& anchor, std::vector<BlockHistoryCh
 	}
 
 	// Reject overflow without relying on signed integer wraparound.
-	// TODO Make this a macro for highest long long 
-	if (static_cast<long long>(anchor.x) + minX < (-2147483647LL - 1) || static_cast<long long>(anchor.x) + maxX > 2147483647LL)
+	if (static_cast<long long>(anchor.x) + minX < MIN_BRUSH_COORDINATE || static_cast<long long>(anchor.x) + maxX > MAX_BRUSH_COORDINATE)
 	{
 		g_engine->m_console->AddLine("ERROR: Brush X coordinates overflow", DevConsole::COLOR_ERROR);
-		return false;
+		if (cancelStrokeOnFailure) CancelBrushStroke();
+		return;
 	}
-	if (static_cast<long long>(anchor.y) + minY < (-2147483647LL - 1) || static_cast<long long>(anchor.y) + maxY > 2147483647LL)
+	if (static_cast<long long>(anchor.y) + minY < MIN_BRUSH_COORDINATE || static_cast<long long>(anchor.y) + maxY > MAX_BRUSH_COORDINATE)
 	{
 		g_engine->m_console->AddLine("ERROR: Brush Y coordinates overflow", DevConsole::COLOR_ERROR);
-		return false;
+		if (cancelStrokeOnFailure) CancelBrushStroke();
+		return;
 	}
-	if (static_cast<long long>(anchor.z) + minZ < (-2147483647LL - 1) || static_cast<long long>(anchor.z) + maxZ > 2147483647LL)
+	if (static_cast<long long>(anchor.z) + minZ < MIN_BRUSH_COORDINATE || static_cast<long long>(anchor.z) + maxZ > MAX_BRUSH_COORDINATE)
 	{
 		g_engine->m_console->AddLine("ERROR: Brush Z coordinates overflow", DevConsole::COLOR_ERROR);
-		return false;
+		if (cancelStrokeOnFailure) CancelBrushStroke();
+		return;
 	}
 
 	for (int z = minZ; z <= maxZ; z++)
@@ -564,88 +693,140 @@ bool BrushSystem::BuildChanges(IntVec3 const& anchor, std::vector<BlockHistoryCh
 		{
 			for (int x = minX; x <= maxX; x++)
 			{
-				if (!ContainsOffset(x, y, z)) continue;
+				if (!DoesCoordsContainOffset(x, y, z))		continue;
 				if (m_settings.m_isHollow)
 				{
-					bool interior = x > minX && x < maxX && y > minY && y < maxY && z > minZ && z < maxZ;
-					interior = interior && ContainsOffset(x - 1, y, z) && ContainsOffset(x + 1, y, z) && ContainsOffset(x, y - 1, z) && ContainsOffset(x, y + 1, z) && ContainsOffset(x, y, z - 1) && ContainsOffset(x, y, z + 1);
-					if (interior) continue;
+					bool isInsideXBounds = x > minX && x < maxX;
+					bool isInsideYBounds = y > minY && y < maxY;
+					bool isInsideZBounds = z > minZ && z < maxZ;
+					bool canHaveAllNeighbors = isInsideXBounds && isInsideYBounds && isInsideZBounds;
+					if (canHaveAllNeighbors)
+					{
+						bool hasBothXNeighbors = DoesCoordsContainOffset(x - 1, y, z) && DoesCoordsContainOffset(x + 1, y, z);
+						bool hasBothYNeighbors = DoesCoordsContainOffset(x, y - 1, z) && DoesCoordsContainOffset(x, y + 1, z);
+						bool hasBothZNeighbors = DoesCoordsContainOffset(x, y, z - 1) && DoesCoordsContainOffset(x, y, z + 1);
+						bool isInteriorBlock = hasBothXNeighbors && hasBothYNeighbors && hasBothZNeighbors;
+						if (isInteriorBlock)				continue;
+					}
 				}
 				BlockHistoryChange change;
 				change.m_globalCoords = IntVec3(anchor.x + x, anchor.y + y, anchor.z + z);
 				if (!world->GetBlockState(change.m_globalCoords, change.m_beforeChange))
 				{
-					changes.clear();
+					out_blockHistoryChanges.clear();
 					g_engine->m_console->AddLine("ERROR: Brush intersects unavailable blocks; load the region or move the brush", DevConsole::COLOR_ERROR);
-					return false;
+					if (cancelStrokeOnFailure)
+					{
+						CancelBrushStroke();
+					}
+					return;
 				}
-				bool accepted = m_settings.m_maskedBlocks.empty();
-				for (BlockState const& mask : m_settings.m_maskedBlocks)
+
+				bool hasBlockMask = !m_settings.m_maskedBlocks.empty();
+				if (hasBlockMask)
 				{
-					if (IsGlobalMaskMatchingBlock(change.m_beforeChange, mask)) accepted = true;
+					bool matchesBlockMask = false;
+					for (BlockState const& maskBlock : m_settings.m_maskedBlocks)
+					{
+						if (!IsGlobalMaskMatchingBlock(change.m_beforeChange, maskBlock))	continue;
+						
+						matchesBlockMask = true;
+						break;
+					}
+					if (!matchesBlockMask)													continue;
+					if (!m_settings.m_maskRotation.Matches(change.m_beforeChange))			continue;
 				}
-				if (!accepted) continue;
-				if (m_settings.m_brushOperation == BrushOperation::ADD && change.m_beforeChange.m_blockID != AIR) continue;
-				if (m_settings.m_brushOperation == BrushOperation::REMOVE && change.m_beforeChange.m_blockID == AIR) continue;
-				if (m_settings.m_brushOperation == BrushOperation::REPLACE && !IsGlobalMaskMatchingBlock(change.m_beforeChange, m_settings.m_replaceSource)) continue;
-				change.m_afterChange = m_settings.m_brushOperation == BrushOperation::REMOVE ? BlockState() : m_settings.m_brushPalette[GetPaletteIndex(change.m_globalCoords)];
-				if (!AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange)) changes.push_back(change);
+
+				if (m_settings.m_brushOperation == BrushOperation::REPLACE && !m_settings.m_sourceRotation.Matches(change.m_beforeChange))						continue;
+				if (m_settings.m_brushOperation == BrushOperation::ADD && change.m_beforeChange.m_blockID != AIR)												continue;
+				if (m_settings.m_brushOperation == BrushOperation::REMOVE && change.m_beforeChange.m_blockID == AIR)											continue;
+				if (m_settings.m_brushOperation == BrushOperation::REPLACE && !IsGlobalMaskMatchingBlock(change.m_beforeChange, m_settings.m_replaceSource))	continue;
+				
+				if (m_settings.m_brushOperation == BrushOperation::REMOVE)
+				{
+					change.m_afterChange = BlockState();
+				}
+				else
+				{
+					int paletteIndex = (int)GetPaletteIndex(change.m_globalCoords, world->m_seed);
+					change.m_afterChange = m_settings.m_pattern.m_blocks[paletteIndex];
+				}
+
+				if (change.m_afterChange.m_blockID != AIR)
+				{
+					m_settings.m_destinationRotation.ApplyRotationSettings(change.m_afterChange);
+				}
+				if (!AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange))
+				{
+					out_blockHistoryChanges.push_back(change);
+				}
 			}
 		}
 	}
-	return true;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool BrushSystem::CanExecuteChanges(std::vector<BlockHistoryChange> const& changes)
+void BrushSystem::ExecuteChanges(std::vector<BlockHistoryChange>& out_pendingChanges)
 {
-	if (changes.empty())
+	if (!m_owner)		return;
+	if (out_pendingChanges.empty())
 	{
 		g_engine->m_console->AddLine("ERROR: Brush has no changes to apply", DevConsole::COLOR_ERROR);
-		return false;
+		return;
 	}
-	if (!m_owner || !m_owner->m_historyManager)
+
+	HistoryManager* historyManager = m_owner->m_historyManager;
+	if (!historyManager)
 	{
 		g_engine->m_console->AddLine("ERROR: History manager is unavailable", DevConsole::COLOR_ERROR);
-		return false;
+		return;
 	}
+
 	WorldEditTransactionStack transaction;
 	transaction.m_commandName = "brush";
-	transaction.m_blockHistoryChanges = changes;
-	if (!m_owner->m_historyManager->ExecuteTransaction(std::move(transaction)))
+	transaction.m_blockHistoryChanges = out_pendingChanges;
+	if (!historyManager->ExecuteTransaction(std::move(transaction)))
 	{
 		g_engine->m_console->AddLine("ERROR: Brush transaction failed; preview may be stale or blocks unavailable", DevConsole::COLOR_ERROR);
-		return false;
+		return;
 	}
-	if (m_owner->m_selectionManager) m_owner->m_selectionManager->RequestSelectionExtraction();
-	return true;
+
+	SelectionManager* selectionManager = m_owner->m_selectionManager;
+	if (selectionManager)
+	{
+		selectionManager->RequestSelectionExtraction();
+	}
+	out_pendingChanges.clear();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-World* BrushSystem::GetWorld() const
+bool BrushSystem::DoesCoordsContainOffset(int x, int y, int z) const
 {
-	if (!m_owner)			return nullptr;
-	if (!m_owner->m_game)	return nullptr;
+	if (m_settings.m_brushShape == CUBE)		return true;
 
-	World* world = m_owner->m_game->m_world;
-	return world;
-}
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-bool BrushSystem::ContainsOffset(int x, int y, int z) const
-{
-	if (m_settings.m_brushShape == CUBE) return true;
 	int radius = m_settings.m_radius;
 	int distanceSquared = x * x + y * y;
-	if (m_settings.m_brushShape == SPHERE) distanceSquared += z * z;
+	if (m_settings.m_brushShape == SPHERE)
+	{
+		distanceSquared += z * z;
+	}
 	return distanceSquared <= radius * radius;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-size_t BrushSystem::GetPaletteIndex(IntVec3 const& coords) const
+size_t BrushSystem::GetPaletteIndex(IntVec3 const& coords, unsigned int worldSeed) const
 {
+	bool isUsingPerlinNoise = m_settings.m_pattern.m_perlinScale > 0.f;
+
+	// If there is a percentage in the block, that is a weighted pattern (50%block,25%block,25%block)
+	bool isUsingWeightedPalette = m_settings.m_pattern.m_paletteText.find('%') != std::string::npos;
+
+	if (isUsingPerlinNoise || isUsingWeightedPalette)
+	{
+		return m_settings.m_pattern.GetIndex(coords, worldSeed);
+	}
 	// Cycle through the palette in diagonal bands.
-	long long paletteSize = static_cast<long long>(m_settings.m_brushPalette.size());
+	long long paletteSize = static_cast<long long>(m_settings.m_pattern.m_blocks.size());
 	long long position = static_cast<long long>(coords.x) + coords.y + coords.z;
 	long long index = position % paletteSize;
 	if (index < 0) index += paletteSize;

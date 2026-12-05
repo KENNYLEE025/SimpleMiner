@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Game/BiomeType.hpp"
+#include "Game/BlockRotationUtils.hpp"
 #include "Game/Block.hpp"
 #include "Game/BlockState.hpp"
 #include "Game/BlockRaycastResult.hpp"
@@ -15,6 +16,8 @@
 #include <vector>
 
 class Game;
+class InventorySystem;
+struct ClipboardImage;
 
 struct InventorySlot;
 struct IntVec3;
@@ -31,18 +34,11 @@ constexpr float FONT_SIZE = 40.f;
 
 std::string const		IMPORT_SCHEMATIC_DIALOG_KEY = "ImportSchematicDialogKey";
 std::string const		SAVE_SCHEMATIC_DIALOG_KEY = "SaveSchematicDialogKey";
-constexpr const char*	SCHEMATIC_TAG_FILE_EXTENSION = ".xml";
+constexpr const char* SCHEMATIC_TAG_FILE_EXTENSION = ".xml";
 
+constexpr int DEFAULT_RADIUS_SIZE = 3;
+constexpr int DEFAULT_HEIGHT_SIZE = 5;
 
-//TODO: Make ImGUI resizable ----------------------------------------------
-struct ImGuiLayoutContext
-{
-	Vec2 m_uiMins;
-	Vec2 m_uiDimensions;
-
-	ImVec2 m_viewportPosition;
-	ImVec2 m_viewportDimensions;
-};
 
 //-------------------------------------------------------------------------
 // Local BLock Rotation Helper Enum
@@ -56,6 +52,40 @@ enum BlockLocalRotations
 	BLOCK_FACE_BOTTOM,
 
 	NUM_BLOCK_FACES
+};
+
+//-------------------------------------------------------------------------
+enum TransformMode
+{
+
+};
+
+//-------------------------------------------------------------------------
+enum TransformFace
+{
+
+};
+
+enum BrushShape
+{
+
+};
+
+//-------------------------------------------------------------------------
+struct ImGuiNoiseSettings
+{
+	int m_noiseType = 0;
+	float m_scale = 16.f;
+};
+
+//TODO: Make ImGUI resizable ----------------------------------------------
+struct ImGuiLayoutContext
+{
+	Vec2 m_uiMins;
+	Vec2 m_uiDimensions;
+
+	ImVec2 m_viewportPosition;
+	ImVec2 m_viewportDimensions;
 };
 
 //-------------------------------------------------------------------------
@@ -100,8 +130,16 @@ class ImGUISystem
 public:
 	ImGUISystem(Game* owner);
 	~ImGUISystem();
-
+	
 	void					Update(float deltaSeconds);
+	void					OpenSaveSchematicDialog();
+	void					CloseEditorDialog();
+	void					DrawClipboardImage(ClipboardImage const& clipboardImage, ImVec2 const& clpiboardOrigin, float clipboardWidth, float clpiboardHeight) const;
+	void					Update_StampTool();
+	void					CopyBiomeRules(BiomeType destination);
+	void					ExportRulesets();
+	void					ExportCommandHistory();
+
 
 	// Viewport Helper Functions
 	AABB2					GetNormalizedViewport(AABB2 const& viewport) const;
@@ -149,16 +187,20 @@ private:
 	void					Update_ImGUI_Edit();
 	void					Update_ImGUI_Tools();
 	void					Update_ImGUI_Window();
+	void					Update_ImGUI_Accessibility();
 	void					Update_ImGUI_Help();
 
 	// Hotbar and Inventory Update Functions
 	void					Update_InventoryUI();
 	void					Update_ImGUI_Hotbar();
 	void					Update_ImGui_Inventory();
+	void					Update_ImGui_InventoryCatalog(InventorySystem* inventory, float slotSize);
+	void					Update_ImGui_PlayerInventorySlots(InventorySystem* inventory, float slotSize);
+	void					Update_ImGui_InventoryCursorSlot(InventorySlot const& cursorSlot, float slotSize);
 	void					Update_HotbarSlots(float size);
-	float GetInventorySlotSize() const;
-	bool DrawInventorySlot(InventorySlot const& slot, float size);
-	void DrawInventoryIcon(InventorySlot const& slot, ImVec2 center, float size);
+	void					DrawInventorySlot(InventorySlot const& slot, float size);
+	void					DrawInventoryIcon(InventorySlot const& slot, ImVec2 center, float size);
+	float					GetInventorySlotSize() const;
 
 	// Gameplay UI Update Functions
 	void					Update_ImGui_Rulesets();
@@ -167,7 +209,9 @@ private:
 	void					Update_ImGui_RulesetBlock(RulesetBlock& rulesetBlock, char const* label, ImTextureID textureID, IntVec2 const& atlasDimensions);
 
 	// ImGUI Section Helper Functions
-	void					Update_ImGUI_RotationControls(char const* label, int* settings);
+	void					Update_ImGUI_RotationControls(char const* label, RotationSettings& settings);
+	void					Update_ImGUI_NoiseSettings(ImGuiNoiseSettings& settings);
+	void					SetNoiseArguments(EventArgs& args, ImGuiNoiseSettings const& settings) const;
 	void					Update_ImGui_BlockDropdown();
 
 	
@@ -179,15 +223,14 @@ private:
 
 	// ImGUI Widget Functions
 	void					Update_ImGui_BlockInfoWidget();
-	void Update_BlockProperties(BlockRaycastResult const& raycastResult);
-	BlockRaycastResult m_inspectedBlock;
-	bool m_inspectToolActive = false;
+	void					Update_BlockProperties(BlockRaycastResult const& raycastResult);
 
 	// Docker Functions
 	void					Update_ImGUI_Docker();
 	void					Update_ImGUI_Docker_Tools();
 	void					Update_ImGUI_Docker_History();
 	void					Update_ImGUI_Docker_SecondaryViewport();
+	void					Update_ImGUI_Docker_Clipboard();
 
 	// Shortcut Functions
 	void					Update_WorldEditShortcuts();
@@ -208,7 +251,6 @@ private:
 	bool					CanUseWorldEditInput() const;
 	bool					CanUseWorldEditShortcuts() const;
 
-	void					SaveLogsToFile(std::string fileName);
 
 public:
 	Game*					m_owner;
@@ -229,6 +271,12 @@ public:
 	std::vector<Ruleset>	m_rulesets;
 	BiomeType				m_selectedRulesetBiome				= BiomeType::PLAINS;
 
+	bool					m_isSecondaryViewportVisible		= false;
+	int						m_stampPreset						= 0;
+
+	BlockRaycastResult		m_inspectedBlock;
+	bool					m_inspectToolActive					= false;
+
 private:
 	bool					m_isDockerInitialized				= false;
 
@@ -238,13 +286,14 @@ private:
 	AABB2					m_secondaryViewport;
 	bool					m_isSecondaryViewportHovered		= false;
 
-	int						m_brushRotation[3]					= {};
-	int						m_brushSourceRotation[3]			= {};
-	int						m_brushMaskRotation[3]				= {};
-	int						m_selectionRotation[3]				= {};
-	int						m_selectionSourceRotation[3]		= {};
+	// Rotation Settings Variables
+	RotationSettings		m_brushRotation;
+	RotationSettings		m_brushSourceRotation;
+	RotationSettings		m_brushMaskRotation;
+	RotationSettings		m_selectionRotation;
+	RotationSettings		m_selectionSourceRotation;
 
-	// Designer transformations
+	// Designer Transformations
 	int						m_transformMode						= 0;					// TODO: REFACTOR THIS TO BE MORE MEANINGFUL THAN JUST A NUMBER
 	int						m_transformFace						= 0;
 	int						m_transformAxis						= 2;
@@ -274,6 +323,8 @@ private:
 	char					m_selectionReplaceTargetText[128]	= "stone";
 
 	// Brush Input Text Variables
+	ImGuiNoiseSettings		m_brushNoiseSettings;
+	ImGuiNoiseSettings		m_selectionNoiseSettings;
 	char					m_brushPaletteText[256]				= "stone";
 	char					m_brushMaskText[256]				= {};
 	char					m_brushSourceText[128]				= "dirt";

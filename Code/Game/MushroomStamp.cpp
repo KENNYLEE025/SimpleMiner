@@ -74,7 +74,7 @@ MushroomStamp CreateRedMushroomStamp_Normal()
 	MushroomStamp mushroomStamp;
 
 	int trunkHeight = 5;
-	unsigned char stemVariant = 10;
+	unsigned char stemVariant = 1;
 	unsigned char capVariant = 0;
 
 	AddMushroomTrunk(mushroomStamp, IntVec3(0, 0, 0), trunkHeight, RED_MUSHROOM_BLOCK, stemVariant);
@@ -93,7 +93,7 @@ MushroomStamp CreateBrownMushroomStamp_Normal()
 	MushroomStamp mushroomStamp;
 
 	int trunkHeight = 6;
-	unsigned char stemVariant = 10;
+	unsigned char stemVariant = 1;
 	unsigned char capVariant = 0;
 
 	AddMushroomTrunk(mushroomStamp, IntVec3(0, 0, 0), trunkHeight, BROWN_MUSHROOM_BLOCK, stemVariant);

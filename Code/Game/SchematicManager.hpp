@@ -15,7 +15,7 @@ std::string const SCHEMATIC_TAG_NAME = "Schematic";
 
 constexpr int MAX_SCHEMATIC_BLOCK_COUNT = 1024 * 1024;
 constexpr int MAX_SCHEMATIC_VARIANT = 255;
-constexpr int MAX_SCHEMATIC_BLOCK_ID = 255;
+constexpr int MAX_SCHEMATIC_BLOCK_ID = MAX_BLOCK_ID;
 constexpr int INVALID_SCHAMTIC_INT = -MAX_SCHEMATIC_BLOCK_COUNT - 1;
 
 

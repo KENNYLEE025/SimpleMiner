@@ -20,7 +20,7 @@ Player::Player(Game* owner)
 	InitializeDefaultPlayerProperties();
 	InitializeInventorySystem();
 	SubscribeFunctions();
-	Entity::SetPhysicsMode(WALKING);
+	Entity::SetPhysicsMode(FLYING);
 	g_player = this;
 }
 
@@ -129,6 +129,7 @@ void Player::Update(float deltaSeconds)
 void Player::UpdateWithoutInput(float deltaSeconds)
 {
 	m_isEditorCameraDrag = false;
+	if (m_game->m_isImGUIShown) g_engine->m_input->SetCursorMode(CursorMode::POINTER);
 	m_hasBlockSelectionRay = false;
 	CancelBrushPainting();
 	Update_GameplayMovement(deltaSeconds, false);
@@ -173,7 +174,11 @@ void Player::Update_PlayerMovement_ImGUI(float deltaSeconds)
 		AABB2 viewport;
 		m_isEditorCameraDrag = m_game->m_imGuiSystem->TryGetBrushViewport(viewport);
 	}
-	if (!input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON) || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) m_isEditorCameraDrag = false;
+
+	if (!input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON) || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))
+	{
+		m_isEditorCameraDrag = false;
+	}
 	if (m_isEditorCameraDrag)
 	{
 		input->SetCursorMode(CursorMode::FPS);
@@ -369,10 +374,8 @@ void Player::Update_WorldEditInteraction()
 		// Selection handles get priority over the WorldEdit wand.
 		if (selectionManager)
 		{
-			if (selectionManager->IsSelectionPointHovered() || selectionManager->IsSelectionPointSelected())
-			{
-				return;
-			}
+			if (selectionManager->IsSelectionPointHovered())	return;
+			if (selectionManager->IsSelectionPointSelected())	return;
 		}
 
 		if (lookAtCoords != NO_RAYCAST_RESULT)
@@ -448,7 +451,8 @@ void Player::Update_OnBlockPlace_Raycast()
 
 	BlockIterator blockIterator = world->GetBlockIteratorAtGlobalCoords(globalCoords);
 	Block* block = blockIterator.GetBlock();
-	if (!block || block->m_blockID != AIR) return;
+	if (!block)								return;
+	if (block->m_blockID != AIR)			return;
 
 	AABB3 playerBounds = GetEntityPositionBounds();
 
@@ -458,13 +462,10 @@ void Player::Update_OnBlockPlace_Raycast()
 	AABB3 placedBlockBounds = AABB3(minBlockBounds, maxBlockBounds);
 	AABB3 topBlockBounds = AABB3(minBlockBounds + Vec3(0.f, 0.f, 1.f), maxBlockBounds + Vec3(0.f, 0.f, 1.f));
 	
-	//TODO Create IntAABB3 bounds for this
 	if (Entity::GetPhysicsMode() == WALKING || Entity::GetPhysicsMode() == FLYING)
 	{
-		if (DoAABBsOverlap3D(placedBlockBounds, playerBounds) || DoAABBsOverlap3D(topBlockBounds, playerBounds))
-		{
-			return;
-		}
+		if (DoAABBsOverlap3D(placedBlockBounds, playerBounds))	return;
+		if (DoAABBsOverlap3D(topBlockBounds, playerBounds))		return;
 	}
 
 	BlockState placedState = {};
@@ -483,7 +484,7 @@ void Player::Update_OnBlockBreak_BelowPlayer()
 	BlockIterator blockIterator = GetHighestSolidBlockBelowPlayer();
 
 	Block* block = blockIterator.GetBlock();
-	if (!block)	return;
+	if (!block)				return;
 
 	IntVec3 coords = Chunk::GetGlobalCoords(blockIterator.m_chunk->m_chunkCoords, blockIterator.m_index);
 	m_game->m_editorSystem->m_historyManager->EditBlock(coords, BlockState(), "break");
@@ -492,12 +493,12 @@ void Player::Update_OnBlockBreak_BelowPlayer()
 //-------------------------------------------------------------------------
 void Player::Update_OnBlockPlace_BelowPlayer()
 {
-	if (!m_selectedBlock)	return;
+	if (!m_selectedBlock)				return;
 
 	BlockIterator blockIterator = GetHighestSolidBlockBelowPlayer();
 
 	Block* block = blockIterator.GetBlock();
-	if (!block)	return;
+	if (!block)							return;
 
 	BlockIterator aboveIterator = blockIterator.GetTopNeighbor();
 
@@ -649,7 +650,7 @@ void Player::OnCommand_wand(EventArgs& args)
 	if (m_game->m_editorSystem && m_game->m_editorSystem->m_brushSystem)
 	{
 		CancelBrushPainting();
-		m_game->m_editorSystem->m_brushSystem->SetEnabled(false);
+		m_game->m_editorSystem->m_brushSystem->SetBrushEnabled(false);
 	}
 
 	if (m_playerMode != WAND_MODE)
@@ -1157,7 +1158,8 @@ void Player::Update_BrushInteraction(BlockRaycastResult const& hit, bool isKeyDo
 	{
 		if (!isKeyDown)
 		{
-			if (!brushSystem->CommitStroke())
+			brushSystem->CommitStroke();
+			if (brushSystem->IsStrokeActive())
 			{
 				brushSystem->CancelBrushStroke();
 			}
@@ -1187,7 +1189,8 @@ void Player::Update_BrushInteraction(BlockRaycastResult const& hit, bool isKeyDo
 	{
 		if (!brushSystem->IsStrokeActive())
 		{
-			m_isPaintingBrush = brushSystem->BeginStroke();
+			brushSystem->BeginStroke();
+			m_isPaintingBrush = brushSystem->IsStrokeActive();
 			m_hasBrushAnchor = false;
 		}
 	}
@@ -1263,7 +1266,8 @@ void Player::Update_BrushInteraction(BlockRaycastResult const& hit, bool isKeyDo
 		int sampleZ = start.z + dz * step / steps;
 		IntVec3 sample = IntVec3(sampleX, sampleY, sampleZ);
 
-		if (!brushSystem->SampleStroke(sample))
+		brushSystem->SampleStroke(sample, true);
+		if (!brushSystem->IsStrokeActive())
 		{
 			CancelBrushPainting();
 			return;

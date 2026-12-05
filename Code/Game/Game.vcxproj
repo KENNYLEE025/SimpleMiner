@@ -193,6 +193,7 @@
     <ClCompile Include="BiomeType.cpp" />
     <ClCompile Include="Block.cpp" />
     <ClCompile Include="BlockDefinition.cpp" />
+    <ClCompile Include="BlockPattern.cpp" />
     <ClCompile Include="BlockIterator.cpp" />
     <ClCompile Include="BlockRenderingUtils.cpp" />
     <ClCompile Include="BlockRotationUtils.cpp" />
@@ -229,6 +230,7 @@
     <ClInclude Include="BiomeType.hpp" />
     <ClInclude Include="Block.hpp" />
     <ClInclude Include="BlockDefinition.hpp" />
+    <ClInclude Include="BlockPattern.hpp" />
     <ClInclude Include="BlockIterator.hpp" />
     <ClInclude Include="BlockMetadata.hpp" />
     <ClInclude Include="BlockRaycastResult.hpp" />

@@ -14,17 +14,17 @@ class EditorSystem;
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 struct BlockHistoryChange
 { 
-	IntVec3 m_globalCoords = IntVec3::ZERO;
-	BlockState m_beforeChange;
-	BlockState m_afterChange;
+	IntVec3		m_globalCoords = IntVec3::ZERO;
+	BlockState	m_beforeChange;
+	BlockState	m_afterChange;
 };
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 struct BiomeHistoryChange
 { 
-	IntVec3 m_globalCoords		= IntVec3::ZERO;
-	BiomeType m_beforeChange	= BiomeType::UNKNOWN;
-	BiomeType m_afterChange		= BiomeType::UNKNOWN;
+	IntVec3		m_globalCoords		= IntVec3::ZERO;
+	BiomeType	m_beforeChange		= BiomeType::UNKNOWN;
+	BiomeType	m_afterChange		= BiomeType::UNKNOWN;
 };
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

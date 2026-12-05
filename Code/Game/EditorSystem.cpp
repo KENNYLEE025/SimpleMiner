@@ -8,14 +8,12 @@ EditorSystem::EditorSystem(Game* game, ImGUISystem* imGuiSystem)
 	, m_imGuiSystem(imGuiSystem)
 {
 	// Construction
-	m_brushSystem = new BrushSystem(this);
-	m_selectionEditor = new SelectionEditor(this);
-	m_selectionManager = new SelectionManager(this);
-	m_clipboardManager = new ClipboardManager(this);
-	m_historyManager = new HistoryManager(this);
-	m_schematicManager = new SchematicManager(this);
-	// Startup all Game-Related Subsystems
-
+	m_brushSystem		= new BrushSystem(this);
+	m_selectionEditor	= new SelectionEditor(this);
+	m_selectionManager	= new SelectionManager(this);
+	m_clipboardManager	= new ClipboardManager(this);
+	m_historyManager	= new HistoryManager(this);
+	m_schematicManager	= new SchematicManager(this);
 
 	// Subscribe Events
 	SubscribeEvents();

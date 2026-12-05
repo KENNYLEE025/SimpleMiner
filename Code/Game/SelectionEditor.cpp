@@ -209,8 +209,8 @@ void SelectionEditor::RenderPreviewChanges() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 bool SelectionEditor::HasUncommittedChanges() const
 {
-	int editedUserSelectionCount = (int)m_blockSelection.m_blockProperties.size();
-	int originalUserSelectionCount = (int)m_originalBlockSelection.m_blockProperties.size();
+	int editedUserSelectionCount	= (int)m_blockSelection.m_blockProperties.size();
+	int originalUserSelectionCount	= (int)m_originalBlockSelection.m_blockProperties.size();
 	if (editedUserSelectionCount != originalUserSelectionCount)		return true;
 
 	for (int blockIndex = 0; blockIndex < editedUserSelectionCount; blockIndex++)
@@ -510,6 +510,7 @@ void SelectionEditor::Update_CameraMovementInputXYZ(float deltaSeconds)
 	float moveUpWorld = 0.f;
 
 	float movementSpeed = IsSpeedActivated() ? SPEED_FACTOR : 1.f;
+
 	if (g_engine->m_input->IsKeyDown('W'))	moveForward += 1.f;
 	if (g_engine->m_input->IsKeyDown('S'))	moveForward -= 1.f;
 	if (g_engine->m_input->IsKeyDown('D'))	moveRight += 1.f;

@@ -62,14 +62,16 @@ void App::AddTextToDevConsole()
 	g_engine->m_console->AddLine("RMB:            Places a block", commandLineColor);
 	g_engine->m_console->AddLine("A / D:          Move left or right, relative to player orientation", commandLineColor);
 	g_engine->m_console->AddLine("W / S:          Move forward or back, relative to player orientation", commandLineColor);
-	g_engine->m_console->AddLine("Q / E:          Move down or up, relative to the world", commandLineColor);
-	g_engine->m_console->AddLine("Shift:          Increase speed by a factor of 10 while held", commandLineColor);
+	g_engine->m_console->AddLine("SPACE / SHIFT:  Move down or up, relative to the world", commandLineColor);
+	g_engine->m_console->AddLine("LEFT CONTROL:   Increase speed by a factor of 10 while held", commandLineColor);
+	g_engine->m_console->AddLine("F1:             Open Designer UI", commandLineColor);
 	g_engine->m_console->AddLine("F2:             Toggle Debug Render Chunk and Info", commandLineColor);
 	g_engine->m_console->AddLine("F8:             Regenerate World", commandLineColor);
 	g_engine->m_console->AddLine("1:              Select glowstone", commandLineColor);
 	g_engine->m_console->AddLine("2:              Select cobblestone", commandLineColor);
 	g_engine->m_console->AddLine("3:              Select chiseled brick", commandLineColor);
 	g_engine->m_console->AddLine("C:              Cycle game camera mode", commandLineColor);
+	g_engine->m_console->AddLine("E:              Toggle Inventory", commandLineColor);
 	g_engine->m_console->AddLine("V:              Cycle player physics mode", commandLineColor);
 	g_engine->m_console->AddLine("Y:              Accelerate world time while held", commandLineColor);
 	g_engine->m_console->AddLine("Space:          Start Game", commandLineColor);

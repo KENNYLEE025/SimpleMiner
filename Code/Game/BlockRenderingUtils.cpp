@@ -452,6 +452,9 @@ namespace BlockRenderingUtils
 			case 5:
 			case 6:
 				return GetFoliageColorFromBiome(world, biomeType);
+			case 7: // Pale oak and cherry have colored atlas tiles.
+			case 8:
+				return Rgba8::WHITE;
 
 			default:
 				return Rgba8::WHITE;
