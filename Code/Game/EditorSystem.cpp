@@ -28,10 +28,16 @@ EditorSystem::EditorSystem(Game* game, ImGUISystem* imGuiSystem)
 //-------------------------------------------------------------------------
 EditorSystem::~EditorSystem()
 {
+
+	// Unsubscribe Events
 	UnsubscribeEvents();
-
-	// Shutdown all Game-Related Subsystem
-
+	if (m_brushSystem)			m_brushSystem->UnsubscribeEvents();
+	if (m_selectionManager)		m_selectionManager->UnsubscribeEvents();
+	if (m_selectionEditor)		m_selectionEditor->UnsubscribeEvents();
+	if (m_clipboardManager)		m_clipboardManager->UnsubscribeEvents();
+	if (m_historyManager)		m_historyManager->UnsubscribeEvents();
+	if (m_schematicManager)		m_schematicManager->UnsubscribeEvents();
+	
 	// Destruction
 	if (m_historyManager)
 	{
@@ -108,13 +114,11 @@ std::vector<Block> EditorSystem::GetAllBlocksFromString(std::string const& rawBl
 //-------------------------------------------------------------------------
 void EditorSystem::SubscribeEvents()
 {
-
 }
 
 //-------------------------------------------------------------------------
 void EditorSystem::UnsubscribeEvents()
 {
-
 }
 
 //-------------------------------------------------------------------------

@@ -33,7 +33,7 @@ public:
 	~SelectionEditor();
 
 	void					SubscribeEvents();
-	void					UnsubscribeCommands();
+	void					UnsubscribeEvents();
 
 	// Local Camera Initialization
 	void					InitializeSelectionEditorCamera();
@@ -44,7 +44,7 @@ public:
 	// Committed Changes Framework and Helper Functios
 	void					RenderPreviewChanges() const;
 	bool					HasUncommittedChanges() const;
-	bool					CommitChanges();
+	void					CommitChanges();
 	void					RevertChanges();
 
 
@@ -91,7 +91,7 @@ public:
 	Rgba8					GetColorFromChange(SelectionChangeType selectionChangeType) const;
 
 	// On Command Helper Functions
-	bool					OnCommand_commitchanges();
+	void					OnCommand_commitchanges();
 	void					OnCommand_revertchanges();
 
 	BlockState const*		GetBlockPropertiesAtLocalCoords(IntVec3 const& localCoords) const;
@@ -102,6 +102,7 @@ public:
 	static bool				Command_revertchanges(EventArgs& args);
 
 private:
+	void CaptureSelectionBiomes(BlockSelection const& blockSelection);
 	EditorSystem* m_owner = nullptr;
 
 	// Block Selection Variables
@@ -126,8 +127,8 @@ private:
 	// Grass Block Specific Rendering Variables
 	std::vector<VertexPCUTBN>	m_grassOverlayVertexes;
 	std::vector<unsigned int>	m_grassOverlayIndexes;
-	VertexBuffer* m_grassOverlayVertexBuffer = nullptr;
-	IndexBuffer* m_grassOverlayIndexBuffer = nullptr;
+	VertexBuffer*				m_grassOverlayVertexBuffer = nullptr;
+	IndexBuffer*				m_grassOverlayIndexBuffer = nullptr;
 	unsigned int				m_grassOverlayIndexCount = 0;
 
 	BlockRaycastResult			m_blockRaycastResult;

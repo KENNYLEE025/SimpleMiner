@@ -11,10 +11,10 @@ struct RotationSettings
 	int m_axis = 0;
 	int m_faces[6] = {};
 
-	void Read(EventArgs const& args, std::string const& prefix);
+	void ReadRotationValue(EventArgs const& args, std::string const& prefix);
 	void Write(EventArgs& args, std::string const& prefix) const;
 	void ApplyRotationSettings(BlockState& state) const;
-	bool Matches(BlockState const& state) const;
+	bool IsRotationMatching(BlockState const& state) const;
 };
 
 //------------------------------------------------------------------------------------------------------------------------

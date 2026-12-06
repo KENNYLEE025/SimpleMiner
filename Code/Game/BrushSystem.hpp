@@ -103,8 +103,8 @@ public:
 	void									OnCommand_globalmask(EventArgs& args);
 
 private:
-	bool									IsBrushSettingsValid(BrushSettings const& settings) const;
-	void									ParseBlocks(std::string const& blockText, std::vector<BlockState>& blocks);
+	bool									IsBrushSettingsValid(BrushSettings const& brushSettings) const;
+	void									ParseBlocks(std::string const& blockText, std::vector<BlockState>& out_blockStates);
 	void									ConfigureBrushCommand(EventArgs& args, BrushType shape);
 	void									BuildChanges(IntVec3 const& anchor, std::vector<BlockHistoryChange>& out_blockHistoryChanges, bool cancelStrokeOnFailure);
 	void									ExecuteChanges(std::vector<BlockHistoryChange>& out_pendingChanges);
@@ -124,10 +124,12 @@ public:
 	static bool								Command_globalmask(EventArgs& args);
 
 private:
-	EditorSystem* m_owner = nullptr;
-	BrushSettings m_settings;
-	bool m_isEnabled = false;
-	bool m_isStrokeActive = false;
-	std::vector<BlockHistoryChange> m_previewChanges;
-	std::vector<BlockHistoryChange> m_strokeChanges;
+	EditorSystem*							m_owner				= nullptr;
+	BrushSettings							m_brushSettings;
+
+	bool									m_isEnabled			= false;
+	bool									m_isStrokeActive	= false;
+
+	std::vector<BlockHistoryChange>			m_previewChanges;
+	std::vector<BlockHistoryChange>			m_strokeChanges;
 };

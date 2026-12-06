@@ -19,7 +19,6 @@ HistoryManager::HistoryManager(EditorSystem* owner)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 HistoryManager::~HistoryManager()
 {
-	UnsubscribeEvents();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -40,22 +39,29 @@ void HistoryManager::UnsubscribeEvents()
 void HistoryManager::Update(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
+
+	/// Dependency checks
 	if (!m_owner)																		return;
 	if (!m_owner->m_game)																return; 
 	if (m_owner->m_game->m_isImGUIShown)												return;
 
 	Player* player = m_owner->m_game->m_player;
 	if (!player)																		return;
-	if (player->m_inventorySystem->IsOpen())											return; 
+
+	InventorySystem* inventorySystem = player->m_inventorySystem;
+	if (inventorySystem && inventorySystem->IsOpen())									return;
 
 	if (g_engine->m_console->IsOpen())													return;
 
 	if (ImGui::GetIO().WantTextInput)													return; 
 	if (ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))							return;
 
-	if (m_owner->m_brushSystem && m_owner->m_brushSystem->IsStrokeActive())				return;
+	BrushSystem* brushSystem = m_owner->m_brushSystem;
+	if (brushSystem && brushSystem->IsStrokeActive())									return;
 
+	/// Input Checks
 	if (!g_engine->m_input->IsKeyDown(KEYCODE_CONTROL) && !g_engine->m_input->IsKeyDown(KEYCODE_LCONTROL) && !g_engine->m_input->IsKeyDown(KEYCODE_RCONTROL)) return;
+
 	if (g_engine->m_input->WasKeyJustPressed('Y'))
 	{
 		Redo();
@@ -76,13 +82,18 @@ void HistoryManager::Update(float deltaSeconds)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void HistoryManager::Render() const
 {
+}
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool WorldEditTransactionStack::HasChanges() const
+{
+	return !m_blockHistoryChanges.empty() || !m_biomeHistoryChanges.empty();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void HistoryManager::PushTransaction(WorldEditTransactionStack&& worldeditTransactionStack)
 {
-	if (worldeditTransactionStack.m_blockHistoryChanges.empty() && worldeditTransactionStack.m_biomeHistoryChanges.empty())		return;
+	if (!worldeditTransactionStack.HasChanges())			return;
 	
 	std::string commandName			= worldeditTransactionStack.m_commandName;
 	size_t blockHistoryChangesSize	= worldeditTransactionStack.m_blockHistoryChanges.size();
@@ -91,6 +102,8 @@ void HistoryManager::PushTransaction(WorldEditTransactionStack&& worldeditTransa
 
 	m_redoHistory.clear();
 	m_undoHistory.push_back(std::move(worldeditTransactionStack));
+	worldeditTransactionStack.m_blockHistoryChanges.clear();
+	worldeditTransactionStack.m_biomeHistoryChanges.clear();
 
 	while (m_undoHistory.size() > m_maxHistoryCount)
 	{
@@ -99,19 +112,11 @@ void HistoryManager::PushTransaction(WorldEditTransactionStack&& worldeditTransa
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool HistoryManager::ExecuteTransaction(WorldEditTransactionStack&& worldeditTransactionStack)
+void HistoryManager::ExecuteTransaction(WorldEditTransactionStack&& transaction)
 {
-	if (worldeditTransactionStack.m_blockHistoryChanges.empty() && worldeditTransactionStack.m_biomeHistoryChanges.empty())
-	{
-		return false;
-	}
-	if (!ApplyTransaction(worldeditTransactionStack, false))
-	{
-		return false;
-	}
-
-	PushTransaction(std::move(worldeditTransactionStack));
-	return true;
+	bool isUsingBeforeState = false;
+	bool isNewTransaction = true;
+	ApplyTransaction(transaction, isUsingBeforeState, isNewTransaction);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -123,69 +128,37 @@ void HistoryManager::ClearHistory()
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool HistoryManager::Undo()
+void HistoryManager::Undo()
 {
-	if (m_owner && m_owner->m_selectionEditor && m_owner->m_selectionEditor->HasUncommittedChanges())
-	{
-		g_engine->m_console->AddLine("ERROR: Commit or revert local selection changes before using undo/redo", DevConsole::COLOR_ERROR);
-		return false;
-	}
-
-	if (!CanUndo())
-	{
-		return false;
-	}
-
-	WorldEditTransactionStack const& transaction = m_undoHistory.back();
-
-	if (!ApplyTransaction(transaction, true))
-	{
-		return false;
-	}
-
-	RecordAction("Undo " + transaction.m_commandName);
-	m_redoHistory.push_back(std::move(m_undoHistory.back()));
-	m_undoHistory.pop_back();
-
-	if (m_owner->m_selectionManager)
-	{
-		m_owner->m_selectionManager->RequestSelectionExtraction();
-	}
-
-	return true;
+	ReplayTransaction(true);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool HistoryManager::Redo()
+void HistoryManager::Redo()
 {
-	if (m_owner && m_owner->m_selectionEditor && m_owner->m_selectionEditor->HasUncommittedChanges())
+	ReplayTransaction(false);
+}
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void HistoryManager::ReplayTransaction(bool shouldUndo)
+{
+	if (!m_owner)				return;
+	if (!m_owner->m_game)		return;
+
+	SelectionEditor* selectionEditor = m_owner->m_selectionEditor;
+	if (selectionEditor)
 	{
-		g_engine->m_console->AddLine("ERROR: Commit or revert local selection changes before using undo/redo", DevConsole::COLOR_ERROR);
-		return false;
+		if (selectionEditor->HasUncommittedChanges())
+		{
+			g_engine->m_console->AddLine("ERROR: Commit or revert local selection changes before using undo/redo", DevConsole::COLOR_ERROR);
+			return;
+		}
 	}
 
-	if (!CanRedo())
-	{
-		return false;
-	}
+	std::deque<WorldEditTransactionStack>& replayStack = shouldUndo ? m_undoHistory : m_redoHistory;
+	if (replayStack.empty()) return;
 
-	WorldEditTransactionStack const& transaction = m_redoHistory.back();
-
-	if (!ApplyTransaction(transaction, false))
-	{
-		return false;
-	}
-
-	RecordAction("Redo " + transaction.m_commandName);
-	m_undoHistory.push_back(std::move(m_redoHistory.back()));
-	m_redoHistory.pop_back();
-
-	if (m_owner->m_selectionManager)
-	{
-		m_owner->m_selectionManager->RequestSelectionExtraction();
-	}
-
-	return true;
+	bool isNewTransaction = false;
+	ApplyTransaction(replayStack.back(), shouldUndo, isNewTransaction);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -224,7 +197,10 @@ void HistoryManager::OnCommand_undo(int numUndos)
 	int completedUndos = 0;
 	for (int undoIndex = 0; undoIndex < numUndos; undoIndex++)
 	{
-		if (!Undo())	break;
+		size_t previousUndoCount = GetUndoCount();
+		Undo();
+		if (GetUndoCount() == previousUndoCount)		break;
+
 		completedUndos++;
 	}
 
@@ -243,7 +219,10 @@ void HistoryManager::OnCommand_redo(int numRedos)
 	int completedRedos = 0;
 	for (int redoIndex = 0; redoIndex < numRedos; redoIndex++)
 	{
-		if (!Redo())	break;
+		size_t previousRedoCount = GetRedoCount();
+		Redo();
+		if (GetRedoCount() == previousRedoCount)		break;
+
 		completedRedos++;
 	}
 
@@ -289,17 +268,21 @@ bool HistoryManager::Command_redo(EventArgs& args)
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool HistoryManager::ApplyTransaction(WorldEditTransactionStack const& worldeditTransaction, bool canUseBeforeState)
+void HistoryManager::ApplyTransaction(WorldEditTransactionStack& transaction, bool canUseBeforeBlockState, bool isNewTransaction)
 {
-	if (!m_owner)			return false;
-	if (!m_owner->m_game)	return false;
+	if (!m_owner)					return;
+	if (!m_owner->m_game)			return;
 
 	World* world = m_owner->m_game->m_world;
-	if (!world)				return false;
+	if (!world)
+	{
+		g_engine->m_console->AddLine("ERROR: World is unavailable for history transaction", DevConsole::COLOR_ERROR);
+		return;
+	}
 
-	std::vector<BlockHistoryChange> const& blockChanges = worldeditTransaction.m_blockHistoryChanges;
-	std::vector<BiomeHistoryChange> const& biomeChanges = worldeditTransaction.m_biomeHistoryChanges;
-	if (blockChanges.empty() && biomeChanges.empty())	return false;
+	std::vector<BlockHistoryChange> const& blockChanges = transaction.m_blockHistoryChanges;
+	std::vector<BiomeHistoryChange> const& biomeChanges = transaction.m_biomeHistoryChanges;
+	if (!transaction.HasChanges())	return;
 
 	// Store the actual world states before modifying anything.
 	std::vector<BlockState> originalBlockStates;
@@ -311,17 +294,17 @@ bool HistoryManager::ApplyTransaction(WorldEditTransactionStack const& worldedit
 	for (BlockHistoryChange const& change : blockChanges)
 	{
 		BlockState currentState;
-		BlockState const& expectedState = canUseBeforeState ? change.m_afterChange : change.m_beforeChange;
+		BlockState const& expectedState = canUseBeforeBlockState ? change.m_afterChange : change.m_beforeChange;
 
 		if (!world->GetBlockState(change.m_globalCoords, currentState))
 		{
 			g_engine->m_console->AddLine("ERROR: An affected history block is unavailable", DevConsole::COLOR_ERROR);
-			return false;
+			return;
 		}
 		if (!AreBlockStatesEqual(currentState, expectedState))
 		{
 			g_engine->m_console->AddLine(Stringf("ERROR: History conflict at (%i, %i, %i)", change.m_globalCoords.x, change.m_globalCoords.y, change.m_globalCoords.z), DevConsole::COLOR_ERROR);
-			return false;
+			return;
 		}
 
 		originalBlockStates.push_back(currentState);
@@ -330,107 +313,128 @@ bool HistoryManager::ApplyTransaction(WorldEditTransactionStack const& worldedit
 	// Validate all biome changes before modifying the world.
 	for (int changeIndex = 0; changeIndex < (int)biomeChanges.size(); changeIndex++)
 	{
-		BiomeHistoryChange const& change = biomeChanges[changeIndex];
-		BiomeType expectedBiome = canUseBeforeState ? change.m_afterChange : change.m_beforeChange;
-		BiomeType targetBiome = canUseBeforeState ? change.m_beforeChange : change.m_afterChange;
+		BiomeHistoryChange const& biomeHistoryChange	= biomeChanges[changeIndex];
+		BiomeType expectedBiome							= canUseBeforeBlockState ? biomeHistoryChange.m_afterChange : biomeHistoryChange.m_beforeChange;
+		BiomeType targetBiome							= canUseBeforeBlockState ? biomeHistoryChange.m_beforeChange : biomeHistoryChange.m_afterChange;
 
 		// UNKNOWN is valid as an original biome and must be restorable.
 		if ((int)targetBiome < 0 || (int)targetBiome >= (int)BiomeType::NUM_BIOME_TYPES)
 		{
 			g_engine->m_console->AddLine("ERROR: Invalid biome in history transaction", DevConsole::COLOR_ERROR);
-			return false;
+			return;
 		}
 
 		// A transaction must contain only one change per X/Y column.
 		for (int previousIndex = 0; previousIndex < changeIndex; previousIndex++)
 		{
 			IntVec3 const& previousCoords = biomeChanges[previousIndex].m_globalCoords;
-			if (previousCoords.x == change.m_globalCoords.x && previousCoords.y == change.m_globalCoords.y)
+			if (previousCoords.x == biomeHistoryChange.m_globalCoords.x && previousCoords.y == biomeHistoryChange.m_globalCoords.y)
 			{
 				g_engine->m_console->AddLine("ERROR: Duplicate biome column in history transaction", DevConsole::COLOR_ERROR);
-				return false;
+				return;
 			}
 		}
 
-		Chunk* chunk = world->GetChunkAtCoords(Chunk::GetChunkCoords(change.m_globalCoords));
-		TerrainColumnData const* column = chunk ? chunk->GetTerrainColumnData(change.m_globalCoords) : nullptr;
-		if (!column)
+		IntVec2 chunkCoords = Chunk::GetChunkCoords(biomeHistoryChange.m_globalCoords);
+		Chunk* chunk = world->GetChunkAtCoords(chunkCoords);
+		TerrainColumnData const* terrainColumnData = chunk ? chunk->GetTerrainColumnData(biomeHistoryChange.m_globalCoords) : nullptr;
+
+		if (!terrainColumnData)
 		{
 			g_engine->m_console->AddLine("ERROR: An affected history column is unavailable", DevConsole::COLOR_ERROR);
-			return false;
-		}
-		if (column->m_biomeType != expectedBiome)
-		{
-			g_engine->m_console->AddLine(Stringf("ERROR: Biome history conflict at (%i, %i)", change.m_globalCoords.x, change.m_globalCoords.y), DevConsole::COLOR_ERROR);
-			return false;
+			return;
 		}
 
-		originalBiomes.push_back(column->m_biomeType);
+		if (terrainColumnData->m_biomeType != expectedBiome)
+		{
+			g_engine->m_console->AddLine(Stringf("ERROR: Biome history conflict at (%i, %i)", biomeHistoryChange.m_globalCoords.x, biomeHistoryChange.m_globalCoords.y), DevConsole::COLOR_ERROR);
+			return;
+		}
+
+		originalBiomes.push_back(terrainColumnData->m_biomeType);
 	}
 
-	int appliedBlockCount = 0;
-	int appliedBiomeCount = 0;
-	bool didFail = false;
-
-	for (int changeIndex = 0; changeIndex < (int)blockChanges.size(); changeIndex++)
+	for (int blockIndex = 0; blockIndex < (int)blockChanges.size(); blockIndex++)
 	{
-		BlockHistoryChange const& change = blockChanges[changeIndex];
-		BlockState const& targetState = canUseBeforeState ? change.m_beforeChange : change.m_afterChange;
+		BlockHistoryChange const& change	= blockChanges[blockIndex];
+		BlockState const& targetState		= canUseBeforeBlockState ? change.m_beforeChange : change.m_afterChange;
 
-		// Include the attempted write in rollback if it fails.
-		appliedBlockCount = changeIndex + 1;
 		if (!world->SetBlockState(change.m_globalCoords, targetState))
 		{
-			didFail = true;
-			break;
+			RollBackTransaction(*world, transaction, originalBlockStates, originalBiomes, blockIndex + 1, 0);
+			return;
 		}
 	}
 
-	if (!didFail)
+	for (int biomeIndex = 0; biomeIndex < (int)biomeChanges.size(); biomeIndex++)
 	{
-		for (int changeIndex = 0; changeIndex < (int)biomeChanges.size(); changeIndex++)
-		{
-			BiomeHistoryChange const& change = biomeChanges[changeIndex];
-			BiomeType targetBiome = canUseBeforeState ? change.m_beforeChange : change.m_afterChange;
+		BiomeHistoryChange const& change = biomeChanges[biomeIndex];
+		BiomeType targetBiome = canUseBeforeBlockState ? change.m_beforeChange : change.m_afterChange;
+		if (originalBiomes[biomeIndex] == targetBiome) continue;
 
-			// Do not treat a recorded no-op as a setter failure.
-			if (originalBiomes[changeIndex] == targetBiome) continue;
-
-			Chunk* chunk = world->GetChunkAtCoords(Chunk::GetChunkCoords(change.m_globalCoords));
-			appliedBiomeCount = changeIndex + 1;
-			if (!chunk || !chunk->TrySetColumnBiome(change.m_globalCoords, targetBiome))
-			{
-				didFail = true;
-				break;
-			}
-		}
-	}
-
-	if (!didFail) return true;
-
-	for (int changeIndex = appliedBiomeCount - 1; changeIndex >= 0; changeIndex--)
-	{
-		BiomeHistoryChange const& change = biomeChanges[changeIndex];
 		Chunk* chunk = world->GetChunkAtCoords(Chunk::GetChunkCoords(change.m_globalCoords));
-		TerrainColumnData const* column = chunk ? chunk->GetTerrainColumnData(change.m_globalCoords) : nullptr;
-
-		if (column && column->m_biomeType == originalBiomes[changeIndex]) continue;
-		if (!chunk || !column || !chunk->TrySetColumnBiome(change.m_globalCoords, originalBiomes[changeIndex]))
+		if (!chunk || !chunk->TrySetColumnBiome(change.m_globalCoords, targetBiome))
 		{
-			g_engine->m_console->AddLine("ERROR: Failed to roll back biome history", DevConsole::COLOR_ERROR);
+			RollBackTransaction(*world, transaction, originalBlockStates, originalBiomes, (int)blockChanges.size(), biomeIndex + 1);
+			return;
 		}
 	}
 
-	for (int changeIndex = appliedBlockCount - 1; changeIndex >= 0; changeIndex--)
+	if (isNewTransaction)
 	{
-		if (!world->SetBlockState(blockChanges[changeIndex].m_globalCoords, originalBlockStates[changeIndex]))
+		PushTransaction(std::move(transaction));
+		return;
+	}
+
+	std::deque<WorldEditTransactionStack>& sourceHistory = canUseBeforeBlockState ? m_undoHistory : m_redoHistory;
+	std::deque<WorldEditTransactionStack>& destinationHistory = canUseBeforeBlockState ? m_redoHistory : m_undoHistory;
+	std::string action = canUseBeforeBlockState ? "Undo " : "Redo ";
+	RecordAction(action + transaction.m_commandName);
+	destinationHistory.push_back(std::move(transaction));
+	sourceHistory.pop_back();
+
+	SelectionManager* selectionManager = m_owner->m_selectionManager;
+	if (selectionManager)
+	{
+		selectionManager->RequestSelectionExtraction();
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void HistoryManager::RollBackTransaction(World& out_world, WorldEditTransactionStack const& transaction, std::vector<BlockState> const& originalBlockStates, std::vector<BiomeType> const& originalBiomes, int attemptedBlockCount, int attemptedBiomeCount)
+{
+	std::vector<BlockHistoryChange> const& blockChanges = transaction.m_blockHistoryChanges;
+	std::vector<BiomeHistoryChange> const& biomeChanges = transaction.m_biomeHistoryChanges;
+	for (int changeIndex = attemptedBiomeCount - 1; changeIndex >= 0; changeIndex--)
+	{
+		BiomeHistoryChange const& blockHistoryChange = biomeChanges[changeIndex];
+		Chunk* chunk = out_world.GetChunkAtCoords(Chunk::GetChunkCoords(blockHistoryChange.m_globalCoords));
+		TerrainColumnData const* terrainColumnData = chunk ? chunk->GetTerrainColumnData(blockHistoryChange.m_globalCoords) : nullptr;
+
+		if (terrainColumnData && terrainColumnData->m_biomeType == originalBiomes[changeIndex]) continue;
+		if (!chunk)
+		{
+			g_engine->m_console->AddLine("ERROR: Failed to roll back biome history: chunk does not exist", DevConsole::COLOR_ERROR);
+		}
+		if (!terrainColumnData)
+		{
+			g_engine->m_console->AddLine("ERROR: Failed to roll back biome history: terrain column data does not exist", DevConsole::COLOR_ERROR);
+		}
+		if (!chunk->TrySetColumnBiome(blockHistoryChange.m_globalCoords, originalBiomes[changeIndex]))
+		{
+			g_engine->m_console->AddLine("ERROR: Failed to roll back biome history: unable to set column biome", DevConsole::COLOR_ERROR);
+		}
+	}
+
+	for (int changeIndex = attemptedBlockCount - 1; changeIndex >= 0; changeIndex--)
+	{
+		if (!out_world.SetBlockState(blockChanges[changeIndex].m_globalCoords, originalBlockStates[changeIndex]))
 		{
 			g_engine->m_console->AddLine("ERROR: Failed to roll back block history", DevConsole::COLOR_ERROR);
 		}
 	}
 
 	g_engine->m_console->AddLine("ERROR: Failed to apply WorldEdit history transaction", DevConsole::COLOR_ERROR);
-	return false;
 }
 //-------------------------------------------------------------------------
 void HistoryManager::RecordAction(std::string const& action)
@@ -448,11 +452,17 @@ std::deque<std::string> const& HistoryManager::GetActions() const
 //-------------------------------------------------------------------------
 void HistoryManager::EditBlock(IntVec3 const& coords, BlockState const& state, char const* action)
 {
-	if (!m_owner || !m_owner->m_game || !m_owner->m_game->m_world) return;
+	if (!m_owner)												return;
+	if (!m_owner->m_game)										return;
+
+	World* world = m_owner->m_game->m_world;
+	if (!world)													return;
+
 	BlockHistoryChange change;
 	change.m_globalCoords = coords;
-	if (!m_owner->m_game->m_world->GetBlockState(coords, change.m_beforeChange)) return;
-	if (AreBlockStatesEqual(change.m_beforeChange, state)) return;
+	if (!world->GetBlockState(coords, change.m_beforeChange))	return;
+	if (AreBlockStatesEqual(change.m_beforeChange, state))		return;
+
 	change.m_afterChange = state;
 	WorldEditTransactionStack transaction;
 	transaction.m_commandName = action;

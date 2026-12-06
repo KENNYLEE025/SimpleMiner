@@ -27,26 +27,27 @@ static void AddImGuiInventoryFace(ImDrawList* drawList, ImTextureID textureID, I
 	// Positions are passed in the same BL, BR, TR, TL order as AddVertsForQuad2D.
 	// Convert the inventory's bottom-left UV convention to ImGui's top-left UVs.
 
-	float uBottom = (float)spriteCoords.x / (float)atlasDimensions.x;
-	float uTop = (float)(spriteCoords.x + 1) / (float)atlasDimensions.x;
-	float vBottom = 1.f - (float)spriteCoords.y / (float)atlasDimensions.y;
-	float vTop = 1.f - (float)(spriteCoords.y + 1) / (float)atlasDimensions.y;
+	float uBottom	= (float)spriteCoords.x / (float)atlasDimensions.x;
+	float uTop		= (float)(spriteCoords.x + 1) / (float)atlasDimensions.x;
+	float vBottom	= 1.f - (float)spriteCoords.y / (float)atlasDimensions.y;
+	float vTop		= 1.f - (float)(spriteCoords.y + 1) / (float)atlasDimensions.y;
 	drawList->AddImageQuad(textureID, bottomLeft, bottomRight, topRight, topLeft, ImVec2(uBottom, vBottom), ImVec2(uTop, vBottom), ImVec2(uTop, vTop), ImVec2(uBottom, vTop), color);
 }
 
 //-----------------------------------------------------------------------------------------------
 static void DrawImGuiInventoryBlock(World const* world, ImTextureID textureID, IntVec2 atlasDimensions, BlockID blockID, unsigned char variant, ImVec2 const& center, float halfSize)
 {
-	if (blockID == AIR || halfSize <= 0.f)						return;
+	if (!world)									return;
+	if (blockID == AIR || halfSize <= 0.f)		return;
 
 	if (blockID > 255)
 	{
-		SpriteSheet const* spriteSheet = world ? world->GetBlockSpriteSheet(blockID) : nullptr;
-		if (!spriteSheet) return;
+		SpriteSheet const* spriteSheet=  world->GetBlockSpriteSheet(blockID);
+		if (!spriteSheet)						return;
 
 		Texture const& texture = spriteSheet->GetTexture();
 		ID3D11ShaderResourceView* shaderResourceView = texture.GetShaderResourceView();
-		if (!shaderResourceView) return;
+		if (!shaderResourceView)				return;
 
 		atlasDimensions = IntVec2(spriteSheet->GetSpritesPerRow(), spriteSheet->GetSpritesPerColumn());
 		textureID = (ImTextureID)(intptr_t)shaderResourceView;
@@ -59,27 +60,27 @@ static void DrawImGuiInventoryBlock(World const* world, ImTextureID textureID, I
 
 	BlockVariantDefinition const* variantDefinition = definition->GetByVariant(variant);
 
-	IntVec2 topCoords = definition->m_topSpriteCoords;
-	IntVec2 westCoords = definition->m_westSpriteCoords;
-	IntVec2 northCoords = definition->m_northSpriteCoords;
-	BlockInventoryTint const* tint = &definition->m_inventoryTint;
+	IntVec2 topCoords				= definition->m_topSpriteCoords;
+	IntVec2 westCoords				= definition->m_westSpriteCoords;
+	IntVec2 northCoords				= definition->m_northSpriteCoords;
+	BlockInventoryTint const* tint	= &definition->m_inventoryTint;
 
 	if (variantDefinition)
 	{
-		topCoords = variantDefinition->m_topSpriteCoords;
-		westCoords = variantDefinition->m_westSpriteCoords;
+		topCoords	= variantDefinition->m_topSpriteCoords;
+		westCoords	= variantDefinition->m_westSpriteCoords;
 		northCoords = variantDefinition->m_northSpriteCoords;
-		tint = &variantDefinition->m_inventoryTint;
+		tint		= &variantDefinition->m_inventoryTint;
 	}
 
 	// ImGui screen coordinates increase downward.
-	ImVec2 top = ImVec2(center.x, center.y - halfSize);
-	ImVec2 leftTop = ImVec2(center.x - halfSize, center.y - halfSize * 0.5f);
-	ImVec2 rightTop = ImVec2(center.x + halfSize, center.y - halfSize * 0.5f);
-	ImVec2 middle = ImVec2(center.x, center.y);
-	ImVec2 leftBottom = ImVec2(center.x - halfSize, center.y + halfSize * 0.5f);
-	ImVec2 rightBottom = ImVec2(center.x + halfSize, center.y + halfSize * 0.5f);
-	ImVec2 bottom = ImVec2(center.x, center.y + halfSize);
+	ImVec2 top			= ImVec2(center.x, center.y - halfSize);
+	ImVec2 leftTop		= ImVec2(center.x - halfSize, center.y - halfSize * 0.5f);
+	ImVec2 rightTop		= ImVec2(center.x + halfSize, center.y - halfSize * 0.5f);
+	ImVec2 middle		= ImVec2(center.x, center.y);
+	ImVec2 leftBottom	= ImVec2(center.x - halfSize, center.y + halfSize * 0.5f);
+	ImVec2 rightBottom	= ImVec2(center.x + halfSize, center.y + halfSize * 0.5f);
+	ImVec2 bottom		= ImVec2(center.x, center.y + halfSize);
 
 	ImDrawList* drawList = ImGui::GetWindowDrawList();
 

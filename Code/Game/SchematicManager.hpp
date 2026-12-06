@@ -58,8 +58,6 @@ private:
 public:
 	static bool Command_schematic(EventArgs& args);
 
-
-
 public:
 	EditorSystem* m_owner;
 	

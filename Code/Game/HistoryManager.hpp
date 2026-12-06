@@ -10,6 +10,7 @@
 #include <deque>
 
 class EditorSystem;
+class World;
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 struct BlockHistoryChange
@@ -30,7 +31,9 @@ struct BiomeHistoryChange
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 struct WorldEditTransactionStack
 {
-	std::string m_commandName;
+	bool							HasChanges() const;
+
+	std::string						m_commandName;
 	std::vector<BlockHistoryChange> m_blockHistoryChanges;
 	std::vector<BiomeHistoryChange> m_biomeHistoryChanges;
 };
@@ -43,25 +46,23 @@ public:
 	HistoryManager(EditorSystem* owner);
 	~HistoryManager();
 
-	void SubscribeEvents();
-	void UnsubscribeEvents();
+	void							SubscribeEvents();
+	void							UnsubscribeEvents();
 
-	void Update(float deltaSeconds);
-	void Render() const;
+	void							Update(float deltaSeconds);
+	void							Render() const;
 
-	void PushTransaction(WorldEditTransactionStack&& worldeditTransactionStack);
-	bool ExecuteTransaction(WorldEditTransactionStack&& worldeditTransactionStack);
+	void							PushTransaction(WorldEditTransactionStack&& worldeditTransactionStack);
+	void							ExecuteTransaction(WorldEditTransactionStack&& transaction);
 	
-	void ClearHistory();
-	void RecordAction(std::string const& action);
-	std::deque<std::string> const& GetActions() const;
-	void EditBlock(IntVec3 const& coords, BlockState const& state, char const* action);
+	void							ClearHistory();
+	void							RecordAction(std::string const& action);
+	std::deque<std::string> const&	GetActions() const;
+	void							EditBlock(IntVec3 const& coords, BlockState const& state, char const* action);
 
-	// Execute
-	bool Undo();
-	bool Redo();
-
-	// Check
+	// Un
+	void Undo();
+	void Redo();
 	bool CanUndo() const;
 	bool CanRedo() const;
 
@@ -76,7 +77,9 @@ public:
 	static bool Command_redo(EventArgs& args);
 
 private:
-	bool ApplyTransaction(WorldEditTransactionStack const& worldeditTransaction, bool canUseBeforeState);
+	void ApplyTransaction(WorldEditTransactionStack& transaction, bool canUseBeforeBlockState, bool isNewTransaction);
+	void RollBackTransaction(World& out_world, WorldEditTransactionStack const& transaction, std::vector<BlockState> const& originalBlockStates, std::vector<BiomeType> const& originalBiomes, int attemptedBlockCount, int attemptedBiomeCount);
+	void ReplayTransaction(bool shouldUndo);
 
 public:
 	EditorSystem* m_owner = nullptr;

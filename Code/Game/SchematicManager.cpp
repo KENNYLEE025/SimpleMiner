@@ -43,7 +43,6 @@ void SchematicManager::Update(float deltaSeconds)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SchematicManager::Render() const
 {
-	
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -166,12 +165,13 @@ void SchematicManager::ExportSchematic(std::string const& fileName)
 					g_engine->m_console->AddLine("ERROR: Clipboard contains an invalid block state", DevConsole::COLOR_ERROR);
 					return;
 				}
+
 				XmlElement* block = doc.NewElement("Block");
 				block->SetAttribute("coords", Stringf("%i,%i,%i", x, y, z).c_str());
 				block->SetAttribute("id", (int)state.m_blockID);
 				block->SetAttribute("variant", (int)state.m_variant);
 				root->InsertEndChild(block);
-				if (!state.m_hasMetadata) continue;
+				if (!state.m_hasMetadata)		continue;
 
 				BlockMetadata const& metadata = state.m_metadata;
 				XmlElement* element = doc.NewElement("Metadata");

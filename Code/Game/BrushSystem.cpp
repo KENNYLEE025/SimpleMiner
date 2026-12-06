@@ -89,7 +89,7 @@ void BrushSystem::ConfigureBrushSettings(BrushSettings const& settings, bool isB
 	if (!player)							return;
 	
 	player->CancelBrushPainting();
-	m_settings = settings;
+	m_brushSettings = settings;
 
 	/// Optional: Record history
 	HistoryManager* historyManager = m_owner->m_historyManager;	
@@ -110,7 +110,7 @@ void BrushSystem::ConfigureBrushSettings(BrushSettings const& settings, bool isB
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 BrushSettings const& BrushSystem::GetSettings() const
 {
-	return m_settings;
+	return m_brushSettings;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -118,15 +118,16 @@ void BrushSystem::SetBrushEnabled(bool isEnabled)
 {
 	if (!m_owner)		return;
 	
-	bool isEnabledStateChanging = isEnabled != m_isEnabled;
+	bool isStateChangingEnabled = isEnabled != m_isEnabled;
 	m_isEnabled = isEnabled;
 
 	HistoryManager* historyManager = m_owner->m_historyManager;
-	if (isEnabledStateChanging && historyManager)
+	if (isStateChangingEnabled && historyManager)
 	{
 		historyManager->RecordAction(isEnabled ? "Enable brush" : "Disable brush");
 	}
-	if (isEnabled) return;
+
+	if (isEnabled)		return;
 
 	ClearBrushPreview();
 	CancelBrushStroke();
@@ -198,7 +199,7 @@ void BrushSystem::BeginStroke()
 		return;
 	}
 
-	if (!IsBrushSettingsValid(m_settings)) return;
+	if (!IsBrushSettingsValid(m_brushSettings)) return;
 
 	ClearBrushPreview();
 	m_strokeChanges.clear();
@@ -396,7 +397,7 @@ void BrushSystem::OnCommand_cube(EventArgs& args)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void BrushSystem::OnCommand_globalmask(EventArgs& args)
 {
-	BrushSettings settings = m_settings;
+	BrushSettings settings = m_brushSettings;
 	std::string blocksText = GetBlocksArgument(args);
 	if (!args.HasKey("block") && !args.HasKey("blocks"))
 	{
@@ -407,7 +408,7 @@ void BrushSystem::OnCommand_globalmask(EventArgs& args)
 		ParseBlocks(blocksText, settings.m_maskedBlocks);
 		if (settings.m_maskedBlocks.empty())		return;
 	}
-	settings.m_maskRotation.Read(args, "");
+	settings.m_maskRotation.ReadRotationValue(args, "");
 
 	// Masks may be set before the initial palette/shape configuration.
 	if (m_isStrokeActive)
@@ -415,8 +416,8 @@ void BrushSystem::OnCommand_globalmask(EventArgs& args)
 		g_engine->m_console->AddLine("ERROR: Commit or cancel the active stroke before changing masks", DevConsole::COLOR_ERROR);
 		return;
 	}
-	m_settings.m_maskRotation = settings.m_maskRotation;
-	m_settings.m_maskedBlocks = settings.m_maskedBlocks;
+	m_brushSettings.m_maskRotation = settings.m_maskRotation;
+	m_brushSettings.m_maskedBlocks = settings.m_maskedBlocks;
 
 	if (m_owner && m_owner->m_historyManager)
 	{
@@ -527,9 +528,9 @@ void BrushSystem::ParseBlocks(std::string const& blockText, std::vector<BlockSta
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void BrushSystem::ConfigureBrushCommand(EventArgs& args, BrushType shape)
 {
-	BrushSettings settings = m_settings;
-	settings.m_destinationRotation.Read(args, "");
-	settings.m_sourceRotation.Read(args, "source");
+	BrushSettings settings = m_brushSettings;
+	settings.m_destinationRotation.ReadRotationValue(args, "");
+	settings.m_sourceRotation.ReadRotationValue(args, "source");
 	settings.m_brushShape = shape;
 	settings.m_isHollow = args.GetValue("hollow", false);
 	if (shape == CUBE)
@@ -640,31 +641,31 @@ void BrushSystem::BuildChanges(IntVec3 const& anchor, std::vector<BlockHistoryCh
 		return;
 	}
 
-	if (!IsBrushSettingsValid(m_settings))
+	if (!IsBrushSettingsValid(m_brushSettings))
 	{
 		if (cancelStrokeOnFailure) CancelBrushStroke();
 		return;
 	}
 
-	int minX = -m_settings.m_radius;
+	int minX = -m_brushSettings.m_radius;
 	int minY = minX;
-	int maxX = m_settings.m_radius;
+	int maxX = m_brushSettings.m_radius;
 	int maxY = maxX;
 	int minZ = minX;
 	int maxZ = maxX;
-	if (m_settings.m_brushShape == CYLINDER)
+	if (m_brushSettings.m_brushShape == CYLINDER)
 	{
-		minZ = -(m_settings.m_height / 2);
-		maxZ = minZ + m_settings.m_height - 1;
+		minZ = -(m_brushSettings.m_height / 2);
+		maxZ = minZ + m_brushSettings.m_height - 1;
 	}
-	if (m_settings.m_brushShape == CUBE)
+	if (m_brushSettings.m_brushShape == CUBE)
 	{
-		minX = -(m_settings.m_sizeX / 2);
-		minY = -(m_settings.m_sizeY / 2);
-		minZ = -(m_settings.m_sizeZ / 2);
-		maxX = minX + m_settings.m_sizeX - 1;
-		maxY = minY + m_settings.m_sizeY - 1;
-		maxZ = minZ + m_settings.m_sizeZ - 1;
+		minX = -(m_brushSettings.m_sizeX / 2);
+		minY = -(m_brushSettings.m_sizeY / 2);
+		minZ = -(m_brushSettings.m_sizeZ / 2);
+		maxX = minX + m_brushSettings.m_sizeX - 1;
+		maxY = minY + m_brushSettings.m_sizeY - 1;
+		maxZ = minZ + m_brushSettings.m_sizeZ - 1;
 	}
 
 	// Reject overflow without relying on signed integer wraparound.
@@ -694,7 +695,7 @@ void BrushSystem::BuildChanges(IntVec3 const& anchor, std::vector<BlockHistoryCh
 			for (int x = minX; x <= maxX; x++)
 			{
 				if (!DoesCoordsContainOffset(x, y, z))		continue;
-				if (m_settings.m_isHollow)
+				if (m_brushSettings.m_isHollow)
 				{
 					bool isInsideXBounds = x > minX && x < maxX;
 					bool isInsideYBounds = y > minY && y < maxY;
@@ -722,11 +723,11 @@ void BrushSystem::BuildChanges(IntVec3 const& anchor, std::vector<BlockHistoryCh
 					return;
 				}
 
-				bool hasBlockMask = !m_settings.m_maskedBlocks.empty();
+				bool hasBlockMask = !m_brushSettings.m_maskedBlocks.empty();
 				if (hasBlockMask)
 				{
 					bool matchesBlockMask = false;
-					for (BlockState const& maskBlock : m_settings.m_maskedBlocks)
+					for (BlockState const& maskBlock : m_brushSettings.m_maskedBlocks)
 					{
 						if (!IsGlobalMaskMatchingBlock(change.m_beforeChange, maskBlock))	continue;
 						
@@ -734,27 +735,27 @@ void BrushSystem::BuildChanges(IntVec3 const& anchor, std::vector<BlockHistoryCh
 						break;
 					}
 					if (!matchesBlockMask)													continue;
-					if (!m_settings.m_maskRotation.Matches(change.m_beforeChange))			continue;
+					if (!m_brushSettings.m_maskRotation.IsRotationMatching(change.m_beforeChange))			continue;
 				}
 
-				if (m_settings.m_brushOperation == BrushOperation::REPLACE && !m_settings.m_sourceRotation.Matches(change.m_beforeChange))						continue;
-				if (m_settings.m_brushOperation == BrushOperation::ADD && change.m_beforeChange.m_blockID != AIR)												continue;
-				if (m_settings.m_brushOperation == BrushOperation::REMOVE && change.m_beforeChange.m_blockID == AIR)											continue;
-				if (m_settings.m_brushOperation == BrushOperation::REPLACE && !IsGlobalMaskMatchingBlock(change.m_beforeChange, m_settings.m_replaceSource))	continue;
+				if (m_brushSettings.m_brushOperation == BrushOperation::REPLACE && !m_brushSettings.m_sourceRotation.IsRotationMatching(change.m_beforeChange))						continue;
+				if (m_brushSettings.m_brushOperation == BrushOperation::ADD && change.m_beforeChange.m_blockID != AIR)												continue;
+				if (m_brushSettings.m_brushOperation == BrushOperation::REMOVE && change.m_beforeChange.m_blockID == AIR)											continue;
+				if (m_brushSettings.m_brushOperation == BrushOperation::REPLACE && !IsGlobalMaskMatchingBlock(change.m_beforeChange, m_brushSettings.m_replaceSource))	continue;
 				
-				if (m_settings.m_brushOperation == BrushOperation::REMOVE)
+				if (m_brushSettings.m_brushOperation == BrushOperation::REMOVE)
 				{
 					change.m_afterChange = BlockState();
 				}
 				else
 				{
 					int paletteIndex = (int)GetPaletteIndex(change.m_globalCoords, world->m_seed);
-					change.m_afterChange = m_settings.m_pattern.m_blocks[paletteIndex];
+					change.m_afterChange = m_brushSettings.m_pattern.m_blocks[paletteIndex];
 				}
 
 				if (change.m_afterChange.m_blockID != AIR)
 				{
-					m_settings.m_destinationRotation.ApplyRotationSettings(change.m_afterChange);
+					m_brushSettings.m_destinationRotation.ApplyRotationSettings(change.m_afterChange);
 				}
 				if (!AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange))
 				{
@@ -785,7 +786,8 @@ void BrushSystem::ExecuteChanges(std::vector<BlockHistoryChange>& out_pendingCha
 	WorldEditTransactionStack transaction;
 	transaction.m_commandName = "brush";
 	transaction.m_blockHistoryChanges = out_pendingChanges;
-	if (!historyManager->ExecuteTransaction(std::move(transaction)))
+	historyManager->ExecuteTransaction(std::move(transaction));
+	if (transaction.HasChanges())
 	{
 		g_engine->m_console->AddLine("ERROR: Brush transaction failed; preview may be stale or blocks unavailable", DevConsole::COLOR_ERROR);
 		return;
@@ -802,11 +804,11 @@ void BrushSystem::ExecuteChanges(std::vector<BlockHistoryChange>& out_pendingCha
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 bool BrushSystem::DoesCoordsContainOffset(int x, int y, int z) const
 {
-	if (m_settings.m_brushShape == CUBE)		return true;
+	if (m_brushSettings.m_brushShape == CUBE)		return true;
 
-	int radius = m_settings.m_radius;
+	int radius = m_brushSettings.m_radius;
 	int distanceSquared = x * x + y * y;
-	if (m_settings.m_brushShape == SPHERE)
+	if (m_brushSettings.m_brushShape == SPHERE)
 	{
 		distanceSquared += z * z;
 	}
@@ -816,17 +818,17 @@ bool BrushSystem::DoesCoordsContainOffset(int x, int y, int z) const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 size_t BrushSystem::GetPaletteIndex(IntVec3 const& coords, unsigned int worldSeed) const
 {
-	bool isUsingPerlinNoise = m_settings.m_pattern.m_perlinScale > 0.f;
+	bool isUsingPerlinNoise = m_brushSettings.m_pattern.m_perlinScale > 0.f;
 
 	// If there is a percentage in the block, that is a weighted pattern (50%block,25%block,25%block)
-	bool isUsingWeightedPalette = m_settings.m_pattern.m_paletteText.find('%') != std::string::npos;
+	bool isUsingWeightedPalette = m_brushSettings.m_pattern.m_paletteText.find('%') != std::string::npos;
 
 	if (isUsingPerlinNoise || isUsingWeightedPalette)
 	{
-		return m_settings.m_pattern.GetIndex(coords, worldSeed);
+		return m_brushSettings.m_pattern.GetIndex(coords, worldSeed);
 	}
 	// Cycle through the palette in diagonal bands.
-	long long paletteSize = static_cast<long long>(m_settings.m_pattern.m_blocks.size());
+	long long paletteSize = static_cast<long long>(m_brushSettings.m_pattern.m_blocks.size());
 	long long position = static_cast<long long>(coords.x) + coords.y + coords.z;
 	long long index = position % paletteSize;
 	if (index < 0) index += paletteSize;

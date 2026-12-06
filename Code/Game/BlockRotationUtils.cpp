@@ -77,9 +77,11 @@ bool BlockRotationUtils::GetStatusForSetAxis(BlockState& blockState, BlockAxis b
 }
 
 //------------------------------------------------------------------------------------------------------------------------
-void RotationSettings::Read(EventArgs const& args, std::string const& prefix)
+void RotationSettings::ReadRotationValue(EventArgs const& args, std::string const& prefix)
 {
+	// Reset rotation settings
 	*this = RotationSettings();
+
 	std::string axis = args.GetValue(prefix + "axis", "");
 	for (int i = 1; i <= 3; i++)
 	{
@@ -88,7 +90,10 @@ void RotationSettings::Read(EventArgs const& args, std::string const& prefix)
 	for (int i = 0; i < 6; i++)
 	{
 		int degrees = args.GetValue(prefix + s_faceNames[i], -1);
-		if (degrees >= 0 && degrees <= 270 && degrees % 90 == 0) m_faces[i] = degrees / 90 + 1;
+		if (degrees >= 0 && degrees <= 270 && degrees % 90 == 0)
+		{
+			m_faces[i] = degrees / 90 + 1;
+		}
 	}
 }
 
@@ -120,7 +125,7 @@ void RotationSettings::ApplyRotationSettings(BlockState& state) const
 }
 
 //-------------------------------------------------------------------------
-bool RotationSettings::Matches(BlockState const& state) const
+bool RotationSettings::IsRotationMatching(BlockState const& state) const
 {
 	BlockMetadata actualMetadata = state.m_hasMetadata ? state.m_metadata : BlockMetadata();
 	BlockState expectedMetadata;

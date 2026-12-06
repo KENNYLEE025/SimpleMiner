@@ -23,7 +23,7 @@ SelectionEditor::SelectionEditor(EditorSystem* owner)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 SelectionEditor::~SelectionEditor()
 {
-	UnsubscribeCommands();
+	UnsubscribeEvents();
 
 	if (m_vertexBuffer)
 	{
@@ -58,7 +58,7 @@ void SelectionEditor::SubscribeEvents()
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void SelectionEditor::UnsubscribeCommands()
+void SelectionEditor::UnsubscribeEvents()
 {
 	g_engine->m_events->UnSubscribeEventCallbackFunction("commitchanges", Command_commitchanges);
 	g_engine->m_events->UnSubscribeEventCallbackFunction("revertchanges", Command_revertchanges);
@@ -71,11 +71,11 @@ void SelectionEditor::InitializeSelectionEditorCamera()
 	if (!m_owner->m_game)	return;
 
 	Player* player = m_owner->m_game->m_player;
-	if (!player)	return;
+	if (!player)			return;
 
-	m_selectionEditorFov = player->m_fov;
-	m_selectionEditorZNear = player->m_zNear;
-	m_selectionEditorZFar = player->m_zFar;
+	m_selectionEditorFov	= player->m_fov;
+	m_selectionEditorZNear	= player->m_zNear;
+	m_selectionEditorZFar	= player->m_zFar;
 
 	m_camera.SetPerspectiveView(1.f, m_selectionEditorFov, m_selectionEditorZNear, m_selectionEditorZFar);
 
@@ -99,7 +99,7 @@ void SelectionEditor::Update(float deltaSeconds)
 	if (!m_owner->m_game)	return;
 
 	Player* player = m_owner->m_game->m_player;
-	if (!player)	return;
+	if (!player)			return;
 
 	bool canUseLocalInput = !g_engine->m_console->IsOpen() && !player->m_inventorySystem->IsOpen();
 	if (m_owner->m_game->m_isImGUIShown)
@@ -144,9 +144,10 @@ void SelectionEditor::Update(float deltaSeconds)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::Render() const
 {
-	if (!m_owner)												return;
-	if (!m_hasSelection)										return;
-	if (!m_vertexBuffer || !m_indexBuffer || m_indexCount == 0)	return;
+	if (!m_owner) return;
+	if (!m_owner->m_game)												return;
+	if (!m_hasSelection)												return;
+	if (!m_vertexBuffer || !m_indexBuffer || m_indexCount == 0)			return;
 
 	World* world = m_owner->m_game->m_world;
 	if (!world)		return;
@@ -168,8 +169,8 @@ void SelectionEditor::Render() const
 //---------------------------o----------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::RenderPreviewChanges() const
 {
-	if (!m_hasSelection)	return;
-	if (!HasUncommittedChanges())	return;
+	if (!m_hasSelection)					return;
+	if (!HasUncommittedChanges())			return;
 
 	std::vector<Vertex> previewChangesVerts;
 	IntVec3 dimensions = m_blockSelection.m_dimensions;
@@ -185,7 +186,7 @@ void SelectionEditor::RenderPreviewChanges() const
 
 				SelectionChangeType changeType = GetChangeType(blockIndex);
 
-				if (changeType == SELECTION_CHANGE_NONE)	continue;
+				if (changeType == SELECTION_CHANGE_NONE)		continue;
 
 				IntVec3 worldCoords = m_blockSelection.m_sourceWorldMins + localCoords;
 				Vec3 mins = Vec3((float)worldCoords.x, (float)worldCoords.y, (float)worldCoords.z);
@@ -225,21 +226,44 @@ bool SelectionEditor::HasUncommittedChanges() const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool SelectionEditor::CommitChanges()
+void SelectionEditor::CommitChanges()
 {
-	if (!m_hasSelection)			return false;
-	if (!m_owner)					return false;
-	if (!m_owner->m_game)			return false;
-	if (!m_owner->m_historyManager)	return false;
+	if (!m_owner)
+	{
+		g_engine->m_console->AddLine("ERROR: EditorSystem (owner of SelectionEditor) does not exist", DevConsole::COLOR_ERROR);
+		return;
+	}
+	if (!m_owner->m_game)
+	{
+		g_engine->m_console->AddLine("ERROR: Game does not exist", DevConsole::COLOR_ERROR);
+		return;
+	}
 
 	World* world = m_owner->m_game->m_world;
-	if (!world) return false;
+	if (!world)
+	{
+		g_engine->m_console->AddLine("ERROR: World does not exist", DevConsole::COLOR_ERROR);
+		return;
+	}
+
+	HistoryManager* historyManager = m_owner->m_historyManager;
+	if (!historyManager)
+	{
+		g_engine->m_console->AddLine("ERROR: History manager is unavailable", DevConsole::COLOR_ERROR);
+		return;
+	}
+	if (!m_hasSelection)
+	{
+		g_engine->m_console->AddLine("ERROR: No selection to commit", DevConsole::COLOR_ERROR);
+		return;
+	}
 
 	IntVec3 dimensions = m_blockSelection.m_dimensions;
 
 	if (m_blockSelection.m_blockProperties.size() != m_originalBlockSelection.m_blockProperties.size())
 	{
-		return false;
+		g_engine->m_console->AddLine("ERROR: Selection block counts do not match", DevConsole::COLOR_ERROR);
+		return;
 	}
 
 	WorldEditTransactionStack transaction;
@@ -263,7 +287,7 @@ bool SelectionEditor::CommitChanges()
 				if (!world->GetBlockState(change.m_globalCoords, change.m_beforeChange))
 				{
 					g_engine->m_console->AddLine("ERROR: Cannot commit changes because an affected block is unavailable", DevConsole::COLOR_ERROR);
-					return false;
+					return;
 				}
 
 				BlockState const& originalState = m_originalBlockSelection.m_blockProperties[blockIndex];
@@ -271,7 +295,7 @@ bool SelectionEditor::CommitChanges()
 				if (!AreBlockStatesEqual(change.m_beforeChange, originalState))
 				{
 					g_engine->m_console->AddLine(Stringf("ERROR: Selection conflict at (%i, %i, %i)", change.m_globalCoords.x, change.m_globalCoords.y, change.m_globalCoords.z), DevConsole::COLOR_ERROR);
-					return false;
+					return;
 				}
 
 				if (AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange)) continue;
@@ -280,20 +304,23 @@ bool SelectionEditor::CommitChanges()
 		}
 	}
 
-	if (transaction.m_blockHistoryChanges.empty())
+	if (!transaction.HasChanges())
 	{
-		return false;
+		g_engine->m_console->AddLine("No selection changes to commit", DevConsole::COLOR_INFO_MINOR);
+		return;
 	}
 
-	if (!m_owner->m_historyManager->ExecuteTransaction(std::move(transaction)))
+	historyManager->ExecuteTransaction(std::move(transaction));
+	if (transaction.HasChanges())
 	{
 		g_engine->m_console->AddLine("ERROR: Failed to execute selection commit transaction", DevConsole::COLOR_ERROR);
-		return false;
+		return;
 	}
 
 	m_originalBlockSelection = m_blockSelection;
-	if (m_owner->m_selectionManager) m_owner->m_selectionManager->RequestSelectionExtraction();
-	return true;
+	SelectionManager* selectionManager = m_owner->m_selectionManager;
+	if (selectionManager) selectionManager->RequestSelectionExtraction();
+	g_engine->m_console->AddLine("Changes committed", DevConsole::COLOR_INFO_MINOR);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -310,8 +337,27 @@ void SelectionEditor::SetSelection(BlockSelection const& blockSelection)
 	bool shouldFrameCamera = !m_hasSelection || !(m_blockSelection.m_sourceWorldMins == blockSelection.m_sourceWorldMins) || !(m_blockSelection.m_dimensions == blockSelection.m_dimensions);
 	m_sourceBiomes.assign(blockSelection.m_dimensions.x * blockSelection.m_dimensions.y, BiomeType::PLAINS);
 
-	World* world = m_owner && m_owner->m_game ? m_owner->m_game->m_world : nullptr;
-	for (int y = 0; world && y < blockSelection.m_dimensions.y; y++)
+	CaptureSelectionBiomes(blockSelection);
+	m_originalBlockSelection = blockSelection;
+	m_blockSelection = blockSelection;
+
+	m_hasSelection = true;
+	m_isMeshDirty = true;
+
+
+	if (shouldFrameCamera) FrameCameraToSelection();
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionEditor::CaptureSelectionBiomes(BlockSelection const& blockSelection)
+{
+	if (!m_owner) return;
+	if (!m_owner->m_game) return;
+
+	World* world = m_owner->m_game->m_world;
+	if (!world) return;
+
+	for (int y = 0; y < blockSelection.m_dimensions.y; y++)
 	{
 		for (int x = 0; x < blockSelection.m_dimensions.x; x++)
 		{
@@ -321,14 +367,6 @@ void SelectionEditor::SetSelection(BlockSelection const& blockSelection)
 			if (column) m_sourceBiomes[y * blockSelection.m_dimensions.x + x] = column->m_biomeType;
 		}
 	}
-	m_originalBlockSelection = blockSelection;
-	m_blockSelection = blockSelection;
-
-	m_hasSelection = true;
-	m_isMeshDirty = true;
-
-
-	if (shouldFrameCamera) FrameCameraToSelection();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -709,6 +747,12 @@ void SelectionEditor::RebuildUserSelectionMesh()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDefinition const& blockDefinition, unsigned char blockVariant, int spriteSheetDimensionsX, int spriteSheetDimensionsY, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, BlockState const& blockState, IntVec3 const& sourceCoords)
 {
+	if (!m_owner) return;
+	if (!m_owner->m_game) return;
+
+	World* world = m_owner->m_game->m_world;
+	if (!world) return;
+
 	IntVec2 topSpriteCoords = blockDefinition.m_topSpriteCoords;
 	IntVec2 bottomSpriteCoords = blockDefinition.m_bottomSpriteCoords;
 	IntVec2 northSpriteCoords = blockDefinition.m_northSpriteCoords;
@@ -753,7 +797,6 @@ void SelectionEditor::AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDe
 	AABB2 northUVs = AABB2(northMins, northMaxs);
 	AABB2 southUVs = AABB2(southMins, southMaxs);
 
-	World* world = m_owner->m_game->m_world;
 	IntVec3 local = sourceCoords - m_blockSelection.m_sourceWorldMins;
 	int columnIndex = local.y * m_blockSelection.m_dimensions.x + local.x;
 	BiomeType biomeType = columnIndex >= 0 && columnIndex < (int)m_sourceBiomes.size() ? m_sourceBiomes[columnIndex] : BiomeType::PLAINS;
@@ -790,12 +833,15 @@ void SelectionEditor::Event_OnBlockBreak()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::Event_OnBlockPlace()
 {
-	if (!m_blockRaycastResult.m_didImpact)	return;
 	if (!m_owner)							return;
 	if (!m_owner->m_game)					return;
 
 	Player* player = m_owner->m_game->m_player;
 	if (!player)							return;
+
+	InventorySystem* inventorySystem = player->m_inventorySystem;
+	if (!inventorySystem) return;
+	if (!m_blockRaycastResult.m_didImpact) return;
 
 	IntVec3 blockCoords = m_blockRaycastResult.m_previousBlockCoords;
 	if (!AreLocalCoordsValid(blockCoords))	return;
@@ -803,8 +849,8 @@ void SelectionEditor::Event_OnBlockPlace()
 	int blockIndex = GetIndexFromLocalCoords(blockCoords);
 	if (blockIndex < 0 || blockIndex >= (int)m_blockSelection.m_blockProperties.size())	return;
 
-	BlockID selectedBlockID = player->m_inventorySystem->GetSelectedBlockID();
-	unsigned char selectedVariant = player->m_inventorySystem->GetSelectedBlockVariant();
+	BlockID selectedBlockID = inventorySystem->GetSelectedBlockID();
+	unsigned char selectedVariant = inventorySystem->GetSelectedBlockVariant();
 	if (selectedBlockID == AIR)	return;
 
 	BlockState& blockState = m_blockSelection.m_blockProperties[blockIndex];
@@ -864,9 +910,9 @@ Rgba8 SelectionEditor::GetColorFromChange(SelectionChangeType selectionChangeTyp
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool SelectionEditor::OnCommand_commitchanges()
+void SelectionEditor::OnCommand_commitchanges()
 {
-	return CommitChanges();
+	CommitChanges();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -896,32 +942,7 @@ bool SelectionEditor::Command_commitchanges(EventArgs& args)
 		return true;
 	}
 
-	if (!g_selectionEditor->m_owner)
-	{
-		g_engine->m_console->AddLine("ERROR: EditorSystem (owner of SelectionEditor) does not exist", DevConsole::COLOR_ERROR);
-		return true;
-	}
-
-	if (!g_selectionEditor->m_owner->m_game)
-	{
-		g_engine->m_console->AddLine("ERROR: Game does not exist", DevConsole::COLOR_ERROR);
-		return true;
-	}
-
-	if (!g_selectionEditor->m_owner->m_game->m_world)
-	{
-		g_engine->m_console->AddLine("ERROR: World does not exist", DevConsole::COLOR_ERROR);
-		return true;
-	}
-
-	if (g_selectionEditor->OnCommand_commitchanges())
-	{
-		g_engine->m_console->AddLine("Changes committed", DevConsole::COLOR_INFO_MINOR);
-	}
-	else
-	{
-		g_engine->m_console->AddLine("Changes are not committed (Add logs to find out why)", DevConsole::COLOR_ERROR);
-	}
+	g_selectionEditor->OnCommand_commitchanges();
 	return true;
 }
 

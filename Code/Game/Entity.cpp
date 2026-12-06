@@ -49,22 +49,21 @@ void Entity::Render() const
 
 	std::vector<Vertex> verts;
 	AddVertsForAABB3D(verts, bounds, Rgba8::CYAN);
-	AddVertsForSphere3D(verts, origin, 0.06f, Rgba8::CYAN);
+	AddVertsForSphere3D(verts, origin, 00.06f, Rgba8::CYAN);
 
-	Renderer* renderer = g_engine->m_renderer;
-	DepthMode previousDepth = renderer->m_desiredDepthMode;
-	RasterizerMode previousRasterizer = renderer->m_desiredRasterizerMode;
+	DepthMode previousDepth				= g_engine->m_renderer->m_desiredDepthMode;
+	RasterizerMode previousRasterizer	= g_engine->m_renderer->m_desiredRasterizerMode;
 
-	renderer->m_desiredDepthMode = DepthMode::DISABLED;
-	renderer->SetRasterizerMode(RasterizerMode::WIREFRAME_CULL_NONE);
-	renderer->SetStatesIfChanged();
-	renderer->SetBindings(nullptr, nullptr);
-	renderer->SetModelConstants(Mat44(), Rgba8::WHITE);
-	renderer->DrawVertexArray((int)verts.size(), verts.data());
+	g_engine->m_renderer->m_desiredDepthMode = DepthMode::DISABLED;
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::WIREFRAME_CULL_NONE);
+	g_engine->m_renderer->SetStatesIfChanged();
+	g_engine->m_renderer->SetBindings(nullptr, nullptr);
+	g_engine->m_renderer->SetModelConstants(Mat44(), Rgba8::WHITE);
+	g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
 
-	renderer->m_desiredDepthMode = previousDepth;
-	renderer->SetRasterizerMode(previousRasterizer);
-	renderer->SetStatesIfChanged();
+	g_engine->m_renderer->m_desiredDepthMode = previousDepth;
+	g_engine->m_renderer->SetRasterizerMode(previousRasterizer);
+	g_engine->m_renderer->SetStatesIfChanged();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
