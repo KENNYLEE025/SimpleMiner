@@ -259,9 +259,14 @@ void InventorySystem::Update(float deltaSeconds)
 
 	if (m_player->m_game->m_isImGUIShown)
 	{
-		if (ImGui::GetIO().WantCaptureKeyboard) return;
+		ImGUISystem* imGuiSystem = m_player->m_game->m_imGuiSystem;
+		if (!imGuiSystem)	return;
+		if (imGuiSystem->m_isWindowPopupDialogEnabled)	return;
+
 		AABB2 viewport;
-		if (!m_player->m_game->m_imGuiSystem->TryGetBrushViewport(viewport)) return;
+		bool isWorldViewportHovered = imGuiSystem->TryGetBrushViewport(viewport);
+		bool isSelectionViewportHovered = imGuiSystem->TryGetSelectionViewport(viewport);
+		if (!isWorldViewportHovered && !isSelectionViewportHovered && imGuiSystem->WantsPointerCursor())	return;
 	}
 	Update_HotbarSelection();
 	Update_HotbarScrolling();

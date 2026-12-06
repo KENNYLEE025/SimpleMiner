@@ -101,6 +101,7 @@ void Player::Update(float deltaSeconds)
 	Update_BrushState(deltaSeconds);
 	if (g_engine->m_console->IsOpen())
 	{
+		m_isEditorCameraDrag = false;
 		CancelBrushPainting();
 		Update_GameplayMovement(deltaSeconds, false);
 		return;
@@ -109,6 +110,8 @@ void Player::Update(float deltaSeconds)
 	Update_Inventory(deltaSeconds);
 	if (m_inventorySystem->IsOpen())
 	{
+		m_isEditorCameraDrag = false;
+		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
 		CancelBrushPainting();
 		Update_GameplayMovement(deltaSeconds, false);
 		return;
@@ -116,6 +119,12 @@ void Player::Update(float deltaSeconds)
 
 	if (!m_game->m_isImGUIShown)
 	{
+		if (m_game->m_mainViewportSpace == VIEWPORT_LOCAL)
+		{
+			UpdateWithoutInput(deltaSeconds);
+			return;
+		}
+
 		Update_GameplayMovement(deltaSeconds, true);
 		Update_Gameplay();
 	}
@@ -168,25 +177,23 @@ void Player::Update_BrushState(float deltaSeconds)
 //-------------------------------------------------------------------------
 void Player::Update_PlayerMovement_ImGUI(float deltaSeconds)
 {
-	InputSystem* input = g_engine->m_input;
-	if (input->WasKeyJustPressed(KEYCODE_RIGHT_MOUSE_BUTTON))
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_RIGHT_MOUSE_BUTTON))
 	{
 		AABB2 viewport;
 		m_isEditorCameraDrag = m_game->m_imGuiSystem->TryGetBrushViewport(viewport);
 	}
 
-	if (!input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON) || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))
+	if (!g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON) || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))
 	{
 		m_isEditorCameraDrag = false;
 	}
 	if (m_isEditorCameraDrag)
 	{
-		input->SetCursorMode(CursorMode::FPS);
+		g_engine->m_input->SetCursorMode(CursorMode::FPS);
 		Update_GameplayMovement(deltaSeconds, true);
 		return;
 	}
 
-	input->SetCursorMode(CursorMode::POINTER);
 	Update_GameplayMovement(deltaSeconds, false);
 }
 
@@ -197,7 +204,10 @@ void Player::Update_GameplayMovement(float deltaSeconds, bool canAllowInput)
 	if (m_game->m_isImGUIShown)
 	{
 		m_camera.EnterEditorSpectator(m_orientation);
-		if (canAllowInput) Update_SpectatorCameraInput(deltaSeconds);
+		if (canAllowInput)
+		{
+			Update_SpectatorCameraInput(deltaSeconds);
+		}
 
 		Update_GameplayCamera();
 		m_position = m_camera.GetPosition() - Vec3(0.f, 0.f, m_eyeHeight);
@@ -583,28 +593,37 @@ BlockRaycastResult Player::RaycastLookAtBlock(Vec3 const& rayDirection, float ma
 //-------------------------------------------------------------------------
 BlockRaycastResult Player::RaycastLookAtBlock(AABB2 const& viewport, Vec2 const& pointerPosition, float maxDistance) const
 {
+	Vec3 rayDirection = GetViewportRayDirection(m_camera, viewport, pointerPosition);
+	if (rayDirection == Vec3::ZERO)		return BlockRaycastResult();
+
+	return RaycastLookAtBlock(rayDirection, maxDistance);
+}
+
+//-------------------------------------------------------------------------
+Vec3 Player::GetViewportRayDirection(Camera const& camera, AABB2 const& viewport, Vec2 const& pointerPosition) const
+{
 	float viewportWidth = viewport.m_maxs.x - viewport.m_mins.x;
 	float viewportHeight = viewport.m_maxs.y - viewport.m_mins.y;
-	if (viewportWidth <= 0.f || viewportHeight <= 0.f)		return BlockRaycastResult();
-	if (m_camera.GetCameraMode() != eMode_Perspective)		return BlockRaycastResult();
+	if (viewportWidth <= 0.f || viewportHeight <= 0.f)		return Vec3::ZERO;
+	if (camera.GetCameraMode() != eMode_Perspective)		return Vec3::ZERO;
 
 	float screenX = ((pointerPosition.x - viewport.m_mins.x) / viewportWidth) * 2.f - 1.f;
 	float screenY = 1.f - ((pointerPosition.y - viewport.m_mins.y) / viewportHeight) * 2.f;
 
-	Mat44 projection = m_camera.GetRenderToClipTransform();
+	Mat44 projection = camera.GetRenderToClipTransform();
 	float scaleX = projection.m_values[Mat44::Ix];
 	float scaleY = projection.m_values[Mat44::Jy];
-	if (scaleX == 0.f || scaleY == 0.f) return BlockRaycastResult();
+	if (scaleX == 0.f || scaleY == 0.f) return Vec3::ZERO;
 
 	Vec3 renderDirection(screenX / scaleX, screenY / scaleY, 1.f);
 
-	Mat44 renderToCamera = m_camera.GetCameraToRenderTransform().GetOrthonormalInverse();
+	Mat44 renderToCamera = camera.GetCameraToRenderTransform().GetOrthonormalInverse();
 	Vec3 cameraDirection = renderToCamera.TransformVectorQuantity3D(renderDirection);
 
-	Mat44 cameraToWorld = m_camera.GetCameraToWorldTransform();
+	Mat44 cameraToWorld = camera.GetCameraToWorldTransform();
 	Vec3 worldDirection = cameraToWorld.TransformVectorQuantity3D(cameraDirection);
 
-	return RaycastLookAtBlock(worldDirection, maxDistance);
+	return worldDirection.GetNormalized();
 }
 
 //-------------------------------------------------------------------------
@@ -986,23 +1005,41 @@ void Player::Update_PlayerMovementInput()
 //-------------------------------------------------------------------------
 void Player::Update_SpectatorCameraInput(float deltaSeconds)
 {
-	Update_OrientationFromMouse(m_camera.GetDetachedOrientation());
-	float forward = (float)g_engine->m_input->IsKeyDown('W') - (float)g_engine->m_input->IsKeyDown('S');
-	float right = (float)g_engine->m_input->IsKeyDown('D') - (float)g_engine->m_input->IsKeyDown('A');
-	float speed = IsSpeedActivated() ? PLAYER_SPRINT_FLIGHT_SPEED : PLAYER_FLIGHT_SPEED;
-	float up = (float)g_engine->m_input->IsKeyDown(KEYCODE_SPACE);
+	bool isPlanarFlight = m_camera.GetMode() == SPECTATOR_XY;
+	Update_SpectatorFlight(m_camera.GetDetachedPosition(), m_camera.GetDetachedOrientation(), isPlanarFlight, deltaSeconds);
+}
+
+//-------------------------------------------------------------------------
+void Player::Update_SpectatorFlight(Vec3& position, EulerAngles& orientation, bool isPlanarFlight, float deltaSeconds)
+{
+	Update_OrientationFromMouse(orientation);
+	float forwardInput = (float)g_engine->m_input->IsKeyDown('W') - (float)g_engine->m_input->IsKeyDown('S');
+	float rightInput = (float)g_engine->m_input->IsKeyDown('D') - (float)g_engine->m_input->IsKeyDown('A');
+	float flightSpeed = IsSpeedActivated() ? PLAYER_SPRINT_FLIGHT_SPEED : PLAYER_FLIGHT_SPEED;
+	flightSpeed *= m_game->m_isImGUIShown ? 5.f : 1.f;
+
+	float verticalInput = (float)g_engine->m_input->IsKeyDown(KEYCODE_SPACE);
 	if (g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT) || g_engine->m_input->IsKeyDown(KEYCODE_RSHIFT))
 	{
-		up -= 1.f;
+		verticalInput -= 1.f;
 	}
 
-	if (forward != 0.f && right != 0.f)
+	if (forwardInput != 0.f && rightInput != 0.f)
 	{
-		forward *= 0.70710678f;
-		right *= 0.70710678f;
+		forwardInput *= 0.70710678f;
+		rightInput *= 0.70710678f;
 	}
 
-	m_camera.MoveSpectator(forward * speed * deltaSeconds, right * speed * deltaSeconds, up * speed * deltaSeconds);
+	EulerAngles movementOrientation = orientation;
+	if (isPlanarFlight)
+	{
+		movementOrientation.m_pitchDegrees = 0.f;
+		movementOrientation.m_rollDegrees = 0.f;
+	}
+
+	Mat44 movementBasis = movementOrientation.GetAsMatrix_IFwd_JLeft_KUp();
+	Vec3 movement = movementBasis.GetIBasis3D() * forwardInput - movementBasis.GetJBasis3D() * rightInput + Vec3(0.f, 0.f, verticalInput);
+	position += movement * flightSpeed * deltaSeconds;
 }
 
 //-------------------------------------------------------------------------

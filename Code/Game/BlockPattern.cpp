@@ -5,10 +5,10 @@
 #include "ThirdParty/Noise/SmoothNoise.hpp"
 
 #include <cmath>
+#include <cstdlib>
 
 //-------------------------------------------------------------------------
 constexpr double FULL_PALETTE_PERCENTAGE = 100.0;
-constexpr double PERCENTAGE_TOLERANCE = 0.000001;
 constexpr double UNSPECIFIED_PERCENTAGE = -1.0;
 
 //-------------------------------------------------------------------------
@@ -24,7 +24,7 @@ double BlockPattern::ParseNonnegativeDecimal(std::string const& numberText) cons
 }
 
 //-------------------------------------------------------------------------
-PaletteEntry BlockPattern::ParsePaletteEntry(std::string const& entryText) const
+BlockPattern::PaletteEntry BlockPattern::ParsePaletteEntry(std::string const& entryText) const
 {
 	PaletteEntry entry;
 	entry.m_percentage = UNSPECIFIED_PERCENTAGE;
@@ -59,27 +59,22 @@ void BlockPattern::BuildCumulativePercentages(std::vector<double> const& entryPe
 	double runningPercentage = 0.0;
 	for (double entryPercentage : entryPercentages)
 	{
-		if (entryPercentage == UNSPECIFIED_PERCENTAGE)
-		{
-			entryPercentage = unweightedEntryPercentage;
-		}
+		if (entryPercentage == UNSPECIFIED_PERCENTAGE) entryPercentage = unweightedEntryPercentage;
 		runningPercentage += entryPercentage;
 		m_cumulativePercentages.push_back(runningPercentage);
 	}
 
-	// Normalize the thresholds to account for floating-point rounding.
+	// Scale the cumulative weights to the sampling range.
 	for (double& cumulativePercentage : m_cumulativePercentages)
 	{
-		cumulativePercentage = cumulativePercentage * FULL_PALETTE_PERCENTAGE / runningPercentage;
+		cumulativePercentage = (cumulativePercentage / runningPercentage) * FULL_PALETTE_PERCENTAGE;
 	}
 }
 
 //-------------------------------------------------------------------------
 void BlockPattern::ParsePalette(std::string paletteText, float perlinScale)
 {
-	// Reset Block Pattern for self
-	*this = BlockPattern();
-	if (paletteText.empty())	return;
+	if (paletteText.empty()) return;
 
 	std::vector<BlockState> paletteBlocks;
 	std::vector<double> entryPercentages;
@@ -111,14 +106,12 @@ void BlockPattern::ParsePalette(std::string paletteText, float perlinScale)
 		entryStart = nextComma + 1;
 	}
 
-	double unassignedPercentage = FULL_PALETTE_PERCENTAGE - explicitPercentageTotal;
-	if (explicitPercentageTotal > FULL_PALETTE_PERCENTAGE + PERCENTAGE_TOLERANCE) return;
-	// Fully weighted palettes must account for the entire percentage range.
-	if (unweightedEntryCount == 0 && std::abs(unassignedPercentage) > PERCENTAGE_TOLERANCE) return;
+	if (unweightedEntryCount == 0 && explicitPercentageTotal == 0.0)	return;
 
 	double unweightedEntryPercentage = 0.0;
-	if (unweightedEntryCount > 0)
+	if (unweightedEntryCount > 0 && explicitPercentageTotal < FULL_PALETTE_PERCENTAGE)
 	{
+		double unassignedPercentage = FULL_PALETTE_PERCENTAGE - explicitPercentageTotal;
 		unweightedEntryPercentage = unassignedPercentage / (double)unweightedEntryCount;
 	}
 
@@ -129,31 +122,36 @@ void BlockPattern::ParsePalette(std::string paletteText, float perlinScale)
 }
 
 //-------------------------------------------------------------------------
-void BlockPattern::ParsePattern(std::string const& blockList, std::string const& noiseType, std::string const& scaleText)
+void BlockPattern::ParsePattern(std::string blockList, std::string const& noiseType, std::string const& scaleText)
 {
+	m_blocks.clear();
+	m_paletteText.clear();
+	m_cumulativePercentages.clear();
+	m_perlinScale = 0.f;
+
 	if (noiseType.empty() && scaleText.empty())
 	{
-		ParsePalette(blockList, 0.f);
+		ParsePalette(std::move(blockList), 0.f);
 		return;
 	}
 
-	if (ToLower(noiseType) != "perlin")
-	{
-		// Reset itself
-		*this = BlockPattern();
-		return;
-	}
+	if (ToLower(noiseType) != "perlin")	return;
 
 	double perlinScale = 16.0;
-	if (!scaleText.empty()) perlinScale = ParseNonnegativeDecimal(scaleText);
-	if (perlinScale < 1.0 || perlinScale > 1048576.0)
-	{
-		// Reset itself
-		*this = BlockPattern();
-		return;
-	}
+	if (!scaleText.empty())	perlinScale = ParseNonnegativeDecimal(scaleText);
+	if (perlinScale < 1.0 || perlinScale > 1048576.0)	return;
 
-	ParsePalette(blockList, (float)perlinScale);
+	ParsePalette(std::move(blockList), (float)perlinScale);
+}
+
+//-------------------------------------------------------------------------
+double BlockPattern::GetPercentage(size_t paletteIndex) const
+{
+	if (paletteIndex >= m_cumulativePercentages.size())	return 0.0;
+
+	double previousPercentage = 0.0;
+	if (paletteIndex > 0)	previousPercentage = m_cumulativePercentages[paletteIndex - 1];
+	return m_cumulativePercentages[paletteIndex] - previousPercentage;
 }
 
 //-------------------------------------------------------------------------
@@ -173,7 +171,8 @@ double BlockPattern::SampleUnitInterval(IntVec3 const& blockCoords, unsigned int
 	float noiseX = (float)blockCoords.x;
 	float noiseY = (float)blockCoords.y;
 	float noiseZ = (float)blockCoords.z;
-	float perlinNoise = Compute3dPerlinNoise(noiseX, noiseY, noiseZ, m_perlinScale, PERLIN_OCTAVE_COUNT, PERLIN_OCTAVE_PERSISTENCE, PERLIN_OCTAVE_SCALE, RENORMALIZE_PERLIN, worldSeed);
+	float perlinNoise = Compute3dPerlinNoise(noiseX, noiseY, noiseZ, m_perlinScale,
+		PERLIN_OCTAVE_COUNT, PERLIN_OCTAVE_PERSISTENCE, PERLIN_OCTAVE_SCALE, RENORMALIZE_PERLIN, worldSeed);
 
 	// Convert signed noise to the palette's half-open sampling range.
 	double unitSample = (perlinNoise + 1.0) * 0.5;

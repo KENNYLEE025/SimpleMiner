@@ -56,22 +56,6 @@ void GameCamera::UpdateView(Vec3 const& eyePosition, EulerAngles const& entityOr
 }
 
 //-------------------------------------------------------------------------
-void GameCamera::MoveSpectator(float forwardDistance, float rightDistance, float upDistance)
-{
-	if (!IsSpectatorMode()) return;
-
-	EulerAngles orientation = m_detachedOrientation;
-	if (m_cameraMode == SPECTATOR_XY)
-	{
-		orientation.m_pitchDegrees = 0.f;
-		orientation.m_rollDegrees = 0.f;
-	}
-
-	Mat44 basis = orientation.GetAsMatrix_IFwd_JLeft_KUp();
-	m_detachedPosition += basis.GetIBasis3D() * forwardDistance - basis.GetJBasis3D() * rightDistance + Vec3(0.f, 0.f, upDistance);
-}
-
-//-------------------------------------------------------------------------
 bool GameCamera::IsSpectatorMode() const
 {
 	return m_cameraMode == SPECTATOR || m_cameraMode == SPECTATOR_XY;
@@ -101,6 +85,12 @@ char const* GameCamera::GetModeName() const
 	case INDEPENDENT:		return "INDEPENDENT";
 	default:				return "UNKNOWN";
 	}
+}
+
+//-------------------------------------------------------------------------
+Vec3& GameCamera::GetDetachedPosition()
+{
+	return m_detachedPosition;
 }
 
 //-------------------------------------------------------------------------

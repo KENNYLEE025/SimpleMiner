@@ -63,15 +63,16 @@ public:
 	void			ClearHotbar();
 	void			ClearInventory();
 
+	void			AssignHoveredSlot(InventorySlot const& slot);
+	void			ExchangeSlot(InventorySlot& slot);
+
 private:
 	// Startup Helper Functions
 	void			ImportBlocksToInventory_Default();
 
 	// Update Functions
 	void			Update_InventorySearch();
-
 	void			Update_HotbarSelection();
-
 	void			Update_HotbarScrolling();
 
 	int				GetPressedHotbarSlotIndex() const;
@@ -80,8 +81,6 @@ public:
 	static int constexpr HOTBAR_SLOT_COUNT = 9;
 
 public:
-	void AssignHoveredSlot(InventorySlot const& slot);
-	void ExchangeSlot(InventorySlot& slot);
 	InventorySlot m_storageSlots[INVENTORY_VISIBLE_SLOT_COUNT];
 	InventorySlot m_cursorSlot;
 

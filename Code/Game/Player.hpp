@@ -75,6 +75,8 @@ public:
 	BlockRaycastResult RaycastLookAtBlock(AABB2 const& viewport, Vec2 const& pointerPosition, float maxDistance) const;
 
 	// Camera Helper Functions
+	void Update_SpectatorFlight(Vec3& position, EulerAngles& orientation, bool isPlanarFlight, float deltaSeconds);
+	Vec3 GetViewportRayDirection(Camera const& camera, AABB2 const& viewport, Vec2 const& pointerPosition) const;
 	Camera& GetCamera();
 	Camera const& GetCamera() const;
 	GameCameraMode GetGameCameraMode() const;
@@ -152,6 +154,7 @@ public:
 	Block*						m_selectedBlock = nullptr;
 
 	Rgba8						m_playerPlacementTint = Rgba8::WHITE;
+
 
 	float						m_lookAtBlockRange = NORMAL_BLOCK_RANGE;
 

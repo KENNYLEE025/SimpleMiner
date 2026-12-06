@@ -37,17 +37,17 @@ static void AddImGuiInventoryFace(ImDrawList* drawList, ImTextureID textureID, I
 //-----------------------------------------------------------------------------------------------
 static void DrawImGuiInventoryBlock(World const* world, ImTextureID textureID, IntVec2 atlasDimensions, BlockID blockID, unsigned char variant, ImVec2 const& center, float halfSize)
 {
-	if (!world)									return;
-	if (blockID == AIR || halfSize <= 0.f)		return;
+	if (!world)													return;
+	if (blockID == AIR || halfSize <= 0.f)						return;
 
 	if (blockID > 255)
 	{
 		SpriteSheet const* spriteSheet=  world->GetBlockSpriteSheet(blockID);
-		if (!spriteSheet)						return;
+		if (!spriteSheet)										return;
 
 		Texture const& texture = spriteSheet->GetTexture();
 		ID3D11ShaderResourceView* shaderResourceView = texture.GetShaderResourceView();
-		if (!shaderResourceView)				return;
+		if (!shaderResourceView)								return;
 
 		atlasDimensions = IntVec2(spriteSheet->GetSpritesPerRow(), spriteSheet->GetSpritesPerColumn());
 		textureID = (ImTextureID)(intptr_t)shaderResourceView;
@@ -160,18 +160,18 @@ void ImGUISystem::Update_ImGuiStyle()
 {
 	ImGuiStyle& style = ImGui::GetStyle();
 
-	style.Colors[ImGuiCol_WindowBg] = ConvertRgba8ToVec4(Rgba8(25, 25, 50, 255));
-	style.Colors[ImGuiCol_TitleBg] = ConvertRgba8ToVec4(Rgba8(37, 37, 75, 255));
-	style.Colors[ImGuiCol_TitleBgActive] = ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
-	style.Colors[ImGuiCol_FrameBg] = ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
-	style.Colors[ImGuiCol_FrameBgHovered] = ConvertRgba8ToVec4(Rgba8(100, 100, 100, 255));
-	style.Colors[ImGuiCol_FrameBgActive] = ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
-	style.Colors[ImGuiCol_Header] = ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
-	style.Colors[ImGuiCol_HeaderHovered] = ConvertRgba8ToVec4(Rgba8(125, 125, 255, 255));
-	style.Colors[ImGuiCol_HeaderActive] = ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
-	style.Colors[ImGuiCol_Button] = ConvertRgba8ToVec4(Rgba8(50, 50, 75, 255));
-	style.Colors[ImGuiCol_ButtonHovered] = ConvertRgba8ToVec4(Rgba8(100, 100, 150, 255));
-	style.Colors[ImGuiCol_ButtonActive] = ConvertRgba8ToVec4(Rgba8(75, 75, 130, 255));
+	style.Colors[ImGuiCol_WindowBg]			= ConvertRgba8ToVec4(Rgba8(25, 25, 50, 255));
+	style.Colors[ImGuiCol_TitleBg]			= ConvertRgba8ToVec4(Rgba8(37, 37, 75, 255));
+	style.Colors[ImGuiCol_TitleBgActive]	= ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
+	style.Colors[ImGuiCol_FrameBg]			= ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
+	style.Colors[ImGuiCol_FrameBgHovered]	= ConvertRgba8ToVec4(Rgba8(100, 100, 100, 255));
+	style.Colors[ImGuiCol_FrameBgActive]	= ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
+	style.Colors[ImGuiCol_Header]			= ConvertRgba8ToVec4(Rgba8(50, 50, 100, 255));
+	style.Colors[ImGuiCol_HeaderHovered]	= ConvertRgba8ToVec4(Rgba8(125, 125, 255, 255));
+	style.Colors[ImGuiCol_HeaderActive]		= ConvertRgba8ToVec4(Rgba8(75, 75, 75, 255));
+	style.Colors[ImGuiCol_Button]			= ConvertRgba8ToVec4(Rgba8(50, 50, 75, 255));
+	style.Colors[ImGuiCol_ButtonHovered]	= ConvertRgba8ToVec4(Rgba8(100, 100, 150, 255));
+	style.Colors[ImGuiCol_ButtonActive]		= ConvertRgba8ToVec4(Rgba8(75, 75, 130, 255));
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -195,12 +195,15 @@ void ImGUISystem::Update(float deltaSeconds)
 		{
 			Update_MainMenuBar();
 			Update_ImGUI_Docker();
+			Update_ImGUI_Docker_SecondaryViewport();
 		}
 		Update_ImGUI_WindowPopups();
 		Update_InventoryUI();
+		m_wasInventoryOpen = true;
 		return;
 	}
 
+	m_wasInventoryOpen = false;
 	if (m_owner->m_isImGUIShown)
 	{
 		Update_EditorUI();
@@ -264,6 +267,7 @@ void ImGUISystem::Update_EditorUI()
 	}
 
 	Update_WorldEditShortcuts();
+	Update_ImGUI_Hotbar();
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -525,6 +529,9 @@ void ImGUISystem::Update_ImGUI_Docker()
 		// Right side vertical split
 		ImGui::DockBuilderSplitNode(dockIDMain, ImGuiDir_Right, 0.20f, &dockIDRight, &dockIDMain);
 
+		ImGuiID dockIDHotbar = 0;
+		ImGui::DockBuilderSplitNode(dockIDMain, ImGuiDir_Down, 0.12f, &dockIDHotbar, &dockIDMain);
+
 		// Components on Left and Bottom
 		ImGuiID dockIDTopLeft = 0;
 		ImGuiID dockIDBottomLeft = 0;
@@ -552,6 +559,7 @@ void ImGUISystem::Update_ImGUI_Docker()
 		ImGui::DockBuilderDockWindow("Save Schematic##SaveSchematicDialogKey", dockIDBottomLeft);
 		ImGui::DockBuilderDockWindow(("Choose Schematic##" + IMPORT_SCHEMATIC_DIALOG_KEY).c_str(), dockIDBottomLeft);
 		ImGui::DockBuilderDockWindow("Inventory", dockIDTopLeft);
+		ImGui::DockBuilderDockWindow("Hotbar", dockIDHotbar);
 
 		// Finish docker
 		ImGui::DockBuilderFinish(dockspaceID);
@@ -833,12 +841,28 @@ void ImGUISystem::Update_ImGUI_Hotbar()
 	ImGuiViewport const* viewport = ImGui::GetMainViewport();
 	ImGuiStyle const& style = ImGui::GetStyle();
 	float slotSize = GetInventorySlotSize();
-	float width = INVENTORY_COLUMNS * slotSize + (INVENTORY_COLUMNS - 1) * style.ItemSpacing.x + 2.f * style.WindowPadding.x;
-	ImVec2 anchor(viewport->WorkPos.x + viewport->WorkSize.x * 0.5f, viewport->WorkPos.y + viewport->WorkSize.y * 0.98f);
-	ImGui::SetNextWindowPos(anchor, ImGuiCond_Always, ImVec2(0.5f, 1.f));
-	ImGui::SetNextWindowSize(ImVec2(width, 0.f));
-	if (ImGui::Begin("Hotbar", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings))
+	float columnSpacing = (InventorySystem::HOTBAR_SLOT_COUNT - 1) * style.ItemSpacing.x;
+	bool isEditorOpen = m_owner->m_isImGUIShown;
+
+	ImGuiWindowFlags windowFlags = ImGuiWindowFlags_None;
+	if (!isEditorOpen)
 	{
+		float windowWidth = InventorySystem::HOTBAR_SLOT_COUNT * slotSize + columnSpacing + 2.f * style.WindowPadding.x;
+		ImVec2 anchor(viewport->WorkPos.x + viewport->WorkSize.x * 0.5f, viewport->WorkPos.y + viewport->WorkSize.y * 0.98f);
+		ImGui::SetNextWindowPos(anchor, ImGuiCond_Always, ImVec2(0.5f, 1.f));
+		ImGui::SetNextWindowSize(ImVec2(windowWidth, 0.f));
+		windowFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings;
+	}
+
+	char const* windowName = isEditorOpen ? "Hotbar" : "Hotbar###GameplayHotbar";
+	if (ImGui::Begin(windowName, nullptr, windowFlags))
+	{
+		if (isEditorOpen)
+		{
+			ImVec2 availableSpace = ImGui::GetContentRegionAvail();
+			float availableSlotWidth = (availableSpace.x - columnSpacing) / InventorySystem::HOTBAR_SLOT_COUNT;
+			slotSize = ImMax(1.f, ImMin(slotSize, ImMin(availableSlotWidth, availableSpace.y)));
+		}
 		Update_HotbarSlots(slotSize);
 	}
 	ImGui::End();
@@ -933,6 +957,8 @@ void ImGUISystem::Update_ImGui_Inventory()
 		windowName = "Inventory###GameplayInventory";
 		windowFlags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings;
 	}
+
+	if (isEditorOpen && !m_wasInventoryOpen)	ImGui::SetNextWindowFocus();
 
 	if (!ImGui::Begin(windowName, nullptr, windowFlags))
 	{
@@ -1685,17 +1711,26 @@ bool ImGUISystem::IsSelectionToolActive() const
 bool ImGUISystem::WantsPointerCursor() const
 {
 	if (!m_owner)					return false;
-	Player* player = m_owner->m_player;
-	if (!player) return false;
-	InventorySystem* inventorySystem = player->m_inventorySystem;
-	if (m_owner->m_isImGUIShown)
-	{
-		if (!player->m_isEditorCameraDrag || g_engine->m_console->IsOpen()) return true;
-		if (ImGui::GetIO().WantTextInput || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) return true;
-	}
-	if (inventorySystem && inventorySystem->IsOpen())	return true;
 
-	return false;
+	Player* player = m_owner->m_player;
+	if (!player)					return false;
+
+	InventorySystem* inventory = player->m_inventorySystem;
+	if (inventory && inventory->IsOpen())	return true;
+	if (!m_owner->m_isImGUIShown)			return false;
+	if (g_engine->m_console->IsOpen())		return true;
+	if (m_isWindowPopupDialogEnabled)		return true;
+	if (ImGui::GetIO().WantTextInput)		return true;
+	if (ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))	return true;
+	if (player->m_isEditorCameraDrag && g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON))	return false;
+
+	EditorSystem* editor = m_owner->m_editorSystem;
+	if (!editor)	return true;
+
+	SelectionEditor* selectionEditor = editor->m_selectionEditor;
+	if (!selectionEditor)	return true;
+
+	return !selectionEditor->IsCameraDragging() || !g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON);
 }
 
 //-----------------------------------------------------------------------------------------------
@@ -1877,15 +1912,8 @@ void ImGUISystem::Update_ImGUI_BrushSettingsInfo()
 		ImGui::Checkbox("Hollow", &m_isBrushHollow);
 		if (m_brushOperation != 2)
 		{
-			ImGui::InputText("Palette", m_brushPaletteText, sizeof(m_brushPaletteText));
+			Update_ImGUI_Pattern("Palette", m_brushPaletteText, sizeof(m_brushPaletteText), m_blockDropdownSearch[0]);
 			Update_ImGUI_NoiseSettings(m_brushNoiseSettings);
-
-			m_blockDropdownSettings.m_label = "Palette: Add block";
-			m_blockDropdownSettings.m_blockText = m_brushPaletteText;
-			m_blockDropdownSettings.m_bufferSize = sizeof(m_brushPaletteText);
-			m_blockDropdownSettings.m_searchFilter = &m_blockDropdownSearch[0];
-			m_blockDropdownSettings.m_canAppendToList = true;
-			Update_ImGui_BlockDropdown();
 
 			Update_ImGUI_RotationControls("Destination rotation", m_brushRotation);
 		}
@@ -1902,7 +1930,6 @@ void ImGUISystem::Update_ImGUI_BrushSettingsInfo()
 
 			Update_ImGUI_RotationControls("Source rotation filter", m_brushSourceRotation);
 		}
-		ImGui::TextWrapped("Use a comma-separated palette like 70%stone,dirt. Unweighted blocks share the remainder.");
 		if (ImGui::Button("Apply Settings and Enable"))
 		{
 			m_owner->m_player->CancelBrushPainting();
@@ -2046,15 +2073,7 @@ void ImGUISystem::Update_ImGUI_SelectionSettingsInfo()
 
 		Update_ImGUI_RotationControls("Destination rotation", m_selectionRotation);
 		Update_ImGUI_NoiseSettings(m_selectionNoiseSettings);
-		ImGui::TextWrapped("Use comma-separated blocks and optional percentages, like 70%stone,dirt.");
-		ImGui::InputText("Fill block", m_selectionBlockText, sizeof(m_selectionBlockText));
-		m_blockDropdownSettings.m_label = "Fill block: Choose block";
-		m_blockDropdownSettings.m_blockText = m_selectionBlockText;
-		m_blockDropdownSettings.m_bufferSize = sizeof(m_selectionBlockText);
-		m_blockDropdownSettings.m_searchFilter = &m_blockDropdownSearch[3];
-		m_blockDropdownSettings.m_canAppendToList = false;
-
-		Update_ImGui_BlockDropdown();
+		Update_ImGUI_Pattern("Fill blocks", m_selectionBlockText, sizeof(m_selectionBlockText), m_blockDropdownSearch[3]);
 
 		if (ImGui::Button("Fill Selection"))
 		{
@@ -2076,13 +2095,7 @@ void ImGUISystem::Update_ImGUI_SelectionSettingsInfo()
 
 		Update_ImGUI_RotationControls("Source rotation filter", m_selectionSourceRotation);
 
-		ImGui::InputText("Replace target", m_selectionReplaceTargetText, sizeof(m_selectionReplaceTargetText));
-		m_blockDropdownSettings.m_label = "Replace target: Choose block";
-		m_blockDropdownSettings.m_blockText = m_selectionReplaceTargetText;
-		m_blockDropdownSettings.m_bufferSize = sizeof(m_selectionReplaceTargetText);
-		m_blockDropdownSettings.m_searchFilter = &m_blockDropdownSearch[5];
-		m_blockDropdownSettings.m_canAppendToList = false;
-		Update_ImGui_BlockDropdown();
+		Update_ImGUI_Pattern("Replace target blocks", m_selectionReplaceTargetText, sizeof(m_selectionReplaceTargetText), m_blockDropdownSearch[5]);
 
 		if (ImGui::Button("Replace Blocks"))
 		{
@@ -2413,24 +2426,45 @@ bool ImGUISystem::CanUseWorldEditShortcuts() const
 //-------------------------------------------------------------------------
 bool ImGUISystem::TryGetBrushViewport(AABB2& viewport) const
 {
-	if (!m_owner)											return false;
-	if (!m_owner->m_isImGUIShown)							return false;
-	if (ImGui::IsAnyItemActive())							return false;
-	if (ImGui::IsAnyItemHovered())							return false;
-	if (ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) return false;
+	if (!m_owner)	return false;
 
-	if (m_owner->m_mainViewportSpace == VIEWPORT_WORLD)
+	return TryGetEditorViewport(viewport, m_owner->m_mainViewportSpace == VIEWPORT_WORLD);
+}
+
+//-------------------------------------------------------------------------
+bool ImGUISystem::TryGetSelectionViewport(AABB2& viewport) const
+{
+	if (!m_owner)	return false;
+
+	return TryGetEditorViewport(viewport, m_owner->m_mainViewportSpace == VIEWPORT_LOCAL);
+}
+
+//-------------------------------------------------------------------------
+bool ImGUISystem::TryGetEditorViewport(AABB2& viewport, bool isMainViewport) const
+{
+	if (!m_owner)									return false;
+	if (!m_owner->m_isImGUIShown)					return false;
+	if (ImGui::IsAnyItemActive())					return false;
+	if (ImGui::IsAnyItemHovered())					return false;
+	if (ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))	return false;
+
+	if (isMainViewport)
 	{
+		if (ImGui::GetIO().WantCaptureMouse)			return false;
 		viewport = m_mainViewport;
-		if (ImGui::GetIO().WantCaptureMouse)				return false;
 	}
 	else
 	{
+		if (!m_isSecondaryViewportHovered)			return false;
 		viewport = m_secondaryViewport;
-		if (!m_isSecondaryViewportHovered)					return false;
 	}
+
 	ImVec2 mousePosition = ImGui::GetMousePos();
-	return viewport.m_maxs.x > viewport.m_mins.x && viewport.m_maxs.y > viewport.m_mins.y && mousePosition.x >= viewport.m_mins.x && mousePosition.x < viewport.m_maxs.x && mousePosition.y >= viewport.m_mins.y && mousePosition.y < viewport.m_maxs.y;
+	bool hasViewportWidth = viewport.m_maxs.x > viewport.m_mins.x;
+	bool hasViewportHeight = viewport.m_maxs.y > viewport.m_mins.y;
+	bool isMouseWithinViewportWidth = mousePosition.x >= viewport.m_mins.x && mousePosition.x < viewport.m_maxs.x;
+	bool isMouseWithinViewportHeight = mousePosition.y >= viewport.m_mins.y && mousePosition.y < viewport.m_maxs.y;
+	return hasViewportWidth && hasViewportHeight && isMouseWithinViewportWidth && isMouseWithinViewportHeight;
 }
 
 //-------------------------------------------------------------------------
@@ -2530,6 +2564,98 @@ void ImGUISystem::Update_BrushPainting()
 	drawList->AddCircle(mousePosition, 8.f, cursorColor, 24, 2.f);
 	drawList->AddText(labelPosition, labelColor, label.c_str());
 	drawList->PopClipRect();
+}
+
+//-------------------------------------------------------------------------
+void ImGUISystem::Update_ImGUI_Pattern(char const* label, char* paletteText, int bufferSize, ImGuiTextFilter& searchFilter)
+{
+	ImGui::PushID(label);
+	ImGui::InputText(label, paletteText, bufferSize);
+	ImGui::SetItemTooltip("Optional command syntax: 30%stone,60%dirt. Unweighted blocks share any remainder.");
+
+	m_blockDropdownSettings.m_label = "Add block";
+	m_blockDropdownSettings.m_blockText = paletteText;
+	m_blockDropdownSettings.m_bufferSize = bufferSize;
+	m_blockDropdownSettings.m_searchFilter = &searchFilter;
+	m_blockDropdownSettings.m_canAppendToList = true;
+	Update_ImGui_BlockDropdown();
+
+	std::string palette = paletteText;
+	if (!palette.empty())
+	{
+		BlockPattern pattern;
+		pattern.ParsePattern(palette);
+		if (pattern.m_blocks.empty())	ImGui::TextDisabled("Check the block names and percentage weights.");
+
+		Strings paletteEntries = SplitStringOnDelimiter(palette, ',');
+		bool hasEditedPalette = false;
+		int removedEntryIndex = -1;
+		for (int entryIndex = 0; entryIndex < (int)paletteEntries.size(); entryIndex++)
+		{
+			std::string& paletteEntry = paletteEntries[entryIndex];
+			size_t percentageMarker = paletteEntry.find('%');
+			bool hasExplicitPercentage = percentageMarker != std::string::npos;
+			std::string blockName = paletteEntry;
+			double appliedPercentage = pattern.GetPercentage((size_t)entryIndex);
+			double enteredPercentage = appliedPercentage;
+			if (hasExplicitPercentage)
+			{
+				blockName = paletteEntry.substr(percentageMarker + 1);
+				enteredPercentage = std::atof(paletteEntry.substr(0, percentageMarker).c_str());
+			}
+
+			ImGui::PushID(entryIndex);
+			ImGui::SetNextItemWidth(85.f);
+			if (ImGui::InputDouble("##Percentage", &enteredPercentage, 0.0, 0.0, "%.6f"))
+			{
+				enteredPercentage = ImClamp(enteredPercentage, 0.0, 100.0);
+				paletteEntry = Stringf("%.6f%%", enteredPercentage) + blockName;
+				hasEditedPalette = true;
+			}
+			ImGui::SetItemTooltip("Percentage weight (0 to 100). The applied weight is normalized.");
+			ImGui::SameLine();
+			if (hasExplicitPercentage)
+			{
+				if (ImGui::SmallButton("Auto"))
+				{
+					paletteEntry = blockName;
+					hasEditedPalette = true;
+				}
+				ImGui::SetItemTooltip("Share any percentage left after the weighted blocks.");
+				ImGui::SameLine();
+			}
+			if (ImGui::SmallButton("Remove"))
+			{
+				removedEntryIndex = entryIndex;
+				hasEditedPalette = true;
+			}
+			ImGui::SameLine();
+			ImGui::Text("%s (%.2f%%)", blockName.c_str(), appliedPercentage);
+			ImGui::PopID();
+		}
+
+		if (hasEditedPalette)
+		{
+			std::string updatedPalette;
+			for (int entryIndex = 0; entryIndex < (int)paletteEntries.size(); entryIndex++)
+			{
+				if (entryIndex == removedEntryIndex)	continue;
+				if (!updatedPalette.empty())	updatedPalette += ",";
+				updatedPalette += paletteEntries[entryIndex];
+			}
+
+			if ((int)updatedPalette.size() < bufferSize)
+			{
+				updatedPalette.copy(paletteText, updatedPalette.size());
+				paletteText[updatedPalette.size()] = '\0';
+			}
+			else
+			{
+				ImGui::TextDisabled("Palette text is full. Remove an entry to add more weights.");
+			}
+		}
+	}
+	ImGui::PopID();
 }
 
 //-------------------------------------------------------------------------

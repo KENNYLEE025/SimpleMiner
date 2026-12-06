@@ -11,6 +11,7 @@
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 SelectionEditor* g_selectionEditor = nullptr;
+constexpr float MAX_PLACE_CLICK_SECONDS = 0.2f;
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 SelectionEditor::SelectionEditor(EditorSystem* owner)
@@ -94,51 +95,111 @@ void SelectionEditor::InitializeSelectionEditorCamera()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::Update(float deltaSeconds)
 {
-	if (!m_hasSelection)	return;
 	if (!m_owner)			return;
 	if (!m_owner->m_game)	return;
+	if (!m_hasSelection)	return;
 
-	Player* player = m_owner->m_game->m_player;
-	if (!player)			return;
-
-	bool canUseLocalInput = !g_engine->m_console->IsOpen() && !player->m_inventorySystem->IsOpen();
-	if (m_owner->m_game->m_isImGUIShown)
-	{
-		ImGuiIO const& io = ImGui::GetIO();
-		canUseLocalInput = canUseLocalInput && !io.WantCaptureMouse && !io.WantCaptureKeyboard && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
-	}
-	if (canUseLocalInput && m_owner->m_game->m_mainViewportSpace == VIEWPORT_LOCAL)
-	{
-		// The local camera stays movable in every player camera mode.
-		if (player->GetGameCameraMode() == SPECTATOR_XY)
-		{
-			Update_CameraMovementInputXY(deltaSeconds);
-		}
-		else
-		{
-			Update_CameraMovementInputXYZ(deltaSeconds);
-		}
-
-		Update_CameraRotation();
-		m_camera.SetPositionAndOrientation(m_position, m_orientation);
-
-		Update_LookAtBlock();
-
-		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON))
-		{
-			Event_OnBlockBreak();
-		}
-
-		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_RIGHT_MOUSE_BUTTON))
-		{
-			Event_OnBlockPlace();
-		}
-	}
-
+	Update_LocalViewportInput(deltaSeconds);
 	if (m_isMeshDirty)
 	{
 		RebuildUserSelectionMesh();
 	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionEditor::Update_LocalViewportInput(float deltaSeconds)
+{
+	Player* player = m_owner->m_game->m_player;
+	if (!player)							return;
+
+	InventorySystem* inventory = player->m_inventorySystem;
+	if (!inventory)							return;
+
+	if (g_engine->m_console->IsOpen() || inventory->IsOpen())
+	{
+		m_isCameraDragging = false;
+		return;
+	}
+
+	if (m_owner->m_game->m_isImGUIShown)
+	{
+		Update_EditorViewportInput(player, deltaSeconds);
+		return;
+	}
+
+	m_isCameraDragging = false;
+	if (m_owner->m_game->m_mainViewportSpace != VIEWPORT_LOCAL)	return;
+
+	bool isPlanarFlight = player->GetGameCameraMode() == SPECTATOR_XY;
+	player->Update_SpectatorFlight(m_position, m_orientation, isPlanarFlight, deltaSeconds);
+	m_camera.SetPositionAndOrientation(m_position, m_orientation);
+	Update_LookAtBlock();
+
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON))		Event_OnBlockBreak();
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_RIGHT_MOUSE_BUTTON))	Event_OnBlockPlace();
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionEditor::Update_EditorViewportInput(Player* player, float deltaSeconds)
+{
+	if (!m_owner)					return;
+	if (!m_owner->m_game)			return;
+	if (!player)					return;
+
+	ImGUISystem* imGuiSystem = m_owner->m_game->m_imGuiSystem;
+	if (!imGuiSystem)				return;
+
+	if (player->m_isEditorCameraDrag || ImGui::GetIO().WantTextInput || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)
+		|| imGuiSystem->m_isWindowPopupDialogEnabled)
+	{
+		m_isCameraDragging = false;
+		return;
+	}
+
+	if (m_isCameraDragging)
+	{
+		if (!g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON))
+		{
+			m_isCameraDragging = false;
+			g_engine->m_input->SetCursorMode(CursorMode::POINTER);
+			if (m_canPlaceOnCameraRelease && g_engine->m_input->WasKeyJustReleased(KEYCODE_RIGHT_MOUSE_BUTTON))
+			{
+				Event_OnBlockPlace();
+			}
+			return;
+		}
+
+		Vec3 previousPosition = m_position;
+		Vec2 mouseDelta = g_engine->m_input->GetCursorClientDelta();
+		player->Update_SpectatorFlight(m_position, m_orientation, false, deltaSeconds);
+		m_camera.SetPositionAndOrientation(m_position, m_orientation);
+		m_cameraDragDuration += deltaSeconds;
+		if (m_position != previousPosition || mouseDelta != Vec2::ZERO || m_cameraDragDuration > MAX_PLACE_CLICK_SECONDS)
+		{
+			m_canPlaceOnCameraRelease = false;
+		}
+		return;
+	}
+
+	AABB2 viewport;
+	if (!imGuiSystem->TryGetSelectionViewport(viewport))		return;
+
+	SetSelectionEditorViewport(imGuiSystem->GetNormalizedViewport(viewport));
+	ImVec2 mousePosition = ImGui::GetMousePos();
+	Vec3 rayDirection = player->GetViewportRayDirection(m_camera, viewport, Vec2(mousePosition.x, mousePosition.y));
+	if (rayDirection == Vec3::ZERO)	return;
+	m_blockRaycastResult = RaycastVsBlocksInLocalSpace(m_camera.GetPosition(), rayDirection, player->m_lookAtBlockRange);
+
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_RIGHT_MOUSE_BUTTON))
+	{
+		m_isCameraDragging = true;
+		m_canPlaceOnCameraRelease = true;
+		m_cameraDragDuration = 0.f;
+		g_engine->m_input->SetCursorMode(CursorMode::FPS);
+		return;
+	}
+
+	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON))		Event_OnBlockBreak();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -169,12 +230,16 @@ void SelectionEditor::Render() const
 //---------------------------o----------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::RenderPreviewChanges() const
 {
-	if (!m_hasSelection)					return;
-	if (!HasUncommittedChanges())			return;
+	if (!m_owner)					return;
+	if (!m_owner->m_game)			return;
+	if (!m_hasSelection)			return;
 
-	std::vector<Vertex> previewChangesVerts;
+	World* world = m_owner->m_game->m_world;
+	if (!world)						return;
+	if (m_originalBlockSelection.m_blockProperties.size() != m_blockSelection.m_blockProperties.size())	return;
+
+	std::vector<BlockHistoryChange> previewChanges;
 	IntVec3 dimensions = m_blockSelection.m_dimensions;
-
 	for (int z = 0; z < dimensions.z; z++)
 	{
 		for (int y = 0; y < dimensions.y; y++)
@@ -183,28 +248,18 @@ void SelectionEditor::RenderPreviewChanges() const
 			{
 				IntVec3 localCoords(x, y, z);
 				int blockIndex = GetIndexFromLocalCoords(localCoords);
+				if (GetChangeType(blockIndex) == SELECTION_CHANGE_NONE)		continue;
 
-				SelectionChangeType changeType = GetChangeType(blockIndex);
-
-				if (changeType == SELECTION_CHANGE_NONE)		continue;
-
-				IntVec3 worldCoords = m_blockSelection.m_sourceWorldMins + localCoords;
-				Vec3 mins = Vec3((float)worldCoords.x, (float)worldCoords.y, (float)worldCoords.z);
-				Vec3 maxs = mins + Vec3(1.f, 1.f, 1.f);
-
-				Rgba8 previewColor = GetColorFromChange(changeType);
-
-				AddVertsForAABB3D(previewChangesVerts, AABB3(mins, maxs), previewColor);
+				BlockHistoryChange change;
+				change.m_globalCoords = m_blockSelection.m_sourceWorldMins + localCoords;
+				change.m_beforeChange = m_originalBlockSelection.m_blockProperties[blockIndex];
+				change.m_afterChange = m_blockSelection.m_blockProperties[blockIndex];
+				previewChanges.push_back(change);
 			}
 		}
 	}
 
-	if (previewChangesVerts.empty())	return;
-
-	g_engine->m_renderer->BindTexture(nullptr);
-	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_NONE);
-	g_engine->m_renderer->DrawVertexArray((int)previewChangesVerts.size(), previewChangesVerts.data());
-	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
+	BlockRenderingUtils::RenderBlockPreview(world, previewChanges, MAX_PREVIEW_BLOCKS);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -345,17 +400,21 @@ void SelectionEditor::SetSelection(BlockSelection const& blockSelection)
 	m_isMeshDirty = true;
 
 
-	if (shouldFrameCamera) FrameCameraToSelection();
+	if (shouldFrameCamera)
+	{
+		m_isCameraDragging = false;
+		FrameCameraToSelection();
+	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::CaptureSelectionBiomes(BlockSelection const& blockSelection)
 {
-	if (!m_owner) return;
-	if (!m_owner->m_game) return;
+	if (!m_owner)			return;
+	if (!m_owner->m_game)	return;
 
 	World* world = m_owner->m_game->m_world;
-	if (!world) return;
+	if (!world)				return;
 
 	for (int y = 0; y < blockSelection.m_dimensions.y; y++)
 	{
@@ -372,6 +431,9 @@ void SelectionEditor::CaptureSelectionBiomes(BlockSelection const& blockSelectio
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::ClearSelection()
 {
+	m_isCameraDragging = false;
+	m_blockRaycastResult = BlockRaycastResult();
+
 	if (m_vertexBuffer)
 	{
 		delete m_vertexBuffer;
@@ -514,81 +576,9 @@ void SelectionEditor::Update_LookAtBlock()
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void SelectionEditor::Update_CameraMovementInputXY(float deltaSeconds)
+bool SelectionEditor::IsCameraDragging() const
 {
-	float movementSpeed = IsSpeedActivated() ? SPEED_FACTOR : 1.f;
-
-	float moveForward = 0.f;
-	float moveRight = 0.f;
-	float moveUp = 0.f;
-
-	if (g_engine->m_input->IsKeyDown('W'))							moveForward += 1.f;
-	if (g_engine->m_input->IsKeyDown('S'))							moveForward -= 1.f;
-	if (g_engine->m_input->IsKeyDown('D'))							moveRight += 1.f;
-	if (g_engine->m_input->IsKeyDown('A'))							moveRight -= 1.f;
-	if (g_engine->m_input->IsKeyDown(KEYCODE_SPACE))				moveUp += 1.f;
-	if (g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT))				moveUp -= 1.f;
-
-	float yawDegrees = m_orientation.m_yawDegrees;
-	Vec3 forwardXY = Vec3(CosDegrees(yawDegrees), SinDegrees(yawDegrees), 0.f);
-	Vec3 leftXY = Vec3(-SinDegrees(yawDegrees), CosDegrees(yawDegrees), 0.f);
-	Vec3 rightXY = -leftXY;
-
-	Vec3 velocity = (forwardXY * moveForward + rightXY * moveRight) * movementSpeed;
-	velocity += Vec3(0.f, 0.f, 1.f) * moveUp * movementSpeed;
-
-	m_position += velocity * deltaSeconds;
-}
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-void SelectionEditor::Update_CameraMovementInputXYZ(float deltaSeconds)
-{
-	float moveForward = 0.f;
-	float moveRight = 0.f;
-	float moveUpWorld = 0.f;
-
-	float movementSpeed = IsSpeedActivated() ? SPEED_FACTOR : 1.f;
-
-	if (g_engine->m_input->IsKeyDown('W'))	moveForward += 1.f;
-	if (g_engine->m_input->IsKeyDown('S'))	moveForward -= 1.f;
-	if (g_engine->m_input->IsKeyDown('D'))	moveRight += 1.f;
-	if (g_engine->m_input->IsKeyDown('A'))	moveRight -= 1.f;
-	if (g_engine->m_input->IsKeyDown(KEYCODE_SPACE))	moveUpWorld += 1.f;
-	if (g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT))	moveUpWorld -= 1.f;
-
-	Mat44 orientation = m_orientation.GetAsMatrix_IFwd_JLeft_KUp();
-	Vec3 forward = orientation.GetIBasis3D();
-	Vec3 left = orientation.GetJBasis3D();
-	Vec3 right = -left;
-
-	Vec3 velocity = (forward * moveForward + right * moveRight) * movementSpeed;
-	velocity += Vec3(0.f, 0.f, 1.f) * (moveUpWorld * movementSpeed);
-	m_position += velocity * deltaSeconds;
-}
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-void SelectionEditor::Update_CameraRotation()
-{
-	Vec2 mouseDelta = g_engine->m_input->GetCursorClientDelta();
-	m_orientation.m_yawDegrees -= mouseDelta.x * MOUSE_DEGREES_PER_DELTA;
-	m_orientation.m_pitchDegrees += mouseDelta.y * MOUSE_DEGREES_PER_DELTA;
-
-	m_orientation.m_pitchDegrees = GetClamped(m_orientation.m_pitchDegrees, MIN_PITCH_DEGREES, MAX_PITCH_DEGREES);
-
-	while (m_orientation.m_yawDegrees >= 360.f)
-	{
-		m_orientation.m_yawDegrees -= 360.f;
-	}
-	while (m_orientation.m_yawDegrees <= -360.f)
-	{
-		m_orientation.m_yawDegrees += 360.f;
-	}
-}
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-bool SelectionEditor::IsSpeedActivated() const
-{
-	return g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT);
+	return m_hasSelection && m_isCameraDragging;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -893,20 +883,6 @@ SelectionChangeType SelectionEditor::GetChangeType(int blockIndex) const
 	}
 
 	return SELECTION_CHANGE_NONE;
-}
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-Rgba8 SelectionEditor::GetColorFromChange(SelectionChangeType selectionChangeType) const
-{
-	switch (selectionChangeType)
-	{
-		case SELECTION_CHANGE_ADDED:	return Rgba8(127, 255, 255, 255);
-		case SELECTION_CHANGE_METADATA: return Rgba8::ORANGE;
-		case SELECTION_CHANGE_REPLACED: return Rgba8::MAGENTA;
-		case SELECTION_CHANGE_REMOVED:	return Rgba8::RED;
-		case SELECTION_CHANGE_NONE:		return Rgba8::WHITE;
-	}
-	return Rgba8::WHITE;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------

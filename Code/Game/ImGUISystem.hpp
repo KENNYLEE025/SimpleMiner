@@ -151,6 +151,8 @@ public:
 	bool					IsSelectionToolActive() const;
 
 	bool					TryGetBrushViewport(AABB2& viewport) const;
+	bool					TryGetSelectionViewport(AABB2& viewport) const;
+	bool					TryGetEditorViewport(AABB2& viewport, bool isMainViewport) const;
 
 private:
 	void					InitializeFonts();
@@ -210,6 +212,7 @@ private:
 
 	// ImGUI Section Helper Functions
 	void					Update_ImGUI_RotationControls(char const* label, RotationSettings& settings);
+	void					Update_ImGUI_Pattern(char const* label, char* paletteText, int bufferSize, ImGuiTextFilter& searchFilter);
 	void					Update_ImGUI_NoiseSettings(ImGuiNoiseSettings& settings);
 	void					SetNoiseArguments(EventArgs& args, ImGuiNoiseSettings const& settings) const;
 	void					Update_ImGui_BlockDropdown();
@@ -272,6 +275,7 @@ public:
 	BiomeType				m_selectedRulesetBiome				= BiomeType::PLAINS;
 
 	bool					m_isSecondaryViewportVisible		= false;
+	bool					m_wasInventoryOpen					= false;
 	int						m_stampPreset						= 0;
 
 	BlockRaycastResult		m_inspectedBlock;

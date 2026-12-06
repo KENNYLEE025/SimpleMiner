@@ -23,12 +23,12 @@ public:
 	void				RestoreGameplayMode();
 	void				CycleMode(EulerAngles const& entityOrientation);
 	void				UpdateView(Vec3 const& eyePosition, EulerAngles const& entityOrientation);
-	void				MoveSpectator(float forwardDistance, float rightDistance, float upDistance = 0.f);
 
 	bool				IsSpectatorMode() const;
 	GameCameraMode		GetMode() const;
 	GameCameraMode		GetModeBeforeEditor() const;
 	char const*			GetModeName() const;
+	Vec3&				GetDetachedPosition();
 	EulerAngles&		GetDetachedOrientation();
 
 private:

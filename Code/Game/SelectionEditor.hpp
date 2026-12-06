@@ -13,6 +13,7 @@
 #include "Engine/Renderer/Renderer.hpp"
 
 class EditorSystem;
+class Player;
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 enum SelectionChangeType
@@ -68,11 +69,8 @@ public:
 
 	void Update_LookAtBlock();
 
-	// Camera Movement and Interaction Helper Functions - Same as Player (TODO: ENSURE THAT IT IS CONSISTENT WITH THE PLAYER)
-	void					Update_CameraMovementInputXY(float deltaSeconds);
-	void					Update_CameraMovementInputXYZ(float deltaSeconds);
-	void					Update_CameraRotation();
-	bool					IsSpeedActivated() const;
+	// Camera Movement and Interaction Helper Functions
+	bool					IsCameraDragging() const;
 	void					Event_OnBlockBreak();
 	void					Event_OnBlockPlace();
 
@@ -88,7 +86,6 @@ public:
 	void					AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDefinition const& blockDefinition, unsigned char blockVariant, int spriteSheetDimensionsX, int spriteSheetDimensionsY, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, BlockState const& blockState, IntVec3 const& sourceCoords);
 
 	SelectionChangeType		GetChangeType(int blockIndex)	const;
-	Rgba8					GetColorFromChange(SelectionChangeType selectionChangeType) const;
 
 	// On Command Helper Functions
 	void					OnCommand_commitchanges();
@@ -102,6 +99,8 @@ public:
 	static bool				Command_revertchanges(EventArgs& args);
 
 private:
+	void Update_LocalViewportInput(float deltaSeconds);
+	void Update_EditorViewportInput(Player* player, float deltaSeconds);
 	void CaptureSelectionBiomes(BlockSelection const& blockSelection);
 	EditorSystem* m_owner = nullptr;
 
@@ -139,4 +138,7 @@ private:
 	Vec3						m_position;
 	EulerAngles					m_orientation;
 	Camera						m_camera;
+	bool						m_isCameraDragging = false;
+	bool						m_canPlaceOnCameraRelease = false;
+	float						m_cameraDragDuration = 0.f;
 };

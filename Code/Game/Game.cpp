@@ -60,7 +60,7 @@ void Game::StartGame()
 		case WORLD_ALPHA:		saveDirectory += "Alpha";		break;
 		case WORLD_DEFAULT:		saveDirectory += "World";		break;
 		case WORLD_SUPERFLAT:	saveDirectory += "SuperFlat";	break;
-		default:				saveDirectory += "Unknown";		break;
+		default:				saveDirectory += "Unknown";	break;
 	}
 
 	ModLoader modLoader;
@@ -79,6 +79,7 @@ void Game::StartGame()
 		world->m_aetherSpritesheetTexture = aetherTexture;
 		world->m_aetherSpriteSheet = new SpriteSheet(*aetherTexture, aetherSpriteGrid);
 		g_engine->m_console->AddLine("Aether loaded", DevConsole::COLOR_INFO_MINOR);
+		
 	}
 
 	m_imGuiSystem = new ImGUISystem(this);
@@ -206,7 +207,7 @@ void Game::Update_InGameState(float deltaSeconds)
 		}
 	}
 
-	if (canProcessPlayerInput && m_mainViewportSpace == VIEWPORT_WORLD)
+	if (canProcessPlayerInput)
 	{
 		m_player->Update(deltaSeconds);
 	}
@@ -799,7 +800,7 @@ void Game::RenderDebugGameInfo() const
 void Game::Render_MainViewport() const
 {
 	AABB2 mainViewport = AABB2::ZERO_TO_ONE;
-	if (m_isImGUIShown && m_imGuiSystem && m_mainViewportSpace == VIEWPORT_WORLD) mainViewport = m_imGuiSystem->GetMainViewport();
+	if (m_isImGUIShown && m_imGuiSystem) mainViewport = m_imGuiSystem->GetMainViewport();
 
 	if (m_mainViewportSpace == VIEWPORT_WORLD)
 	{
@@ -874,6 +875,8 @@ void Game::RenderLocalViewport(AABB2 const& viewport) const
 
 	if (!selectionEditor)					return;
 	if (!selectionEditor->HasSelection())	return;
+	if (viewport.m_maxs.x <= viewport.m_mins.x)	return;
+	if (viewport.m_maxs.y <= viewport.m_mins.y)	return;
 
 	selectionEditor->SetSelectionEditorViewport(viewport);
 	Camera& camera = selectionEditor->GetCamera();
