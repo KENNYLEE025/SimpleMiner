@@ -62,7 +62,7 @@ public:
 	void					AddWorld();
 	void					RegenerateWorld();
 	void					DeleteWorld();
-	void					ChangeWorldGenerationPreset();
+	void					ChangeWorldGenerationPreset(int direction);
 
 	void					Update();
 	void					UpdateGameStateFromKeyboard();

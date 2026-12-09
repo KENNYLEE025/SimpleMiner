@@ -4,6 +4,7 @@
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EngineCommon.hpp"
 #include "Engine/Core/FileUtils.hpp"
+#include "Engine/Core/XmlUtils.hpp"
 
 #include <filesystem>
 
@@ -225,7 +226,7 @@ void SchematicManager::ExportSchematic(std::string const& fileName)
 	}
 
 	std::error_code error;
-	std::filesystem::create_directories(SCHEMATIC_DEFAULT_FILE_PATH, error);
+	std::filesystem::create_directories(std::filesystem::path(filePath).parent_path(), error);
 	if (error)
 	{
 		g_engine->m_console->AddLine("ERROR: Cannot create schematic directory: " + error.message(), DevConsole::COLOR_ERROR);
@@ -272,6 +273,13 @@ void SchematicManager::ExportSchematic(std::string const& fileName)
 	}
 	if (hasOriginal)
 	{
+		if (!std::filesystem::is_regular_file(filePath, error) || error)
+		{
+			std::filesystem::remove(temporaryPath, error);
+			g_engine->m_console->AddLine("ERROR: Schematic destination must be a file", DevConsole::COLOR_ERROR);
+			return;
+		}
+
 		std::filesystem::rename(filePath, backupPath, error);
 		if (error)
 		{
@@ -653,16 +661,24 @@ void SchematicManager::OnCommand_schematic(EventArgs& args)
 	{
 		ListSchematics();
 	}
-	else if (modeArgs == "load")
+	else if (modeArgs == "load" || modeArgs == "save")
 	{
-		std::string fileNameArgs = args.GetValue("name", "");
-		std::string filePath = SCHEMATIC_DEFAULT_FILE_PATH + fileNameArgs;
-		LoadSchematic(filePath);		
-	}
-	else if (modeArgs == "save")
-	{
-		std::string fileNameArgs = args.GetValue("name", "");
-		ExportSchematic(fileNameArgs);
+		std::string fileName = args.GetValue("name", "");
+		std::filesystem::path path(fileName);
+		if (path.has_parent_path() || path.has_root_path())
+		{
+			g_engine->m_console->AddLine("ERROR: Specify a schematic filename in Data/Schematics", DevConsole::COLOR_ERROR);
+			return;
+		}
+
+		if (modeArgs == "save")
+		{
+			ExportSchematic(fileName);
+			return;
+		}
+
+		std::string filePath = GetFilePath(fileName);
+		if (!filePath.empty()) LoadSchematic(filePath);
 	}
 	else
 	{
@@ -709,29 +725,29 @@ std::string SchematicManager::GetFilePath(std::string const& fileName) const
 		return "";
 	}
 
-	if (fileName == "." || fileName.find("..") != std::string::npos)
+	std::filesystem::path path(fileName);
+	std::string leaf = path.filename().string();
+	if (leaf.empty() || leaf == "." || leaf == ".." || leaf.back() == '.' || leaf.back() == ' ')
 	{
 		g_engine->m_console->AddLine("ERROR: Invalid schematic filename", DevConsole::COLOR_ERROR);
 		return "";
 	}
 
-	// std::string const invalidCharacters = "/\\:*?\"<>|";
-	// for (unsigned char character : fileName)
-	// {
-	// 	if (character < 32 || invalidCharacters.find(character) != std::string::npos)
-	// 	{
-	// 		g_engine->m_console->AddLine("ERROR: Schematic filename contains invalid characters", DevConsole::COLOR_ERROR);
-	// 		return "";
-	// 	}
-	// }
-
-	if (fileName.back() == '.' || fileName.back() == ' ')
+	std::string const invalidCharacters = "/\\:*?\"<>|";
+	for (unsigned char character : leaf)
 	{
-		g_engine->m_console->AddLine("ERROR: Schematic filename cannot end with a period or space", DevConsole::COLOR_ERROR);
+		if (character < 32 || invalidCharacters.find(character) != std::string::npos)
+		{
+			g_engine->m_console->AddLine("ERROR: Schematic filename contains invalid characters", DevConsole::COLOR_ERROR);
+			return "";
+		}
+	}
+	if (!path.is_absolute() && path.has_parent_path())
+	{
+		g_engine->m_console->AddLine("ERROR: Enter a schematic filename or select a location in the save dialog", DevConsole::COLOR_ERROR);
 		return "";
 	}
 
-	std::filesystem::path path(fileName);
 	if (!path.has_extension())
 	{
 		path += SCHEMATIC_TAG_FILE_EXTENSION;
@@ -743,6 +759,7 @@ std::string SchematicManager::GetFilePath(std::string const& fileName) const
 		return "";
 	}
 
+	if (path.is_absolute()) return path.string();
 	return (std::filesystem::path(SCHEMATIC_DEFAULT_FILE_PATH) / path).string();
 }
 

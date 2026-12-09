@@ -11,7 +11,6 @@
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 SelectionEditor* g_selectionEditor = nullptr;
-constexpr float MAX_PLACE_CLICK_SECONDS = 0.2f;
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 SelectionEditor::SelectionEditor(EditorSystem* owner)
@@ -72,11 +71,11 @@ void SelectionEditor::InitializeSelectionEditorCamera()
 	if (!m_owner->m_game)	return;
 
 	Player* player = m_owner->m_game->m_player;
-	if (!player)			return;
+	if (!player)	return;
 
-	m_selectionEditorFov	= player->m_fov;
-	m_selectionEditorZNear	= player->m_zNear;
-	m_selectionEditorZFar	= player->m_zFar;
+	m_selectionEditorFov = player->m_fov;
+	m_selectionEditorZNear = player->m_zNear;
+	m_selectionEditorZFar = player->m_zFar;
 
 	m_camera.SetPerspectiveView(1.f, m_selectionEditorFov, m_selectionEditorZNear, m_selectionEditorZFar);
 
@@ -95,11 +94,47 @@ void SelectionEditor::InitializeSelectionEditorCamera()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::Update(float deltaSeconds)
 {
+	if (!m_hasSelection)	return;
 	if (!m_owner)			return;
 	if (!m_owner->m_game)	return;
-	if (!m_hasSelection)	return;
 
-	Update_LocalViewportInput(deltaSeconds);
+	Player* player = m_owner->m_game->m_player;
+	if (!player)	return;
+
+	bool canUseLocalInput = !g_engine->m_console->IsOpen() && !player->m_inventorySystem->IsOpen();
+	if (m_owner->m_game->m_isImGUIShown)
+	{
+		ImGuiIO const& io = ImGui::GetIO();
+		canUseLocalInput = canUseLocalInput && g_engine->m_input->m_cursorState.m_cursorMode == CursorMode::POINTER && !io.WantCaptureMouse && !io.WantCaptureKeyboard && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
+	}
+	if (canUseLocalInput && m_owner->m_game->m_mainViewportSpace == VIEWPORT_LOCAL)
+	{
+		// The local camera stays movable in every player camera mode.
+		if (player->GetGameCameraMode() == SPECTATOR_XY)
+		{
+			Update_CameraMovementInputXY(deltaSeconds);
+		}
+		else
+		{
+			Update_CameraMovementInputXYZ(deltaSeconds);
+		}
+
+		Update_CameraRotation();
+		m_camera.SetPositionAndOrientation(m_position, m_orientation);
+
+		Update_LookAtBlock();
+
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON))
+		{
+			Event_OnBlockBreak();
+		}
+
+		if (g_engine->m_input->WasKeyJustPressed(KEYCODE_RIGHT_MOUSE_BUTTON))
+		{
+			Event_OnBlockPlace();
+		}
+	}
+
 	if (m_isMeshDirty)
 	{
 		RebuildUserSelectionMesh();
@@ -107,116 +142,23 @@ void SelectionEditor::Update(float deltaSeconds)
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void SelectionEditor::Update_LocalViewportInput(float deltaSeconds)
-{
-	Player* player = m_owner->m_game->m_player;
-	if (!player)							return;
-
-	InventorySystem* inventory = player->m_inventorySystem;
-	if (!inventory)							return;
-
-	if (g_engine->m_console->IsOpen() || inventory->IsOpen())
-	{
-		m_isCameraDragging = false;
-		return;
-	}
-
-	if (m_owner->m_game->m_isImGUIShown)
-	{
-		Update_EditorViewportInput(player, deltaSeconds);
-		return;
-	}
-
-	m_isCameraDragging = false;
-	if (m_owner->m_game->m_mainViewportSpace != VIEWPORT_LOCAL)	return;
-
-	bool isPlanarFlight = player->GetGameCameraMode() == SPECTATOR_XY;
-	player->Update_SpectatorFlight(m_position, m_orientation, isPlanarFlight, deltaSeconds);
-	m_camera.SetPositionAndOrientation(m_position, m_orientation);
-	Update_LookAtBlock();
-
-	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON))		Event_OnBlockBreak();
-	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_RIGHT_MOUSE_BUTTON))	Event_OnBlockPlace();
-}
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-void SelectionEditor::Update_EditorViewportInput(Player* player, float deltaSeconds)
-{
-	if (!m_owner)					return;
-	if (!m_owner->m_game)			return;
-	if (!player)					return;
-
-	ImGUISystem* imGuiSystem = m_owner->m_game->m_imGuiSystem;
-	if (!imGuiSystem)				return;
-
-	if (player->m_isEditorCameraDrag || ImGui::GetIO().WantTextInput || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)
-		|| imGuiSystem->m_isWindowPopupDialogEnabled)
-	{
-		m_isCameraDragging = false;
-		return;
-	}
-
-	if (m_isCameraDragging)
-	{
-		if (!g_engine->m_input->IsKeyDown(KEYCODE_RIGHT_MOUSE_BUTTON))
-		{
-			m_isCameraDragging = false;
-			g_engine->m_input->SetCursorMode(CursorMode::POINTER);
-			if (m_canPlaceOnCameraRelease && g_engine->m_input->WasKeyJustReleased(KEYCODE_RIGHT_MOUSE_BUTTON))
-			{
-				Event_OnBlockPlace();
-			}
-			return;
-		}
-
-		Vec3 previousPosition = m_position;
-		Vec2 mouseDelta = g_engine->m_input->GetCursorClientDelta();
-		player->Update_SpectatorFlight(m_position, m_orientation, false, deltaSeconds);
-		m_camera.SetPositionAndOrientation(m_position, m_orientation);
-		m_cameraDragDuration += deltaSeconds;
-		if (m_position != previousPosition || mouseDelta != Vec2::ZERO || m_cameraDragDuration > MAX_PLACE_CLICK_SECONDS)
-		{
-			m_canPlaceOnCameraRelease = false;
-		}
-		return;
-	}
-
-	AABB2 viewport;
-	if (!imGuiSystem->TryGetSelectionViewport(viewport))		return;
-
-	SetSelectionEditorViewport(imGuiSystem->GetNormalizedViewport(viewport));
-	ImVec2 mousePosition = ImGui::GetMousePos();
-	Vec3 rayDirection = player->GetViewportRayDirection(m_camera, viewport, Vec2(mousePosition.x, mousePosition.y));
-	if (rayDirection == Vec3::ZERO)	return;
-	m_blockRaycastResult = RaycastVsBlocksInLocalSpace(m_camera.GetPosition(), rayDirection, player->m_lookAtBlockRange);
-
-	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_RIGHT_MOUSE_BUTTON))
-	{
-		m_isCameraDragging = true;
-		m_canPlaceOnCameraRelease = true;
-		m_cameraDragDuration = 0.f;
-		g_engine->m_input->SetCursorMode(CursorMode::FPS);
-		return;
-	}
-
-	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_LEFT_MOUSE_BUTTON))		Event_OnBlockBreak();
-}
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::Render() const
 {
-	if (!m_owner) return;
-	if (!m_owner->m_game)												return;
-	if (!m_hasSelection)												return;
-	if (!m_vertexBuffer || !m_indexBuffer || m_indexCount == 0)			return;
-
+	if (!m_owner)												return;
+	if (!m_hasSelection)										return;
 	World* world = m_owner->m_game->m_world;
 	if (!world)		return;
 
+	g_engine->m_renderer->BindShader(nullptr);
+	g_engine->m_renderer->SetModelConstants(Mat44(), Rgba8::WHITE);
 	g_engine->m_renderer->BindTexture(world->m_spritesheetTexture);
 	g_engine->m_renderer->SetBlendMode(BlendMode::ALPHA);
 	g_engine->m_renderer->SetDepthMode(DepthMode::READ_WRITE_LESS_EQUAL);
-	g_engine->m_renderer->DrawIndexedVertexBuffer(m_vertexBuffer, m_indexBuffer, m_indexCount);
+	if (m_vertexBuffer && m_indexBuffer && m_indexCount > 0)
+	{
+		g_engine->m_renderer->DrawIndexedVertexBuffer(m_vertexBuffer, m_indexBuffer, m_indexCount);
+	}
+
 	g_engine->m_renderer->SetBlendMode(BlendMode::ALPHA);
 	g_engine->m_renderer->SetDepthMode(DepthMode::READ_ONLY_LESS_EQUAL);
 
@@ -224,22 +166,25 @@ void SelectionEditor::Render() const
 	{
 		g_engine->m_renderer->DrawIndexedVertexBuffer(m_grassOverlayVertexBuffer, m_grassOverlayIndexBuffer, m_grassOverlayIndexCount);
 	}
+
+	if (!m_glassVertexes.empty())
+	{
+		std::vector<std::vector<VertexPCUTBN> const*> meshes = { &m_glassVertexes };
+		g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
+		BlockRenderingUtils::DrawGlass(meshes, m_camera);
+	}
 	g_engine->m_renderer->SetDepthMode(DepthMode::READ_WRITE_LESS_EQUAL);
 }
 
 //---------------------------o----------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::RenderPreviewChanges() const
 {
-	if (!m_owner)					return;
-	if (!m_owner->m_game)			return;
-	if (!m_hasSelection)			return;
+	if (!m_hasSelection)	return;
+	if (!HasUncommittedChanges())	return;
 
-	World* world = m_owner->m_game->m_world;
-	if (!world)						return;
-	if (m_originalBlockSelection.m_blockProperties.size() != m_blockSelection.m_blockProperties.size())	return;
-
-	std::vector<BlockHistoryChange> previewChanges;
+	std::vector<Vertex> previewChangesVerts;
 	IntVec3 dimensions = m_blockSelection.m_dimensions;
+
 	for (int z = 0; z < dimensions.z; z++)
 	{
 		for (int y = 0; y < dimensions.y; y++)
@@ -248,18 +193,28 @@ void SelectionEditor::RenderPreviewChanges() const
 			{
 				IntVec3 localCoords(x, y, z);
 				int blockIndex = GetIndexFromLocalCoords(localCoords);
-				if (GetChangeType(blockIndex) == SELECTION_CHANGE_NONE)		continue;
 
-				BlockHistoryChange change;
-				change.m_globalCoords = m_blockSelection.m_sourceWorldMins + localCoords;
-				change.m_beforeChange = m_originalBlockSelection.m_blockProperties[blockIndex];
-				change.m_afterChange = m_blockSelection.m_blockProperties[blockIndex];
-				previewChanges.push_back(change);
+				SelectionChangeType changeType = GetChangeType(blockIndex);
+
+				if (changeType == SELECTION_CHANGE_NONE)	continue;
+
+				IntVec3 worldCoords = m_blockSelection.m_sourceWorldMins + localCoords;
+				Vec3 mins = Vec3((float)worldCoords.x, (float)worldCoords.y, (float)worldCoords.z);
+				Vec3 maxs = mins + Vec3(1.f, 1.f, 1.f);
+
+				Rgba8 previewColor = GetColorFromChange(changeType);
+
+				AddVertsForAABB3D(previewChangesVerts, AABB3(mins, maxs), previewColor);
 			}
 		}
 	}
 
-	BlockRenderingUtils::RenderBlockPreview(world, previewChanges, MAX_PREVIEW_BLOCKS);
+	if (previewChangesVerts.empty())	return;
+
+	g_engine->m_renderer->BindTexture(nullptr);
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_NONE);
+	g_engine->m_renderer->DrawVertexArray((int)previewChangesVerts.size(), previewChangesVerts.data());
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -281,44 +236,21 @@ bool SelectionEditor::HasUncommittedChanges() const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void SelectionEditor::CommitChanges()
+bool SelectionEditor::CommitChanges()
 {
-	if (!m_owner)
-	{
-		g_engine->m_console->AddLine("ERROR: EditorSystem (owner of SelectionEditor) does not exist", DevConsole::COLOR_ERROR);
-		return;
-	}
-	if (!m_owner->m_game)
-	{
-		g_engine->m_console->AddLine("ERROR: Game does not exist", DevConsole::COLOR_ERROR);
-		return;
-	}
+	if (!m_hasSelection)			return false;
+	if (!m_owner)					return false;
+	if (!m_owner->m_game)			return false;
+	if (!m_owner->m_historyManager)	return false;
 
 	World* world = m_owner->m_game->m_world;
-	if (!world)
-	{
-		g_engine->m_console->AddLine("ERROR: World does not exist", DevConsole::COLOR_ERROR);
-		return;
-	}
-
-	HistoryManager* historyManager = m_owner->m_historyManager;
-	if (!historyManager)
-	{
-		g_engine->m_console->AddLine("ERROR: History manager is unavailable", DevConsole::COLOR_ERROR);
-		return;
-	}
-	if (!m_hasSelection)
-	{
-		g_engine->m_console->AddLine("ERROR: No selection to commit", DevConsole::COLOR_ERROR);
-		return;
-	}
+	if (!world) return false;
 
 	IntVec3 dimensions = m_blockSelection.m_dimensions;
 
 	if (m_blockSelection.m_blockProperties.size() != m_originalBlockSelection.m_blockProperties.size())
 	{
-		g_engine->m_console->AddLine("ERROR: Selection block counts do not match", DevConsole::COLOR_ERROR);
-		return;
+		return false;
 	}
 
 	WorldEditTransactionStack transaction;
@@ -342,7 +274,7 @@ void SelectionEditor::CommitChanges()
 				if (!world->GetBlockState(change.m_globalCoords, change.m_beforeChange))
 				{
 					g_engine->m_console->AddLine("ERROR: Cannot commit changes because an affected block is unavailable", DevConsole::COLOR_ERROR);
-					return;
+					return false;
 				}
 
 				BlockState const& originalState = m_originalBlockSelection.m_blockProperties[blockIndex];
@@ -350,7 +282,7 @@ void SelectionEditor::CommitChanges()
 				if (!AreBlockStatesEqual(change.m_beforeChange, originalState))
 				{
 					g_engine->m_console->AddLine(Stringf("ERROR: Selection conflict at (%i, %i, %i)", change.m_globalCoords.x, change.m_globalCoords.y, change.m_globalCoords.z), DevConsole::COLOR_ERROR);
-					return;
+					return false;
 				}
 
 				if (AreBlockStatesEqual(change.m_beforeChange, change.m_afterChange)) continue;
@@ -359,23 +291,16 @@ void SelectionEditor::CommitChanges()
 		}
 	}
 
-	if (!transaction.HasChanges())
+	if (transaction.m_blockHistoryChanges.empty())
 	{
-		g_engine->m_console->AddLine("No selection changes to commit", DevConsole::COLOR_INFO_MINOR);
-		return;
+		return false;
 	}
 
-	historyManager->ExecuteTransaction(std::move(transaction));
-	if (transaction.HasChanges())
-	{
-		g_engine->m_console->AddLine("ERROR: Failed to execute selection commit transaction", DevConsole::COLOR_ERROR);
-		return;
-	}
+	m_owner->m_historyManager->ExecuteTransaction(std::move(transaction));
 
 	m_originalBlockSelection = m_blockSelection;
-	SelectionManager* selectionManager = m_owner->m_selectionManager;
-	if (selectionManager) selectionManager->RequestSelectionExtraction();
-	g_engine->m_console->AddLine("Changes committed", DevConsole::COLOR_INFO_MINOR);
+	if (m_owner->m_selectionManager) m_owner->m_selectionManager->RequestSelectionExtraction();
+	return true;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -392,31 +317,8 @@ void SelectionEditor::SetSelection(BlockSelection const& blockSelection)
 	bool shouldFrameCamera = !m_hasSelection || !(m_blockSelection.m_sourceWorldMins == blockSelection.m_sourceWorldMins) || !(m_blockSelection.m_dimensions == blockSelection.m_dimensions);
 	m_sourceBiomes.assign(blockSelection.m_dimensions.x * blockSelection.m_dimensions.y, BiomeType::PLAINS);
 
-	CaptureSelectionBiomes(blockSelection);
-	m_originalBlockSelection = blockSelection;
-	m_blockSelection = blockSelection;
-
-	m_hasSelection = true;
-	m_isMeshDirty = true;
-
-
-	if (shouldFrameCamera)
-	{
-		m_isCameraDragging = false;
-		FrameCameraToSelection();
-	}
-}
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-void SelectionEditor::CaptureSelectionBiomes(BlockSelection const& blockSelection)
-{
-	if (!m_owner)			return;
-	if (!m_owner->m_game)	return;
-
-	World* world = m_owner->m_game->m_world;
-	if (!world)				return;
-
-	for (int y = 0; y < blockSelection.m_dimensions.y; y++)
+	World* world = m_owner && m_owner->m_game ? m_owner->m_game->m_world : nullptr;
+	for (int y = 0; world && y < blockSelection.m_dimensions.y; y++)
 	{
 		for (int x = 0; x < blockSelection.m_dimensions.x; x++)
 		{
@@ -426,14 +328,19 @@ void SelectionEditor::CaptureSelectionBiomes(BlockSelection const& blockSelectio
 			if (column) m_sourceBiomes[y * blockSelection.m_dimensions.x + x] = column->m_biomeType;
 		}
 	}
+	m_originalBlockSelection = blockSelection;
+	m_blockSelection = blockSelection;
+
+	m_hasSelection = true;
+	m_isMeshDirty = true;
+
+
+	if (shouldFrameCamera) FrameCameraToSelection();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::ClearSelection()
 {
-	m_isCameraDragging = false;
-	m_blockRaycastResult = BlockRaycastResult();
-
 	if (m_vertexBuffer)
 	{
 		delete m_vertexBuffer;
@@ -463,6 +370,8 @@ void SelectionEditor::ClearSelection()
 
 	m_vertexes.clear();
 	m_indexes.clear();
+	m_glassVertexes.clear();
+	m_glassIndexes.clear();
 
 	m_grassOverlayVertexes.clear();
 	m_grassOverlayIndexes.clear();
@@ -576,9 +485,81 @@ void SelectionEditor::Update_LookAtBlock()
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool SelectionEditor::IsCameraDragging() const
+void SelectionEditor::Update_CameraMovementInputXY(float deltaSeconds)
 {
-	return m_hasSelection && m_isCameraDragging;
+	float movementSpeed = IsSpeedActivated() ? SPEED_FACTOR : 1.f;
+
+	float moveForward = 0.f;
+	float moveRight = 0.f;
+	float moveUp = 0.f;
+
+	if (g_engine->m_input->IsKeyDown('W'))							moveForward += 1.f;
+	if (g_engine->m_input->IsKeyDown('S'))							moveForward -= 1.f;
+	if (g_engine->m_input->IsKeyDown('D'))							moveRight += 1.f;
+	if (g_engine->m_input->IsKeyDown('A'))							moveRight -= 1.f;
+	if (g_engine->m_input->IsKeyDown(KEYCODE_SPACE))				moveUp += 1.f;
+	if (g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT))				moveUp -= 1.f;
+
+	float yawDegrees = m_orientation.m_yawDegrees;
+	Vec3 forwardXY = Vec3(CosDegrees(yawDegrees), SinDegrees(yawDegrees), 0.f);
+	Vec3 leftXY = Vec3(-SinDegrees(yawDegrees), CosDegrees(yawDegrees), 0.f);
+	Vec3 rightXY = -leftXY;
+
+	Vec3 velocity = (forwardXY * moveForward + rightXY * moveRight) * movementSpeed;
+	velocity += Vec3(0.f, 0.f, 1.f) * moveUp * movementSpeed;
+
+	m_position += velocity * deltaSeconds;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionEditor::Update_CameraMovementInputXYZ(float deltaSeconds)
+{
+	float moveForward = 0.f;
+	float moveRight = 0.f;
+	float moveUpWorld = 0.f;
+
+	float movementSpeed = IsSpeedActivated() ? SPEED_FACTOR : 1.f;
+
+	if (g_engine->m_input->IsKeyDown('W'))	moveForward += 1.f;
+	if (g_engine->m_input->IsKeyDown('S'))	moveForward -= 1.f;
+	if (g_engine->m_input->IsKeyDown('D'))	moveRight += 1.f;
+	if (g_engine->m_input->IsKeyDown('A'))	moveRight -= 1.f;
+	if (g_engine->m_input->IsKeyDown(KEYCODE_SPACE))	moveUpWorld += 1.f;
+	if (g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT))	moveUpWorld -= 1.f;
+
+	Mat44 orientation = m_orientation.GetAsMatrix_IFwd_JLeft_KUp();
+	Vec3 forward = orientation.GetIBasis3D();
+	Vec3 left = orientation.GetJBasis3D();
+	Vec3 right = -left;
+
+	Vec3 velocity = (forward * moveForward + right * moveRight) * movementSpeed;
+	velocity += Vec3(0.f, 0.f, 1.f) * (moveUpWorld * movementSpeed);
+	m_position += velocity * deltaSeconds;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+void SelectionEditor::Update_CameraRotation()
+{
+	Vec2 mouseDelta = g_engine->m_input->GetCursorClientDelta();
+	m_orientation.m_yawDegrees -= mouseDelta.x * MOUSE_DEGREES_PER_DELTA;
+	m_orientation.m_pitchDegrees += mouseDelta.y * MOUSE_DEGREES_PER_DELTA;
+
+	m_orientation.m_pitchDegrees = GetClamped(m_orientation.m_pitchDegrees, MIN_PITCH_DEGREES, MAX_PITCH_DEGREES);
+
+	while (m_orientation.m_yawDegrees >= 360.f)
+	{
+		m_orientation.m_yawDegrees -= 360.f;
+	}
+	while (m_orientation.m_yawDegrees <= -360.f)
+	{
+		m_orientation.m_yawDegrees += 360.f;
+	}
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool SelectionEditor::IsSpeedActivated() const
+{
+	return g_engine->m_input->IsKeyDown(KEYCODE_LSHIFT);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -618,6 +599,8 @@ void SelectionEditor::RebuildUserSelectionMesh()
 {
 	m_vertexes.clear();
 	m_indexes.clear();
+	m_glassVertexes.clear();
+	m_glassIndexes.clear();
 
 	m_grassOverlayVertexes.clear();
 	m_grassOverlayIndexes.clear();
@@ -669,12 +652,12 @@ void SelectionEditor::RebuildUserSelectionMesh()
 				BlockState const* topBlock = GetBlockPropertiesAtLocalCoords(topCoords);
 				BlockState const* bottomBlock = GetBlockPropertiesAtLocalCoords(bottomCoords);
 
-				bool canAddEastSide = CanRenderFaceAgainstNeighbor(eastBlock);
-				bool canAddWestSide = CanRenderFaceAgainstNeighbor(westBlock);
-				bool canAddNorthSide = CanRenderFaceAgainstNeighbor(northBlock);
-				bool canAddSouthSide = CanRenderFaceAgainstNeighbor(southBlock);
-				bool canAddTopSide = CanRenderFaceAgainstNeighbor(topBlock);
-				bool canAddBottomSide = CanRenderFaceAgainstNeighbor(bottomBlock);
+				bool canAddEastSide = CanRenderFaceAgainstNeighbor(*blockState, eastBlock);
+				bool canAddWestSide = CanRenderFaceAgainstNeighbor(*blockState, westBlock);
+				bool canAddNorthSide = CanRenderFaceAgainstNeighbor(*blockState, northBlock);
+				bool canAddSouthSide = CanRenderFaceAgainstNeighbor(*blockState, southBlock);
+				bool canAddTopSide = CanRenderFaceAgainstNeighbor(*blockState, topBlock);
+				bool canAddBottomSide = CanRenderFaceAgainstNeighbor(*blockState, bottomBlock);
 
 				Vec3 blockMins = Vec3((float)currentLocalCoords.x, (float)currentLocalCoords.y, (float)currentLocalCoords.z);
 				Vec3 blockMaxs = Vec3(blockMins + Vec3(1.f, 1.f, 1.f));
@@ -737,12 +720,6 @@ void SelectionEditor::RebuildUserSelectionMesh()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDefinition const& blockDefinition, unsigned char blockVariant, int spriteSheetDimensionsX, int spriteSheetDimensionsY, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, BlockState const& blockState, IntVec3 const& sourceCoords)
 {
-	if (!m_owner) return;
-	if (!m_owner->m_game) return;
-
-	World* world = m_owner->m_game->m_world;
-	if (!world) return;
-
 	IntVec2 topSpriteCoords = blockDefinition.m_topSpriteCoords;
 	IntVec2 bottomSpriteCoords = blockDefinition.m_bottomSpriteCoords;
 	IntVec2 northSpriteCoords = blockDefinition.m_northSpriteCoords;
@@ -787,6 +764,7 @@ void SelectionEditor::AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDe
 	AABB2 northUVs = AABB2(northMins, northMaxs);
 	AABB2 southUVs = AABB2(southMins, southMaxs);
 
+	World* world = m_owner->m_game->m_world;
 	IntVec3 local = sourceCoords - m_blockSelection.m_sourceWorldMins;
 	int columnIndex = local.y * m_blockSelection.m_dimensions.x + local.x;
 	BiomeType biomeType = columnIndex >= 0 && columnIndex < (int)m_sourceBiomes.size() ? m_sourceBiomes[columnIndex] : BiomeType::PLAINS;
@@ -795,7 +773,10 @@ void SelectionEditor::AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDe
 	block.m_variant = blockState.m_variant;
 	Rgba8 baseTint, topTint, grassTint;
 	BlockRenderingUtils::ResolveBlockTints(*world, block, biomeType, blockState.m_hasMetadata ? &blockState.m_metadata : nullptr, baseTint, topTint, grassTint);
-	BlockRenderingUtils::AddBlockFaces(m_vertexes, m_indexes, blockBounds, topUVs, bottomUVs, northUVs, southUVs, westUVs, eastUVs, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, baseTint, topTint, blockState.m_hasMetadata ? &blockState.m_metadata : nullptr);
+	bool isStainedGlass = block.m_blockID == STAINED_GLASS;
+	std::vector<VertexPCUTBN>& vertexes = isStainedGlass ? m_glassVertexes : m_vertexes;
+	std::vector<unsigned int>& indexes = isStainedGlass ? m_glassIndexes : m_indexes;
+	BlockRenderingUtils::AddBlockFaces(vertexes, indexes, blockBounds, topUVs, bottomUVs, northUVs, southUVs, westUVs, eastUVs, canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, baseTint, topTint, blockState.m_hasMetadata ? &blockState.m_metadata : nullptr);
 	
 	if (block.m_blockID == GRASS_BLOCK)
 	{
@@ -823,15 +804,12 @@ void SelectionEditor::Event_OnBlockBreak()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void SelectionEditor::Event_OnBlockPlace()
 {
+	if (!m_blockRaycastResult.m_didImpact)	return;
 	if (!m_owner)							return;
 	if (!m_owner->m_game)					return;
 
 	Player* player = m_owner->m_game->m_player;
 	if (!player)							return;
-
-	InventorySystem* inventorySystem = player->m_inventorySystem;
-	if (!inventorySystem) return;
-	if (!m_blockRaycastResult.m_didImpact) return;
 
 	IntVec3 blockCoords = m_blockRaycastResult.m_previousBlockCoords;
 	if (!AreLocalCoordsValid(blockCoords))	return;
@@ -839,8 +817,8 @@ void SelectionEditor::Event_OnBlockPlace()
 	int blockIndex = GetIndexFromLocalCoords(blockCoords);
 	if (blockIndex < 0 || blockIndex >= (int)m_blockSelection.m_blockProperties.size())	return;
 
-	BlockID selectedBlockID = inventorySystem->GetSelectedBlockID();
-	unsigned char selectedVariant = inventorySystem->GetSelectedBlockVariant();
+	BlockID selectedBlockID = player->m_inventorySystem->GetSelectedBlockID();
+	unsigned char selectedVariant = player->m_inventorySystem->GetSelectedBlockVariant();
 	if (selectedBlockID == AIR)	return;
 
 	BlockState& blockState = m_blockSelection.m_blockProperties[blockIndex];
@@ -886,9 +864,23 @@ SelectionChangeType SelectionEditor::GetChangeType(int blockIndex) const
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void SelectionEditor::OnCommand_commitchanges()
+Rgba8 SelectionEditor::GetColorFromChange(SelectionChangeType selectionChangeType) const
 {
-	CommitChanges();
+	switch (selectionChangeType)
+	{
+		case SELECTION_CHANGE_ADDED:	return Rgba8(127, 255, 255, 255);
+		case SELECTION_CHANGE_METADATA: return Rgba8::ORANGE;
+		case SELECTION_CHANGE_REPLACED: return Rgba8::MAGENTA;
+		case SELECTION_CHANGE_REMOVED:	return Rgba8::RED;
+		case SELECTION_CHANGE_NONE:		return Rgba8::WHITE;
+	}
+	return Rgba8::WHITE;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+bool SelectionEditor::OnCommand_commitchanges()
+{
+	return CommitChanges();
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -918,7 +910,32 @@ bool SelectionEditor::Command_commitchanges(EventArgs& args)
 		return true;
 	}
 
-	g_selectionEditor->OnCommand_commitchanges();
+	if (!g_selectionEditor->m_owner)
+	{
+		g_engine->m_console->AddLine("ERROR: EditorSystem (owner of SelectionEditor) does not exist", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (!g_selectionEditor->m_owner->m_game)
+	{
+		g_engine->m_console->AddLine("ERROR: Game does not exist", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (!g_selectionEditor->m_owner->m_game->m_world)
+	{
+		g_engine->m_console->AddLine("ERROR: World does not exist", DevConsole::COLOR_ERROR);
+		return true;
+	}
+
+	if (g_selectionEditor->OnCommand_commitchanges())
+	{
+		g_engine->m_console->AddLine("Changes committed", DevConsole::COLOR_INFO_MINOR);
+	}
+	else
+	{
+		g_engine->m_console->AddLine("Changes are not committed (Add logs to find out why)", DevConsole::COLOR_ERROR);
+	}
 	return true;
 }
 
@@ -1045,10 +1062,12 @@ BlockRaycastResult SelectionEditor::RaycastVsBlocksInLocalSpace(Vec3 const& rayS
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-bool SelectionEditor::CanRenderFaceAgainstNeighbor(BlockState const* neighborBlock) const
+bool SelectionEditor::CanRenderFaceAgainstNeighbor(BlockState const& block, BlockState const* neighborBlock) const
 {
 	if (!neighborBlock)	return true;
 	if (neighborBlock->m_blockID == AIR)	return true;
+
+	if ((block.m_blockID == GLASS || block.m_blockID == STAINED_GLASS) && block.m_blockID == neighborBlock->m_blockID && block.m_variant == neighborBlock->m_variant) return false;
 
 	BlockDefinition* neighborBlockDefinition = BlockDefinition::GetByID((int)neighborBlock->m_blockID);
 	if (!neighborBlockDefinition)	return true;

@@ -16,6 +16,8 @@
 
 #include "ThirdParty/ImGui/imgui.h"
 
+#include <filesystem>
+
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 Game::Game()
 	: m_gameClock(Clock::GetSystemClock())
@@ -63,8 +65,15 @@ void Game::StartGame()
 		default:				saveDirectory += "Unknown";	break;
 	}
 
+	std::error_code saveDirectoryError;
+	std::filesystem::create_directories(saveDirectory, saveDirectoryError);
+	if (saveDirectoryError)
+	{
+		g_engine->m_console->AddLine("ERROR: Cannot create world save directory: " + saveDirectoryError.message(), DevConsole::COLOR_ERROR);
+	}
+
 	ModLoader modLoader;
-	
+
 	Texture* aetherTexture = nullptr;
 	IntVec2 aetherSpriteGrid = IntVec2(8, 8);
 	std::string registryPath = saveDirectory + "/aether.blocks.xml";
@@ -132,16 +141,11 @@ void Game::DeleteWorld()
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void Game::ChangeWorldGenerationPreset()
+void Game::ChangeWorldGenerationPreset(int direction)
 {
-	if (m_worldGenerationType == WORLD_ALPHA)
-	{
-		m_worldGenerationType = WORLD_DEFAULT;
-	}
-	else
-	{
-		m_worldGenerationType = WORLD_ALPHA;
-	}
+	int const presetCount = WORLD_DEFAULT + 1;
+	int preset = (int)m_worldGenerationType;
+	m_worldGenerationType = (WorldGenerationType)((preset + direction + presetCount) % presetCount);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -178,13 +182,33 @@ void Game::Update_InGameState(float deltaSeconds)
 {
 	if (!m_player)		return;
 
-	bool hadOpenPopup = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
+	ImGUISystem* imGuiSystem = m_imGuiSystem;
+	bool hadOpenPopup = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup) || (imGuiSystem && imGuiSystem->m_isWindowPopupDialogEnabled);
 	// ImGui
-	if (m_imGuiSystem)
+	if (imGuiSystem)
 	{
-		m_imGuiSystem->Update(deltaSeconds);
+		imGuiSystem->Update(deltaSeconds);
+	}
 
-		if (m_imGuiSystem->WantsPointerCursor())
+	// Player
+	bool canProcessPlayerInput = !hadOpenPopup && (!imGuiSystem || !imGuiSystem->m_isWindowPopupDialogEnabled);
+	if (m_isImGUIShown && (ImGui::GetIO().WantTextInput || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)))
+	{
+		canProcessPlayerInput = false;
+	}
+
+	if (canProcessPlayerInput && (m_isImGUIShown || m_mainViewportSpace == VIEWPORT_WORLD))
+	{
+		m_player->Update(deltaSeconds);
+	}
+	else
+	{
+		m_player->UpdateWithoutInput(deltaSeconds);
+	}
+
+	if (!m_isImGUIShown)
+	{
+		if (imGuiSystem && imGuiSystem->WantsPointerCursor())
 		{
 			g_engine->m_input->SetCursorMode(CursorMode::POINTER);
 		}
@@ -192,28 +216,6 @@ void Game::Update_InGameState(float deltaSeconds)
 		{
 			g_engine->m_input->SetCursorMode(CursorMode::FPS);
 		}
-	}
-
-	// Player
-	bool canProcessPlayerInput = true;
-
-	if (m_isImGUIShown)
-	{
-		ImGuiIO const& io = ImGui::GetIO();
-
-		if (io.WantTextInput || hadOpenPopup || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))
-		{
-			canProcessPlayerInput = false;
-		}
-	}
-
-	if (canProcessPlayerInput)
-	{
-		m_player->Update(deltaSeconds);
-	}
-	else
-	{
-		m_player->UpdateWithoutInput(deltaSeconds);
 	}
 
 	// Normal Game Update
@@ -262,10 +264,10 @@ void Game::Update_WorldGenerationMenuState(float deltaSeconds)
 {
 	UNUSED(deltaSeconds);
 
-	if (g_engine->m_input->WasKeyJustPressed('A') || g_engine->m_input->WasKeyJustPressed('D'))
-	{
-		ChangeWorldGenerationPreset();
-	}
+	int direction = (int)g_engine->m_input->WasKeyJustPressed('D') - (int)g_engine->m_input->WasKeyJustPressed('A');
+	if (direction == 0) return;
+
+	ChangeWorldGenerationPreset(direction);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -515,11 +517,33 @@ void Game::RenderConsole() const
 {
 	if (g_engine->m_console->GetMode() != OPEN_FULL)	return;
 
-	g_engine->m_renderer->BeginCamera(*m_screenCamera);
-	AABB2 screenBounds(Vec2(0.f, 0.f), Vec2(SCREEN_SIZE_X, SCREEN_SIZE_Y));
+	ImGUISystem* imGuiSystem = m_imGuiSystem;
+	Camera consoleCamera = *m_screenCamera;
+	AABB2 screenBounds(Vec2::ZERO, m_screenCamera->GetOrthoTopRight());
+	if (m_isImGUIShown && imGuiSystem)
+	{
+		AABB2 viewport = imGuiSystem->GetMainViewport();
+		ImVec2 displaySize = ImGui::GetIO().DisplaySize;
+		float width = (viewport.m_maxs.x - viewport.m_mins.x) * displaySize.x;
+		float height = (viewport.m_maxs.y - viewport.m_mins.y) * displaySize.y;
+		if (width <= 0.f || height <= 0.f) return;
+
+		screenBounds.m_maxs.x = screenBounds.m_maxs.y * width / height;
+		consoleCamera.SetOrthoView(screenBounds.m_mins, screenBounds.m_maxs);
+		consoleCamera.SetViewport(viewport);
+	}
+
+	g_engine->m_renderer->BeginCamera(consoleCamera);
+	g_engine->m_renderer->SetBindings(nullptr, nullptr);
+	g_engine->m_renderer->SetModelConstants(Mat44(), Rgba8::WHITE);
+	g_engine->m_renderer->SetBlendMode(BlendMode::ALPHA);
+	g_engine->m_renderer->SetDepthMode(DepthMode::DISABLED);
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_NONE);
 	g_engine->m_console->Render(screenBounds);
+	g_engine->m_renderer->SetDepthMode(DepthMode::READ_WRITE_LESS_EQUAL);
+	g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
 	g_engine->m_renderer->BindTexture(nullptr);
-	g_engine->m_renderer->EndCamera(*m_screenCamera);
+	g_engine->m_renderer->EndCamera(consoleCamera);
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -564,6 +588,8 @@ void Game::Render_WorldGenerationMenuState() const
 		case WORLD_DEFAULT:			worldGenerationTypeText = "Default";	break;
 	}
 	std::string worldGenerationRawText = "World Generation Type: " + worldGenerationTypeText;
+	Vec2 controlsPosition = textPosition - Vec2(0.f, fontSize * 2.f);
+	m_bitmapFont->AddVertsForText2D(verts, "A / D: Change preset    Space: Start world", controlsPosition, fontSize * 0.5f);
 
 	m_bitmapFont->AddVertsForText2D(verts, worldGenerationRawText, textPosition, fontSize);
 	g_engine->m_renderer->BindTexture(&m_bitmapFont->GetTexture());
@@ -578,15 +604,17 @@ void Game::Render_InGameState() const
 {
 	Render_MainViewport();
 
-	if (m_isImGUIShown && m_imGuiSystem->m_isSecondaryViewportVisible)
+	if (m_isImGUIShown && m_imGuiSystem)
 	{
-		g_engine->m_renderer->ClearDepth();
-
 		AABB2 secondaryViewport = m_imGuiSystem->GetSecondaryViewport();
-		RenderViewportBackground(secondaryViewport);
+		if (secondaryViewport.m_maxs.x > secondaryViewport.m_mins.x && secondaryViewport.m_maxs.y > secondaryViewport.m_mins.y)
+		{
+			g_engine->m_renderer->ClearDepth();
+			RenderViewportBackground(secondaryViewport);
 
-		g_engine->m_renderer->ClearDepth();
-		Render_SecondaryViewport();
+			g_engine->m_renderer->ClearDepth();
+			Render_SecondaryViewport();
+		}
 	}
 
 	Render_InGameState_ScreenCameraUI();
@@ -633,7 +661,7 @@ void Game::Render_GameStateUI() const
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::Render_InGameState_ScreenCameraUI() const
 {
-	if (!m_player) return;
+	if (!m_player || g_engine->m_console->GetMode() == OPEN_FULL) return;
 	g_engine->m_renderer->BeginCamera(*m_screenCamera);
 
 	float fontSize = 10.f;
@@ -875,8 +903,6 @@ void Game::RenderLocalViewport(AABB2 const& viewport) const
 
 	if (!selectionEditor)					return;
 	if (!selectionEditor->HasSelection())	return;
-	if (viewport.m_maxs.x <= viewport.m_mins.x)	return;
-	if (viewport.m_maxs.y <= viewport.m_mins.y)	return;
 
 	selectionEditor->SetSelectionEditorViewport(viewport);
 	Camera& camera = selectionEditor->GetCamera();
@@ -950,18 +976,20 @@ void Game::SetImGUIShown(bool isImGUIShown)
 {
 	if (m_isImGUIShown == isImGUIShown)	return;
 	m_isImGUIShown = isImGUIShown;
+	if (m_player) m_player->UpdateWithoutInput(0.f);
 
 	if (m_isImGUIShown)
 	{
-		if (m_player) m_player->UpdateWithoutInput(0.f);
 		g_engine->m_input->SetCursorMode(CursorMode::POINTER);
 	}
 	else
 	{
-		m_imGuiSystem->CloseEditorDialog();
 		// Release ImGui keyboard focus.
 		ImGui::SetWindowFocus(nullptr);
 
+		IntVec2 dimensions = g_engine->m_window->GetClientDimensions();
+		IntVec2 center(dimensions.x / 2, dimensions.y / 2);
+		InputSystem::Cursor_SetCursorClientPosition((HWND)g_engine->m_window->GetHwnd(), center);
 		g_engine->m_input->SetCursorMode(CursorMode::FPS);
 	}
 }

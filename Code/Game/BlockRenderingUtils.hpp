@@ -14,6 +14,7 @@ class Block;
 class BlockIterator;
 class World;
 class SpriteSheet;
+class Camera;
 
 struct BlockMetadata;
 struct BlockHistoryChange;
@@ -55,6 +56,8 @@ namespace BlockRenderingUtils
 
 	void		ApplyBlockLighting(std::vector<VertexPCUTBN>& verts, size_t firstVertex, BlockIterator const& blockIterator, Rgba8 const& baseTint, Rgba8 const& topTint);
 	Vec3		GetFaceLight(BlockIterator const& neighborIterator, unsigned char faceShade, bool isAboveWorld = false);
+
+	void		DrawGlass(std::vector<std::vector<VertexPCUTBN> const*> const& meshes, Camera const& camera);
 
 	// Shared textured preview rendering
 	void		RenderBlockPreview(World* world, std::vector<BlockHistoryChange> const& changes, size_t maxPreviewBlocks);

@@ -129,6 +129,9 @@ public:
 	void SetBlockDefinition(uint16_t definition);
 	void InitializeFlags();
 
+	Rgba8 GetLightColor() const;
+
+public:
 	uint8_t GetIndoorLight() const				{ return static_cast<uint8_t>(m_lighting & INDOOR_LIGHTING_MASK); }
 	uint8_t GetOutdoorLight() const				{ return static_cast<uint8_t>((m_lighting >> 4) & INDOOR_LIGHTING_MASK); }
 
@@ -152,8 +155,6 @@ public:
 	void SetOpaque(bool state)					{ SetIsOpaque(state); }
 	void SetSolid(bool state)					{ SetIsSolid(state); }
 	void SetVisible(bool state)					{ SetIsVisible(state); }
-
-	Rgba8 GetLightColor() const;
 
 private:
 	void SetFlag(uint8_t mask, bool state);

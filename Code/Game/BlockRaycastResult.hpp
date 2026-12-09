@@ -17,5 +17,5 @@ struct BlockRaycastResult
 	
 	// Coordinate of the voxel immediately before the impact voxel.
 	// Useful for placing blocks adjacent to the impacted face.
-	IntVec3	m_previousBlockCoords = IntVec3::ZERO;		//TODO: Maybe depricate
+	IntVec3	m_previousBlockCoords = IntVec3::ZERO;
 };

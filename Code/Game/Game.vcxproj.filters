@@ -114,9 +114,9 @@
     <ClCompile Include="ChunkGenerationJob.cpp">
       <Filter>Gameplay\GameRelatedJobs</Filter>
     </ClCompile>
-    <ClCompile Include="ChunkState.hpp">
+    <ClInclude Include="ChunkState.hpp">
       <Filter>Gameplay\GameRelatedJobs</Filter>
-    </ClCompile>
+    </ClInclude>
     <ClCompile Include="ChunkLoadingJob.cpp">
       <Filter>Gameplay\GameRelatedJobs</Filter>
     </ClCompile>
@@ -135,9 +135,9 @@
     <ClCompile Include="BlockPattern.cpp">
       <Filter>Gameplay\VoxelProperties</Filter>
     </ClCompile>
-    <ClCompile Include="BlockSelection.hpp">
+    <ClInclude Include="BlockSelection.hpp">
       <Filter>EditorSystem\Structs</Filter>
-    </ClCompile>
+    </ClInclude>
     <ClCompile Include="CactusStamp.cpp">
       <Filter>Gameplay\StampGeneration</Filter>
     </ClCompile>

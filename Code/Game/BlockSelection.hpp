@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Game/Block.hpp"
-#include "Game/BlockMetaData.hpp"
+#include "Game/BlockMetadata.hpp"
 #include "Game/BlockState.hpp"
 #include "Engine/Math/IntVec3.hpp"
 

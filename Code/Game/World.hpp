@@ -32,6 +32,7 @@ constexpr int			MAX_CHUNK_MESH_BUILDS_PER_FRAME = 2;
 constexpr uint8_t		MAX_LIGHT_VALUE = 15;
 
 constexpr double		BASE_WORLD_TIME = 500.0;
+constexpr double		DEFAULT_WORLD_TIME = 0.5;
 constexpr float			ACCELERATED_TIME = 100.f;
 constexpr double		WORLD_TIME_SCALE = BASE_WORLD_TIME / (60.0 * 60.0 * 24.0);
 
@@ -135,6 +136,8 @@ public:
 
 	Rgba8				GetSkyColor() const;
 private:
+	unsigned int			GetChunkOutsideClipPlanes(AABB3 const& bounds, Mat44 const& worldToClip) const;
+
 	// Chunk Streaming Functions
 	void				QueueChunksForActivation(Vec2 const& playerPositionXY);
 	void				RemoveFarQueuedActivationChunks(Vec2 const& playerPositionXY);
@@ -201,7 +204,7 @@ public:
 	bool						m_canFreezeTime					= false;
 	Clock						m_worldClock;
 	int							m_days = 0;
-	float						m_time = 0.f;
+	float						m_time = static_cast<float>(DEFAULT_WORLD_TIME);
 
 	// Lighting Variables
 	float						m_lightingStrength = 0.f;

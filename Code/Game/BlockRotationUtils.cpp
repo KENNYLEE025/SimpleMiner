@@ -50,7 +50,7 @@ bool BlockRotationUtils::GetRotateFaceStatus(BlockState& blockState, char face, 
 
 	BlockMetadata metadata = blockState.m_hasMetadata ? blockState.m_metadata : BlockMetadata();
 	BlockFaceRotation* rotation = GetFaceRotation(metadata, face);
-	if (!rotation)				return false;
+	if (!rotation)						return false;
 	
 	// Change the rotation and return true
 	*rotation = AddRotation(*rotation, rotationDegrees);
@@ -67,7 +67,7 @@ bool BlockRotationUtils::GetStatusForSetAxis(BlockState& blockState, BlockAxis b
 	if (blockState.m_blockID == GRASS_BLOCK)	return false;
 
 	BlockMetadata metadata = blockState.m_hasMetadata ? blockState.m_metadata : BlockMetadata();
-	if (metadata.m_axis == blockAxis) return false;
+	if (metadata.m_axis == blockAxis)			return false;
 	
 	// Set the axis and return true
 	metadata.m_axis = blockAxis;

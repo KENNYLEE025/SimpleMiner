@@ -1,5 +1,6 @@
 #include "Game/BiomeType.hpp"
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 std::vector<std::string> const& GetBiomeNames()
 {
 	static std::vector<std::string> const biomeList =
@@ -90,6 +91,7 @@ std::vector<std::string> const& GetBiomeNames()
 	return biomeList;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 std::vector<std::string> const& GetBiomeNames_NoSpacing()
 {
 	static std::vector<std::string> const biomeList =
@@ -179,6 +181,7 @@ std::vector<std::string> const& GetBiomeNames_NoSpacing()
 	return biomeList;
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 std::string const& GetBiomeNameFromBiomeType(BiomeType biomeType)
 {
 	int biomeIndex = (int)biomeType;
@@ -193,6 +196,7 @@ std::string const& GetBiomeNameFromBiomeType(BiomeType biomeType)
 	return biomeList[biomeIndex];
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 std::string const& GetBiomeNameFromBiomeType_NoSpacing(BiomeType biomeType)
 {
 	int biomeIndex = (int)biomeType;

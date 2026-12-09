@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 enum class BiomeType
 {
 	UNKNOWN,
@@ -93,8 +94,8 @@ enum class BiomeType
 	NUM_BIOME_TYPES
 };
 
-std::vector<std::string> const& GetBiomeNames();
-std::vector<std::string> const& GetBiomeNames_NoSpacing();
+std::vector<std::string> const&		GetBiomeNames();
+std::vector<std::string> const&		GetBiomeNames_NoSpacing();
 
-std::string const& GetBiomeNameFromBiomeType(BiomeType biomeType);
-std::string const& GetBiomeNameFromBiomeType_NoSpacing(BiomeType biomeType);
+std::string const&					GetBiomeNameFromBiomeType(BiomeType biomeType);
+std::string const&					GetBiomeNameFromBiomeType_NoSpacing(BiomeType biomeType);

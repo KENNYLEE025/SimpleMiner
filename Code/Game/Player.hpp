@@ -56,6 +56,7 @@ public:
 	void Update_BrushState(float deltaSeconds);
 
 	void Update_PlayerMovement_ImGUI(float deltaSeconds);
+	void EndEditorCameraDrag();
 	void Update_BrushInteraction(BlockRaycastResult const& hit, bool isKeyDown, bool wasKeyJustPressed, bool canPaint);
 
 	// Render + Helper Functions
@@ -71,12 +72,11 @@ public:
 	void CancelBrushPainting();
 
 	// Block Raycast Result Helper Functions
+	void PickLookAtBlock(BlockRaycastResult const& hit);
 	BlockRaycastResult RaycastLookAtBlock(Vec3 const& rayDirection, float maxDistance) const;
 	BlockRaycastResult RaycastLookAtBlock(AABB2 const& viewport, Vec2 const& pointerPosition, float maxDistance) const;
 
 	// Camera Helper Functions
-	void Update_SpectatorFlight(Vec3& position, EulerAngles& orientation, bool isPlanarFlight, float deltaSeconds);
-	Vec3 GetViewportRayDirection(Camera const& camera, AABB2 const& viewport, Vec2 const& pointerPosition) const;
 	Camera& GetCamera();
 	Camera const& GetCamera() const;
 	GameCameraMode GetGameCameraMode() const;
@@ -149,6 +149,7 @@ public:
 	Game* m_game;
 
 	bool						m_isEditorCameraDrag = false;
+	IntVec2						m_editorCameraDragStart = IntVec2::ZERO;
 	InventorySystem*			m_inventorySystem = nullptr;
 	std::vector<Block*>			m_availableBlocks;
 	Block*						m_selectedBlock = nullptr;

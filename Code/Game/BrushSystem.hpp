@@ -16,6 +16,13 @@ class World;
 struct IntVec3;
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
+constexpr size_t MAX_BRUSH_CANDIDATES = 1000000;
+constexpr size_t MAX_STROKE_CHANGES = 1000000;
+constexpr long long int MAX_BRUSH_SIZE = 256;
+
+constexpr int MAX_PREVIEW_BLOCKS = 50000;
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 enum BrushType
 {
 	NONE,
@@ -46,20 +53,16 @@ struct BrushSettings
 	int						m_sizeZ				= 0;			// Size of face Z
 	bool					m_isHollow			= false;
 
-	RotationSettings m_destinationRotation;
-	RotationSettings m_sourceRotation;
-	RotationSettings m_maskRotation;
-	BlockPattern m_pattern;
+	RotationSettings		m_destinationRotation;
+	RotationSettings		m_sourceRotation;
+	RotationSettings		m_maskRotation;
+
+	BlockPattern			m_pattern;
+
 	std::vector<BlockState>	m_maskedBlocks;
+
 	BlockState				m_replaceSource;
 };
-
-//--------------------------------------------------------------------------------------------------------------------------------------------------
-constexpr size_t MAX_BRUSH_CANDIDATES = 1000000;
-constexpr size_t MAX_STROKE_CHANGES = 1000000;
-constexpr long long int MAX_BRUSH_SIZE = 256;
-
-constexpr int MAX_PREVIEW_BLOCKS = 50000;
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 class BrushSystem
@@ -75,13 +78,12 @@ public:
 	void									Update(float deltaSeconds);
 	void									Render() const;
 
-	// Configuration and Error Helper Functions
+	// Brush Settings Management Helper Functions
 	void									ConfigureBrushSettings(BrushSettings const& settings, bool isBrushEnabledAfterConfiguration = false);
-	BrushSettings const& GetSettings() const;
 	void									SetBrushEnabled(bool enabled);
 	bool									IsEnabled() const;
-	bool									IsStrokeActive() const;
-
+	BrushSettings const&					GetBrushSettings() const;
+	
 	// Preview Helper Functions
 	void									BuildPreview(IntVec3 const& anchor);
 	void									ApplyPreview();
@@ -89,6 +91,7 @@ public:
 	std::vector<BlockHistoryChange> const&	GetPreviewChanges() const;
 
 	// Stroke (Brush Action) Helper Functions
+	bool									IsStrokeActive() const;
 	void									BeginStroke();
 	void									SampleStroke(IntVec3 const& anchor, bool canCancelStrokeOnFailure = false);
 	void									CommitStroke();
@@ -103,20 +106,26 @@ public:
 	void									OnCommand_globalmask(EventArgs& args);
 
 private:
+	// Brush Settings Helper Functions (Internal)
 	bool									IsBrushSettingsValid(BrushSettings const& brushSettings) const;
-	void									ParseBlocks(std::string const& blockText, std::vector<BlockState>& out_blockStates);
 	void									ConfigureBrushCommand(EventArgs& args, BrushType shape);
+	
+	// Block Parsing Helper Functions
+	void									ParseBlocks(std::string const& blockText, std::vector<BlockState>& out_blockStates);
+	
+	// Brush Changes Helper Functions
 	void									BuildChanges(IntVec3 const& anchor, std::vector<BlockHistoryChange>& out_blockHistoryChanges, bool cancelStrokeOnFailure);
 	void									ExecuteChanges(std::vector<BlockHistoryChange>& out_pendingChanges);
 
+	// Miscellaneous Accessor Helper Functions
 	bool									DoesCoordsContainOffset(int x, int y, int z) const;
 	bool									DoesStrokeCoordinatePrecedeSample(IntVec3 const& strokeCoords, IntVec3 const& sampleCoords) const;
 	size_t									GetPaletteIndex(IntVec3 const& coords, unsigned int worldSeed) const;
-
 	bool									IsGlobalMaskMatchingBlock(BlockState const& state, BlockState const& filter);
 	std::string								GetBlocksArgument(EventArgs& args);
 
 public:
+	// Command Helper Functions
 	static bool								Command_brush(EventArgs& args);
 	static bool								Command_sphere(EventArgs& args);
 	static bool								Command_cylinder(EventArgs& args);

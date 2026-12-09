@@ -259,14 +259,9 @@ void InventorySystem::Update(float deltaSeconds)
 
 	if (m_player->m_game->m_isImGUIShown)
 	{
-		ImGUISystem* imGuiSystem = m_player->m_game->m_imGuiSystem;
-		if (!imGuiSystem)	return;
-		if (imGuiSystem->m_isWindowPopupDialogEnabled)	return;
-
+		if (ImGui::GetIO().WantCaptureKeyboard) return;
 		AABB2 viewport;
-		bool isWorldViewportHovered = imGuiSystem->TryGetBrushViewport(viewport);
-		bool isSelectionViewportHovered = imGuiSystem->TryGetSelectionViewport(viewport);
-		if (!isWorldViewportHovered && !isSelectionViewportHovered && imGuiSystem->WantsPointerCursor())	return;
+		if (!m_player->m_game->m_imGuiSystem->TryGetBrushViewport(viewport)) return;
 	}
 	Update_HotbarSelection();
 	Update_HotbarScrolling();
@@ -328,6 +323,21 @@ void InventorySystem::SetHotbarSlot(int hotbarSlotIndex, BlockID blockID, unsign
 	m_hotbarSlots[hotbarSlotIndex].m_blockID = blockID;
 	m_hotbarSlots[hotbarSlotIndex].m_variant = variant;
 	m_hotbarSlots[hotbarSlotIndex].m_stackCount = stackCount;
+}
+
+//-------------------------------------------------------------------------
+void InventorySystem::PickBlock(BlockID blockID, unsigned char variant)
+{
+	for (int slotIndex = 0; slotIndex < HOTBAR_SLOT_COUNT; slotIndex++)
+	{
+		InventorySlot const& slot = m_hotbarSlots[slotIndex];
+		if (slot.m_blockID != blockID || slot.m_variant != variant) continue;
+
+		SelectHotbarSlot(slotIndex);
+		return;
+	}
+
+	SetHotbarSlot(m_selectedHotbarSlotIndex, blockID, variant, -1);
 }
 
 //-------------------------------------------------------------------------

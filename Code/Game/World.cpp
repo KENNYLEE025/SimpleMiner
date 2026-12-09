@@ -2,6 +2,7 @@
 
 #include "Game/Game.hpp"
 #include "Game/BlockIterator.hpp"
+#include "Game/BlockRenderingUtils.hpp"
 #include "Game/ChunkGenerationJob.hpp"
 #include "Game/ChunkLoadingJob.hpp"
 #include "Game/ChunkSavingJob.hpp"
@@ -15,6 +16,7 @@
 #include "ThirdParty/Noise/SmoothNoise.hpp"
 
 #include <cmath>
+#include <thread>
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 World::World(Game* owner, Player* player, unsigned int seed)
@@ -236,7 +238,8 @@ void World::Update(float deltaSeconds)
 void World::Render() const
 {
 	// Render_Skybox();
-	Vec3 cameraPosition = m_player->GetCamera().GetPosition();
+	Camera const& camera = m_player->GetCamera();
+	Vec3 cameraPosition = camera.GetPosition();
 
 	WorldConstants constants = m_worldConstants;
 	constants.CameraPosition[0] = cameraPosition.x;
@@ -247,35 +250,77 @@ void World::Render() const
 	g_engine->m_renderer->CopyCPUToGPU(&constants, sizeof(WorldConstants), m_worldCBO);
 	g_engine->m_renderer->BindConstantBuffer(4, m_worldCBO);
 
-	// PASS 1: Render all regular chunk geometry.
+	Mat44 worldToClip = camera.GetRenderToClipTransform();
+	worldToClip.Append(camera.GetCameraToRenderTransform());
+	worldToClip.Append(camera.GetWorldToCameraTransform());
 
-	g_engine->m_renderer->SetDepthMode(DepthMode::READ_WRITE_LESS_EQUAL);
-
-	for (std::pair<IntVec2 const, Chunk*> const& chunkIndex : m_activeChunks)
+	std::vector<Chunk const*> visibleChunks;
+	visibleChunks.reserve(m_activeChunks.size());
+	for (std::pair<IntVec2 const, Chunk*> const& entry : m_activeChunks)
 	{
-		Chunk* chunk = chunkIndex.second;
-		if (!chunk)		continue;
-		
+		Chunk const* chunk = entry.second;
+		if (!chunk || GetChunkOutsideClipPlanes(chunk->m_chunkBounds, worldToClip) != 0) continue;
+
+		visibleChunks.push_back(chunk);
+	}
+
+	g_engine->m_renderer->SetModelConstants(Mat44(), Rgba8::WHITE);
+	g_engine->m_renderer->SetDepthMode(DepthMode::READ_WRITE_LESS_EQUAL);
+	for (Chunk const* chunk : visibleChunks)
+	{
 		chunk->Render();
 	}
 
-	// PASS 2: Render grass-side overlays.
-	// Test depth without modifying the depth buffer.
+	// Draw overlays and stained glass without writing to the opaque depth buffer.
+	std::vector<std::vector<VertexPCUTBN> const*> glassMeshes;
 	g_engine->m_renderer->SetBlendMode(BlendMode::ALPHA);
 	g_engine->m_renderer->SetDepthMode(DepthMode::READ_ONLY_LESS_EQUAL);
-
-	for (std::pair<IntVec2 const, Chunk*> const& chunkIndex : m_activeChunks)
+	for (Chunk const* chunk : visibleChunks)
 	{
-		Chunk* chunk = chunkIndex.second;
-		if (!chunk)		continue;
-		
 		chunk->RenderGrassOverlay();
+		if (!chunk->m_glassVertexes.empty())
+		{
+			glassMeshes.push_back(&chunk->m_glassVertexes);
+		}
+	}
+
+	if (!glassMeshes.empty())
+	{
+		g_engine->m_renderer->BindShader(m_worldShader);
+		g_engine->m_renderer->BindTexture(m_spritesheetTexture);
+		g_engine->m_renderer->SetRasterizerMode(RasterizerMode::SOLID_CULL_BACK);
+		BlockRenderingUtils::DrawGlass(glassMeshes, camera);
 	}
 
 	// Restore standard render states.
 	g_engine->m_renderer->BindShader(nullptr);
 	g_engine->m_renderer->SetDepthMode(DepthMode::READ_WRITE_LESS_EQUAL);
 	g_engine->m_renderer->SetBlendMode(BlendMode::ALPHA);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------
+unsigned int World::GetChunkOutsideClipPlanes(AABB3 const& bounds, Mat44 const& worldToClip) const
+{
+	unsigned int outsidePlanes = 0x3f;
+	for (int corner = 0; corner < 8; corner++)
+	{
+		float x = (corner & 1) ? bounds.m_maxs.x : bounds.m_mins.x;
+		float y = (corner & 2) ? bounds.m_maxs.y : bounds.m_mins.y;
+		float z = (corner & 4) ? bounds.m_maxs.z : bounds.m_mins.z;
+		Vec4 clip = worldToClip.TransformHomogeneous3D(Vec4(x, y, z, 1.f));
+
+		unsigned int cornerPlanes = 0;
+		if (clip.x < -clip.w) cornerPlanes |= 1;
+		if (clip.x > clip.w) cornerPlanes |= 2;
+		if (clip.y < -clip.w) cornerPlanes |= 4;
+		if (clip.y > clip.w) cornerPlanes |= 8;
+		if (clip.z < 0.f) cornerPlanes |= 16;
+		if (clip.z > clip.w) cornerPlanes |= 32;
+		outsidePlanes &= cornerPlanes;
+
+		if (outsidePlanes == 0) return 0;
+	}
+	return outsidePlanes;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -575,7 +620,7 @@ void World::UpdateWorldTime()
 	double timeScale = m_canFreezeTime ? 0 : WORLD_TIME_SCALE * acceleration;
 	m_worldClock.SetTimeScale(timeScale);
 
-	double worldTimeDays = m_worldClock.GetTotalSeconds();
+	double worldTimeDays = DEFAULT_WORLD_TIME + m_worldClock.GetTotalSeconds();
 	double completedDays = std::floor(worldTimeDays);
 
 	m_days = static_cast<int>(completedDays);

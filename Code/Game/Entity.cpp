@@ -22,7 +22,7 @@ Entity::~Entity()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Entity::Update(float deltaSeconds)
 {
-	if (deltaSeconds <= 0.f) return;
+	if (deltaSeconds <= 0.f)		return;
 	m_physicsAccumulator += deltaSeconds;
 
 	while (m_physicsAccumulator >= ENTITY_PHYSICS_TIMESTEP_SECONDS)
@@ -44,12 +44,14 @@ void Entity::Update(float deltaSeconds)
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Entity::Render() const
 {
-	AABB3 bounds = GetInterpolatedBounds();
-	Vec3 origin = bounds.m_mins - m_hitbox.m_mins;
+	AABB3 const bounds					= GetInterpolatedBounds();
+	Vec3 const origin					= bounds.m_mins - m_hitbox.m_mins;
+	Rgba8 const entityHitboxColor		= Rgba8::CYAN;
+	float const debugEntityGroundRadius = 0.06f;
 
 	std::vector<Vertex> verts;
-	AddVertsForAABB3D(verts, bounds, Rgba8::CYAN);
-	AddVertsForSphere3D(verts, origin, 00.06f, Rgba8::CYAN);
+	AddVertsForAABB3D(verts, bounds, entityHitboxColor);
+	AddVertsForSphere3D(verts, origin, debugEntityGroundRadius, entityHitboxColor);
 
 	DepthMode previousDepth				= g_engine->m_renderer->m_desiredDepthMode;
 	RasterizerMode previousRasterizer	= g_engine->m_renderer->m_desiredRasterizerMode;
@@ -345,8 +347,8 @@ bool Entity::CanClipSweepInterval(float boxMin, float boxMax, float blockMin, fl
 	float second = (blockMax - boxMin) / displacement;
 	float axisEnter = displacement > 0.f ? first : second;
 	float axisExit = displacement > 0.f ? second : first;
-	if (axisEnter > enter) enter = axisEnter;
-	if (axisExit < exit) exit = axisExit;
+	if (axisEnter > enter)	enter = axisEnter;
+	if (axisExit < exit)	exit = axisExit;
 	return enter < exit;
 }
 
@@ -482,8 +484,8 @@ void Entity::MoveWithCollision(Vec3 const& displacement)
 		{
 			Vec3 const& leadingCorner = amount > 0.f ? m_hitbox.m_maxs : m_hitbox.m_mins;
 			float leadingOffset = isVertical ? leadingCorner.z : (isXAxis ? leadingCorner.x : leadingCorner.y);
-			// Solve from the voxel face and local hitbox offset. Round toward
-			// the free side if the closest float would put the hitbox inside.
+			
+			// Solve from the voxel face and local hitbox offset. Round toward the free side if the closest float would put the hitbox inside.
 			double contactPosition = (double)contactFace - (double)leadingOffset;
 			coordinate = (float)contactPosition;
 			double outwardStep = amount > 0.f ? -ENTITY_COLLISION_EPSILON : ENTITY_COLLISION_EPSILON;

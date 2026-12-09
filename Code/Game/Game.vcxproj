@@ -197,13 +197,11 @@
     <ClCompile Include="BlockIterator.cpp" />
     <ClCompile Include="BlockRenderingUtils.cpp" />
     <ClCompile Include="BlockRotationUtils.cpp" />
-    <ClCompile Include="BlockSelection.hpp" />
     <ClCompile Include="BrushSystem.cpp" />
     <ClCompile Include="CactusStamp.cpp" />
     <ClCompile Include="Chunk.cpp" />
     <ClCompile Include="ChunkGenerationJob.cpp" />
     <ClCompile Include="ChunkSavingJob.cpp" />
-    <ClCompile Include="ChunkState.hpp" />
     <ClCompile Include="ClipboardManager.cpp" />
     <ClCompile Include="EditorSystem.cpp" />
     <ClCompile Include="Entity.cpp" />
@@ -236,7 +234,9 @@
     <ClInclude Include="BlockRaycastResult.hpp" />
     <ClInclude Include="BlockRenderingUtils.hpp" />
     <ClInclude Include="BlockRotationUtils.hpp" />
+    <ClInclude Include="BlockSelection.hpp" />
     <ClInclude Include="BlockState.hpp" />
+    <ClInclude Include="ChunkState.hpp" />
     <ClInclude Include="BrushSystem.hpp" />
     <ClInclude Include="CactusStamp.hpp" />
     <ClInclude Include="Chunk.hpp" />

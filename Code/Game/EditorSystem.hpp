@@ -4,7 +4,7 @@
 #include "Game/ClipboardManager.hpp"
 #include "Game/Game.hpp"
 #include "Game/HistoryManager.hpp"
-#include "Game/ImGuiSystem.hpp"
+#include "Game/ImGUISystem.hpp"
 #include "Game/SelectionEditor.hpp"
 #include "Game/SelectionManager.hpp"
 #include "Game/SchematicManager.hpp"
@@ -39,17 +39,17 @@ public:
 
 public:
 	// Reference Variables
-	Game*				m_game = nullptr;
-	ImGUISystem*		m_imGuiSystem = nullptr;
+	Game*				m_game						= nullptr;
+	ImGUISystem*		m_imGuiSystem				= nullptr;
 
 	// Ownership Variables
-	BrushSystem*		m_brushSystem = nullptr;
-	SelectionManager*	m_selectionManager = nullptr;
-	SelectionEditor*	m_selectionEditor = nullptr;
-	ClipboardManager*	m_clipboardManager = nullptr;
-	HistoryManager*		m_historyManager = nullptr;
-	SchematicManager*	m_schematicManager = nullptr;
+	BrushSystem*		m_brushSystem				= nullptr;
+	SelectionManager*	m_selectionManager			= nullptr;
+	SelectionEditor*	m_selectionEditor			= nullptr;
+	ClipboardManager*	m_clipboardManager			= nullptr;
+	HistoryManager*		m_historyManager			= nullptr;
+	SchematicManager*	m_schematicManager			= nullptr;
 
 private:
-	unsigned int		m_selectionEditorRevision = 0;
+	unsigned int		m_selectionEditorRevision	= 0;
 };

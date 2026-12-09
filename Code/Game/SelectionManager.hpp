@@ -68,7 +68,7 @@ public:
 	// Selection Point Update Functions
 	void					UpdateSelectionExtraction();
 	void					UpdateSelectionPointHover();
-	void					UpdateInputConsumption_SelectionPointInput();
+	bool					UpdateInputConsumption_SelectionPointInput();
 	void					UpdateSelectedSelectionPoint();
 
 
@@ -95,7 +95,7 @@ public:
 	void					OnCommand_rotateaxis(EventArgs& args);
 	void					OnCommand_rotateface(EventArgs& args);
 	void					OnCommand_replace(EventArgs& args);
-	void					OnCommand_set(EventArgs& args);
+	void					OnCommand_set(EventArgs& args, char const* action = "set");
 	void					OnCommand_setbiome(EventArgs& args);
 
 
@@ -140,14 +140,6 @@ public:
 	static bool				Command_replace(EventArgs& args);
 	static bool				Command_set(EventArgs& args);
 	static bool				Command_setbiome(EventArgs& args);
-
-private:
-	void					ApplySelectionPattern(EventArgs const& args, bool isReplaceCommand);
-	int						GetSelectionAxisArgument(EventArgs const& args, std::string const& axisArgument) const;
-	char					GetSelectionFaceArgument(EventArgs const& args, std::string const& faceArgument) const;
-	int						GetSelectionRotationDegrees(EventArgs const& args, std::string const& rotationArgument, bool allowLeadingPlus) const;
-	void					RecordSelectionAction(std::string const& action);
-
 
 public:
 	EditorSystem* m_owner = nullptr;

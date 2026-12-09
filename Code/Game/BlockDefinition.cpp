@@ -87,6 +87,7 @@ void BlockDefinition::ParseVariants(XmlElement const& element)
 
 		// Inherit parent tint first
 		variantDefinition.m_inventoryTint = m_inventoryTint;
+		variantDefinition.m_renderTint = ParseXmlAttribute(*variantElement, "renderTint", variantDefinition.m_renderTint);
 
 		// Override tint if the variant XML provides one
 		ParseInventoryTint(*variantElement, variantDefinition.m_inventoryTint);

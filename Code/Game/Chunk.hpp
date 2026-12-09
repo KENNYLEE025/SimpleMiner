@@ -58,6 +58,7 @@ constexpr float			GOLD_CHANCE = 0.005f;
 constexpr float			DIAMOND_CHANCE = 0.0001f;
 constexpr int			LAYER_1 = 1;
 constexpr int			BEDROCK_Z = 0;
+constexpr int			SUPERFLAT_SURFACE_Z = 4;
 
 //---------------------------------------------------------------------------------------------------------------------------------
 // Chunk File Version Variables
@@ -393,7 +394,7 @@ private:
 	Rgba8						GetGrassColorFromBiome(BiomeType biomeType) const;
 
 	// Mesh Generation Helper Functions
-	bool						CanRenderFaceAgainstNeighbor(Block const* neighborBlock) const;
+	bool						CanRenderFaceAgainstNeighbor(Block const& block, Block const* neighborBlock) const;
 
 	// Conversion Helper Functions
 	int							GetIndexFromBlockCoords(IntVec3 const& coords) const;
@@ -441,6 +442,8 @@ public:
 	VertexBuffer* m_vertexBuffer = nullptr;
 	IndexBuffer* m_indexBuffer = nullptr;
 	int							m_indexCount = 0;
+
+	std::vector<VertexPCUTBN> m_glassVertexes;
 
 	VertexBuffer* m_aetherVertexBuffer = nullptr;
 	IndexBuffer* m_aetherIndexBuffer = nullptr;

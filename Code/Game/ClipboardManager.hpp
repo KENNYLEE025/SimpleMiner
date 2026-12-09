@@ -51,6 +51,7 @@ struct ClipboardImage
 	std::vector<BlockState> m_blocks;
 };
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 struct ClipboardEntry
 {
 	BlockSelection m_selection;
@@ -59,10 +60,10 @@ struct ClipboardEntry
 	ClipboardImage m_image;
 };
 
+//--------------------------------------------------------------------------------------------------------------------------------------------------
 class ClipboardManager
 {
 public:
-	void GenerateStamp(int preset);
 	ClipboardManager() = default;
 	ClipboardManager(EditorSystem* owner);
 	~ClipboardManager();
@@ -73,12 +74,16 @@ public:
 	void Update(float deltaSeconds);
 	void Render() const;
 
-	int GetEntryCount() const;
-	int GetActiveEntry() const;
-	ClipboardImage const& GetEntryImage(int index) const;
-	void SelectEntry(int index);
-	void RemoveActiveEntry();
-	void RefreshEntryImage();
+	// Clipboard Entry Helper Functions
+	int								GetEntryCount() const;
+	int								GetActiveEntry() const;
+	ClipboardImage const&			GetEntryImage(int index) const;
+	void							SelectEntry(int index);
+	void							RemoveActiveEntry();
+	void							RefreshEntryImage();
+
+	// Stamp Helper Functions 
+	void GenerateStamp(int preset);
 
 	// Clipboard Helper Functions
 	bool							HasClipboard() const;
@@ -86,7 +91,6 @@ public:
 	BlockSelection const&			GetClipboard() const;
 	void							SetClipboard(BlockSelection const& selection, IntVec3 const& copyOrigin);
 	void							FlipClipboard(char flipDirection);
-
 	void							RotateClipboard(int degrees);
 	void							MoveClipboard(IntVec3 const& moveOffset);
 	IntVec3							GetClipboardOffset() const;
@@ -94,8 +98,10 @@ public:
 	std::vector<BiomeType> const&	GetClipboardBiomes() const;
 	void							SetClipboardBiomes(std::vector<BiomeType> const& biomes);
 
+	// Biome Rules Helper Functions
 	void							SetBiomeRules(std::map<BiomeType, std::vector<ClipboardBiomeRule>> const& rules);
 
+	// On Command Helper Functions
 	void							OnCommand_rotate(EventArgs& args);
 	void							OnCommand_flip(EventArgs& args);
 	void							OnCommand_cut();
@@ -106,6 +112,7 @@ public:
 	void							OnCommand_paste(IntVec3 const& pastePlayerOrigin, bool overrideBiome, bool stamp = false);
 
 public:
+	// Command Helper Functions
 	static bool						Command_rotate(EventArgs& args);
 	static bool						Command_flip(EventArgs& args);
 	static bool						Command_cut(EventArgs& args);
@@ -113,32 +120,43 @@ public:
 	static bool						Command_clearclipboard(EventArgs& args);
 	static bool						Command_paste(EventArgs& args);
 
-public:
-	EditorSystem*					m_owner = nullptr;
-	bool							m_canShowPreview = false;
-	IntVec3 m_stampOrigin;
-	bool m_hasStampTarget = false;
-	bool m_stampToolActive = false;
-	bool							m_overridePasteBiome = false;
-
 private:
+	// History Management Logging Helper Functions
 	void							RecordClipboardAction(std::string const& action);
+
+	// Clipboard Biome Type Extraction Helper Functions
 	void							CopySelectionBiomes(BlockSelection const& selection, std::vector<BiomeType>& biomes) const;
 	BiomeType						GetPasteBiome(int columnIndex, BiomeType destinationBiome, bool overrideBiome) const;
+
+	// Clipboard Preview Helper Functions
 	void							RenderClipboardPreview(World& world, IntVec3 const& pasteMins) const;
 	void							BuildClipboardPreviewBiomes(World& world, IntVec3 const& pasteMins, ClipboardPreviewData& out_preview) const;
 	void							BuildClipboardPreviewBlocks(World& world, IntVec3 const& pasteMins, ClipboardPreviewData& out_preview) const;
 	void							AddClipboardPreviewBlock(World& world, IntVec3 const& coords, BlockState const& state, BiomeType biome, ClipboardPreviewData& out_preview) const;
 	void							AddClipboardPreviewMesh(World& world, BlockHistoryChange const& change, BiomeType biome, SpriteSheet const& sheet, ClipboardPreviewData& out_preview) const;
 	void							DrawClipboardPreview(World& world, ClipboardPreviewData const& preview) const;
+	
+	// Biome Rules Helper Functions - Internal
 	void							ApplyBiomeRule(BiomeType biome, BlockState& state) const;
 
+
+public:
+	EditorSystem*											m_owner					= nullptr;
+
+	bool													m_canShowPreview		= false;
+	IntVec3													m_stampOrigin;
+	bool													m_hasStampTarget		= false;
+	bool													m_stampToolActive		= false;
+	bool													m_overridePasteBiome	= false;
+
 private:
-	std::vector<ClipboardEntry> m_entries;
-	int m_activeEntry = -1;
-	bool													m_hasClipboard = false;
-	std::map<BiomeType, std::vector<ClipboardBiomeRule>>	m_biomeRules;
+	bool													m_hasClipboard			= false;
 	BlockSelection											m_clipboard;
 	std::vector<BiomeType>									m_clipboardBiomes;
-	IntVec3													m_copyPlayerOrigin = IntVec3::ZERO;
+	IntVec3													m_copyPlayerOrigin		= IntVec3::ZERO;
+
+	std::vector<ClipboardEntry>								m_entries;
+	int														m_activeEntry			= -1;
+
+	std::map<BiomeType, std::vector<ClipboardBiomeRule>>	m_biomeRules;
 };

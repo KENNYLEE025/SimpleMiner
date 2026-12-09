@@ -7,6 +7,7 @@
 #include "Engine/Math/MathUtils.hpp"
 #include "Engine/Core/EngineCommon.hpp"
 #include "Engine/Core/FileUtils.hpp"
+#include "ThirdParty/ImGui/imgui.h"
 
 #include <vector>
 #include <string>
@@ -56,25 +57,23 @@ void App::AddTextToDevConsole()
 	Rgba8 headerColor = g_engine->m_console->COLOR_INFO_MINOR;
 	Rgba8 commandLineColor = g_engine->m_console->COLOR_INFO_MAJOR;
 	g_engine->m_console->AddLine("Type help for a list of commands", headerColor);
-	g_engine->m_console->AddLine("Mouse x - axis: Right stick x-axis:	Yaw", commandLineColor);
-	g_engine->m_console->AddLine("Mouse y - axis: Right stick y-axis:	Pitch", commandLineColor);
+	g_engine->m_console->AddLine("Mouse x:        Right stick x-axis:	Yaw", commandLineColor);
+	g_engine->m_console->AddLine("Mouse y:        Right stick y-axis:	Pitch", commandLineColor);
 	g_engine->m_console->AddLine("LMB:            Digs a block", commandLineColor);
 	g_engine->m_console->AddLine("RMB:            Places a block", commandLineColor);
 	g_engine->m_console->AddLine("A / D:          Move left or right, relative to player orientation", commandLineColor);
 	g_engine->m_console->AddLine("W / S:          Move forward or back, relative to player orientation", commandLineColor);
 	g_engine->m_console->AddLine("SPACE / SHIFT:  Move down or up, relative to the world", commandLineColor);
 	g_engine->m_console->AddLine("LEFT CONTROL:   Increase speed by a factor of 10 while held", commandLineColor);
-	g_engine->m_console->AddLine("F1:             Open Designer UI", commandLineColor);
 	g_engine->m_console->AddLine("F2:             Toggle Debug Render Chunk and Info", commandLineColor);
 	g_engine->m_console->AddLine("F8:             Regenerate World", commandLineColor);
 	g_engine->m_console->AddLine("1:              Select glowstone", commandLineColor);
 	g_engine->m_console->AddLine("2:              Select cobblestone", commandLineColor);
 	g_engine->m_console->AddLine("3:              Select chiseled brick", commandLineColor);
 	g_engine->m_console->AddLine("C:              Cycle game camera mode", commandLineColor);
-	g_engine->m_console->AddLine("E:              Toggle Inventory", commandLineColor);
 	g_engine->m_console->AddLine("V:              Cycle player physics mode", commandLineColor);
 	g_engine->m_console->AddLine("Y:              Accelerate world time while held", commandLineColor);
-	g_engine->m_console->AddLine("Space:          Start Game", commandLineColor);
+	g_engine->m_console->AddLine("SPACE:          Start Game", commandLineColor);
 	g_engine->m_console->AddLine("ESC:            Go to Attract Screen / Quit Game", commandLineColor);
 
 	EventArgs args;
@@ -106,8 +105,12 @@ void App::RunFrame()
 	deltaSeconds = GetClamped(deltaSeconds, timeNow - m_timeLastFrame, 0.1f);
 	m_timeLastFrame = timeNow;
 
+	ImGUISystem* imGuiSystem = m_game->m_imGuiSystem;
+	if (imGuiSystem) imGuiSystem->Update_UISize();
+
 	g_engine->BeginFrame();
 	Update();
+	ImGui::GetIO().MouseDrawCursor = m_game->m_isImGUIShown && g_engine->m_input->m_cursorState.m_cursorMode == CursorMode::POINTER;
 	Render();
 	g_engine->EndFrame();
 }
@@ -125,6 +128,16 @@ void App::Update()
 	{
 		m_game->Update();
 		UpdateInputFromKeyboard();
+		return;
+	}
+
+	Player* player = m_game->m_player;
+	if (player && m_game->m_isImGUIShown) player->UpdateWithoutInput(0.f);
+
+	ImGUISystem* imGuiSystem = m_game->m_imGuiSystem;
+	if (m_game->m_isImGUIShown && imGuiSystem)
+	{
+		imGuiSystem->Update(0.f);
 	}
 }
 

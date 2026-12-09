@@ -108,7 +108,7 @@ void BrushSystem::ConfigureBrushSettings(BrushSettings const& settings, bool isB
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-BrushSettings const& BrushSystem::GetSettings() const
+BrushSettings const& BrushSystem::GetBrushSettings() const
 {
 	return m_brushSettings;
 }

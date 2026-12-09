@@ -1,5 +1,7 @@
 ﻿#include "Game/Chunk.hpp"
 
+#include <cmath>
+
 #include "Game/App.hpp"
 #include "Game/BlockRenderingUtils.hpp"
 #include "Game/Game.hpp"
@@ -325,50 +327,30 @@ void Chunk::GenerateBlocksForChunk_Superflat(IntVec2 chunkCoords)
 	}
 
 	m_chunkPosition = IntVec3(chunkCoords.x * CHUNK_SIZE_X, chunkCoords.y * CHUNK_SIZE_Y, 0);
-	int spriteSheetDimensionsX = m_owner->m_spriteSheet->GetSpritesPerRow();
-	int spriteSheetDimensionsY = m_owner->m_spriteSheet->GetSpritesPerColumn();
-	IntVec2 spriteSheetDimensions = IntVec2(spriteSheetDimensionsX, spriteSheetDimensionsY);
+	m_terrainColumnData.resize(CHUNK_SIZE_X * CHUNK_SIZE_Y);
 
 	for (int y = 0; y < CHUNK_SIZE_Y; y++)
 	{
 		for (int x = 0; x < CHUNK_SIZE_X; x++)
 		{
+			TerrainColumnData& column = m_terrainColumnData[x + y * CHUNK_SIZE_X];
+			column.m_biomeType = BiomeType::PLAINS;
+			column.m_biome = GetBiomeNameFromBiomeType(column.m_biomeType);
+			column.m_humidity = GetDownfallValueFromBiome(column.m_biomeType);
+			column.m_temperature = GetTemperatureValueFromBiome(column.m_biomeType);
+			column.m_terrainHeight = SUPERFLAT_SURFACE_Z;
+			column.m_dirtDepth = SUPERFLAT_SURFACE_Z - BEDROCK_Z - 1;
+
 			for (int z = 0; z < CHUNK_SIZE_Z; z++)
 			{
-				BlockDefinition* definition = nullptr;
+				int index = LocalCoordsToIndex(IntVec3(x, y, z));
+				Block& block = m_blocks[index];
+				block.m_blockID = AIR;
+				block.m_variant = 0;
 
-				IntVec3 localCoords = IntVec3(x, y, z);
-				IntVec3 globalCoords = GetGlobalCoords(chunkCoords, localCoords);
-				int index = LocalCoordsToIndex(localCoords);
-
-				Vec3 globalBlockMins = Vec3((float)globalCoords.x, (float)globalCoords.y, (float)globalCoords.z);
-				Vec3 globalBlockMaxs = Vec3(globalBlockMins.x + 1.f, globalBlockMins.y + 1.f, globalBlockMins.z + 1.f);
-
-				BlockID& blockData = m_blocks[index].m_blockID;
-				blockData = AIR;
-
-				if (z == 1)
-				{
-					blockData = BEDROCK;
-					definition = BlockDefinition::GetByName("Bedrock");
-				}
-				else if (z > 1 && z < 4)
-				{
-					blockData = DIRT;
-					definition = BlockDefinition::GetByName("Dirt");
-				}
-				else if (z == 4)
-				{
-					blockData = GRASS_BLOCK;
-					definition = BlockDefinition::GetByName("Grass");
-				}
-				else
-				{
-					continue;
-				}
-
-				if (!definition || blockData == 0)	continue;
-				m_debugIndexCount = (unsigned int)m_debugIndexes.size();
+				if (z == BEDROCK_Z) block.m_blockID = BEDROCK;
+				else if (z == SUPERFLAT_SURFACE_Z) block.m_blockID = GRASS_BLOCK;
+				else if (z < SUPERFLAT_SURFACE_Z) block.m_blockID = DIRT;
 			}
 		}
 	}
@@ -507,6 +489,9 @@ void Chunk::AddVertsForBlocksPerChunk()
 	m_grassOverlayVertexes.clear();
 	m_grassOverlayIndexes.clear();
 
+	m_glassVertexes.clear();
+	std::vector<unsigned int> glassIndexes;
+
 	std::vector<VertexPCUTBN> aetherVertexes;
 	std::vector<unsigned int> aetherIndexes;
 
@@ -528,12 +513,12 @@ void Chunk::AddVertsForBlocksPerChunk()
 		Block* topBlock = blockIterator.GetTopNeighbor().GetBlock();
 		Block* bottomBlock = blockIterator.GetBottomNeighbor().GetBlock();
 
-		bool canAddEastSide = CanRenderFaceAgainstNeighbor(eastBlock);
-		bool canAddWestSide = CanRenderFaceAgainstNeighbor(westBlock);
-		bool canAddNorthSide = CanRenderFaceAgainstNeighbor(northBlock);
-		bool canAddSouthSide = CanRenderFaceAgainstNeighbor(southBlock);
-		bool canAddTopSide = CanRenderFaceAgainstNeighbor(topBlock);
-		bool canAddBottomSide = CanRenderFaceAgainstNeighbor(bottomBlock);
+		bool canAddEastSide = CanRenderFaceAgainstNeighbor(*block, eastBlock);
+		bool canAddWestSide = CanRenderFaceAgainstNeighbor(*block, westBlock);
+		bool canAddNorthSide = CanRenderFaceAgainstNeighbor(*block, northBlock);
+		bool canAddSouthSide = CanRenderFaceAgainstNeighbor(*block, southBlock);
+		bool canAddTopSide = CanRenderFaceAgainstNeighbor(*block, topBlock);
+		bool canAddBottomSide = CanRenderFaceAgainstNeighbor(*block, bottomBlock);
 
 		if (!canAddEastSide && !canAddWestSide && !canAddNorthSide &&
 			!canAddSouthSide && !canAddTopSide && !canAddBottomSide) continue;
@@ -595,8 +580,21 @@ void Chunk::AddVertsForBlocksPerChunk()
 		Vec2 westBlockTextureMins = Vec2((float)westSpriteCoords.x / (float)spriteSheetDimensionsX, (float)westSpriteCoords.y / (float)spriteSheetDimensionsY);
 		Vec2 westBlockTextureMaxs = Vec2((float)(westSpriteCoords.x + 1) / (float)spriteSheetDimensionsX, (float)(westSpriteCoords.y + 1) / (float)spriteSheetDimensionsY);
 
-		std::vector<VertexPCUTBN>& vertexes = block->m_blockID > 255 ? aetherVertexes : m_vertexes;
-		std::vector<unsigned int>& indexes = block->m_blockID > 255 ? aetherIndexes : m_indexes;
+		std::vector<VertexPCUTBN>* meshVertexes = &m_vertexes;
+		std::vector<unsigned int>* meshIndexes = &m_indexes;
+		if (block->m_blockID == STAINED_GLASS)
+		{
+			meshVertexes = &m_glassVertexes;
+			meshIndexes = &glassIndexes;
+		}
+		else if (block->m_blockID > 255)
+		{
+			meshVertexes = &aetherVertexes;
+			meshIndexes = &aetherIndexes;
+		}
+
+		std::vector<VertexPCUTBN>& vertexes = *meshVertexes;
+		std::vector<unsigned int>& indexes = *meshIndexes;
 		size_t firstBlockVertex = vertexes.size();
 		BlockRenderingUtils::AddBlockFaces(vertexes, indexes, AABB3(globalBlockMins, globalBlockMaxs), AABB2(topBlockTextureMins, topBlockTextureMaxs), AABB2(bottomBlockTextureMins, bottomBlockTextureMaxs), AABB2(northBlockTextureMins, northBlockTextureMaxs), AABB2(southBlockTextureMins, southBlockTextureMaxs), AABB2(westBlockTextureMins, westBlockTextureMaxs), AABB2(eastBlockTextureMins, eastBlockTextureMaxs), canAddNorthSide, canAddEastSide, canAddSouthSide, canAddWestSide, canAddTopSide, canAddBottomSide, baseTint, topTint, GetBlockMetadata(blockIndex));
 		BlockRenderingUtils::ApplyBlockLighting(vertexes, firstBlockVertex, blockIterator, baseTint, topTint);
@@ -2691,10 +2689,11 @@ Rgba8 Chunk::GetGrassColorFromBiome(BiomeType biomeType) const
 }
 
 //-------------------------------------------------------------------------
-bool Chunk::CanRenderFaceAgainstNeighbor(Block const* neighborBlock) const
+bool Chunk::CanRenderFaceAgainstNeighbor(Block const& block, Block const* neighborBlock) const
 {
 	if (!neighborBlock)						return true;
 	if (neighborBlock->m_blockID == AIR)	return true;
+	if ((block.m_blockID == GLASS || block.m_blockID == STAINED_GLASS) && block.m_blockID == neighborBlock->m_blockID && block.m_variant == neighborBlock->m_variant) return false;
 
 	BlockDefinition* blockDefinition = BlockDefinition::GetByID((int)neighborBlock->m_blockID);
 	if (!blockDefinition)					return true;

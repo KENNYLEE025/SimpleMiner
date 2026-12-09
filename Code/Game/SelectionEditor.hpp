@@ -13,7 +13,6 @@
 #include "Engine/Renderer/Renderer.hpp"
 
 class EditorSystem;
-class Player;
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 enum SelectionChangeType
@@ -45,7 +44,7 @@ public:
 	// Committed Changes Framework and Helper Functios
 	void					RenderPreviewChanges() const;
 	bool					HasUncommittedChanges() const;
-	void					CommitChanges();
+	bool					CommitChanges();
 	void					RevertChanges();
 
 
@@ -60,7 +59,7 @@ public:
 	Camera&					GetCamera();
 	Camera const&			GetCamera() const;
 	BlockRaycastResult		RaycastVsBlocksInLocalSpace(Vec3 const& rayStart, Vec3 const& rayForwardNormal, float rayLength) const;
-	bool					CanRenderFaceAgainstNeighbor(BlockState const* neighborBlock) const;
+	bool					CanRenderFaceAgainstNeighbor(BlockState const& block, BlockState const* neighborBlock) const;
 	void					SetSelectionEditorViewport(AABB2 const& viewport);
 	void					SetSelectionEditorViewportDimensions(IntVec2 const& dimensions);
 	void					FrameCameraToSelection();
@@ -69,8 +68,11 @@ public:
 
 	void Update_LookAtBlock();
 
-	// Camera Movement and Interaction Helper Functions
-	bool					IsCameraDragging() const;
+	// Camera Movement and Interaction Helper Functions - Same as Player (TODO: ENSURE THAT IT IS CONSISTENT WITH THE PLAYER)
+	void					Update_CameraMovementInputXY(float deltaSeconds);
+	void					Update_CameraMovementInputXYZ(float deltaSeconds);
+	void					Update_CameraRotation();
+	bool					IsSpeedActivated() const;
 	void					Event_OnBlockBreak();
 	void					Event_OnBlockPlace();
 
@@ -86,9 +88,10 @@ public:
 	void					AddBlockForSelectionMesh(AABB3 const& blockBounds, BlockDefinition const& blockDefinition, unsigned char blockVariant, int spriteSheetDimensionsX, int spriteSheetDimensionsY, bool canAddNorthSide, bool canAddEastSide, bool canAddSouthSide, bool canAddWestSide, bool canAddTopSide, bool canAddBottomSide, BlockState const& blockState, IntVec3 const& sourceCoords);
 
 	SelectionChangeType		GetChangeType(int blockIndex)	const;
+	Rgba8					GetColorFromChange(SelectionChangeType selectionChangeType) const;
 
 	// On Command Helper Functions
-	void					OnCommand_commitchanges();
+	bool					OnCommand_commitchanges();
 	void					OnCommand_revertchanges();
 
 	BlockState const*		GetBlockPropertiesAtLocalCoords(IntVec3 const& localCoords) const;
@@ -99,9 +102,6 @@ public:
 	static bool				Command_revertchanges(EventArgs& args);
 
 private:
-	void Update_LocalViewportInput(float deltaSeconds);
-	void Update_EditorViewportInput(Player* player, float deltaSeconds);
-	void CaptureSelectionBiomes(BlockSelection const& blockSelection);
 	EditorSystem* m_owner = nullptr;
 
 	// Block Selection Variables
@@ -118,6 +118,8 @@ private:
 
 	// Standard Block Rendering Variables
 	std::vector<VertexPCUTBN>	m_vertexes;
+	std::vector<VertexPCUTBN>	m_glassVertexes;
+	std::vector<unsigned int>	m_glassIndexes;
 	std::vector<unsigned int>	m_indexes;
 	VertexBuffer* m_vertexBuffer = nullptr;
 	IndexBuffer* m_indexBuffer = nullptr;
@@ -126,8 +128,8 @@ private:
 	// Grass Block Specific Rendering Variables
 	std::vector<VertexPCUTBN>	m_grassOverlayVertexes;
 	std::vector<unsigned int>	m_grassOverlayIndexes;
-	VertexBuffer*				m_grassOverlayVertexBuffer = nullptr;
-	IndexBuffer*				m_grassOverlayIndexBuffer = nullptr;
+	VertexBuffer* m_grassOverlayVertexBuffer = nullptr;
+	IndexBuffer* m_grassOverlayIndexBuffer = nullptr;
 	unsigned int				m_grassOverlayIndexCount = 0;
 
 	BlockRaycastResult			m_blockRaycastResult;
@@ -138,7 +140,4 @@ private:
 	Vec3						m_position;
 	EulerAngles					m_orientation;
 	Camera						m_camera;
-	bool						m_isCameraDragging = false;
-	bool						m_canPlaceOnCameraRelease = false;
-	float						m_cameraDragDuration = 0.f;
 };

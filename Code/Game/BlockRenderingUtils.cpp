@@ -1,5 +1,7 @@
 #include "Game/BlockRenderingUtils.hpp"
 
+#include <algorithm>
+
 #include "Game/Block.hpp"
 #include "Game/BlockRotationUtils.hpp"
 #include "Game/BlockMetadata.hpp"
@@ -452,9 +454,6 @@ namespace BlockRenderingUtils
 			case 5:
 			case 6:
 				return GetFoliageColorFromBiome(world, biomeType);
-			case 7: // Pale oak and cherry have colored atlas tiles.
-			case 8:
-				return Rgba8::WHITE;
 
 			default:
 				return Rgba8::WHITE;
@@ -512,6 +511,13 @@ namespace BlockRenderingUtils
 				// Preserve your existing override behavior for other blocks.
 				baseTint = playerTint;
 			}
+		}
+
+		BlockDefinition const* definition = BlockDefinition::GetByID(block.m_blockID);
+		BlockVariantDefinition const* variant = definition ? definition->GetByVariant(block.m_variant) : nullptr;
+		if (variant && !(variant->m_renderTint == Rgba8::WHITE))
+		{
+			baseTint = baseTint.GetMultiplicativeBlend(baseTint, variant->m_renderTint);
 		}
 
 		// The top uses biome grass coloring only for Grass blocks.
@@ -1018,6 +1024,47 @@ namespace BlockRenderingUtils
 		{
 			BlockRenderingUtils::AddGrassSideOverlayVerts(overlayVerts, overlayIndexes, blockBounds, true, true, true, true, grassTint, IntVec2(spriteSheetDimensionsX, spriteSheetDimensionsY), metadata);
 		}
+	}
+
+	//-------------------------------------------------------------------------
+	void DrawGlass(std::vector<std::vector<VertexPCUTBN> const*> const& meshes, Camera const& camera)
+	{
+		if (meshes.empty()) return;
+
+		Vec3 cameraForward = camera.GetCameraToWorldTransform().GetIBasis3D();
+		Vec3 cameraPosition = camera.GetPosition();
+		std::vector<VertexPCUTBN const*> visibleFaces;
+		std::vector<std::pair<float, size_t>> facesByDepth;
+		for (std::vector<VertexPCUTBN> const* mesh : meshes)
+		{
+			for (size_t firstVertex = 0; firstVertex + 3 < mesh->size(); firstVertex += 4)
+			{
+				VertexPCUTBN const* face = mesh->data() + firstVertex;
+				Vec3 center = (face[0].m_position + face[2].m_position) * 0.5f;
+				Vec3 toCamera = cameraPosition - center;
+				if (DotProduct3D(toCamera, face[0].m_normal) <= 0.f) continue;
+
+				float depth = DotProduct3D(center - cameraPosition, cameraForward);
+				facesByDepth.emplace_back(depth, visibleFaces.size());
+				visibleFaces.push_back(face);
+			}
+		}
+
+		if (facesByDepth.empty()) return;
+
+		std::sort(facesByDepth.begin(), facesByDepth.end());
+		std::vector<VertexPCUTBN> verts;
+		verts.reserve(facesByDepth.size() * 6);
+		unsigned int const triangleIndices[6] = { 0, 1, 2, 0, 2, 3 };
+		for (std::vector<std::pair<float, size_t>>::const_reverse_iterator face = facesByDepth.rbegin(); face != facesByDepth.rend(); ++face)
+		{
+			for (unsigned int vertexIndex : triangleIndices)
+			{
+				verts.push_back(visibleFaces[face->second][vertexIndex]);
+			}
+		}
+
+		g_engine->m_renderer->DrawVertexArray((int)verts.size(), verts.data());
 	}
 
 	//-------------------------------------------------------------------------
