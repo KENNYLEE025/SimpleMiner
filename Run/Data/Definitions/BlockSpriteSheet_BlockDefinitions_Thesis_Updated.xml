@@ -1,4 +1,3 @@
-This XML file does not appear to have any style information associated with it. The document tree is shown below.
 <!--  Atlas: 30 x 20 tiles; (0, 0) is bottom-left.  -->
 <!--  Mushroom variants: 0 cap (pores underneath), 1 stem, 2 all pores, 3 all cap.  -->
 <!--  Lamp variants: 0 off, 1 on. Shulker uses project ID 219.  -->
@@ -119,7 +118,11 @@ This XML file does not appear to have any style information associated with it. 
 			<Variant variant="15" name="BlackStainedGlass" topSpriteCoords="11, 4" bottomSpriteCoords="11, 4" sideSpriteCoords="11, 4" northSpriteCoords="11, 4" southSpriteCoords="11, 4" eastSpriteCoords="11, 4" westSpriteCoords="11, 4"/>
 		</Variants>
 	</BlockDefinition>
-	<BlockDefinition id="98" name="ChiseledBrick" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="21, 17" bottomSpriteCoords="21, 17" sideSpriteCoords="21, 17" northSpriteCoords="21, 17" southSpriteCoords="21, 17" eastSpriteCoords="21, 17" westSpriteCoords="21, 17"/>
+	<BlockDefinition id="98" name="ChiseledBrick" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="21, 17" bottomSpriteCoords="21, 17" sideSpriteCoords="21, 17" northSpriteCoords="21, 17" southSpriteCoords="21, 17" eastSpriteCoords="21, 17" westSpriteCoords="21, 17">
+		<Variants>
+			<Variant variant="1" name="MossyStoneBricks" topSpriteCoords="3, 11" bottomSpriteCoords="3, 11" sideSpriteCoords="3, 11" northSpriteCoords="3, 11" southSpriteCoords="3, 11" eastSpriteCoords="3, 11" westSpriteCoords="3, 11"/>
+		</Variants>
+	</BlockDefinition>
 	<BlockDefinition id="99" name="BrownMushroomBlock" isVisible="true" isSolid="true" isOpaque="true">
 		<Variants>
 			<Variant variant="0" name="BrownMushroomBlockCap" topSpriteCoords="22, 18" bottomSpriteCoords="6, 11" sideSpriteCoords="22, 18" northSpriteCoords="22, 18" southSpriteCoords="22, 18" eastSpriteCoords="22, 18" westSpriteCoords="22, 18"/>
@@ -168,7 +171,7 @@ This XML file does not appear to have any style information associated with it. 
 			<Variant variant="6" name="PinkTerracotta" topSpriteCoords="16, 10" bottomSpriteCoords="16, 10" sideSpriteCoords="16, 10" northSpriteCoords="16, 10" southSpriteCoords="16, 10" eastSpriteCoords="16, 10" westSpriteCoords="16, 10"/>
 			<Variant variant="7" name="GrayTerracotta" topSpriteCoords="7, 13" bottomSpriteCoords="7, 13" sideSpriteCoords="7, 13" northSpriteCoords="7, 13" southSpriteCoords="7, 13" eastSpriteCoords="7, 13" westSpriteCoords="7, 13"/>
 			<Variant variant="8" name="LightGrayTerracotta" topSpriteCoords="10, 12" bottomSpriteCoords="10, 12" sideSpriteCoords="10, 12" northSpriteCoords="10, 12" southSpriteCoords="10, 12" eastSpriteCoords="10, 12" westSpriteCoords="10, 12"/>
-			<Variant variant="9" name="CyanTerracotta" topSpriteCoords="0, 15" bottomSpriteCoords="0, 15" sideSpriteCoords="0, 15" northSpriteCoords="0, 15" southSpriteCoords="0, 15" eastSpriteCoords="0, 15" westSpriteCoords="0, 15"/>
+			<Variant variant="9" name="CyanTerracotta" topSpriteCoords="2, 0" bottomSpriteCoords="2, 0" sideSpriteCoords="2, 0" northSpriteCoords="2, 0" southSpriteCoords="2, 0" eastSpriteCoords="2, 0" westSpriteCoords="2, 0"/>
 			<Variant variant="10" name="PurpleTerracotta" topSpriteCoords="10, 9" bottomSpriteCoords="10, 9" sideSpriteCoords="10, 9" northSpriteCoords="10, 9" southSpriteCoords="10, 9" eastSpriteCoords="10, 9" westSpriteCoords="10, 9"/>
 			<Variant variant="11" name="BlueTerracotta" topSpriteCoords="12, 18" bottomSpriteCoords="12, 18" sideSpriteCoords="12, 18" northSpriteCoords="12, 18" southSpriteCoords="12, 18" eastSpriteCoords="12, 18" westSpriteCoords="12, 18"/>
 			<Variant variant="12" name="BrownTerracotta" topSpriteCoords="24, 18" bottomSpriteCoords="24, 18" sideSpriteCoords="24, 18" northSpriteCoords="24, 18" southSpriteCoords="24, 18" eastSpriteCoords="24, 18" westSpriteCoords="24, 18"/>
@@ -291,7 +294,7 @@ This XML file does not appear to have any style information associated with it. 
 	<BlockDefinition id="220" name="TuffBlock" isVisible="true" isSolid="true" isOpaque="true">
 		<Variants>
 			<Variant variant="0" name="Tuff"  topSpriteCoords="23, 6" bottomSpriteCoords="23, 6" sideSpriteCoords="23, 6" northSpriteCoords="23, 6" southSpriteCoords="23, 6" eastSpriteCoords="23, 6" westSpriteCoords="23, 6"/>
-=			<Variant variant="1" name="ChiseledTuff"  topSpriteCoords="21, 17" bottomSpriteCoords="21, 17" sideSpriteCoords="18, 17" northSpriteCoords="18, 17" southSpriteCoords="18, 17" eastSpriteCoords="18, 17" westSpriteCoords="18, 17"/>
+			<Variant variant="1" name="ChiseledTuff"  topSpriteCoords="21, 17" bottomSpriteCoords="21, 17" sideSpriteCoords="18, 17" northSpriteCoords="18, 17" southSpriteCoords="18, 17" eastSpriteCoords="18, 17" westSpriteCoords="18, 17"/>
 			<Variant variant="2" name="PolishedTuff"  topSpriteCoords="1, 9" bottomSpriteCoords="1, 9" sideSpriteCoords="1, 9" northSpriteCoords="1, 9" southSpriteCoords="1, 9" eastSpriteCoords="1, 9" westSpriteCoords="1, 9"/>
 			<Variant variant="3" name="TuffBricks"  topSpriteCoords="24, 6" bottomSpriteCoords="24, 6" sideSpriteCoords="24, 6" northSpriteCoords="24, 6" southSpriteCoords="24, 6" eastSpriteCoords="24, 6" westSpriteCoords="24, 6"/>
 			<Variant variant="4" name="ChiseledTuffBricks"  topSpriteCoords="20, 17" bottomSpriteCoords="20, 17" sideSpriteCoords="19, 17" northSpriteCoords="19, 17" southSpriteCoords="19, 17" eastSpriteCoords="19, 17" westSpriteCoords="19, 17"/>
@@ -301,7 +304,7 @@ This XML file does not appear to have any style information associated with it. 
 	<BlockDefinition id="221" name="Blackstone" isVisible="true" isSolid="true" isOpaque="true">
 		<Variants>
 			<Variant variant="0" name="Blackstone"  topSpriteCoords="23, 6" bottomSpriteCoords="23, 6" sideSpriteCoords="23, 6" northSpriteCoords="23, 6" southSpriteCoords="23, 6" eastSpriteCoords="23, 6" westSpriteCoords="23, 6"/>
-
+			<Variant variant="1" name="ChiseledPolishedBlackstone" topSpriteCoords="11, 17" bottomSpriteCoords="11, 17" sideSpriteCoords="11, 17" northSpriteCoords="11, 17" southSpriteCoords="11, 17" eastSpriteCoords="11, 17" westSpriteCoords="11, 17"/>
 		</Variants>
 	</BlockDefinition>
 
