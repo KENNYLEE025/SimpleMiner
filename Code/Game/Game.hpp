@@ -32,7 +32,9 @@ enum WorldGenerationType
 {
 	WORLD_ALPHA,
 	WORLD_SUPERFLAT,
-	WORLD_DEFAULT
+	WORLD_DEFAULT,
+	WORLD_AETHER,
+	MAX_WORLD_COUNT = WORLD_AETHER + 1
 };
 
 //-----------------------------------------------------------------------------------------------

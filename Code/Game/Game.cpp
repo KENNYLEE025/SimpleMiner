@@ -62,7 +62,8 @@ void Game::StartGame()
 		case WORLD_ALPHA:		saveDirectory += "Alpha";		break;
 		case WORLD_DEFAULT:		saveDirectory += "World";		break;
 		case WORLD_SUPERFLAT:	saveDirectory += "SuperFlat";	break;
-		default:				saveDirectory += "Unknown";	break;
+		case WORLD_AETHER:		saveDirectory += "Aether";		break;
+		default:				saveDirectory += "Unknown";		break;
 	}
 
 	std::error_code saveDirectoryError;
@@ -75,7 +76,7 @@ void Game::StartGame()
 	ModLoader modLoader;
 
 	Texture* aetherTexture = nullptr;
-	IntVec2 aetherSpriteGrid = IntVec2(8, 8);
+	IntVec2 aetherSpriteGrid = IntVec2(32, 16);
 	std::string registryPath = saveDirectory + "/aether.blocks.xml";
 	modLoader.LoadModdedBlockDefinitions("Data/Mods/Aether", registryPath, "AetherSpriteSheet.png", aetherSpriteGrid, aetherTexture);
 
@@ -143,7 +144,7 @@ void Game::DeleteWorld()
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void Game::ChangeWorldGenerationPreset(int direction)
 {
-	int const presetCount = WORLD_DEFAULT + 1;
+	int const presetCount = MAX_WORLD_COUNT;
 	int preset = (int)m_worldGenerationType;
 	m_worldGenerationType = (WorldGenerationType)((preset + direction + presetCount) % presetCount);
 }
@@ -586,6 +587,7 @@ void Game::Render_WorldGenerationMenuState() const
 		case WORLD_ALPHA:			worldGenerationTypeText = "Alpha";		break;
 		case WORLD_SUPERFLAT:		worldGenerationTypeText = "Superflat";	break;
 		case WORLD_DEFAULT:			worldGenerationTypeText = "Default";	break;
+		case WORLD_AETHER:			worldGenerationTypeText = "Aether";		break;
 	}
 	std::string worldGenerationRawText = "World Generation Type: " + worldGenerationTypeText;
 	Vec2 controlsPosition = textPosition - Vec2(0.f, fontSize * 2.f);

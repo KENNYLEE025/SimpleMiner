@@ -2,8 +2,11 @@
 
 #include "Game/BiomeType.hpp"
 #include "Game/Block.hpp"
+#include "Game/ClipboardManager.hpp"
+
 #include "Game/BlockState.hpp"
 #include "Game/BlockRaycastResult.hpp"
+#include "Engine/Core/EventSystem.hpp"
 #include "Engine/Core/Rgba8.hpp"
 #include "Engine/Math/AABB2.hpp"
 #include "Engine/Math/IntVec2.hpp"
@@ -41,6 +44,13 @@ struct ImGuiLayoutContext
 
 	ImVec2 m_viewportPosition;
 	ImVec2 m_viewportDimensions;
+};
+
+//-------------------------------------------------------------------------
+struct ImGuiNoiseSettings
+{
+	int m_noiseType = 0;
+	float m_scale = 16.f;
 };
 
 //-------------------------------------------------------------------------
@@ -101,6 +111,13 @@ public:
 	~ImGUISystem();
 
 	void					Update(float deltaSeconds);
+	void					OpenSaveSchematicDialog();
+	void					CloseEditorDialog();
+	void					DrawClipboardImage(ClipboardImage const& clipboardImage, ImVec2 const& clpiboardOrigin, float clipboardWidth, float clpiboardHeight) const;
+	void					Update_StampTool();
+	void					CopyBiomeRules(BiomeType destination);
+	void					ExportRulesets();
+	void					ExportCommandHistory();
 
 	// Viewport Helper Functions
 	AABB2					GetNormalizedViewport(AABB2 const& viewport) const;
@@ -126,7 +143,6 @@ private:
 	void					Update_ImGUI_WindowPopups();
 	void					Update_ImGUI_ImportSchematicWindow();
 	void					Update_ImGUI_SaveSchematicWindow();
-	void					OpenSaveSchematicWindow();
 	void					Update_SaveSchematicShortcut();
 	void					Update_ImGUI_ExportRulesetsWindow();
 
@@ -140,6 +156,8 @@ private:
 	// Brush Helper Functions
 	void					Update_ImGUI_BrushSettingsInfo();
 	void					Update_BrushPainting();
+
+	void					Update_ImGUI_Pattern(char const* label, char* paletteText, int bufferSize, ImGuiTextFilter& searchFilter);
 
 	// Selection Interaction Helper Functions
 	void					Update_ImGUI_SelectionSettingsInfo();
@@ -174,6 +192,10 @@ private:
 	void					Update_ImGui_ReplacementRuleset(ReplacementRuleset& replacementRuleset, int ruleIndex, ImTextureID textureID, IntVec2 const& atlasDimensions);
 	void					Update_ImGui_RulesetBlock(RulesetBlock& rulesetBlock, char const* label, ImTextureID textureID, IntVec2 const& atlasDimensions);
 
+	void					Update_ImGUI_NoiseSettings(ImGuiNoiseSettings& settings);
+
+	void					SetNoiseArguments(EventArgs& args, ImGuiNoiseSettings const& settings) const;
+
 	// ImGUI Section Helper Functions
 	void					Update_ImGUI_RotationControls(char const* label, int* settings);
 	void					Update_ImGui_BlockDropdown();
@@ -195,6 +217,7 @@ private:
 	void					Update_ImGUI_Docker();
 	void					Update_ImGUI_Docker_Tools();
 	void					Update_ImGUI_Docker_History();
+	void					Update_ImGUI_Docker_Clipboard();
 	void					Update_ImGUI_Docker_SecondaryViewport();
 
 	// Shortcut Functions
@@ -245,6 +268,7 @@ public:
 
 private:
 	bool					m_isDockerInitialized				= false;
+	bool						m_wasEditorShown					= false;
 
 	// Viewport Variables
 	ImGuiLayoutContext		m_layoutContext;
@@ -259,6 +283,8 @@ private:
 	int						m_selectionSourceRotation[3]		= {};
 
 	// Designer transformations
+	void					ActivateStampTool();
+	int						m_stampPreset = 0;
 	int						m_transformMode						= 0;					// TODO: REFACTOR THIS TO BE MORE MEANINGFUL THAN JUST A NUMBER
 	int						m_transformFace						= 0;
 	int						m_transformAxis						= 2;
@@ -298,4 +324,6 @@ private:
 	// Independent searches for brush palette/source/mask and selection fill/source/target.
 	ImGuiTextFilter			m_blockDropdownSearch[6];
 	BlockDropdownSettings	m_blockDropdownSettings;
+	ImGuiNoiseSettings		m_brushNoiseSettings;
+	ImGuiNoiseSettings		m_selectionNoiseSettings;
 };
