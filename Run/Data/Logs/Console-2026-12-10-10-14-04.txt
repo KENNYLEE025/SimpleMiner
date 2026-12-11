@@ -1,0 +1,30 @@
+[Frame 0] Type help for a list of commands
+[Frame 0] Mouse x:        Right stick x-axis:	Yaw
+[Frame 0] Mouse y:        Right stick y-axis:	Pitch
+[Frame 0] LMB:            Digs a block
+[Frame 0] RMB:            Places a block
+[Frame 0] A / D:          Move left or right, relative to player orientation
+[Frame 0] W / S:          Move forward or back, relative to player orientation
+[Frame 0] SPACE / SHIFT:  Move down or up, relative to the world
+[Frame 0] LEFT CONTROL:   Increase speed by a factor of 10 while held
+[Frame 0] F2:             Toggle Debug Render Chunk and Info
+[Frame 0] F8:             Regenerate World
+[Frame 0] 1:              Select glowstone
+[Frame 0] 2:              Select cobblestone
+[Frame 0] 3:              Select chiseled brick
+[Frame 0] C:              Cycle game camera mode
+[Frame 0] V:              Cycle player physics mode
+[Frame 0] Y:              Accelerate world time while held
+[Frame 0] SPACE:          Start Game
+[Frame 0] ESC:            Go to Attract Screen / Quit Game
+[Frame 0] Available commands:
+[Frame 0] CharInput
+[Frame 0] DebugRenderClear
+[Frame 0] DebugRenderToggle
+[Frame 0] KeyPressed
+[Frame 0] KeyReleased
+[Frame 0] clear
+[Frame 0] echo
+[Frame 0] help
+[Frame 0] quit
+[Frame 78] Aether loaded

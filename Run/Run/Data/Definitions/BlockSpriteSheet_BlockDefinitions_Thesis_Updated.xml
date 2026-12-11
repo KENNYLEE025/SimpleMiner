@@ -1,0 +1,336 @@
+<!--  Atlas: 30 x 20 tiles; (0, 0) is bottom-left.  -->
+<!--  Mushroom variants: 0 cap (pores underneath), 1 stem, 2 all pores, 3 all cap.  -->
+<!--  Lamp variants: 0 off, 1 on. Shulker uses project ID 219.  -->
+<Definitions>
+	<BlockDefinition id="0" name="Air" isVisible="false" isSolid="false" isOpaque="false"/>
+	<BlockDefinition id="1" name="Stone" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="13, 7" bottomSpriteCoords="13, 7" sideSpriteCoords="13, 7" northSpriteCoords="13, 7" southSpriteCoords="13, 7" eastSpriteCoords="13, 7" westSpriteCoords="13, 7"/>
+	<BlockDefinition id="2" name="Grass" isVisible="true" isSolid="true" isOpaque="true" inventoryTint="255,255,255,255" inventoryTopTint="124,189,107,255" inventorySideOverlaySpriteCoords="1, 1" topSpriteCoords="0, 1" bottomSpriteCoords="28, 15" sideSpriteCoords="28, 15" northSpriteCoords="28, 15" southSpriteCoords="28, 15" eastSpriteCoords="28, 15" westSpriteCoords="28, 15"/>
+	<BlockDefinition id="3" name="Dirt" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="28, 15" bottomSpriteCoords="28, 15" sideSpriteCoords="28, 15" northSpriteCoords="28, 15" southSpriteCoords="28, 15" eastSpriteCoords="28, 15" westSpriteCoords="28, 15"/>
+	<BlockDefinition id="4" name="Cobblestone" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="0, 16" bottomSpriteCoords="0, 16" sideSpriteCoords="0, 16" northSpriteCoords="0, 16" southSpriteCoords="0, 16" eastSpriteCoords="0, 16" westSpriteCoords="0, 16"/>
+	<BlockDefinition id="5" name="Planks" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="OakPlanks" topSpriteCoords="18, 11" bottomSpriteCoords="18, 11" sideSpriteCoords="18, 11" northSpriteCoords="18, 11" southSpriteCoords="18, 11" eastSpriteCoords="18, 11" westSpriteCoords="18, 11"/>
+			<Variant variant="1" name="SprucePlanks" topSpriteCoords="11, 7" bottomSpriteCoords="11, 7" sideSpriteCoords="11, 7" northSpriteCoords="11, 7" southSpriteCoords="11, 7" eastSpriteCoords="11, 7" westSpriteCoords="11, 7"/>
+			<Variant variant="2" name="BirchPlanks" topSpriteCoords="27, 19" bottomSpriteCoords="27, 19" sideSpriteCoords="27, 19" northSpriteCoords="27, 19" southSpriteCoords="27, 19" eastSpriteCoords="27, 19" westSpriteCoords="27, 19"/>
+			<Variant variant="3" name="JunglePlanks" topSpriteCoords="27, 13" bottomSpriteCoords="27, 13" sideSpriteCoords="27, 13" northSpriteCoords="27, 13" southSpriteCoords="27, 13" eastSpriteCoords="27, 13" westSpriteCoords="27, 13"/>
+			<Variant variant="4" name="AcaciaPlanks" topSpriteCoords="2, 19" bottomSpriteCoords="2, 19" sideSpriteCoords="2, 19" northSpriteCoords="2, 19" southSpriteCoords="2, 19" eastSpriteCoords="2, 19" westSpriteCoords="2, 19"/>
+			<Variant variant="5" name="DarkOakPlanks" topSpriteCoords="2, 15" bottomSpriteCoords="2, 15" sideSpriteCoords="2, 15" northSpriteCoords="2, 15" southSpriteCoords="2, 15" eastSpriteCoords="2, 15" westSpriteCoords="2, 15"/>
+			<Variant variant="6" name="MangrovePlanks" topSpriteCoords="28, 12" bottomSpriteCoords="28, 12" sideSpriteCoords="28, 12" northSpriteCoords="28, 12" southSpriteCoords="28, 12" eastSpriteCoords="28, 12" westSpriteCoords="28, 12"/>
+			<Variant variant="7" name="PalePlanks" topSpriteCoords="9, 10" bottomSpriteCoords="9, 10" sideSpriteCoords="9, 10" northSpriteCoords="9, 10" southSpriteCoords="9, 10" eastSpriteCoords="9, 10" westSpriteCoords="9, 10"/>
+			<Variant variant="8" name="CherryPlanks" topSpriteCoords="4, 17" bottomSpriteCoords="4, 17" sideSpriteCoords="4, 17" northSpriteCoords="4, 17" southSpriteCoords="4, 17" eastSpriteCoords="4, 17" westSpriteCoords="4, 17"/>
+		</Variants>
+	</BlockDefinition>
+	<BlockDefinition id="7" name="Bedrock" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="21, 19" bottomSpriteCoords="21, 19" sideSpriteCoords="21, 19" northSpriteCoords="21, 19" southSpriteCoords="21, 19" eastSpriteCoords="21, 19" westSpriteCoords="21, 19"/>
+	<BlockDefinition id="9" name="Water" isVisible="true" isSolid="false" isOpaque="true" topSpriteCoords="25, 4" bottomSpriteCoords="25, 4" sideSpriteCoords="25, 4" northSpriteCoords="25, 4" southSpriteCoords="25, 4" eastSpriteCoords="25, 4" westSpriteCoords="25, 4"/>
+	<BlockDefinition id="11" name="Lava" isVisible="true" isSolid="false" isOpaque="true" topSpriteCoords="24, 4" bottomSpriteCoords="24, 4" sideSpriteCoords="24, 4" northSpriteCoords="24, 4" southSpriteCoords="24, 4" eastSpriteCoords="24, 4" westSpriteCoords="24, 4" indoorLighting="15"/>
+	<BlockDefinition id="12" name="Sand" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="17, 8" bottomSpriteCoords="17, 8" sideSpriteCoords="17, 8" northSpriteCoords="17, 8" southSpriteCoords="17, 8" eastSpriteCoords="17, 8" westSpriteCoords="17, 8"/>
+	<BlockDefinition id="13" name="Gravel" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="2, 13" bottomSpriteCoords="2, 13" sideSpriteCoords="2, 13" northSpriteCoords="2, 13" southSpriteCoords="2, 13" eastSpriteCoords="2, 13" westSpriteCoords="2, 13"/>
+	<BlockDefinition id="14" name="Gold" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="29, 14" bottomSpriteCoords="29, 14" sideSpriteCoords="29, 14" northSpriteCoords="29, 14" southSpriteCoords="29, 14" eastSpriteCoords="29, 14" westSpriteCoords="29, 14"/>
+	<BlockDefinition id="15" name="Iron" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="21, 13" bottomSpriteCoords="21, 13" sideSpriteCoords="21, 13" northSpriteCoords="21, 13" southSpriteCoords="21, 13" eastSpriteCoords="21, 13" westSpriteCoords="21, 13"/>
+	<BlockDefinition id="16" name="Coal" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="27, 17" bottomSpriteCoords="27, 17" sideSpriteCoords="27, 17" northSpriteCoords="27, 17" southSpriteCoords="27, 17" eastSpriteCoords="27, 17" westSpriteCoords="27, 17"/>
+	<BlockDefinition id="17" name="Wood" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="OakWood" topSpriteCoords="17, 11" bottomSpriteCoords="17, 11" sideSpriteCoords="16, 11" northSpriteCoords="16, 11" southSpriteCoords="16, 11" eastSpriteCoords="16, 11" westSpriteCoords="16, 11"/>
+			<Variant variant="1" name="SpruceWood" topSpriteCoords="10, 7" bottomSpriteCoords="10, 7" sideSpriteCoords="9, 7" northSpriteCoords="9, 7" southSpriteCoords="9, 7" eastSpriteCoords="9, 7" westSpriteCoords="9, 7"/>
+			<Variant variant="2" name="BirchWood" topSpriteCoords="26, 19" bottomSpriteCoords="26, 19" sideSpriteCoords="25, 19" northSpriteCoords="25, 19" southSpriteCoords="25, 19" eastSpriteCoords="25, 19" westSpriteCoords="25, 19"/>
+			<Variant variant="3" name="JungleWood" topSpriteCoords="26, 13" bottomSpriteCoords="26, 13" sideSpriteCoords="25, 13" northSpriteCoords="25, 13" southSpriteCoords="25, 13" eastSpriteCoords="25, 13" westSpriteCoords="25, 13"/>
+			<Variant variant="4" name="AcaciaWood" topSpriteCoords="1, 19" bottomSpriteCoords="1, 19" sideSpriteCoords="0, 19" northSpriteCoords="0, 19" southSpriteCoords="0, 19" eastSpriteCoords="0, 19" westSpriteCoords="0, 19"/>
+			<Variant variant="5" name="DarkOakWood" topSpriteCoords="1, 15" bottomSpriteCoords="1, 15" sideSpriteCoords="0, 15" northSpriteCoords="0, 15" southSpriteCoords="0, 15" eastSpriteCoords="0, 15" westSpriteCoords="0, 15"/>
+			<Variant variant="6" name="MangroveWood" topSpriteCoords="27, 12" bottomSpriteCoords="27, 12" sideSpriteCoords="26, 12" northSpriteCoords="26, 12" southSpriteCoords="26, 12" eastSpriteCoords="26, 12" westSpriteCoords="26, 12"/>
+			<Variant variant="7" name="PaleWood" topSpriteCoords="8, 10" bottomSpriteCoords="8, 10" sideSpriteCoords="7, 10" northSpriteCoords="7, 10" southSpriteCoords="7, 10" eastSpriteCoords="7, 10" westSpriteCoords="7, 10"/>
+			<Variant variant="8" name="CherryWood" topSpriteCoords="3, 17" bottomSpriteCoords="3, 17" sideSpriteCoords="2, 17" northSpriteCoords="2, 17" southSpriteCoords="2, 17" eastSpriteCoords="2, 17" westSpriteCoords="2, 17"/>
+		</Variants>
+	</BlockDefinition>
+	<BlockDefinition id="18" name="Leaves" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="OakLeaves" inventoryTint="72,181,24,255" topSpriteCoords="0, 2" bottomSpriteCoords="0, 2" sideSpriteCoords="0, 2" northSpriteCoords="0, 2" southSpriteCoords="0, 2" eastSpriteCoords="0, 2" westSpriteCoords="0, 2"/>
+			<Variant variant="1" name="SpruceLeaves" inventoryTint="97,153,97,255" topSpriteCoords="1, 2" bottomSpriteCoords="1, 2" sideSpriteCoords="1, 2" northSpriteCoords="1, 2" southSpriteCoords="1, 2" eastSpriteCoords="1, 2" westSpriteCoords="1, 2"/>
+			<Variant variant="2" name="BirchLeaves" inventoryTint="128,167,85,255" topSpriteCoords="2, 2" bottomSpriteCoords="2, 2" sideSpriteCoords="2, 2" northSpriteCoords="2, 2" southSpriteCoords="2, 2" eastSpriteCoords="2, 2" westSpriteCoords="2, 2"/>
+			<Variant variant="3" name="JungleLeaves" inventoryTint="72,181,24,255" topSpriteCoords="3, 2" bottomSpriteCoords="3, 2" sideSpriteCoords="3, 2" northSpriteCoords="3, 2" southSpriteCoords="3, 2" eastSpriteCoords="3, 2" westSpriteCoords="3, 2"/>
+			<Variant variant="4" name="AcaciaLeaves" inventoryTint="72,181,24,255" topSpriteCoords="4, 2" bottomSpriteCoords="4, 2" sideSpriteCoords="4, 2" northSpriteCoords="4, 2" southSpriteCoords="4, 2" eastSpriteCoords="4, 2" westSpriteCoords="4, 2"/>
+			<Variant variant="5" name="DarkOakLeaves" inventoryTint="72,181,24,255" topSpriteCoords="5, 2" bottomSpriteCoords="5, 2" sideSpriteCoords="5, 2" northSpriteCoords="5, 2" southSpriteCoords="5, 2" eastSpriteCoords="5, 2" westSpriteCoords="5, 2"/>
+			<Variant variant="6" name="MangroveLeaves" inventoryTint="146,198,71,255" topSpriteCoords="6, 2" bottomSpriteCoords="6, 2" sideSpriteCoords="6, 2" northSpriteCoords="6, 2" southSpriteCoords="6, 2" eastSpriteCoords="6, 2" westSpriteCoords="6, 2"/>
+			<Variant variant="7" name="PaleOakLeaves" topSpriteCoords="6, 11" bottomSpriteCoords="6, 11" sideSpriteCoords="6, 11" northSpriteCoords="6, 11" southSpriteCoords="6, 11" eastSpriteCoords="6, 11" westSpriteCoords="6, 11"/>
+			<Variant variant="8" name="CherryLeaves" topSpriteCoords="17, 18" bottomSpriteCoords="17, 18" sideSpriteCoords="17, 18" northSpriteCoords="17, 18" southSpriteCoords="17, 18" eastSpriteCoords="17, 18" westSpriteCoords="17, 18"/>
+		</Variants>
+	</BlockDefinition>
+	<BlockDefinition id="19" name="Sponge" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="8, 7" bottomSpriteCoords="8, 7" sideSpriteCoords="8, 7" northSpriteCoords="8, 7" southSpriteCoords="8, 7" eastSpriteCoords="8, 7" westSpriteCoords="8, 7"/>
+	<BlockDefinition id="20" name="Glass" isVisible="true" isSolid="true" isOpaque="false" topSpriteCoords="7, 4" bottomSpriteCoords="7, 4" sideSpriteCoords="7, 4" northSpriteCoords="7, 4" southSpriteCoords="7, 4" eastSpriteCoords="7, 4" westSpriteCoords="7, 4"/>
+	<BlockDefinition id="21" name="Lapis" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="29, 13" bottomSpriteCoords="29, 13" sideSpriteCoords="29, 13" northSpriteCoords="29, 13" southSpriteCoords="29, 13" eastSpriteCoords="29, 13" westSpriteCoords="29, 13"/>
+	<BlockDefinition id="22" name="LapisBlock" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="28, 13" bottomSpriteCoords="28, 13" sideSpriteCoords="28, 13" northSpriteCoords="28, 13" southSpriteCoords="28, 13" eastSpriteCoords="28, 13" westSpriteCoords="28, 13"/>
+	<BlockDefinition id="24" name="Sandstone" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="Sandstone" topSpriteCoords="20, 8" bottomSpriteCoords="19, 8" sideSpriteCoords="18, 8" northSpriteCoords="18, 8" southSpriteCoords="18, 8" eastSpriteCoords="18, 8" westSpriteCoords="18, 8"/>
+			<Variant variant="1" name="ChiseledSandstone" topSpriteCoords="20, 8" bottomSpriteCoords="20, 8" sideSpriteCoords="24, 16" northSpriteCoords="24, 16" southSpriteCoords="24, 16" eastSpriteCoords="24, 16" westSpriteCoords="24, 16"/>
+			<Variant variant="2" name="CutSandstone" topSpriteCoords="20, 8" bottomSpriteCoords="20, 8" sideSpriteCoords="16, 17" northSpriteCoords="16, 17" southSpriteCoords="16, 17" eastSpriteCoords="16, 17" westSpriteCoords="16, 17"/>
+			<Variant variant="3" name="SmoothSandstone" topSpriteCoords="20, 8" bottomSpriteCoords="20, 8" sideSpriteCoords="20, 8" northSpriteCoords="20, 8" southSpriteCoords="20, 8" eastSpriteCoords="20, 8" westSpriteCoords="20, 8"/>
+		</Variants>
+	</BlockDefinition>
+	<BlockDefinition id="35" name="Wool" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="WhiteWool" topSpriteCoords="15, 5" bottomSpriteCoords="15, 5" sideSpriteCoords="15, 5" northSpriteCoords="15, 5" southSpriteCoords="15, 5" eastSpriteCoords="15, 5" westSpriteCoords="15, 5"/>
+			<Variant variant="1" name="OrangeWool" topSpriteCoords="27, 11" bottomSpriteCoords="27, 11" sideSpriteCoords="27, 11" northSpriteCoords="27, 11" southSpriteCoords="27, 11" eastSpriteCoords="27, 11" westSpriteCoords="27, 11"/>
+			<Variant variant="2" name="MagentaWool" topSpriteCoords="25, 12" bottomSpriteCoords="25, 12" sideSpriteCoords="25, 12" northSpriteCoords="25, 12" southSpriteCoords="25, 12" eastSpriteCoords="25, 12" westSpriteCoords="25, 12"/>
+			<Variant variant="3" name="LightBlueWool" topSpriteCoords="5, 12" bottomSpriteCoords="5, 12" sideSpriteCoords="5, 12" northSpriteCoords="5, 12" southSpriteCoords="5, 12" eastSpriteCoords="5, 12" westSpriteCoords="5, 12"/>
+			<Variant variant="4" name="YellowWool" topSpriteCoords="21, 5" bottomSpriteCoords="21, 5" sideSpriteCoords="21, 5" northSpriteCoords="21, 5" southSpriteCoords="21, 5" eastSpriteCoords="21, 5" westSpriteCoords="21, 5"/>
+			<Variant variant="5" name="LimeWool" topSpriteCoords="17, 12" bottomSpriteCoords="17, 12" sideSpriteCoords="17, 12" northSpriteCoords="17, 12" southSpriteCoords="17, 12" eastSpriteCoords="17, 12" westSpriteCoords="17, 12"/>
+			<Variant variant="6" name="PinkWool" topSpriteCoords="17, 10" bottomSpriteCoords="17, 10" sideSpriteCoords="17, 10" northSpriteCoords="17, 10" southSpriteCoords="17, 10" eastSpriteCoords="17, 10" westSpriteCoords="17, 10"/>
+			<Variant variant="7" name="GrayWool" topSpriteCoords="8, 13" bottomSpriteCoords="8, 13" sideSpriteCoords="8, 13" northSpriteCoords="8, 13" southSpriteCoords="8, 13" eastSpriteCoords="8, 13" westSpriteCoords="8, 13"/>
+			<Variant variant="8" name="LightGrayWool" topSpriteCoords="11, 12" bottomSpriteCoords="11, 12" sideSpriteCoords="11, 12" northSpriteCoords="11, 12" southSpriteCoords="11, 12" eastSpriteCoords="11, 12" westSpriteCoords="11, 12"/>
+			<Variant variant="9" name="CyanWool" topSpriteCoords="29, 16" bottomSpriteCoords="29, 16" sideSpriteCoords="29, 16" northSpriteCoords="29, 16" southSpriteCoords="29, 16" eastSpriteCoords="29, 16" westSpriteCoords="29, 16"/>
+			<Variant variant="10" name="PurpleWool" topSpriteCoords="11, 9" bottomSpriteCoords="11, 9" sideSpriteCoords="11, 9" northSpriteCoords="11, 9" southSpriteCoords="11, 9" eastSpriteCoords="11, 9" westSpriteCoords="11, 9"/>
+			<Variant variant="11" name="BlueWool" topSpriteCoords="13, 18" bottomSpriteCoords="13, 18" sideSpriteCoords="13, 18" northSpriteCoords="13, 18" southSpriteCoords="13, 18" eastSpriteCoords="13, 18" westSpriteCoords="13, 18"/>
+			<Variant variant="12" name="BrownWool" topSpriteCoords="25, 18" bottomSpriteCoords="25, 18" sideSpriteCoords="25, 18" northSpriteCoords="25, 18" southSpriteCoords="25, 18" eastSpriteCoords="25, 18" westSpriteCoords="25, 18"/>
+			<Variant variant="13" name="GreenWool" topSpriteCoords="14, 13" bottomSpriteCoords="14, 13" sideSpriteCoords="14, 13" northSpriteCoords="14, 13" southSpriteCoords="14, 13" eastSpriteCoords="14, 13" westSpriteCoords="14, 13"/>
+			<Variant variant="14" name="RedWool" topSpriteCoords="4, 8" bottomSpriteCoords="4, 8" sideSpriteCoords="4, 8" northSpriteCoords="4, 8" southSpriteCoords="4, 8" eastSpriteCoords="4, 8" westSpriteCoords="4, 8"/>
+			<Variant variant="15" name="BlackWool" topSpriteCoords="3, 18" bottomSpriteCoords="3, 18" sideSpriteCoords="3, 18" northSpriteCoords="3, 18" southSpriteCoords="3, 18" eastSpriteCoords="3, 18" westSpriteCoords="3, 18"/>
+		</Variants>
+	</BlockDefinition>
+	<BlockDefinition id="41" name="GoldBlock" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="28, 14" bottomSpriteCoords="28, 14" sideSpriteCoords="28, 14" northSpriteCoords="28, 14" southSpriteCoords="28, 14" eastSpriteCoords="28, 14" westSpriteCoords="28, 14"/>
+	<BlockDefinition id="49" name="Obsidian" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="19, 11" bottomSpriteCoords="19, 11" sideSpriteCoords="19, 11" northSpriteCoords="19, 11" southSpriteCoords="19, 11" eastSpriteCoords="19, 11" westSpriteCoords="19, 11"/>
+	<BlockDefinition id="56" name="Diamond" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="26, 15" bottomSpriteCoords="26, 15" sideSpriteCoords="26, 15" northSpriteCoords="26, 15" southSpriteCoords="26, 15" eastSpriteCoords="26, 15" westSpriteCoords="26, 15"/>
+	<BlockDefinition id="78" name="Snow" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="5, 7" bottomSpriteCoords="5, 7" sideSpriteCoords="5, 7" northSpriteCoords="5, 7" southSpriteCoords="5, 7" eastSpriteCoords="5, 7" westSpriteCoords="5, 7"/>
+	<BlockDefinition id="79" name="Ice" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="23, 14" bottomSpriteCoords="23, 14" sideSpriteCoords="23, 14" northSpriteCoords="23, 14" southSpriteCoords="23, 14" eastSpriteCoords="23, 14" westSpriteCoords="23, 14"/>
+	<BlockDefinition id="80" name="SnowBlock" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="5, 7" bottomSpriteCoords="5, 7" sideSpriteCoords="5, 7" northSpriteCoords="5, 7" southSpriteCoords="5, 7" eastSpriteCoords="5, 7" westSpriteCoords="5, 7"/>
+	<BlockDefinition id="81" name="Cactus" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="8, 3" bottomSpriteCoords="9, 3" sideSpriteCoords="7, 3" northSpriteCoords="7, 3" southSpriteCoords="7, 3" eastSpriteCoords="7, 3" westSpriteCoords="7, 3"/>
+	<BlockDefinition id="86" name="Pumpkin" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="5, 9" bottomSpriteCoords="5, 9" sideSpriteCoords="4, 9" northSpriteCoords="4, 9" southSpriteCoords="4, 9" eastSpriteCoords="4, 9" westSpriteCoords="4, 9"/>
+	<BlockDefinition id="87" name="Netherrack" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="14, 11" bottomSpriteCoords="14, 11" sideSpriteCoords="14, 11" northSpriteCoords="14, 11" southSpriteCoords="14, 11" eastSpriteCoords="14, 11" westSpriteCoords="14, 11"/>
+	<BlockDefinition id="88" name="SoulSand" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="6, 7" bottomSpriteCoords="6, 7" sideSpriteCoords="6, 7" northSpriteCoords="6, 7" southSpriteCoords="6, 7" eastSpriteCoords="6, 7" westSpriteCoords="6, 7"/>
+
+	<BlockDefinition id="89" name="Glowstone" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="27, 14" bottomSpriteCoords="27, 14" sideSpriteCoords="27, 14" northSpriteCoords="27, 14" southSpriteCoords="27, 14" eastSpriteCoords="27, 14" westSpriteCoords="27, 14" indoorLighting="15"/>
+	<BlockDefinition id="95" name="StainedGlass" isVisible="true" isSolid="true" isOpaque="false">
+		<Variants>
+			<Variant variant="0" name="WhiteStainedGlass" topSpriteCoords="8, 4" bottomSpriteCoords="8, 4" sideSpriteCoords="8, 4" northSpriteCoords="8, 4" southSpriteCoords="8, 4" eastSpriteCoords="8, 4" westSpriteCoords="8, 4"/>
+			<Variant variant="1" name="OrangeStainedGlass" topSpriteCoords="14, 4" bottomSpriteCoords="14, 4" sideSpriteCoords="14, 4" northSpriteCoords="14, 4" southSpriteCoords="14, 4" eastSpriteCoords="14, 4" westSpriteCoords="14, 4"/>
+			<Variant variant="2" name="MagentaStainedGlass" topSpriteCoords="22, 4" bottomSpriteCoords="22, 4" sideSpriteCoords="22, 4" northSpriteCoords="22, 4" southSpriteCoords="22, 4" eastSpriteCoords="22, 4" westSpriteCoords="22, 4"/>
+			<Variant variant="3" name="LightBlueStainedGlass" topSpriteCoords="19, 4" bottomSpriteCoords="19, 4" sideSpriteCoords="19, 4" northSpriteCoords="19, 4" southSpriteCoords="19, 4" eastSpriteCoords="19, 4" westSpriteCoords="19, 4"/>
+			<Variant variant="4" name="YellowStainedGlass" topSpriteCoords="15, 4" bottomSpriteCoords="15, 4" sideSpriteCoords="15, 4" northSpriteCoords="15, 4" southSpriteCoords="15, 4" eastSpriteCoords="15, 4" westSpriteCoords="15, 4"/>
+			<Variant variant="5" name="LimeStainedGlass" topSpriteCoords="16, 4" bottomSpriteCoords="16, 4" sideSpriteCoords="16, 4" northSpriteCoords="16, 4" southSpriteCoords="16, 4" eastSpriteCoords="16, 4" westSpriteCoords="16, 4"/>
+			<Variant variant="6" name="PinkStainedGlass" topSpriteCoords="23, 4" bottomSpriteCoords="23, 4" sideSpriteCoords="23, 4" northSpriteCoords="23, 4" southSpriteCoords="23, 4" eastSpriteCoords="23, 4" westSpriteCoords="23, 4"/>
+			<Variant variant="7" name="GrayStainedGlass" topSpriteCoords="10, 4" bottomSpriteCoords="10, 4" sideSpriteCoords="10, 4" northSpriteCoords="10, 4" southSpriteCoords="10, 4" eastSpriteCoords="10, 4" westSpriteCoords="10, 4"/>
+			<Variant variant="8" name="LightGrayStainedGlass" topSpriteCoords="9, 4" bottomSpriteCoords="9, 4" sideSpriteCoords="9, 4" northSpriteCoords="9, 4" southSpriteCoords="9, 4" eastSpriteCoords="9, 4" westSpriteCoords="9, 4"/>
+			<Variant variant="9" name="CyanStainedGlass" topSpriteCoords="18, 4" bottomSpriteCoords="18, 4" sideSpriteCoords="18, 4" northSpriteCoords="18, 4" southSpriteCoords="18, 4" eastSpriteCoords="18, 4" westSpriteCoords="18, 4"/>
+			<Variant variant="10" name="PurpleStainedGlass" topSpriteCoords="21, 4" bottomSpriteCoords="21, 4" sideSpriteCoords="21, 4" northSpriteCoords="21, 4" southSpriteCoords="21, 4" eastSpriteCoords="21, 4" westSpriteCoords="21, 4"/>
+			<Variant variant="11" name="BlueStainedGlass" topSpriteCoords="20, 4" bottomSpriteCoords="20, 4" sideSpriteCoords="20, 4" northSpriteCoords="20, 4" southSpriteCoords="20, 4" eastSpriteCoords="20, 4" westSpriteCoords="20, 4"/>
+			<Variant variant="12" name="BrownStainedGlass" topSpriteCoords="12, 4" bottomSpriteCoords="12, 4" sideSpriteCoords="12, 4" northSpriteCoords="12, 4" southSpriteCoords="12, 4" eastSpriteCoords="12, 4" westSpriteCoords="12, 4"/>
+			<Variant variant="13" name="GreenStainedGlass" topSpriteCoords="17, 4" bottomSpriteCoords="17, 4" sideSpriteCoords="17, 4" northSpriteCoords="17, 4" southSpriteCoords="17, 4" eastSpriteCoords="17, 4" westSpriteCoords="17, 4"/>
+			<Variant variant="14" name="RedStainedGlass" topSpriteCoords="13, 4" bottomSpriteCoords="13, 4" sideSpriteCoords="13, 4" northSpriteCoords="13, 4" southSpriteCoords="13, 4" eastSpriteCoords="13, 4" westSpriteCoords="13, 4"/>
+			<Variant variant="15" name="BlackStainedGlass" topSpriteCoords="11, 4" bottomSpriteCoords="11, 4" sideSpriteCoords="11, 4" northSpriteCoords="11, 4" southSpriteCoords="11, 4" eastSpriteCoords="11, 4" westSpriteCoords="11, 4"/>
+		</Variants>
+	</BlockDefinition>
+	<BlockDefinition id="98" name="ChiseledBrick" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="21, 17" bottomSpriteCoords="21, 17" sideSpriteCoords="21, 17" northSpriteCoords="21, 17" southSpriteCoords="21, 17" eastSpriteCoords="21, 17" westSpriteCoords="21, 17">
+		<Variants>
+			<Variant variant="1" name="MossyStoneBricks" topSpriteCoords="3, 11" bottomSpriteCoords="3, 11" sideSpriteCoords="3, 11" northSpriteCoords="3, 11" southSpriteCoords="3, 11" eastSpriteCoords="3, 11" westSpriteCoords="3, 11"/>
+		</Variants>
+	</BlockDefinition>
+	<BlockDefinition id="99" name="BrownMushroomBlock" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="BrownMushroomBlockCap" topSpriteCoords="22, 18" bottomSpriteCoords="6, 11" sideSpriteCoords="22, 18" northSpriteCoords="22, 18" southSpriteCoords="22, 18" eastSpriteCoords="22, 18" westSpriteCoords="22, 18"/>
+			<Variant variant="1" name="BrownMushroomBlockStem" topSpriteCoords="6, 11" bottomSpriteCoords="6, 11" sideSpriteCoords="7, 11" northSpriteCoords="7, 11" southSpriteCoords="7, 11" eastSpriteCoords="7, 11" westSpriteCoords="7, 11"/>
+			<Variant variant="2" name="BrownMushroomBlockPores" topSpriteCoords="6, 11" bottomSpriteCoords="6, 11" sideSpriteCoords="6, 11" northSpriteCoords="6, 11" southSpriteCoords="6, 11" eastSpriteCoords="6, 11" westSpriteCoords="6, 11"/>
+			<Variant variant="3" name="BrownMushroomBlockAllCap" topSpriteCoords="22, 18" bottomSpriteCoords="22, 18" sideSpriteCoords="22, 18" northSpriteCoords="22, 18" southSpriteCoords="22, 18" eastSpriteCoords="22, 18" westSpriteCoords="22, 18"/>
+		</Variants>
+	</BlockDefinition>
+	<BlockDefinition id="100" name="RedMushroomBlock" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="RedMushroomBlockCap" topSpriteCoords="26, 9" bottomSpriteCoords="6, 11" sideSpriteCoords="26, 9" northSpriteCoords="26, 9" southSpriteCoords="26, 9" eastSpriteCoords="26, 9" westSpriteCoords="26, 9"/>
+			<Variant variant="1" name="RedMushroomBlockStem" topSpriteCoords="6, 11" bottomSpriteCoords="6, 11" sideSpriteCoords="7, 11" northSpriteCoords="7, 11" southSpriteCoords="7, 11" eastSpriteCoords="7, 11" westSpriteCoords="7, 11"/>
+			<Variant variant="2" name="RedMushroomBlockPores" topSpriteCoords="6, 11" bottomSpriteCoords="6, 11" sideSpriteCoords="6, 11" northSpriteCoords="6, 11" southSpriteCoords="6, 11" eastSpriteCoords="6, 11" westSpriteCoords="6, 11"/>
+			<Variant variant="3" name="RedMushroomBlockAllCap" topSpriteCoords="26, 9" bottomSpriteCoords="26, 9" sideSpriteCoords="26, 9" northSpriteCoords="26, 9" southSpriteCoords="26, 9" eastSpriteCoords="26, 9" westSpriteCoords="26, 9"/>
+		</Variants>
+	</BlockDefinition>
+	<BlockDefinition id="103" name="Melon" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="0, 11" bottomSpriteCoords="29, 12" sideSpriteCoords="29, 12" northSpriteCoords="29, 12" southSpriteCoords="29, 12" eastSpriteCoords="29, 12" westSpriteCoords="29, 12"/>
+	<BlockDefinition id="110" name="Mycelium" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="8, 11" bottomSpriteCoords="28, 15" sideSpriteCoords="26, 5" northSpriteCoords="26, 5" southSpriteCoords="26, 5" eastSpriteCoords="26, 5" westSpriteCoords="26, 5"/>
+	<BlockDefinition id="112" name="NetherBricks" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="9, 11" bottomSpriteCoords="9, 11" sideSpriteCoords="9, 11" northSpriteCoords="9, 11" southSpriteCoords="9, 11" eastSpriteCoords="9, 11" westSpriteCoords="9, 11"/>
+	<BlockDefinition id="121" name="Endstone" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="11, 14" bottomSpriteCoords="11, 14" sideSpriteCoords="11, 14" northSpriteCoords="11, 14" southSpriteCoords="11, 14" eastSpriteCoords="11, 14" westSpriteCoords="11, 14"/>
+	<BlockDefinition id="123" name="RedstoneLamp" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="RedstoneLampOff" topSpriteCoords="6, 8" bottomSpriteCoords="6, 8" sideSpriteCoords="6, 8" northSpriteCoords="6, 8" southSpriteCoords="6, 8" eastSpriteCoords="6, 8" westSpriteCoords="6, 8"/>
+			<Variant variant="1" name="RedstoneLampOn" topSpriteCoords="7, 8" bottomSpriteCoords="7, 8" sideSpriteCoords="7, 8" northSpriteCoords="7, 8" southSpriteCoords="7, 8" eastSpriteCoords="7, 8" westSpriteCoords="7, 8" indoorLighting="15"/>
+		</Variants>
+	</BlockDefinition>
+	<BlockDefinition id="129" name="EmeraldOre" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="7, 14" bottomSpriteCoords="7, 14" sideSpriteCoords="7, 14" northSpriteCoords="7, 14" southSpriteCoords="7, 14" eastSpriteCoords="7, 14" westSpriteCoords="7, 14"/>
+	<BlockDefinition id="152" name="RedstoneBlock" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="5, 8" bottomSpriteCoords="5, 8" sideSpriteCoords="5, 8" northSpriteCoords="5, 8" southSpriteCoords="5, 8" eastSpriteCoords="5, 8" westSpriteCoords="5, 8"/>
+	<BlockDefinition id="153" name="NetherQuartzOre" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="11, 11" bottomSpriteCoords="11, 11" sideSpriteCoords="11, 11" northSpriteCoords="11, 11" southSpriteCoords="11, 11" eastSpriteCoords="11, 11" westSpriteCoords="11, 11"/>
+	<BlockDefinition id="155" name="QuartzBlock" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="QuartzBlock" topSpriteCoords="16, 9" bottomSpriteCoords="15, 9" sideSpriteCoords="16, 9" northSpriteCoords="16, 9" southSpriteCoords="16, 9" eastSpriteCoords="16, 9" westSpriteCoords="16, 9"/>
+			<Variant variant="1" name="ChiseledQuartzBlock" topSpriteCoords="13, 17" bottomSpriteCoords="13, 17" sideSpriteCoords="12, 17" northSpriteCoords="12, 17" southSpriteCoords="12, 17" eastSpriteCoords="12, 17" westSpriteCoords="12, 17"/>
+			<Variant variant="2" name="QuartzPillar" topSpriteCoords="19, 9" bottomSpriteCoords="19, 9" sideSpriteCoords="18, 9" northSpriteCoords="18, 9" southSpriteCoords="18, 9" eastSpriteCoords="18, 9" westSpriteCoords="18, 9"/>
+			<Variant variant="3" name="QuartzBricks" topSpriteCoords="17, 9" bottomSpriteCoords="17, 9" sideSpriteCoords="17, 9" northSpriteCoords="17, 9" southSpriteCoords="17, 9" eastSpriteCoords="17, 9" westSpriteCoords="17, 9"/>
+		</Variants>
+	</BlockDefinition>
+	<BlockDefinition id="159" name="StainedTerracotta" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="WhiteTerracotta" topSpriteCoords="14, 5" bottomSpriteCoords="14, 5" sideSpriteCoords="14, 5" northSpriteCoords="14, 5" southSpriteCoords="14, 5" eastSpriteCoords="14, 5" westSpriteCoords="14, 5"/>
+			<Variant variant="1" name="OrangeTerracotta" topSpriteCoords="26, 11" bottomSpriteCoords="26, 11" sideSpriteCoords="26, 11" northSpriteCoords="26, 11" southSpriteCoords="26, 11" eastSpriteCoords="26, 11" westSpriteCoords="26, 11"/>
+			<Variant variant="2" name="MagentaTerracotta" topSpriteCoords="24, 12" bottomSpriteCoords="24, 12" sideSpriteCoords="24, 12" northSpriteCoords="24, 12" southSpriteCoords="24, 12" eastSpriteCoords="24, 12" westSpriteCoords="24, 12"/>
+			<Variant variant="3" name="LightBlueTerracotta" topSpriteCoords="4, 12" bottomSpriteCoords="4, 12" sideSpriteCoords="4, 12" northSpriteCoords="4, 12" southSpriteCoords="4, 12" eastSpriteCoords="4, 12" westSpriteCoords="4, 12"/>
+			<Variant variant="4" name="YellowTerracotta" topSpriteCoords="20, 5" bottomSpriteCoords="20, 5" sideSpriteCoords="20, 5" northSpriteCoords="20, 5" southSpriteCoords="20, 5" eastSpriteCoords="20, 5" westSpriteCoords="20, 5"/>
+			<Variant variant="5" name="LimeTerracotta" topSpriteCoords="16, 12" bottomSpriteCoords="16, 12" sideSpriteCoords="16, 12" northSpriteCoords="16, 12" southSpriteCoords="16, 12" eastSpriteCoords="16, 12" westSpriteCoords="16, 12"/>
+			<Variant variant="6" name="PinkTerracotta" topSpriteCoords="16, 10" bottomSpriteCoords="16, 10" sideSpriteCoords="16, 10" northSpriteCoords="16, 10" southSpriteCoords="16, 10" eastSpriteCoords="16, 10" westSpriteCoords="16, 10"/>
+			<Variant variant="7" name="GrayTerracotta" topSpriteCoords="7, 13" bottomSpriteCoords="7, 13" sideSpriteCoords="7, 13" northSpriteCoords="7, 13" southSpriteCoords="7, 13" eastSpriteCoords="7, 13" westSpriteCoords="7, 13"/>
+			<Variant variant="8" name="LightGrayTerracotta" topSpriteCoords="10, 12" bottomSpriteCoords="10, 12" sideSpriteCoords="10, 12" northSpriteCoords="10, 12" southSpriteCoords="10, 12" eastSpriteCoords="10, 12" westSpriteCoords="10, 12"/>
+			<Variant variant="9" name="CyanTerracotta" topSpriteCoords="2, 0" bottomSpriteCoords="2, 0" sideSpriteCoords="2, 0" northSpriteCoords="2, 0" southSpriteCoords="2, 0" eastSpriteCoords="2, 0" westSpriteCoords="2, 0"/>
+			<Variant variant="10" name="PurpleTerracotta" topSpriteCoords="10, 9" bottomSpriteCoords="10, 9" sideSpriteCoords="10, 9" northSpriteCoords="10, 9" southSpriteCoords="10, 9" eastSpriteCoords="10, 9" westSpriteCoords="10, 9"/>
+			<Variant variant="11" name="BlueTerracotta" topSpriteCoords="12, 18" bottomSpriteCoords="12, 18" sideSpriteCoords="12, 18" northSpriteCoords="12, 18" southSpriteCoords="12, 18" eastSpriteCoords="12, 18" westSpriteCoords="12, 18"/>
+			<Variant variant="12" name="BrownTerracotta" topSpriteCoords="24, 18" bottomSpriteCoords="24, 18" sideSpriteCoords="24, 18" northSpriteCoords="24, 18" southSpriteCoords="24, 18" eastSpriteCoords="24, 18" westSpriteCoords="24, 18"/>
+			<Variant variant="13" name="GreenTerracotta" topSpriteCoords="13, 13" bottomSpriteCoords="13, 13" sideSpriteCoords="13, 13" northSpriteCoords="13, 13" southSpriteCoords="13, 13" eastSpriteCoords="13, 13" westSpriteCoords="13, 13"/>
+			<Variant variant="14" name="RedTerracotta" topSpriteCoords="3, 8" bottomSpriteCoords="3, 8" sideSpriteCoords="3, 8" northSpriteCoords="3, 8" southSpriteCoords="3, 8" eastSpriteCoords="3, 8" westSpriteCoords="3, 8"/>
+			<Variant variant="15" name="BlackTerracotta" topSpriteCoords="2, 18" bottomSpriteCoords="2, 18" sideSpriteCoords="2, 18" northSpriteCoords="2, 18" southSpriteCoords="2, 18" eastSpriteCoords="2, 18" westSpriteCoords="2, 18"/>
+		</Variants>
+	</BlockDefinition>
+	<BlockDefinition id="168" name="Prismarine" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="Prismarine" topSpriteCoords="10, 3" bottomSpriteCoords="10, 3" sideSpriteCoords="10, 3" northSpriteCoords="10, 3" southSpriteCoords="10, 3" eastSpriteCoords="10, 3" westSpriteCoords="10, 3"/>
+			<Variant variant="1" name="PrismarineBricks" topSpriteCoords="3, 9" bottomSpriteCoords="3, 9" sideSpriteCoords="3, 9" northSpriteCoords="3, 9" southSpriteCoords="3, 9" eastSpriteCoords="3, 9" westSpriteCoords="3, 9"/>
+			<Variant variant="2" name="DarkPrismarine" topSpriteCoords="4, 15" bottomSpriteCoords="4, 15" sideSpriteCoords="4, 15" northSpriteCoords="4, 15" southSpriteCoords="4, 15" eastSpriteCoords="4, 15" westSpriteCoords="4, 15"/>
+		</Variants>
+	</BlockDefinition>
+	
+	<BlockDefinition id="169" name="SeaLantern" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="26, 4" bottomSpriteCoords="26, 4" sideSpriteCoords="26, 4" northSpriteCoords="26, 4" southSpriteCoords="26, 4" eastSpriteCoords="26, 4" westSpriteCoords="26, 4" indoorLighting="15"/>
+	
+	<BlockDefinition id="170" name="HayBale" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="16, 13" bottomSpriteCoords="16, 13" sideSpriteCoords="15, 13" northSpriteCoords="15, 13" southSpriteCoords="15, 13" eastSpriteCoords="15, 13" westSpriteCoords="15, 13"/>
+	<BlockDefinition id="172" name="Terracotta" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="20, 6" bottomSpriteCoords="20, 6" sideSpriteCoords="20, 6" northSpriteCoords="20, 6" southSpriteCoords="20, 6" eastSpriteCoords="20, 6" westSpriteCoords="20, 6"/>
+	<BlockDefinition id="173" name="CoalBlock" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="26, 17" bottomSpriteCoords="26, 17" sideSpriteCoords="26, 17" northSpriteCoords="26, 17" southSpriteCoords="26, 17" eastSpriteCoords="26, 17" westSpriteCoords="26, 17"/>
+	<BlockDefinition id="174" name="PackedIce" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="4, 10" bottomSpriteCoords="4, 10" sideSpriteCoords="4, 10" northSpriteCoords="4, 10" southSpriteCoords="4, 10" eastSpriteCoords="4, 10" westSpriteCoords="4, 10"/>
+	<BlockDefinition id="179" name="RedSandstone" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="RedSandstone" topSpriteCoords="29, 8" bottomSpriteCoords="27, 8" sideSpriteCoords="28, 8" northSpriteCoords="28, 8" southSpriteCoords="28, 8" eastSpriteCoords="28, 8" westSpriteCoords="28, 8"/>
+			<Variant variant="1" name="ChiseledRedSandstone" topSpriteCoords="29, 8" bottomSpriteCoords="29, 8" sideSpriteCoords="14, 17" northSpriteCoords="14, 17" southSpriteCoords="14, 17" eastSpriteCoords="14, 17" westSpriteCoords="14, 17"/>
+			<Variant variant="2" name="CutRedSandstone" topSpriteCoords="29, 8" bottomSpriteCoords="29, 8" sideSpriteCoords="13, 8" northSpriteCoords="13, 8" southSpriteCoords="13, 8" eastSpriteCoords="13, 8" westSpriteCoords="13, 8"/>
+			<Variant variant="3" name="SmoothRedSandstone" topSpriteCoords="29, 8" bottomSpriteCoords="29, 8" sideSpriteCoords="29, 8" northSpriteCoords="29, 8" southSpriteCoords="29, 8" eastSpriteCoords="29, 8" westSpriteCoords="29, 8"/>
+		</Variants>
+	</BlockDefinition>
+	<BlockDefinition id="201" name="PurpurBlock" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="12, 9" bottomSpriteCoords="12, 9" sideSpriteCoords="12, 9" northSpriteCoords="12, 9" southSpriteCoords="12, 9" eastSpriteCoords="12, 9" westSpriteCoords="12, 9"/>
+	<BlockDefinition id="206" name="EndstoneBricks" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="12, 14" bottomSpriteCoords="12, 14" sideSpriteCoords="12, 14" northSpriteCoords="12, 14" southSpriteCoords="12, 14" eastSpriteCoords="12, 14" westSpriteCoords="12, 14"/>
+	<BlockDefinition id="214" name="NetherWartBlock" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="12, 11" bottomSpriteCoords="12, 11" sideSpriteCoords="12, 11" northSpriteCoords="12, 11" southSpriteCoords="12, 11" eastSpriteCoords="12, 11" westSpriteCoords="12, 11"/>
+	<BlockDefinition id="215" name="RedNetherBrick" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="27, 9" bottomSpriteCoords="27, 9" sideSpriteCoords="27, 9" northSpriteCoords="27, 9" southSpriteCoords="27, 9" eastSpriteCoords="27, 9" westSpriteCoords="27, 9"/>
+	<BlockDefinition id="216" name="BoneBlock" isVisible="true" isSolid="true" isOpaque="true" topSpriteCoords="15, 18" bottomSpriteCoords="15, 18" sideSpriteCoords="14, 18" northSpriteCoords="14, 18" southSpriteCoords="14, 18" eastSpriteCoords="14, 18" westSpriteCoords="14, 18"/>
+	<BlockDefinition id="219" name="Shulker" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="WhiteShulker" topSpriteCoords="13, 5" bottomSpriteCoords="13, 5" sideSpriteCoords="13, 5" northSpriteCoords="13, 5" southSpriteCoords="13, 5" eastSpriteCoords="13, 5" westSpriteCoords="13, 5"/>
+			<Variant variant="1" name="OrangeShulker" topSpriteCoords="25, 11" bottomSpriteCoords="25, 11" sideSpriteCoords="25, 11" northSpriteCoords="25, 11" southSpriteCoords="25, 11" eastSpriteCoords="25, 11" westSpriteCoords="25, 11"/>
+			<Variant variant="2" name="MagentaShulker" topSpriteCoords="23, 12" bottomSpriteCoords="23, 12" sideSpriteCoords="23, 12" northSpriteCoords="23, 12" southSpriteCoords="23, 12" eastSpriteCoords="23, 12" westSpriteCoords="23, 12"/>
+			<Variant variant="3" name="LightBlueShulker" topSpriteCoords="3, 12" bottomSpriteCoords="3, 12" sideSpriteCoords="3, 12" northSpriteCoords="3, 12" southSpriteCoords="3, 12" eastSpriteCoords="3, 12" westSpriteCoords="3, 12"/>
+			<Variant variant="4" name="YellowShulker" topSpriteCoords="19, 5" bottomSpriteCoords="19, 5" sideSpriteCoords="19, 5" northSpriteCoords="19, 5" southSpriteCoords="19, 5" eastSpriteCoords="19, 5" westSpriteCoords="19, 5"/>
+			<Variant variant="5" name="LimeShulker" topSpriteCoords="15, 12" bottomSpriteCoords="15, 12" sideSpriteCoords="15, 12" northSpriteCoords="15, 12" southSpriteCoords="15, 12" eastSpriteCoords="15, 12" westSpriteCoords="15, 12"/>
+			<Variant variant="6" name="PinkShulker" topSpriteCoords="15, 10" bottomSpriteCoords="15, 10" sideSpriteCoords="15, 10" northSpriteCoords="15, 10" southSpriteCoords="15, 10" eastSpriteCoords="15, 10" westSpriteCoords="15, 10"/>
+			<Variant variant="7" name="GrayShulker" topSpriteCoords="6, 13" bottomSpriteCoords="6, 13" sideSpriteCoords="6, 13" northSpriteCoords="6, 13" southSpriteCoords="6, 13" eastSpriteCoords="6, 13" westSpriteCoords="6, 13"/>
+			<Variant variant="8" name="LightGrayShulker" topSpriteCoords="9, 12" bottomSpriteCoords="9, 12" sideSpriteCoords="9, 12" northSpriteCoords="9, 12" southSpriteCoords="9, 12" eastSpriteCoords="9, 12" westSpriteCoords="9, 12"/>
+			<Variant variant="9" name="CyanShulker" topSpriteCoords="28, 16" bottomSpriteCoords="28, 16" sideSpriteCoords="28, 16" northSpriteCoords="28, 16" southSpriteCoords="28, 16" eastSpriteCoords="28, 16" westSpriteCoords="28, 16"/>
+			<Variant variant="10" name="PurpleShulker" topSpriteCoords="9, 9" bottomSpriteCoords="9, 9" sideSpriteCoords="9, 9" northSpriteCoords="9, 9" southSpriteCoords="9, 9" eastSpriteCoords="9, 9" westSpriteCoords="9, 9"/>
+			<Variant variant="11" name="BlueShulker" topSpriteCoords="11, 18" bottomSpriteCoords="11, 18" sideSpriteCoords="11, 18" northSpriteCoords="11, 18" southSpriteCoords="11, 18" eastSpriteCoords="11, 18" westSpriteCoords="11, 18"/>
+			<Variant variant="12" name="BrownShulker" topSpriteCoords="23, 18" bottomSpriteCoords="23, 18" sideSpriteCoords="23, 18" northSpriteCoords="23, 18" southSpriteCoords="23, 18" eastSpriteCoords="23, 18" westSpriteCoords="23, 18"/>
+			<Variant variant="13" name="GreenShulker" topSpriteCoords="12, 13" bottomSpriteCoords="12, 13" sideSpriteCoords="12, 13" northSpriteCoords="12, 13" southSpriteCoords="12, 13" eastSpriteCoords="12, 13" westSpriteCoords="12, 13"/>
+			<Variant variant="14" name="RedShulker" topSpriteCoords="2, 8" bottomSpriteCoords="2, 8" sideSpriteCoords="2, 8" northSpriteCoords="2, 8" southSpriteCoords="2, 8" eastSpriteCoords="2, 8" westSpriteCoords="2, 8"/>
+			<Variant variant="15" name="BlackShulker" topSpriteCoords="1, 18" bottomSpriteCoords="1, 18" sideSpriteCoords="1, 18" northSpriteCoords="1, 18" southSpriteCoords="1, 18" eastSpriteCoords="1, 18" westSpriteCoords="1, 18"/>
+		</Variants>
+	</BlockDefinition>
+	<BlockDefinition id="235" name="GlazedTerracotta" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="WhiteGlazedTerracotta" topSpriteCoords="12, 5" bottomSpriteCoords="12, 5" sideSpriteCoords="12, 5" northSpriteCoords="12, 5" southSpriteCoords="12, 5" eastSpriteCoords="12, 5" westSpriteCoords="12, 5"/>
+			<Variant variant="1" name="OrangeGlazedTerracotta" topSpriteCoords="24, 11" bottomSpriteCoords="24, 11" sideSpriteCoords="24, 11" northSpriteCoords="24, 11" southSpriteCoords="24, 11" eastSpriteCoords="24, 11" westSpriteCoords="24, 11"/>
+			<Variant variant="2" name="MagentaGlazedTerracotta" topSpriteCoords="22, 12" bottomSpriteCoords="22, 12" sideSpriteCoords="22, 12" northSpriteCoords="22, 12" southSpriteCoords="22, 12" eastSpriteCoords="22, 12" westSpriteCoords="22, 12"/>
+			<Variant variant="3" name="LightBlueGlazedTerracotta" topSpriteCoords="2, 12" bottomSpriteCoords="2, 12" sideSpriteCoords="2, 12" northSpriteCoords="2, 12" southSpriteCoords="2, 12" eastSpriteCoords="2, 12" westSpriteCoords="2, 12"/>
+			<Variant variant="4" name="YellowGlazedTerracotta" topSpriteCoords="18, 5" bottomSpriteCoords="18, 5" sideSpriteCoords="18, 5" northSpriteCoords="18, 5" southSpriteCoords="18, 5" eastSpriteCoords="18, 5" westSpriteCoords="18, 5"/>
+			<Variant variant="5" name="LimeGlazedTerracotta" topSpriteCoords="14, 12" bottomSpriteCoords="14, 12" sideSpriteCoords="14, 12" northSpriteCoords="14, 12" southSpriteCoords="14, 12" eastSpriteCoords="14, 12" westSpriteCoords="14, 12"/>
+			<Variant variant="6" name="PinkGlazedTerracotta" topSpriteCoords="14, 10" bottomSpriteCoords="14, 10" sideSpriteCoords="14, 10" northSpriteCoords="14, 10" southSpriteCoords="14, 10" eastSpriteCoords="14, 10" westSpriteCoords="14, 10"/>
+			<Variant variant="7" name="GrayGlazedTerracotta" topSpriteCoords="5, 13" bottomSpriteCoords="5, 13" sideSpriteCoords="5, 13" northSpriteCoords="5, 13" southSpriteCoords="5, 13" eastSpriteCoords="5, 13" westSpriteCoords="5, 13"/>
+			<Variant variant="8" name="LightGrayGlazedTerracotta" topSpriteCoords="8, 12" bottomSpriteCoords="8, 12" sideSpriteCoords="8, 12" northSpriteCoords="8, 12" southSpriteCoords="8, 12" eastSpriteCoords="8, 12" westSpriteCoords="8, 12"/>
+			<Variant variant="9" name="CyanGlazedTerracotta" topSpriteCoords="27, 16" bottomSpriteCoords="27, 16" sideSpriteCoords="27, 16" northSpriteCoords="27, 16" southSpriteCoords="27, 16" eastSpriteCoords="27, 16" westSpriteCoords="27, 16"/>
+			<Variant variant="10" name="PurpleGlazedTerracotta" topSpriteCoords="8, 9" bottomSpriteCoords="8, 9" sideSpriteCoords="8, 9" northSpriteCoords="8, 9" southSpriteCoords="8, 9" eastSpriteCoords="8, 9" westSpriteCoords="8, 9"/>
+			<Variant variant="11" name="BlueGlazedTerracotta" topSpriteCoords="9, 18" bottomSpriteCoords="9, 18" sideSpriteCoords="9, 18" northSpriteCoords="9, 18" southSpriteCoords="9, 18" eastSpriteCoords="9, 18" westSpriteCoords="9, 18"/>
+			<Variant variant="12" name="BrownGlazedTerracotta" topSpriteCoords="21, 18" bottomSpriteCoords="21, 18" sideSpriteCoords="21, 18" northSpriteCoords="21, 18" southSpriteCoords="21, 18" eastSpriteCoords="21, 18" westSpriteCoords="21, 18"/>
+			<Variant variant="13" name="GreenGlazedTerracotta" topSpriteCoords="11, 13" bottomSpriteCoords="11, 13" sideSpriteCoords="11, 13" northSpriteCoords="11, 13" southSpriteCoords="11, 13" eastSpriteCoords="11, 13" westSpriteCoords="11, 13"/>
+			<Variant variant="14" name="RedGlazedTerracotta" topSpriteCoords="1, 8" bottomSpriteCoords="1, 8" sideSpriteCoords="1, 8" northSpriteCoords="1, 8" southSpriteCoords="1, 8" eastSpriteCoords="1, 8" westSpriteCoords="1, 8"/>
+			<Variant variant="15" name="BlackGlazedTerracotta" topSpriteCoords="0, 18" bottomSpriteCoords="0, 18" sideSpriteCoords="0, 18" northSpriteCoords="0, 18" southSpriteCoords="0, 18" eastSpriteCoords="0, 18" westSpriteCoords="0, 18"/>
+		</Variants>
+	</BlockDefinition>
+
+	
+	<BlockDefinition id="251" name="Concrete" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="WhiteConcrete" topSpriteCoords="10, 5" bottomSpriteCoords="10, 5" sideSpriteCoords="10, 5" northSpriteCoords="10, 5" southSpriteCoords="10, 5" eastSpriteCoords="10, 5" westSpriteCoords="10, 5"/>
+			<Variant variant="1" name="OrangeConcrete" topSpriteCoords="22, 11" bottomSpriteCoords="22, 11" sideSpriteCoords="22, 11" northSpriteCoords="22, 11" southSpriteCoords="22, 11" eastSpriteCoords="22, 11" westSpriteCoords="22, 11"/>
+			<Variant variant="2" name="MagentaConcrete" topSpriteCoords="20, 12" bottomSpriteCoords="20, 12" sideSpriteCoords="20, 12" northSpriteCoords="20, 12" southSpriteCoords="20, 12" eastSpriteCoords="20, 12" westSpriteCoords="20, 12"/>
+			<Variant variant="3" name="LightBlueConcrete" topSpriteCoords="0, 12" bottomSpriteCoords="0, 12" sideSpriteCoords="0, 12" northSpriteCoords="0, 12" southSpriteCoords="0, 12" eastSpriteCoords="0, 12" westSpriteCoords="0, 12"/>
+			<Variant variant="4" name="YellowConcrete" topSpriteCoords="16, 5" bottomSpriteCoords="16, 5" sideSpriteCoords="16, 5" northSpriteCoords="16, 5" southSpriteCoords="16, 5" eastSpriteCoords="16, 5" westSpriteCoords="16, 5"/>
+			<Variant variant="5" name="LimeConcrete" topSpriteCoords="12, 12" bottomSpriteCoords="12, 12" sideSpriteCoords="12, 12" northSpriteCoords="12, 12" southSpriteCoords="12, 12" eastSpriteCoords="12, 12" westSpriteCoords="12, 12"/>
+			<Variant variant="6" name="PinkConcrete" topSpriteCoords="12, 10" bottomSpriteCoords="12, 10" sideSpriteCoords="12, 10" northSpriteCoords="12, 10" southSpriteCoords="12, 10" eastSpriteCoords="12, 10" westSpriteCoords="12, 10"/>
+			<Variant variant="7" name="GrayConcrete" topSpriteCoords="3, 13" bottomSpriteCoords="3, 13" sideSpriteCoords="3, 13" northSpriteCoords="3, 13" southSpriteCoords="3, 13" eastSpriteCoords="3, 13" westSpriteCoords="3, 13"/>
+			<Variant variant="8" name="LightGrayConcrete" topSpriteCoords="6, 12" bottomSpriteCoords="6, 12" sideSpriteCoords="6, 12" northSpriteCoords="6, 12" southSpriteCoords="6, 12" eastSpriteCoords="6, 12" westSpriteCoords="6, 12"/>
+			<Variant variant="9" name="CyanConcrete" topSpriteCoords="25, 16" bottomSpriteCoords="25, 16" sideSpriteCoords="25, 16" northSpriteCoords="25, 16" southSpriteCoords="25, 16" eastSpriteCoords="25, 16" westSpriteCoords="25, 16"/>
+			<Variant variant="10" name="PurpleConcrete" topSpriteCoords="6, 9" bottomSpriteCoords="6, 9" sideSpriteCoords="6, 9" northSpriteCoords="6, 9" southSpriteCoords="6, 9" eastSpriteCoords="6, 9" westSpriteCoords="6, 9"/>
+			<Variant variant="11" name="BlueConcrete" topSpriteCoords="7, 18" bottomSpriteCoords="7, 18" sideSpriteCoords="7, 18" northSpriteCoords="7, 18" southSpriteCoords="7, 18" eastSpriteCoords="7, 18" westSpriteCoords="7, 18"/>
+			<Variant variant="12" name="BrownConcrete" topSpriteCoords="19, 18" bottomSpriteCoords="19, 18" sideSpriteCoords="19, 18" northSpriteCoords="19, 18" southSpriteCoords="19, 18" eastSpriteCoords="19, 18" westSpriteCoords="19, 18"/>
+			<Variant variant="13" name="GreenConcrete" topSpriteCoords="9, 13" bottomSpriteCoords="9, 13" sideSpriteCoords="9, 13" northSpriteCoords="9, 13" southSpriteCoords="9, 13" eastSpriteCoords="9, 13" westSpriteCoords="9, 13"/>
+			<Variant variant="14" name="RedConcrete" topSpriteCoords="23, 9" bottomSpriteCoords="23, 9" sideSpriteCoords="23, 9" northSpriteCoords="23, 9" southSpriteCoords="23, 9" eastSpriteCoords="23, 9" westSpriteCoords="23, 9"/>
+			<Variant variant="15" name="BlackConcrete" topSpriteCoords="28, 19" bottomSpriteCoords="28, 19" sideSpriteCoords="28, 19" northSpriteCoords="28, 19" southSpriteCoords="28, 19" eastSpriteCoords="28, 19" westSpriteCoords="28, 19"/>
+		</Variants>
+	</BlockDefinition>
+	<BlockDefinition id="252" name="ConcretePowder" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="WhiteConcretePowder" topSpriteCoords="11, 5" bottomSpriteCoords="11, 5" sideSpriteCoords="11, 5" northSpriteCoords="11, 5" southSpriteCoords="11, 5" eastSpriteCoords="11, 5" westSpriteCoords="11, 5"/>
+			<Variant variant="1" name="OrangeConcretePowder" topSpriteCoords="23, 11" bottomSpriteCoords="23, 11" sideSpriteCoords="23, 11" northSpriteCoords="23, 11" southSpriteCoords="23, 11" eastSpriteCoords="23, 11" westSpriteCoords="23, 11"/>
+			<Variant variant="2" name="MagentaConcretePowder" topSpriteCoords="21, 12" bottomSpriteCoords="21, 12" sideSpriteCoords="21, 12" northSpriteCoords="21, 12" southSpriteCoords="21, 12" eastSpriteCoords="21, 12" westSpriteCoords="21, 12"/>
+			<Variant variant="3" name="LightBlueConcretePowder" topSpriteCoords="1, 12" bottomSpriteCoords="1, 12" sideSpriteCoords="1, 12" northSpriteCoords="1, 12" southSpriteCoords="1, 12" eastSpriteCoords="1, 12" westSpriteCoords="1, 12"/>
+			<Variant variant="4" name="YellowConcretePowder" topSpriteCoords="17, 5" bottomSpriteCoords="17, 5" sideSpriteCoords="17, 5" northSpriteCoords="17, 5" southSpriteCoords="17, 5" eastSpriteCoords="17, 5" westSpriteCoords="17, 5"/>
+			<Variant variant="5" name="LimeConcretePowder" topSpriteCoords="13, 12" bottomSpriteCoords="13, 12" sideSpriteCoords="13, 12" northSpriteCoords="13, 12" southSpriteCoords="13, 12" eastSpriteCoords="13, 12" westSpriteCoords="13, 12"/>
+			<Variant variant="6" name="PinkConcretePowder" topSpriteCoords="13, 10" bottomSpriteCoords="13, 10" sideSpriteCoords="13, 10" northSpriteCoords="13, 10" southSpriteCoords="13, 10" eastSpriteCoords="13, 10" westSpriteCoords="13, 10"/>
+			<Variant variant="7" name="GrayConcretePowder" topSpriteCoords="4, 13" bottomSpriteCoords="4, 13" sideSpriteCoords="4, 13" northSpriteCoords="4, 13" southSpriteCoords="4, 13" eastSpriteCoords="4, 13" westSpriteCoords="4, 13"/>
+			<Variant variant="8" name="LightGrayConcretePowder" topSpriteCoords="7, 12" bottomSpriteCoords="7, 12" sideSpriteCoords="7, 12" northSpriteCoords="7, 12" southSpriteCoords="7, 12" eastSpriteCoords="7, 12" westSpriteCoords="7, 12"/>
+			<Variant variant="9" name="CyanConcretePowder" topSpriteCoords="26, 16" bottomSpriteCoords="26, 16" sideSpriteCoords="26, 16" northSpriteCoords="26, 16" southSpriteCoords="26, 16" eastSpriteCoords="26, 16" westSpriteCoords="26, 16"/>
+			<Variant variant="10" name="PurpleConcretePowder" topSpriteCoords="7, 9" bottomSpriteCoords="7, 9" sideSpriteCoords="7, 9" northSpriteCoords="7, 9" southSpriteCoords="7, 9" eastSpriteCoords="7, 9" westSpriteCoords="7, 9"/>
+			<Variant variant="11" name="BlueConcretePowder" topSpriteCoords="8, 18" bottomSpriteCoords="8, 18" sideSpriteCoords="8, 18" northSpriteCoords="8, 18" southSpriteCoords="8, 18" eastSpriteCoords="8, 18" westSpriteCoords="8, 18"/>
+			<Variant variant="12" name="BrownConcretePowder" topSpriteCoords="20, 18" bottomSpriteCoords="20, 18" sideSpriteCoords="20, 18" northSpriteCoords="20, 18" southSpriteCoords="20, 18" eastSpriteCoords="20, 18" westSpriteCoords="20, 18"/>
+			<Variant variant="13" name="GreenConcretePowder" topSpriteCoords="10, 13" bottomSpriteCoords="10, 13" sideSpriteCoords="10, 13" northSpriteCoords="10, 13" southSpriteCoords="10, 13" eastSpriteCoords="10, 13" westSpriteCoords="10, 13"/>
+			<Variant variant="14" name="RedConcretePowder" topSpriteCoords="24, 9" bottomSpriteCoords="24, 9" sideSpriteCoords="24, 9" northSpriteCoords="24, 9" southSpriteCoords="24, 9" eastSpriteCoords="24, 9" westSpriteCoords="24, 9"/>
+			<Variant variant="15" name="BlackConcretePowder" topSpriteCoords="29, 19" bottomSpriteCoords="29, 19" sideSpriteCoords="29, 19" northSpriteCoords="29, 19" southSpriteCoords="29, 19" eastSpriteCoords="29, 19" westSpriteCoords="29, 19"/>
+		</Variants>
+	</BlockDefinition>
+	
+	<!-- These block IDs need to be in a different ID: -->
+	<BlockDefinition id="220" name="TuffBlock" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="Tuff"  topSpriteCoords="23, 6" bottomSpriteCoords="23, 6" sideSpriteCoords="23, 6" northSpriteCoords="23, 6" southSpriteCoords="23, 6" eastSpriteCoords="23, 6" westSpriteCoords="23, 6"/>
+			<Variant variant="1" name="ChiseledTuff"  topSpriteCoords="21, 17" bottomSpriteCoords="21, 17" sideSpriteCoords="18, 17" northSpriteCoords="18, 17" southSpriteCoords="18, 17" eastSpriteCoords="18, 17" westSpriteCoords="18, 17"/>
+			<Variant variant="2" name="PolishedTuff"  topSpriteCoords="1, 9" bottomSpriteCoords="1, 9" sideSpriteCoords="1, 9" northSpriteCoords="1, 9" southSpriteCoords="1, 9" eastSpriteCoords="1, 9" westSpriteCoords="1, 9"/>
+			<Variant variant="3" name="TuffBricks"  topSpriteCoords="24, 6" bottomSpriteCoords="24, 6" sideSpriteCoords="24, 6" northSpriteCoords="24, 6" southSpriteCoords="24, 6" eastSpriteCoords="24, 6" westSpriteCoords="24, 6"/>
+			<Variant variant="4" name="ChiseledTuffBricks"  topSpriteCoords="20, 17" bottomSpriteCoords="20, 17" sideSpriteCoords="19, 17" northSpriteCoords="19, 17" southSpriteCoords="19, 17" eastSpriteCoords="19, 17" westSpriteCoords="19, 17"/>
+		</Variants>
+	</BlockDefinition>
+
+	<BlockDefinition id="221" name="Blackstone" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="Blackstone"  topSpriteCoords="23, 6" bottomSpriteCoords="23, 6" sideSpriteCoords="23, 6" northSpriteCoords="23, 6" southSpriteCoords="23, 6" eastSpriteCoords="23, 6" westSpriteCoords="23, 6"/>
+			<Variant variant="1" name="ChiseledPolishedBlackstone" topSpriteCoords="11, 17" bottomSpriteCoords="11, 17" sideSpriteCoords="11, 17" northSpriteCoords="11, 17" southSpriteCoords="11, 17" eastSpriteCoords="11, 17" westSpriteCoords="11, 17"/>
+		</Variants>
+	</BlockDefinition>
+
+		<BlockDefinition id="253" name="StrippedLog" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="StrippedOakLog" topSpriteCoords="3, 6" bottomSpriteCoords="3, 6" sideSpriteCoords="2, 6" northSpriteCoords="2, 6" southSpriteCoords="2, 6" eastSpriteCoords="2, 6" westSpriteCoords="2, 6"/>
+			<Variant variant="1" name="StrippedSpruceLog" topSpriteCoords="7, 6" bottomSpriteCoords="7, 6" sideSpriteCoords="6, 6" northSpriteCoords="6, 6" southSpriteCoords="6, 6" eastSpriteCoords="6, 6" westSpriteCoords="6, 6"/>
+			<Variant variant="2" name="StrippedBirchLog" topSpriteCoords="21, 7" bottomSpriteCoords="21, 7" sideSpriteCoords="20, 7" northSpriteCoords="20, 7" southSpriteCoords="20, 7" eastSpriteCoords="20, 7" westSpriteCoords="20, 7"/>
+			<Variant variant="3" name="StrippedJungleLog" topSpriteCoords="29, 7" bottomSpriteCoords="29, 7" sideSpriteCoords="28, 7" northSpriteCoords="28, 7" southSpriteCoords="28, 7" eastSpriteCoords="28, 7" westSpriteCoords="28, 7"/>
+			<Variant variant="4" name="StrippedAcaciaLog" topSpriteCoords="17, 7" bottomSpriteCoords="17, 7" sideSpriteCoords="16, 7" northSpriteCoords="16, 7" southSpriteCoords="16, 7" eastSpriteCoords="16, 7" westSpriteCoords="16, 7"/>
+			<Variant variant="5" name="StrippedDarkOakLog" topSpriteCoords="27, 7" bottomSpriteCoords="27, 7" sideSpriteCoords="26, 7" northSpriteCoords="26, 7" southSpriteCoords="26, 7" eastSpriteCoords="26, 7" westSpriteCoords="26, 7"/>
+			<Variant variant="6" name="StrippedMangroveLog" topSpriteCoords="1, 6" bottomSpriteCoords="1, 6" sideSpriteCoords="0, 6" northSpriteCoords="0, 6" southSpriteCoords="0, 6" eastSpriteCoords="0, 6" westSpriteCoords="0, 6"/>
+			<Variant variant="7" name="StrippedPaleOakLog" topSpriteCoords="5, 6" bottomSpriteCoords="5, 6" sideSpriteCoords="4, 6" northSpriteCoords="4, 6" southSpriteCoords="4, 6" eastSpriteCoords="4, 6" westSpriteCoords="4, 6"/>
+			<Variant variant="8" name="StrippedCherryLog" topSpriteCoords="23, 7" bottomSpriteCoords="23, 7" sideSpriteCoords="22, 7" northSpriteCoords="22, 7" southSpriteCoords="22, 7" eastSpriteCoords="22, 7" westSpriteCoords="22, 7"/>
+		</Variants>
+	</BlockDefinition>
+	<BlockDefinition id="254" name="Deepslate" isVisible="true" isSolid="true" isOpaque="true">
+		<Variants>
+			<Variant variant="0" name="Deepslate" topSpriteCoords="24, 15" bottomSpriteCoords="24, 15" sideSpriteCoords="13, 15" northSpriteCoords="13, 15" southSpriteCoords="13, 15" eastSpriteCoords="13, 15" westSpriteCoords="13, 15"/>
+			<Variant variant="1" name="CobbledDeepslate" topSpriteCoords="29, 17" bottomSpriteCoords="29, 17" sideSpriteCoords="29, 17" northSpriteCoords="29, 17" southSpriteCoords="29, 17" eastSpriteCoords="29, 17" westSpriteCoords="29, 17"/>
+			<Variant variant="2" name="PolishedDeepslate" topSpriteCoords="28, 10" bottomSpriteCoords="28, 10" sideSpriteCoords="28, 10" northSpriteCoords="28, 10" southSpriteCoords="28, 10" eastSpriteCoords="28, 10" westSpriteCoords="28, 10"/>
+			<Variant variant="3" name="ChiseledDeepslate" topSpriteCoords="9, 17" bottomSpriteCoords="9, 17" sideSpriteCoords="9, 17" northSpriteCoords="9, 17" southSpriteCoords="9, 17" eastSpriteCoords="9, 17" westSpriteCoords="9, 17"/>
+			<Variant variant="4" name="DeepslateBricks" topSpriteCoords="14, 15" bottomSpriteCoords="14, 15" sideSpriteCoords="14, 15" northSpriteCoords="14, 15" southSpriteCoords="14, 15" eastSpriteCoords="14, 15" westSpriteCoords="14, 15"/>
+			<Variant variant="5" name="CrackedDeepslateBricks" topSpriteCoords="9, 16" bottomSpriteCoords="9, 16" sideSpriteCoords="9, 16" northSpriteCoords="9, 16" southSpriteCoords="9, 16" eastSpriteCoords="9, 16" westSpriteCoords="9, 16"/>
+			<Variant variant="6" name="DeepslateTiles" topSpriteCoords="23, 15" bottomSpriteCoords="23, 15" sideSpriteCoords="23, 15" northSpriteCoords="23, 15" southSpriteCoords="23, 15" eastSpriteCoords="23, 15" westSpriteCoords="23, 15"/>
+			<Variant variant="7" name="CrackedDeepslateTiles" topSpriteCoords="10, 16" bottomSpriteCoords="10, 16" sideSpriteCoords="10, 16" northSpriteCoords="10, 16" southSpriteCoords="10, 16" eastSpriteCoords="10, 16" westSpriteCoords="10, 16"/>
+		</Variants>
+	</BlockDefinition>
+</Definitions>
