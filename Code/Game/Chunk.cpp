@@ -1,8 +1,11 @@
 ﻿#include "Game/Chunk.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 
 #include "Game/App.hpp"
+#include "Game/BlockDefinition.hpp"
 #include "Game/BlockRenderingUtils.hpp"
 #include "Game/Game.hpp"
 #include "Game/WorldGenerationSettings.hpp"
@@ -18,6 +21,188 @@
 #include "ThirdParty/Noise/RawNoise.hpp"
 #include "ThirdParty/Noise/SmoothNoise.hpp"
 #include <Engine/Core/ErrorWarningAssert.hpp>
+
+//-------------------------------------------------------------------------
+class AetherIslandNoise
+{
+public:
+	// Build once per chunk using its world-space XY origin, including negative origins. Sizes must be positive.
+	void Build(int worldMinX, int worldMinY, int sizeX, int sizeY, int sizeZ, unsigned int seed);
+
+	// Sample in-bounds local block coordinates after Build. Positive density is solid.
+	float GetDensity(int localX, int localY, int localZ) const;
+
+private:
+	float GetGridDensity(int gridX, int gridY, int gridZ) const;
+
+	int m_offsetX = 0;
+	int m_offsetY = 0;
+	int m_gridSizeX = 0;
+	int m_gridSizeY = 0;
+	std::vector<float> m_grid;
+};
+
+//-------------------------------------------------------------------------
+constexpr int AETHER_TREE_RADIUS = 2;
+constexpr int ISLAND_CELL_SIZE_XY = 8;
+constexpr int ISLAND_CELL_SIZE_Z = 4;
+constexpr float ISLAND_SECOND_PERLIN_FREQUENCY = 1.0181269f;
+
+//-------------------------------------------------------------------------
+int GetIslandCellOrigin(int position)
+{
+	int remainder = position % ISLAND_CELL_SIZE_XY;
+	if (remainder < 0)
+	{
+		remainder += ISLAND_CELL_SIZE_XY;
+	}
+
+	return position - remainder;
+}
+
+//-------------------------------------------------------------------------
+float InterpolateIslandDensity(float start, float end, float fraction)
+{
+	return start + (end - start) * fraction;
+}
+
+//-------------------------------------------------------------------------
+float GetIslandSmoothRamp(float value, float start, float end)
+{
+	float fraction = std::clamp((value - start) / (end - start), 0.f, 1.f);
+	return fraction * fraction * (3.f - 2.f * fraction);
+}
+
+//-------------------------------------------------------------------------
+float SampleIslandDoublePerlin2D(float x, float y, float scale, unsigned int octaves, unsigned int seed)
+{
+	float first = Compute2dPerlinNoise(x, y, scale, octaves, 0.5f, 2.f, false, seed);
+	float second = Compute2dPerlinNoise(x * ISLAND_SECOND_PERLIN_FREQUENCY, y * ISLAND_SECOND_PERLIN_FREQUENCY,
+		scale, octaves, 0.5f, 2.f, false, seed + 101u);
+	return 0.5f * (first + second);
+}
+
+//-------------------------------------------------------------------------
+float SampleIslandDoublePerlin3D(float x, float y, float z, float scale, unsigned int octaves, unsigned int seed)
+{
+	float first = Compute3dPerlinNoise(x, y, z, scale, octaves, 0.5f, 2.f, false, seed);
+	float second = Compute3dPerlinNoise(x * ISLAND_SECOND_PERLIN_FREQUENCY, y * ISLAND_SECOND_PERLIN_FREQUENCY,
+		z * ISLAND_SECOND_PERLIN_FREQUENCY, scale, octaves, 0.5f, 2.f, false, seed + 101u);
+	return 0.5f * (first + second);
+}
+
+//-------------------------------------------------------------------------
+float SampleIslandBlendedNoise(float x, float y, float z, unsigned int seed)
+{
+	// A low-frequency field chooses how much each independent 3D field contributes.
+	float lower = Compute3dPerlinNoise(x, y, z * 1.6f, 92.f, 4u, 0.5f, 2.f, true, seed + 307u);
+	float upper = Compute3dPerlinNoise(x, y, z * 1.6f, 60.f, 4u, 0.5f, 2.f, true, seed + 347u);
+	float selector = Compute3dPerlinNoise(x, y, z, 240.f, 2u, 0.5f, 2.f, true, seed + 389u);
+	float blend = std::clamp(0.5f + selector, 0.f, 1.f);
+	return InterpolateIslandDensity(lower, upper, blend);
+}
+
+//-------------------------------------------------------------------------
+float GetIslandGridSample(float x, float y, float z, float islandMask, float baseCenter, float shatteredCenter, unsigned int seed)
+{
+	// Vertical falloff leaves open sky below and between islands.
+	float shape = SampleIslandBlendedNoise(x, y, z, seed);
+	float underside = GetIslandSmoothRamp(z, baseCenter - 34.f, baseCenter);
+	float top = 1.f - GetIslandSmoothRamp(z, baseCenter, baseCenter + 18.f);
+	float baseDensity = islandMask + 0.65f * shape + 1.3f * (underside * top - 1.f);
+
+	// The low-value bands of two absolute Perlin fields carve the main mass.
+	float rarity = 1.f;
+	if (shape > 0.15f)
+	{
+		rarity = 1.5f;
+	}
+	float cave = std::fabs(SampleIslandDoublePerlin3D(x, y, z, 28.f * rarity, 2u, seed + 431u));
+	float thickness = std::fabs(SampleIslandDoublePerlin3D(x, y, z, 57.f, 1u, seed + 487u));
+	float caveDensity = rarity * cave + 0.45f * thickness - 0.092f + 0.072f * GetIslandSmoothRamp(z, baseCenter, baseCenter + 12.f);
+	float density = GetMin(baseDensity, caveDensity);
+
+	// Thin higher fragments use a separate mask and fade in as elevation increases.
+	float shatteredBand = GetIslandSmoothRamp(z, shatteredCenter - 12.f, shatteredCenter);
+	shatteredBand *= 1.f - GetIslandSmoothRamp(z, shatteredCenter, shatteredCenter + 10.f);
+	float detail = SampleIslandDoublePerlin3D(x, y, z * 1.8f, 43.f, 3u, seed + 521u);
+	float shatteredDensity = 0.45f * islandMask + 0.30f * shape + 0.95f * detail - 0.31f;
+	shatteredDensity += 1.4f * (shatteredBand - 1.f);
+
+	float edgeFade = GetIslandSmoothRamp(z, 0.f, 8.f) * (1.f - GetIslandSmoothRamp(z, 112.f, 128.f));
+	return InterpolateIslandDensity(-1.f, GetMax(density, shatteredDensity), edgeFade);
+}
+
+//-------------------------------------------------------------------------
+void AetherIslandNoise::Build(int worldMinX, int worldMinY, int sizeX, int sizeY, int sizeZ, unsigned int seed)
+{
+	int gridOriginX = GetIslandCellOrigin(worldMinX);
+	int gridOriginY = GetIslandCellOrigin(worldMinY);
+	m_offsetX = worldMinX - gridOriginX;
+	m_offsetY = worldMinY - gridOriginY;
+	m_gridSizeX = (m_offsetX + sizeX - 1) / ISLAND_CELL_SIZE_XY + 2;
+	m_gridSizeY = (m_offsetY + sizeY - 1) / ISLAND_CELL_SIZE_XY + 2;
+	int gridSizeZ = (sizeZ - 1) / ISLAND_CELL_SIZE_Z + 2;
+	m_grid.resize((std::size_t)m_gridSizeX * m_gridSizeY * gridSizeZ);
+	float heightScale = 128.f / (float)sizeZ;
+
+	for (int y = 0; y < m_gridSizeY; y++)
+	{
+		for (int x = 0; x < m_gridSizeX; x++)
+		{
+			float worldX = (float)(gridOriginX + x * ISLAND_CELL_SIZE_XY);
+			float worldY = (float)(gridOriginY + y * ISLAND_CELL_SIZE_XY);
+			float shiftX = 26.f * Compute2dPerlinNoise(worldX, worldY, 190.f, 2u, 0.5f, 2.f, true, seed + 11u);
+			float shiftY = 26.f * Compute2dPerlinNoise(worldX, worldY, 190.f, 2u, 0.5f, 2.f, true, seed + 47u);
+			float warpedX = worldX + shiftX;
+			float warpedY = worldY + shiftY;
+
+			float footprint = SampleIslandDoublePerlin2D(warpedX, warpedY, 260.f, 3u, seed + 83u);
+			float ridges = std::fabs(SampleIslandDoublePerlin2D(warpedX, warpedY, 110.f, 2u, seed + 127u));
+			float erosion = std::fabs(SampleIslandDoublePerlin2D(warpedX, warpedY, 310.f, 2u, seed + 163u));
+			float elevation = SampleIslandDoublePerlin2D(warpedX, warpedY, 210.f, 2u, seed + 197u);
+			float shatteredElevation = SampleIslandDoublePerlin2D(warpedX, warpedY, 128.f, 2u, seed + 239u);
+			float islandMask = 1.8f * footprint + 0.2f * ridges - 0.4f * erosion - 0.04f;
+			float baseCenter = 48.f + 22.f * elevation;
+			float shatteredCenter = 78.f + 20.f * shatteredElevation;
+
+			for (int z = 0; z < gridSizeZ; z++)
+			{
+				float worldZ = (float)(z * ISLAND_CELL_SIZE_Z) * heightScale;
+				std::size_t index = ((std::size_t)z * m_gridSizeY + y) * m_gridSizeX + x;
+				m_grid[index] = GetIslandGridSample(warpedX, warpedY, worldZ, islandMask, baseCenter, shatteredCenter, seed);
+			}
+		}
+	}
+}
+
+//-------------------------------------------------------------------------
+float AetherIslandNoise::GetGridDensity(int gridX, int gridY, int gridZ) const
+{
+	std::size_t index = ((std::size_t)gridZ * m_gridSizeY + gridY) * m_gridSizeX + gridX;
+	return m_grid[index];
+}
+
+//-------------------------------------------------------------------------
+float AetherIslandNoise::GetDensity(int localX, int localY, int localZ) const
+{
+	int sampleX = m_offsetX + localX;
+	int sampleY = m_offsetY + localY;
+	int gridX = sampleX / ISLAND_CELL_SIZE_XY;
+	int gridY = sampleY / ISLAND_CELL_SIZE_XY;
+	int gridZ = localZ / ISLAND_CELL_SIZE_Z;
+	float fractionX = (float)(sampleX % ISLAND_CELL_SIZE_XY) / ISLAND_CELL_SIZE_XY;
+	float fractionY = (float)(sampleY % ISLAND_CELL_SIZE_XY) / ISLAND_CELL_SIZE_XY;
+	float fractionZ = (float)(localZ % ISLAND_CELL_SIZE_Z) / ISLAND_CELL_SIZE_Z;
+
+	float lowerSouth = InterpolateIslandDensity(GetGridDensity(gridX, gridY, gridZ), GetGridDensity(gridX + 1, gridY, gridZ), fractionX);
+	float lowerNorth = InterpolateIslandDensity(GetGridDensity(gridX, gridY + 1, gridZ), GetGridDensity(gridX + 1, gridY + 1, gridZ), fractionX);
+	float upperSouth = InterpolateIslandDensity(GetGridDensity(gridX, gridY, gridZ + 1), GetGridDensity(gridX + 1, gridY, gridZ + 1), fractionX);
+	float upperNorth = InterpolateIslandDensity(GetGridDensity(gridX, gridY + 1, gridZ + 1), GetGridDensity(gridX + 1, gridY + 1, gridZ + 1), fractionX);
+	float lower = InterpolateIslandDensity(lowerSouth, lowerNorth, fractionY);
+	float upper = InterpolateIslandDensity(upperSouth, upperNorth, fractionY);
+	return InterpolateIslandDensity(lower, upper, fractionZ);
+}
 
 //-------------------------------------------------------------------------
 Chunk::Chunk(World* owner, IntVec2 chunkCoords)
@@ -122,6 +307,7 @@ void Chunk::GenerateBlocks(WorldGenerationSettings const& worldGenerationSetting
 		case WORLD_SUPERFLAT:	GenerateBlocksForChunk_Superflat(m_chunkCoords);							break;
 		case WORLD_ALPHA:		GenerateBlocksForChunk_Alpha(m_chunkCoords);								break;
 		case WORLD_DEFAULT:		GenerateBlocksForChunk_Default(m_chunkCoords, worldGenerationSettings);		break;
+		case WORLD_AETHER:		GenerateBlocksForChunk_Aether(m_chunkCoords, worldGenerationSettings);		break;
 	}
 }
 
@@ -467,6 +653,227 @@ void Chunk::GenerateBlocksForChunk_Default(IntVec2 chunkCoords, WorldGenerationS
 
 	GenerateTreesForChunk(settings);
 	GenerateCactiForChunk(settings);
+}
+
+//-------------------------------------------------------------------------
+BlockID GetAetherBlockID(char const* name, BlockID fallback)
+{
+	BlockDefinition const* definition = BlockDefinition::GetByName(name);
+	if (!definition || definition->m_blockID <= 255) return fallback;
+	return definition->m_blockID;
+}
+
+//-------------------------------------------------------------------------
+void Chunk::GenerateBlocksForChunk_Aether(IntVec2 chunkCoords, WorldGenerationSettings const& settings)
+{
+	if (!m_blocks)
+	{
+		m_blocks = new Block[BLOCKS_PER_CHUNK];
+	}
+
+	m_chunkPosition = IntVec3(chunkCoords.x * CHUNK_SIZE_X, chunkCoords.y * CHUNK_SIZE_Y, 0);
+	m_terrainColumnData.assign(CHUNK_SIZE_X * CHUNK_SIZE_Y, TerrainColumnData());
+
+	BlockID holystone = GetAetherBlockID("Holystone", STONE);
+	BlockID aetherGrass = GetAetherBlockID("AetherGrass", holystone);
+	BlockID aetherDirt = GetAetherBlockID("AetherDirt", holystone);
+	BlockID enchantedGrass = GetAetherBlockID("EnchantedAetherGrassBlock", aetherGrass);
+	BlockID snowyGrass = GetAetherBlockID("SnowyAetherGrass", aetherGrass);
+	BlockID quicksoil = GetAetherBlockID("Quicksoil", aetherDirt);
+	BlockID ferrosite = GetAetherBlockID("Ferrosite", holystone);
+	BlockID undershale = GetAetherBlockID("Undershale", holystone);
+	BlockID coldAercloud = GetAetherBlockID("ColdAercloud", AIR);
+
+	// Common ores in both host stones, from the Holy Isles ore features.
+	BlockID stoneOres[] = {
+		GetAetherBlockID("AmbrosiumOre", holystone),
+		GetAetherBlockID("ArkeniumOre", holystone),
+		GetAetherBlockID("ZaniteOre", holystone),
+		GetAetherBlockID("GravititeOre", holystone)
+	};
+	BlockID shaleOres[] = {
+		GetAetherBlockID("UndershaleAmbrosiumOre", undershale),
+		GetAetherBlockID("UndershaleArkeniumOre", undershale),
+		GetAetherBlockID("UndershaleZaniteOre", undershale),
+		GetAetherBlockID("UndershaleGravititeOre", undershale)
+	};
+
+	unsigned int seed = m_owner->m_seed;
+	int treePadding = settings.m_isBlockReplacementEnabled && settings.m_isTreeGenerationEnabled ? AETHER_TREE_RADIUS : 0;
+	AetherIslandNoise noise;
+	noise.Build(m_chunkPosition.x - treePadding, m_chunkPosition.y - treePadding,
+		CHUNK_SIZE_X + 2 * treePadding, CHUNK_SIZE_Y + 2 * treePadding, CHUNK_SIZE_Z, seed);
+
+	for (int y = 0; y < CHUNK_SIZE_Y; y++)
+	{
+		for (int x = 0; x < CHUNK_SIZE_X; x++)
+		{
+			int worldX = m_chunkPosition.x + x;
+			int worldY = m_chunkPosition.y + y;
+			float temperature = SampleIslandDoublePerlin2D((float)worldX, (float)worldY, 250.f, 3u, seed + 577u);
+			float vegetation = SampleIslandDoublePerlin2D((float)worldX, (float)worldY, 130.f, 2u, seed + 607u);
+			float cloud = Compute2dPerlinNoise((float)worldX, (float)worldY, 72.f, 2u, 0.5f, 2.f, true, seed + 653u);
+			float cloudAltitude = CHUNK_SIZE_Z * (0.15f + 0.04f * cloud);
+
+			TerrainColumnData& column = m_terrainColumnData[y * CHUNK_SIZE_X + x];
+			column.m_biomeType = BiomeType::PLAINS;
+			column.m_biome = GetBiomeNameFromBiomeType(column.m_biomeType);
+			column.m_temperature = temperature;
+			column.m_humidity = vegetation;
+			column.m_terrainHeight = -1;
+
+			for (int z = CHUNK_MAX_Z; z >= 0; z--)
+			{
+				Block& block = m_blocks[LocalCoordsToIndex(x, y, z)];
+				block.m_blockID = AIR;
+				block.m_variant = 0;
+
+				float density = noise.GetDensity(x + treePadding, y + treePadding, z);
+				if (density <= 0.f) continue;
+
+				block.m_blockID = holystone;
+				if (column.m_terrainHeight < 0)
+				{
+					column.m_terrainHeight = z;
+					column.m_density = density;
+				}
+				if (!settings.m_isBlockReplacementEnabled) continue;
+
+				int depth = column.m_terrainHeight - z;
+				if (depth == 0)
+				{
+					block.m_blockID = aetherGrass;
+					if (temperature < -0.19f) block.m_blockID = snowyGrass;
+					else if (vegetation > 0.23f) block.m_blockID = enchantedGrass;
+					else if (temperature > 0.21f && vegetation < -0.14f) block.m_blockID = quicksoil;
+					continue;
+				}
+
+				float above = noise.GetDensity(x + treePadding, y + treePadding, z + 1);
+				if (depth <= 3 && above > 0.f)
+				{
+					block.m_blockID = aetherDirt;
+					continue;
+				}
+
+				if (z < CHUNK_SIZE_Z / 3 && depth > 5) block.m_blockID = undershale;
+				else if (vegetation < -0.24f && temperature > 0.08f) block.m_blockID = ferrosite;
+				else if (depth <= 5) continue;
+				if (block.m_blockID != holystone && block.m_blockID != undershale) continue;
+
+				float vein = Compute3dPerlinNoise((float)worldX, (float)worldY, (float)z, 8.f, 1u, 0.5f, 2.f, false, seed + 691u);
+				if (vein < 0.37f) continue;
+
+				float ore = Compute3dPerlinNoise((float)worldX, (float)worldY, (float)z, 16.f, 1u, 0.5f, 2.f, false, seed + 733u);
+				int oreIndex = 0;
+				if (z < CHUNK_SIZE_Z / 3 && ore > 0.23f) oreIndex = 3;
+				else if (z > CHUNK_SIZE_Z / 3 && ore > 0.06f) oreIndex = 2;
+				else if (z < CHUNK_SIZE_Z / 2 && ore < -0.12f) oreIndex = 1;
+
+				BlockID oreBlock = stoneOres[oreIndex];
+				if (undershale != holystone && block.m_blockID == undershale) oreBlock = shaleOres[oreIndex];
+				block.m_blockID = oreBlock;
+			}
+
+			if (!settings.m_isBlockReplacementEnabled || cloud <= 0.27f) continue;
+			int cloudZ = (int)cloudAltitude;
+			Block& cloudBlock = m_blocks[LocalCoordsToIndex(x, y, cloudZ)];
+			if (cloudBlock.m_blockID == AIR) cloudBlock.m_blockID = coldAercloud;
+		}
+	}
+
+	if (treePadding == 0) return;
+	GenerateTreesForChunk_Aether(noise, treePadding);
+}
+
+//-------------------------------------------------------------------------
+void Chunk::GenerateTreesForChunk_Aether(AetherIslandNoise const& noise, int treePadding)
+{
+	BlockID skyrootLog = GetAetherBlockID("SkyrootLog", AIR);
+	BlockID skyrootLeaves = GetAetherBlockID("SkyrootLeaves", AIR);
+	BlockID greatrootLog = GetAetherBlockID("GreatrootLog", skyrootLog);
+	BlockID greatrootLeaves = GetAetherBlockID("GreatrootLeaves", skyrootLeaves);
+	BlockID wisprootLog = GetAetherBlockID("WisprootLog", skyrootLog);
+	BlockID wisprootLeaves = GetAetherBlockID("WisprootLeaves", skyrootLeaves);
+	if (skyrootLog == AIR || skyrootLeaves == AIR) return;
+
+	unsigned int seed = m_owner->m_seed;
+	int minX = m_chunkPosition.x - treePadding;
+	int minY = m_chunkPosition.y - treePadding;
+	int maxX = m_chunkPosition.x + CHUNK_MAX_X + treePadding;
+	int maxY = m_chunkPosition.y + CHUNK_MAX_Y + treePadding;
+
+	// Neighboring chunks evaluate the same world-aligned tree candidates.
+	for (int cellY = GetIslandCellOrigin(minY); cellY <= maxY; cellY += ISLAND_CELL_SIZE_XY)
+	{
+		for (int cellX = GetIslandCellOrigin(minX); cellX <= maxX; cellX += ISLAND_CELL_SIZE_XY)
+		{
+			unsigned int placement = Get2dNoiseUint(cellX, cellY, seed + 761u);
+			int worldX = cellX + 2 + (int)(placement % 4u);
+			int worldY = cellY + 2 + (int)((placement >> 2) % 4u);
+			if (worldX < minX || worldX > maxX || worldY < minY || worldY > maxY) continue;
+
+			float temperature = SampleIslandDoublePerlin2D((float)worldX, (float)worldY, 250.f, 3u, seed + 577u);
+			float vegetation = SampleIslandDoublePerlin2D((float)worldX, (float)worldY, 130.f, 2u, seed + 607u);
+			if (temperature > 0.21f && vegetation < -0.14f) continue;
+
+			float spawnChance = vegetation > 0.06f ? 0.55f : 0.18f;
+			float spawnRoll = Get2dNoiseZeroToOne(cellX, cellY, seed + 797u);
+			if (spawnRoll >= spawnChance) continue;
+
+			int height = 4 + (int)((placement >> 4) % 2u);
+			int surfaceZ = CHUNK_MAX_Z;
+			while (surfaceZ >= 0 && noise.GetDensity(worldX - minX, worldY - minY, surfaceZ) <= 0.f)
+			{
+				surfaceZ--;
+			}
+			if (surfaceZ < 0 || surfaceZ + height + 1 >= CHUNK_SIZE_Z) continue;
+
+			BlockID log = skyrootLog;
+			BlockID leaves = skyrootLeaves;
+			if (temperature < -0.19f)
+			{
+				log = wisprootLog;
+				leaves = wisprootLeaves;
+			}
+			else if (vegetation > 0.13f)
+			{
+				log = greatrootLog;
+				leaves = greatrootLeaves;
+			}
+
+			int x = worldX - m_chunkPosition.x;
+			int y = worldY - m_chunkPosition.y;
+			for (int z = 1; z <= height; z++)
+			{
+				PlaceAetherTreeBlock(IntVec3(x, y, surfaceZ + z), log);
+			}
+
+			for (int z = height - 1; z <= height + 1; z++)
+			{
+				int radius = z == height + 1 ? 1 : AETHER_TREE_RADIUS;
+				for (int offsetY = -radius; offsetY <= radius; offsetY++)
+				{
+					for (int offsetX = -radius; offsetX <= radius; offsetX++)
+					{
+						if (std::abs(offsetX) + std::abs(offsetY) > radius + 1) continue;
+						PlaceAetherTreeBlock(IntVec3(x + offsetX, y + offsetY, surfaceZ + z), leaves);
+					}
+				}
+			}
+		}
+	}
+}
+
+//-------------------------------------------------------------------------
+void Chunk::PlaceAetherTreeBlock(IntVec3 const& localCoords, BlockID blockID)
+{
+	if (localCoords.x < 0 || localCoords.x >= CHUNK_SIZE_X) return;
+	if (localCoords.y < 0 || localCoords.y >= CHUNK_SIZE_Y) return;
+
+	Block& block = m_blocks[LocalCoordsToIndex(localCoords)];
+	if (block.m_blockID != AIR) return;
+	block.m_blockID = blockID;
 }
 
 //-------------------------------------------------------------------------
@@ -984,6 +1391,7 @@ std::string Chunk::GetChunkFilePath() const
 		case WORLD_ALPHA:		worldName = "Alpha/";		break;
 		case WORLD_DEFAULT:		worldName = "World/";		break;
 		case WORLD_SUPERFLAT:	worldName = "SuperFlat/";	break;
+		case WORLD_AETHER:		worldName = "Aether/";		break;
 		default:				worldName = "Unknown/";
 	}
 

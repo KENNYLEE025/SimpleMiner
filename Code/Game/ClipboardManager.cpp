@@ -83,7 +83,8 @@ void ClipboardManager::RenderClipboardPreview(World& world, IntVec3 const& paste
 {
 	IntVec3 clipboardDimensions = m_clipboard.m_dimensions;
 	size_t clipboardColumnCount = (size_t)clipboardDimensions.x * (size_t)clipboardDimensions.y;
-	size_t clipboardCopiedBiomeCount = m_overridePasteBiome ? m_clipboardBiomes.size() : 0;
+	bool isStampPreview = m_owner->m_game->m_isImGUIShown && m_stampToolActive;
+	size_t clipboardCopiedBiomeCount = m_overridePasteBiome && !isStampPreview ? m_clipboardBiomes.size() : 0;
 	if (clipboardCopiedBiomeCount != 0 && clipboardCopiedBiomeCount != clipboardColumnCount)	return;
 
 	ClipboardPreviewData clipboardRenderingData;
@@ -97,8 +98,6 @@ void ClipboardManager::BuildClipboardPreviewBiomes(World& world, IntVec3 const& 
 {
 	if (!m_owner) return;
 	if (!m_owner->m_game) return;
-
-	if (m_biomeRules.empty() && (!m_overridePasteBiome || m_clipboardBiomes.empty()))		return;
 
 	bool isEditorOpen = m_owner->m_game->m_isImGUIShown;
 	bool isStampPreviewActive = isEditorOpen && m_stampToolActive;
@@ -128,6 +127,7 @@ void ClipboardManager::BuildClipboardPreviewBiomes(World& world, IntVec3 const& 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 void ClipboardManager::BuildClipboardPreviewBlocks(World& world, IntVec3 const& pasteMins, ClipboardPreviewData& out_preview) const
 {
+	bool isStampPreview = m_owner->m_game->m_isImGUIShown && m_stampToolActive;
 	IntVec3 dimensions = m_clipboard.m_dimensions;
 	for (int z = 0; z < dimensions.z; z++)
 	{
@@ -138,7 +138,7 @@ void ClipboardManager::BuildClipboardPreviewBlocks(World& world, IntVec3 const& 
 				int columnIndex = x + dimensions.x * y;
 				int blockStateIndex = columnIndex + dimensions.x * dimensions.y * z;
 				BlockState const& state = m_clipboard.m_blockProperties[blockStateIndex];
-				if (state.m_blockID == AIR)			continue;
+				if (isStampPreview && state.m_blockID == AIR)			continue;
 
 				BiomeType biome = BiomeType::UNKNOWN;
 				if (!out_preview.m_pasteBiomes.empty())
@@ -161,42 +161,33 @@ void ClipboardManager::AddClipboardPreviewBlock(World& world, IntVec3 const& coo
 	change.m_afterChange = state;
 	if (!world.GetBlockState(coords, change.m_beforeChange))
 	{
+		if (state.m_blockID == AIR) return;
+
 		change.m_beforeChange = state;
 		biome = BiomeType::UNKNOWN;
 	}
-	if (biome != BiomeType::UNKNOWN)
+	if (biome != BiomeType::UNKNOWN && state.m_blockID != AIR)
 	{
 		ApplyBiomeRule(biome, change.m_afterChange);
 	}
-	out_preview.m_changes.push_back(change);
+	if (change.m_beforeChange.m_blockID == AIR && change.m_afterChange.m_blockID == AIR) return;
 
-	SpriteSheet const* sheet = nullptr;
-	if (biome != BiomeType::UNKNOWN)
-	{
-		if (!AreBlockStatesEqual(state, change.m_afterChange))
-		{
-			sheet = world.GetBlockSpriteSheet(change.m_afterChange.m_blockID);
-		}
-		else if (m_overridePasteBiome && !m_clipboardBiomes.empty())
-		{
-			sheet = world.GetBlockSpriteSheet(state.m_blockID);
-		}
-	}
-	if (sheet && sheet->GetSpritesPerRow() > 0 && sheet->GetSpritesPerColumn() > 0)
-	{
-		if (out_preview.m_detailedBlockCount >= MAX_PREVIEW_BLOCKS)			return;
-		AddClipboardPreviewMesh(world, change, biome, *sheet, out_preview);
-		out_preview.m_detailedBlockCount++;
-		return;
-	}
-	if (out_preview.m_changes.size() <= MAX_PREVIEW_BLOCKS)
-	{
-		out_preview.m_unchangedPreviews.push_back(change);
-	}
+	out_preview.m_changes.push_back(change);
+	if (out_preview.m_detailedBlockCount >= MAX_PREVIEW_BLOCKS) return;
+
+	BlockState const& visibleBlock = change.m_afterChange.m_blockID == AIR ? change.m_beforeChange : change.m_afterChange;
+	SpriteSheet const* sheet = world.GetBlockSpriteSheet(visibleBlock.m_blockID);
+	if (!sheet || sheet->GetSpritesPerRow() <= 0 || sheet->GetSpritesPerColumn() <= 0) return;
+
+	bool isStampPreview = m_owner->m_game->m_isImGUIShown && m_stampToolActive;
+	bool showBiomeAppearance = biome != BiomeType::UNKNOWN && change.m_afterChange.m_blockID != AIR
+		&& (!AreBlockStatesEqual(state, change.m_afterChange) || (!isStampPreview && m_overridePasteBiome && !m_clipboardBiomes.empty()));
+	AddClipboardPreviewMesh(world, change, biome, *sheet, showBiomeAppearance, out_preview);
+	out_preview.m_detailedBlockCount++;
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
-void ClipboardManager::AddClipboardPreviewMesh(World& world, BlockHistoryChange const& change, BiomeType biome, SpriteSheet const& sheet, ClipboardPreviewData& preview) const
+void ClipboardManager::AddClipboardPreviewMesh(World& world, BlockHistoryChange const& change, BiomeType biome, SpriteSheet const& sheet, bool showBiomeAppearance, ClipboardPreviewData& preview) const
 {
 	size_t meshIndex = 0;
 	while (meshIndex < preview.m_meshes.size())
@@ -213,7 +204,21 @@ void ClipboardManager::AddClipboardPreviewMesh(World& world, BlockHistoryChange 
 	Vec3 mins = Vec3((float)coords.x - meshOffset, (float)coords.y - meshOffset, (float)coords.z - meshOffset);
 	Vec3 maxs = Vec3((float)coords.x + 1.f + meshOffset, (float)coords.y + 1.f + meshOffset, (float)coords.z + 1.f + meshOffset);
 	AABB3 bounds = AABB3(mins, maxs);
-	BlockRenderingUtils::AddPreviewBlock(world, change.m_afterChange, biome, sheet, bounds, mesh.m_vertices, mesh.m_indices, mesh.m_overlayVertices, mesh.m_overlayIndices);
+	BlockState const& state = change.m_afterChange.m_blockID == AIR ? change.m_beforeChange : change.m_afterChange;
+	size_t firstVertex = mesh.m_vertices.size();
+	size_t firstOverlayVertex = mesh.m_overlayVertices.size();
+	BlockRenderingUtils::AddPreviewBlock(world, state, biome, sheet, bounds, mesh.m_vertices, mesh.m_indices, mesh.m_overlayVertices, mesh.m_overlayIndices);
+	if (showBiomeAppearance) return;
+
+	Rgba8 color = BlockRenderingUtils::GetPreviewChangeColor(change);
+	for (size_t index = firstVertex; index < mesh.m_vertices.size(); index++)
+	{
+		mesh.m_vertices[index].m_color = color;
+	}
+	for (size_t index = firstOverlayVertex; index < mesh.m_overlayVertices.size(); index++)
+	{
+		mesh.m_overlayVertices[index].m_color = color;
+	}
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
@@ -222,10 +227,7 @@ void ClipboardManager::DrawClipboardPreview(World& world, ClipboardPreviewData c
 	if (out_preview.m_changes.size() > MAX_PREVIEW_BLOCKS)
 	{
 		BlockRenderingUtils::RenderBlockPreview(&world, out_preview.m_changes, MAX_PREVIEW_BLOCKS);
-	}
-	else
-	{
-		BlockRenderingUtils::RenderBlockPreview(&world, out_preview.m_unchangedPreviews, MAX_PREVIEW_BLOCKS);
+		return;
 	}
 	if (out_preview.m_meshes.empty())		return;
 

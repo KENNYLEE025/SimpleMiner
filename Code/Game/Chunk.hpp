@@ -19,6 +19,7 @@
 #include <map>
 #include <vector>
 
+class AetherIslandNoise;
 class World;
 
 std::string const DEFAULT_SAVE_FILEPATH = "Saves/";
@@ -58,7 +59,7 @@ constexpr float			GOLD_CHANCE = 0.005f;
 constexpr float			DIAMOND_CHANCE = 0.0001f;
 constexpr int			LAYER_1 = 1;
 constexpr int			BEDROCK_Z = 0;
-constexpr int			SUPERFLAT_SURFACE_Z = 4;
+constexpr int			SUPERFLAT_SURFACE_Z = 63;
 
 //---------------------------------------------------------------------------------------------------------------------------------
 // Chunk File Version Variables
@@ -310,6 +311,9 @@ public:
 	void						GenerateBlocksForChunk_Alpha(IntVec2 chunkCoords);
 	void						GenerateBlocksForChunk_Superflat(IntVec2 chunkCoords);
 	void						GenerateBlocksForChunk_Default(IntVec2 chunkCoords, WorldGenerationSettings const& settings);
+	void						GenerateBlocksForChunk_Aether(IntVec2 chunkCoords, WorldGenerationSettings const& settings);
+	void						GenerateTreesForChunk_Aether(AetherIslandNoise const& noise, int treePadding);
+	void						PlaceAetherTreeBlock(IntVec3 const& localCoords, BlockID blockID);
 	BlockID						GetGeneratedOreValues(float oreNoise);
 	void						GenerateBlocksForChunk_Legacy(IntVec2 chunkCoords);
 

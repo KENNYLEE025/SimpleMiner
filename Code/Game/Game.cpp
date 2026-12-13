@@ -1,6 +1,7 @@
 ﻿#include "Game/Game.hpp"
 
 #include "Game/Block.hpp"
+#include "Game/GameCommon.hpp"
 #include "Game/ModLoader.hpp"
 #include "Game/Player.hpp"
 #include "Engine/Core/Engine.hpp"
@@ -8,7 +9,6 @@
 #include "Engine/Core/StringUtils.hpp"
 #include "Engine/Core/VertexUtils.hpp"
 #include "Engine/Input/InputSystem.hpp"
-#include "Engine/Math/AABB3.hpp"
 #include "Engine/Math/Vec2.hpp"
 #include "Engine/Renderer/BitmapFont.hpp"
 #include "Engine/Renderer/Camera.hpp"
@@ -990,7 +990,7 @@ void Game::SetImGUIShown(bool isImGUIShown)
 		ImGui::SetWindowFocus(nullptr);
 
 		IntVec2 dimensions = g_engine->m_window->GetClientDimensions();
-		IntVec2 center(dimensions.x / 2, dimensions.y / 2);
+		IntVec2 center = IntVec2(dimensions.x / 2, dimensions.y / 2);
 		InputSystem::Cursor_SetCursorClientPosition((HWND)g_engine->m_window->GetHwnd(), center);
 		g_engine->m_input->SetCursorMode(CursorMode::FPS);
 	}

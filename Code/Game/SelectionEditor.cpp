@@ -8,6 +8,7 @@
 #include "Engine/Core/EngineCommon.hpp"
 #include "Engine/Core/Engine.hpp"
 #include "Engine/Core/EventSystem.hpp"
+#include "Engine/Core/VertexUtils.hpp"
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------
 SelectionEditor* g_selectionEditor = nullptr;

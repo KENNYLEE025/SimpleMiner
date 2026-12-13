@@ -38,7 +38,6 @@ struct ClipboardPreviewData
 {
 	std::vector<BiomeType> m_pasteBiomes;
 	std::vector<BlockHistoryChange> m_changes;
-	std::vector<BlockHistoryChange> m_unchangedPreviews;
 	std::vector<ClipboardPreviewMesh> m_meshes;
 	size_t m_detailedBlockCount = 0;
 };
@@ -133,7 +132,7 @@ private:
 	void							BuildClipboardPreviewBiomes(World& world, IntVec3 const& pasteMins, ClipboardPreviewData& out_preview) const;
 	void							BuildClipboardPreviewBlocks(World& world, IntVec3 const& pasteMins, ClipboardPreviewData& out_preview) const;
 	void							AddClipboardPreviewBlock(World& world, IntVec3 const& coords, BlockState const& state, BiomeType biome, ClipboardPreviewData& out_preview) const;
-	void							AddClipboardPreviewMesh(World& world, BlockHistoryChange const& change, BiomeType biome, SpriteSheet const& sheet, ClipboardPreviewData& out_preview) const;
+	void							AddClipboardPreviewMesh(World& world, BlockHistoryChange const& change, BiomeType biome, SpriteSheet const& sheet, bool showBiomeAppearance, ClipboardPreviewData& out_preview) const;
 	void							DrawClipboardPreview(World& world, ClipboardPreviewData const& preview) const;
 	
 	// Biome Rules Helper Functions - Internal
