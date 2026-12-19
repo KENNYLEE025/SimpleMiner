@@ -11,18 +11,18 @@ This project is a combination of Software Development III and Master's Thesis I,
 
 ## Resources:
 Minecraft Block IDs:
-https://minecraft-ids.grahamedgecombe.com/
+- https://minecraft-ids.grahamedgecombe.com/
 
 Minecraft Terrain Generation:
-https://www.youtube.com/watch?v=CSa5O6knuwI
-https://minecraft.wiki/w/World_generation
+- https://www.youtube.com/watch?v=CSa5O6knuwI
+- https://minecraft.wiki/w/World_generation
 
 Designer QoL Features References
-https://enginehub.org/worldedit
-https://axiomdocs.moulberry.com/
-https://litematica.io/
-https://www.curseforge.com/minecraft/mc-mods/schematica
-https://wiki.factorio.com/Blueprint
+- https://enginehub.org/worldedit
+- https://axiomdocs.moulberry.com/
+- https://litematica.io/
+- https://www.curseforge.com/minecraft/mc-mods/schematica
+- https://wiki.factorio.com/Blueprint
 
 ## How to Use - Executable
 - Download this project (Click on the Green '**<> Code**' button, select **'Download ZIP'**).
