@@ -137,31 +137,31 @@ void BlockDefinition::ParseInventoryTint(XmlElement const& element, BlockInvento
 
 	if (element.Attribute("inventoryTint") != nullptr)
 	{
-		inventoryTint.m_topTint = defaultTint;
-		inventoryTint.m_bottomTint = defaultTint;
-		inventoryTint.m_sideTint = defaultTint;
-		inventoryTint.m_northTint = defaultTint;
-		inventoryTint.m_southTint = defaultTint;
-		inventoryTint.m_eastTint = defaultTint;
-		inventoryTint.m_westTint = defaultTint;
+		inventoryTint.m_topTint		= defaultTint;
+		inventoryTint.m_bottomTint	= defaultTint;
+		inventoryTint.m_sideTint	= defaultTint;
+		inventoryTint.m_northTint	= defaultTint;
+		inventoryTint.m_southTint	= defaultTint;
+		inventoryTint.m_eastTint	= defaultTint;
+		inventoryTint.m_westTint	= defaultTint;
 	}
 
-	inventoryTint.m_topTint = ParseXmlAttribute(element, "inventoryTopTint", inventoryTint.m_topTint);
-	inventoryTint.m_bottomTint = ParseXmlAttribute(element, "inventoryBottomTint", inventoryTint.m_bottomTint);
-	inventoryTint.m_sideTint = ParseXmlAttribute(element, "inventorySideTint", inventoryTint.m_sideTint);
+	inventoryTint.m_topTint		= ParseXmlAttribute(element, "inventoryTopTint", inventoryTint.m_topTint);
+	inventoryTint.m_bottomTint	= ParseXmlAttribute(element, "inventoryBottomTint", inventoryTint.m_bottomTint);
+	inventoryTint.m_sideTint	= ParseXmlAttribute(element, "inventorySideTint", inventoryTint.m_sideTint);
 
 	if (element.Attribute("inventorySideTint") != nullptr)
 	{
-		inventoryTint.m_northTint = inventoryTint.m_sideTint;
-		inventoryTint.m_southTint = inventoryTint.m_sideTint;
-		inventoryTint.m_eastTint = inventoryTint.m_sideTint;
-		inventoryTint.m_westTint = inventoryTint.m_sideTint;
+		inventoryTint.m_northTint	 = inventoryTint.m_sideTint;
+		inventoryTint.m_southTint	= inventoryTint.m_sideTint;
+		inventoryTint.m_eastTint	= inventoryTint.m_sideTint;
+		inventoryTint.m_westTint	= inventoryTint.m_sideTint;
 	}
 
-	inventoryTint.m_northTint = ParseXmlAttribute(element, "inventoryNorthTint", inventoryTint.m_northTint);
-	inventoryTint.m_southTint = ParseXmlAttribute(element, "inventorySouthTint", inventoryTint.m_southTint);
-	inventoryTint.m_eastTint = ParseXmlAttribute(element, "inventoryEastTint", inventoryTint.m_eastTint);
-	inventoryTint.m_westTint = ParseXmlAttribute(element, "inventoryWestTint", inventoryTint.m_westTint);
+	inventoryTint.m_northTint	= ParseXmlAttribute(element, "inventoryNorthTint", inventoryTint.m_northTint);
+	inventoryTint.m_southTint	= ParseXmlAttribute(element, "inventorySouthTint", inventoryTint.m_southTint);
+	inventoryTint.m_eastTint	= ParseXmlAttribute(element, "inventoryEastTint", inventoryTint.m_eastTint);
+	inventoryTint.m_westTint	= ParseXmlAttribute(element, "inventoryWestTint", inventoryTint.m_westTint);
 }
 
 //-------------------------------------------------------------------------
@@ -182,7 +182,7 @@ BlockDefinition* BlockDefinition::GetByID(int id)
 
 	for (BlockDefinition* definition : s_definitions)
 	{
-		if (!definition)		continue;
+		if (!definition)					continue;
 		if (definition->m_blockID == id)	return definition;
 	}
 	return nullptr;

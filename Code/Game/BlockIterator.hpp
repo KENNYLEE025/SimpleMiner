@@ -21,6 +21,6 @@ public:
 	BlockIterator	GetBottomNeighbor() const;
 
 public:
-	Chunk* m_chunk = nullptr;
-	int m_index = -1;
+	Chunk*			m_chunk		= nullptr;
+	int				m_index		= -1;
 };

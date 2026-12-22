@@ -7,6 +7,13 @@
 #include <vector>
 
 //-------------------------------------------------------------------------
+struct PaletteEntry
+{
+	BlockState m_block;
+	double m_percentage;
+};
+
+//-------------------------------------------------------------------------
 struct BlockPattern
 {
 	std::vector<BlockState> m_blocks;
@@ -18,17 +25,11 @@ struct BlockPattern
 	size_t GetIndex(IntVec3 const& blockCoords, unsigned int worldSeed) const;
 
 private:
-	struct PaletteEntry
-	{
-		BlockState m_block;
-		double m_percentage;
-	};
-
-	double ParseNonnegativeDecimal(std::string const& numberText) const;
-	void ParsePalette(std::string paletteText, float perlinScale);
-	PaletteEntry ParsePaletteEntry(std::string const& entryText) const;
-	void BuildCumulativePercentages(std::vector<double> const& entryPercentages, double unweightedEntryPercentage);
-	double SampleUnitInterval(IntVec3 const& blockCoords, unsigned int worldSeed) const;
+	double			ParseNonnegativeDecimal(std::string const& numberText) const;
+	void			ParsePalette(std::string paletteText, float perlinScale);
+	PaletteEntry	ParsePaletteEntry(std::string const& entryText) const;
+	void			BuildCumulativePercentages(std::vector<double> const& entryPercentages, double unweightedEntryPercentage);
+	double			SampleUnitInterval(IntVec3 const& blockCoords, unsigned int worldSeed) const;
 
 	std::vector<double> m_cumulativePercentages;
 };

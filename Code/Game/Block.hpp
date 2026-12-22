@@ -5,14 +5,14 @@ struct Rgba8;
 #include <cstdint>
 
 //-------------------------------------------------------------------------
-constexpr uint8_t INDOOR_LIGHTING_MASK = 0x0F;
-constexpr uint8_t OUTDOOR_LIGHTING_MASK = 0xF0;
+constexpr uint8_t INDOOR_LIGHTING_MASK			= 0x0F;
+constexpr uint8_t OUTDOOR_LIGHTING_MASK			= 0xF0;
 
-constexpr uint8_t BLOCK_BIT_MASK_IS_SKY = 0x01;
+constexpr uint8_t BLOCK_BIT_MASK_IS_SKY			= 0x01;
 constexpr uint8_t BLOCK_BIT_MASK_IS_LIGHT_DIRTY = 0x02;
 constexpr uint8_t BLOCK_BIT_MASK_IS_FULL_OPAQUE = 0x04;
-constexpr uint8_t BLOCK_BIT_MASK_IS_SOLID = 0x08;
-constexpr uint8_t BLOCK_BIT_MASK_IS_VISIBLE = 0x10;
+constexpr uint8_t BLOCK_BIT_MASK_IS_SOLID		= 0x08;
+constexpr uint8_t BLOCK_BIT_MASK_IS_VISIBLE		= 0x10;
 
 constexpr int MAX_BLOCK_ID = 65535;
 

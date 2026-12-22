@@ -311,12 +311,12 @@ unsigned int World::GetChunkOutsideClipPlanes(AABB3 const& bounds, Mat44 const& 
 		Vec4 clip = worldToClip.TransformHomogeneous3D(Vec4(x, y, z, 1.f));
 
 		unsigned int cornerPlanes = 0;
-		if (clip.x < -clip.w) cornerPlanes |= 1;
-		if (clip.x > clip.w) cornerPlanes |= 2;
-		if (clip.y < -clip.w) cornerPlanes |= 4;
-		if (clip.y > clip.w) cornerPlanes |= 8;
-		if (clip.z < 0.f) cornerPlanes |= 16;
-		if (clip.z > clip.w) cornerPlanes |= 32;
+		if (clip.x < -clip.w)		cornerPlanes |= 1;
+		if (clip.x > clip.w)		cornerPlanes |= 2;
+		if (clip.y < -clip.w)		cornerPlanes |= 4;
+		if (clip.y > clip.w)		cornerPlanes |= 8;
+		if (clip.z < 0.f)			cornerPlanes |= 16;
+		if (clip.z > clip.w)		cornerPlanes |= 32;
 		outsidePlanes &= cornerPlanes;
 
 		if (outsidePlanes == 0) return 0;

@@ -14,17 +14,19 @@ constexpr double UNSPECIFIED_PERCENTAGE = -1.0;
 //-------------------------------------------------------------------------
 double BlockPattern::ParseNonnegativeDecimal(std::string const& numberText) const
 {
-	if (numberText.empty()) return -1.0;
-	if (numberText.find_first_not_of("0123456789.") != std::string::npos) return -1.0;
+	if (numberText.empty())													return -1.0;
+	if (numberText.find_first_not_of("0123456789.") != std::string::npos)	return -1.0;
 
 	char* endOfNumber = nullptr;
 	double number = std::strtod(numberText.c_str(), &endOfNumber);
-	if (*endOfNumber != '\0' || !std::isfinite(number)) return -1.0;
+	if (*endOfNumber != '\0')		return -1.0;
+	if (!std::isfinite(number))		return -1.0;
+	
 	return number;
 }
 
 //-------------------------------------------------------------------------
-BlockPattern::PaletteEntry BlockPattern::ParsePaletteEntry(std::string const& entryText) const
+PaletteEntry BlockPattern::ParsePaletteEntry(std::string const& entryText) const
 {
 	PaletteEntry entry;
 	entry.m_percentage = UNSPECIFIED_PERCENTAGE;
@@ -89,7 +91,7 @@ void BlockPattern::ParsePalette(std::string paletteText, float perlinScale)
 
 		std::string entryText = paletteText.substr(entryStart, entryEnd - entryStart);
 		PaletteEntry entry = ParsePaletteEntry(entryText);
-		if (entry.m_block.m_blockID == INVALID_BLOCK_ID) return;
+		if (entry.m_block.m_blockID == INVALID_BLOCK_ID)		return;
 
 		if (entry.m_percentage == UNSPECIFIED_PERCENTAGE)
 		{
@@ -102,7 +104,7 @@ void BlockPattern::ParsePalette(std::string paletteText, float perlinScale)
 		paletteBlocks.push_back(entry.m_block);
 		entryPercentages.push_back(entry.m_percentage);
 
-		if (nextComma == std::string::npos) break;
+		if (nextComma == std::string::npos)				break;
 		entryStart = nextComma + 1;
 	}
 
@@ -171,20 +173,19 @@ double BlockPattern::SampleUnitInterval(IntVec3 const& blockCoords, unsigned int
 	float noiseX = (float)blockCoords.x;
 	float noiseY = (float)blockCoords.y;
 	float noiseZ = (float)blockCoords.z;
-	float perlinNoise = Compute3dPerlinNoise(noiseX, noiseY, noiseZ, m_perlinScale,
-		PERLIN_OCTAVE_COUNT, PERLIN_OCTAVE_PERSISTENCE, PERLIN_OCTAVE_SCALE, RENORMALIZE_PERLIN, worldSeed);
+	float perlinNoise = Compute3dPerlinNoise(noiseX, noiseY, noiseZ, m_perlinScale, PERLIN_OCTAVE_COUNT, PERLIN_OCTAVE_PERSISTENCE, PERLIN_OCTAVE_SCALE, RENORMALIZE_PERLIN, worldSeed);
 
 	// Convert signed noise to the palette's half-open sampling range.
 	double unitSample = (perlinNoise + 1.0) * 0.5;
-	if (unitSample < 0.0) return 0.0;
-	if (unitSample >= 1.0) return 0.999999999;
+	if (unitSample < 0.0)			return 0.0;
+	if (unitSample >= 1.0)			return 0.999999999;
 	return unitSample;
 }
 
 //-------------------------------------------------------------------------
 size_t BlockPattern::GetIndex(IntVec3 const& blockCoords, unsigned int worldSeed) const
 {
-	if (m_blocks.size() <= 1) return 0;
+	if (m_blocks.size() <= 1)		return 0;
 
 	double sampledPercentage = SampleUnitInterval(blockCoords, worldSeed) * FULL_PALETTE_PERCENTAGE;
 	for (size_t paletteIndex = 0; paletteIndex < m_cumulativePercentages.size(); paletteIndex++)

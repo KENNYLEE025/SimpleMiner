@@ -65,33 +65,33 @@ private:
 	void ParseDefinition(XmlElement const& element);
 
 public:
-	std::string m_name;
+	std::string							m_name;
 	
-	BlockID m_blockID = AIR;
+	BlockID								m_blockID							= AIR;
 
-	bool m_isVisible = false;
-	bool m_isSolid = false;
-	bool m_isOpaque = false;
+	bool								m_isVisible							= false;
+	bool								m_isSolid							= false;
+	bool								m_isOpaque							= false;
 
 	// SD + Thesis
-	IntVec2 m_topSpriteCoords		= IntVec2::ZERO;
-	IntVec2 m_bottomSpriteCoords	= IntVec2::ZERO;
+	IntVec2								m_topSpriteCoords					= IntVec2::ZERO;
+	IntVec2								m_bottomSpriteCoords				= IntVec2::ZERO;
 	
-	// Default Side Sprite Coords - Fallback
-	IntVec2 m_sideSpriteCoords		= IntVec2::ZERO;
+	// Default Side						Sprite Coords - Fallback			
+	IntVec2								m_sideSpriteCoords					= IntVec2::ZERO;
 
-	// Side-Specific Sprite Coords
-	IntVec2 m_westSpriteCoords		= IntVec2::ZERO;
-	IntVec2 m_eastSpriteCoords		= IntVec2::ZERO;
-	IntVec2 m_northSpriteCoords		= IntVec2::ZERO;
-	IntVec2 m_southSpriteCoords		= IntVec2::ZERO;
+	// Side-Specific					 Sprite Coords
+	IntVec2								m_westSpriteCoords					= IntVec2::ZERO;
+	IntVec2								m_eastSpriteCoords					= IntVec2::ZERO;
+	IntVec2								m_northSpriteCoords					= IntVec2::ZERO;
+	IntVec2								m_southSpriteCoords					= IntVec2::ZERO;
 
-	IntVec2 m_inventorySideOverlaySpriteCoords = IntVec2::ZERO;
+	IntVec2								m_inventorySideOverlaySpriteCoords	= IntVec2::ZERO;
 
-	int m_indoorLighting = 0;
+	int									m_indoorLighting					= 0;
 	
-	Rgba8 m_tintOverride = Rgba8::WHITE;
-	BlockInventoryTint m_inventoryTint;
+	Rgba8								m_tintOverride						= Rgba8::WHITE;
+	BlockInventoryTint					m_inventoryTint;
 
 	std::vector<BlockVariantDefinition> m_variants;
 

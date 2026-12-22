@@ -13,7 +13,7 @@ struct BlockState
 	BlockMetadata m_metadata;
 };
 
-
+//-------------------------------------------------------------------------
 inline bool AreBlockStatesEqual(BlockState const& stateA, BlockState const& stateB)
 {
 	if (stateA.m_blockID != stateB.m_blockID)								return false;

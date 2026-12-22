@@ -1,4 +1,5 @@
 #include "Game/BlockRotationUtils.hpp"
+
 #include "Game/BlockState.hpp"
 
 //-------------------------------------------------------------------------
@@ -21,7 +22,8 @@ int BlockRotationUtils::GetQuarterTurns(BlockFaceRotation blockRotation)
 BlockFaceRotation BlockRotationUtils::AddRotation(BlockFaceRotation blockRotation, int rotationDegress)
 {
 	int turns = (GetQuarterTurns(blockRotation) + rotationDegress / 90) % 4;
-	if (turns < 0) turns += 4;
+	if (turns < 0)		turns += 4;
+
 	BlockFaceRotation const rotations[4] = { BLOCK_ROTATION_0, BLOCK_ROTATION_90, BLOCK_ROTATION_180, BLOCK_ROTATION_270 };
 	return rotations[turns];
 }
@@ -85,7 +87,10 @@ void RotationSettings::ReadRotationValue(EventArgs const& args, std::string cons
 	std::string axis = args.GetValue(prefix + "axis", "");
 	for (int i = 1; i <= 3; i++)
 	{
-		if (axis == s_axisNames[i]) m_axis = i;
+		if (axis == s_axisNames[i])
+		{
+			m_axis = i;
+		}
 	}
 	for (int i = 0; i < 6; i++)
 	{
