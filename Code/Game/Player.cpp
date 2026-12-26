@@ -459,12 +459,12 @@ void Player::Update_InventoryToggle()
 
 	if (g_engine->m_input->WasKeyJustPressed('E'))
 	{
-		m_inventorySystem->ToggleOpen();
+		m_inventorySystem->ToggleInventory();
 	}
 
 	if (g_engine->m_input->WasKeyJustPressed(KEYCODE_ESC) && m_inventorySystem->IsOpen())
 	{
-		m_inventorySystem->Close();
+		m_inventorySystem->CloseInventory();
 		g_engine->m_input->HandleKeyReleased(KEYCODE_ESC);
 	}
 }

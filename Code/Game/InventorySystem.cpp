@@ -71,7 +71,7 @@ bool InventorySystem::IsOpen() const
 }
 
 //-------------------------------------------------------------------------
-void InventorySystem::Open()
+void InventorySystem::OpenInventory()
 {
 	if (m_isOpen)	return;
 
@@ -79,21 +79,21 @@ void InventorySystem::Open()
 }
 
 //-------------------------------------------------------------------------
-void InventorySystem::Close()
+void InventorySystem::CloseInventory()
 {
 	m_isOpen = false;
 }
 
 //-------------------------------------------------------------------------
-void InventorySystem::ToggleOpen()
+void InventorySystem::ToggleInventory()
 {
 	if (IsOpen())
 	{
-		Close();
+		CloseInventory();
 	}
 	else
 	{
-		Open();
+		OpenInventory();
 	}
 }
 
